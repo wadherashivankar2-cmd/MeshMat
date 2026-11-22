@@ -1,67 +1,212 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+  api,
+  CandidatePatternItem,
+  GraphPathResult,
+  PatternDiagnosisItem,
+  PatternEvidenceResult,
+} from "@/lib/api";
+import { DiagnosisCard } from "@/components/intelligence/diagnosis-card";
+import { GraphExplorer } from "@/components/intelligence/graph-explorer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Compass, GitFork, Activity, ArrowRight } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Compass, RefreshCw, AlertCircle, ArrowRight, Dumbbell, Users } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function IntelligencePage() {
   const { session } = useAuth();
 
+  const [patterns, setPatterns] = useState<PatternDiagnosisItem[]>([]);
+  const [activePatternIndex, setActivePatternIndex] = useState(0);
+  const [evidence, setEvidence] = useState<PatternEvidenceResult | null>(null);
+  const [pathData, setPathData] = useState<GraphPathResult | null>(null);
+
+  // Insufficient evidence state
+  const [insufficientInfo, setInsufficientInfo] = useState<{
+    message: string;
+    candidatePatterns: CandidatePatternItem[];
+    cypherQuery?: string | null;
+  } | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchIntelligence = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.getPatterns();
+
+      if (res.status === "insufficient_evidence") {
+        setInsufficientInfo({
+          message: res.message || "Evidence below threshold (needs >=3 distinct players and >=2 symptoms).",
+          candidatePatterns: res.candidatePatterns || [],
+          cypherQuery: res.cypherQuery,
+        });
+        setPatterns([]);
+        setEvidence(null);
+        setPathData(null);
+      } else if (res.patterns && res.patterns.length > 0) {
+        setInsufficientInfo(null);
+        setPatterns(res.patterns);
+
+        // Fetch evidence & path for first pattern
+        const pat = res.patterns[0];
+        const [evRes, pathRes] = await Promise.all([
+          api.getPatternEvidence(pat.pattern_id),
+          api.getPatternPath(pat.pattern_id),
+        ]);
+        setEvidence(evRes);
+        setPathData(pathRes);
+      } else {
+        setInsufficientInfo({
+          message: "No tactical reports have been submitted yet.",
+          candidatePatterns: [],
+          cypherQuery: res.cypherQuery,
+        });
+        setPatterns([]);
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to load intelligence diagnosis.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchIntelligence();
+  }, []);
+
+  const handleSelectPattern = async (idx: number) => {
+    setActivePatternIndex(idx);
+    const pat = patterns[idx];
+    if (!pat) return;
+
+    try {
+      const [evRes, pathRes] = await Promise.all([
+        api.getPatternEvidence(pat.pattern_id),
+        api.getPatternPath(pat.pattern_id),
+      ]);
+      setEvidence(evRes);
+      setPathData(pathRes);
+    } catch {
+      // ignore
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-8 w-24" />
+        </div>
+        <Skeleton className="h-64 rounded-2xl" />
+        <Skeleton className="h-96 rounded-2xl" />
+      </div>
+    );
+  }
+
+  const activeDiagnosis = patterns[activePatternIndex] || null;
+
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Tactical Intelligence</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              Tactical Intelligence & Graph Diagnosis
+            </h1>
             <Badge variant="primary" size="md">
-              Diagnosis
+              {session?.team?.name || "Apex FC"}
             </Badge>
           </div>
-          <p className="text-xs text-muted mt-1">
-            Cypher pattern detection, real multi-hop graph evidence, and Action Board.
+          <p className="text-xs text-muted mt-0.5">
+            Relate multi-hop Cypher traversal connects separate player struggles into shared team tactical patterns.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Button variant="secondary" size="sm" onClick={fetchIntelligence} className="gap-1.5 text-xs">
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Re-run Traversal</span>
+          </Button>
+          <Link href="/training">
+            <Button variant="primary" size="sm" className="gap-1.5 text-xs">
+              <Dumbbell className="w-3.5 h-3.5" />
+              <span>Training Drills</span>
+            </Button>
+          </Link>
         </div>
       </div>
 
-      {/* Diagnosis & Explorer Card */}
-      <Card withTopBand withSheen>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Compass className="w-4 h-4 text-primary" />
-              <CardTitle>Team Pattern Diagnosis</CardTitle>
-            </div>
-            <Badge variant="good">Evidence: Moderate (3 Players)</Badge>
+      {error && (
+        <div className="p-3.5 rounded-xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
           </div>
-          <CardDescription>
-            Multi-hop Cypher traversal connects Centre-Back, Midfielder, and Winger struggles into one shared cause.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-xl border border-border/80 bg-surface-2/60 p-6 text-center space-y-3">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-subtle text-accent border border-accent/20">
-              <GitFork className="w-6 h-6" />
-            </div>
-            <h4 className="text-sm font-semibold text-foreground">Build-up Connectivity Weakness</h4>
-            <p className="text-xs text-muted max-w-md mx-auto">
-              In Phase 8, the interactive 7-hop Graph Explorer with Cypher query drawer, interactive animated pitch, and Action Board fragments render here.
-            </p>
-            <div className="pt-2">
-              <Link href="/training">
-                <Button variant="secondary" size="sm" className="gap-1.5">
-                  <span>View Training Ground Drills</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          <Button variant="outline" size="sm" onClick={fetchIntelligence} className="text-xs h-7">
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {/* Pattern Selector Pills if multiple patterns detected */}
+      {patterns.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <span className="text-xs font-mono text-muted uppercase font-semibold shrink-0">
+            Detected Patterns ({patterns.length}):
+          </span>
+          {patterns.map((p, idx) => {
+            const active = idx === activePatternIndex;
+            return (
+              <button
+                key={p.pattern_id}
+                onClick={() => handleSelectPattern(idx)}
+                className={cn(
+                  "px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5",
+                  active
+                    ? "bg-primary text-slate-950 border-primary shadow-sm font-bold"
+                    : "bg-surface border-border text-foreground hover:bg-surface-2"
+                )}
+              >
+                <span>{p.pattern_name}</span>
+                <span
+                  className={cn(
+                    "text-[10px] font-mono px-1 rounded",
+                    active ? "bg-black/20 text-slate-950 font-bold" : "bg-surface-2 text-muted"
+                  )}
+                >
+                  {p.distinct_players}P
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Section 1: High-Impact Diagnosis Card */}
+      <DiagnosisCard
+        diagnosis={activeDiagnosis}
+        evidence={evidence}
+        insufficientInfo={insufficientInfo}
+      />
+
+      {/* Section 2: 7-Hop Cypher Path Graph Explorer */}
+      {pathData && pathData.hops && pathData.hops.length > 0 && activeDiagnosis && (
+        <GraphExplorer
+          hops={pathData.hops}
+          cypherQuery={pathData.cypherQuery}
+          patternName={activeDiagnosis.pattern_name}
+        />
+      )}
     </div>
   );
 }

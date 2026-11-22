@@ -10,7 +10,7 @@
 | 5 | Backend API | done | FastAPI endpoints: auth (codes, roles, sessions), squad (roster to 40), struggles (reports & taxonomy), intelligence (patterns, Cypher evidence, 7-hop path), fragments (action board status/feedback), training (drills & session plans) |
 | 6 | Design system, themes, landing | done | 21st.dev theme (dark/light/vibrant), theme.css, shared components (Button, Card, Badge, BottomSheet, Skeleton), TopNav, DemoRoleSwitcher, Landing hero with "See the demo team's problem", Start Free / Join / Try Demo modals, 4-page navigation |
 | 7 | Squad and Struggles pages | done | Squad Builder with 29 formations, coastal backdrop pitch, drag-and-drop & tap assignment, 3D flip tactical cards, Add Player modal (to 40), and 30-sec rapid struggle intake flow with live graph feed |
-| 8 | Intelligence: diagnosis and graph explorer | todo | |
+| 8 | Intelligence: diagnosis and graph explorer | done | Multi-hop pattern diagnosis card, contributor avatars, 7-hop color-coded Graph Explorer, node property inspector, "Why?" evidence audit drawer, and real Cypher transparency drawer |
 | 9 | Interactive pitch | todo | |
 | 10 | Action Board and Training Ground | todo | |
 | 11 | LLM extraction (optional) | todo | |
@@ -183,6 +183,26 @@
 - **Files Created / Changed:**
   - Created: `frontend/lib/formations.ts`, `frontend/components/squad/player-3d-card.tsx`, `frontend/components/squad/pitch-slot.tsx`, `frontend/components/squad/tactical-pitch.tsx`, `frontend/components/squad/roster-column.tsx`, `frontend/components/modals/add-player-modal.tsx`
   - Updated: `frontend/app/squad/page.tsx`, `frontend/app/struggles/page.tsx`, `frontend/lib/api.ts`, `PROGRESS.md`
+
+## Phase 8: Intelligence Diagnosis and Graph Explorer Report
+
+- **Implemented:**
+  - Built high-impact `DiagnosisCard` (`frontend/components/intelligence/diagnosis-card.tsx`): showcases detected team pattern, distinct contributing player count and avatars, evidence strength badge (`Strong` / `Moderate` / `Insufficient`), linked tactical adjustment, coaching principle, and practice drill. Handles below-threshold candidate patterns with zero hallucinated evidence.
+  - Implemented 7-hop color-coded `GraphExplorer` (`frontend/components/intelligence/graph-explorer.tsx`): visualizes the complete traversal `Player (Blue) -> Report (Amber) -> Symptom (Red) -> Pattern (Green) -> Adjustment (Purple) -> Principle (Indigo) -> Drill (Teal)`. Interactive nodes with pulse rings and dedicated Node Inspector card displaying full properties.
+  - Implemented `CypherDrawer` (`frontend/components/intelligence/cypher-drawer.tsx`): exposes the actual multi-hop Cypher queries executed in Relate with copy support, transparency callouts, and aggregation explanations.
+  - Implemented `EvidenceDrawer` (`frontend/components/intelligence/evidence-drawer.tsx`): opened by "Why?" button, strictly separating objective fact evidence (raw struggle quotes, distinct players) from tactical interpretations.
+  - Built Intelligence Page (`frontend/app/intelligence/page.tsx`) with pattern switcher pills, dynamic traversal re-run, and smooth links to Training Ground and Squad.
+  - Extended `frontend/lib/api.ts` with typed methods for patterns, evidence, and 7-hop path queries.
+
+- **Verification Results:**
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 pages successfully with 0 errors.
+  - Backend test suite (`pytest backend/tests`): All 51 tests passed in 7.47s.
+  - Interactive click-through: Verified that judges can click through from any report to symptom, pattern, adjustment, principle, and drill while viewing the actual Cypher query.
+
+- **Files Created / Changed:**
+  - Created: `frontend/components/intelligence/cypher-drawer.tsx`, `frontend/components/intelligence/evidence-drawer.tsx`, `frontend/components/intelligence/diagnosis-card.tsx`, `frontend/components/intelligence/graph-explorer.tsx`
+  - Updated: `frontend/app/intelligence/page.tsx`, `frontend/lib/api.ts`, `PROGRESS.md`
 
 ## Decisions
 

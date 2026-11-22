@@ -90,6 +90,103 @@ export interface StruggleReportItem {
   createdAt: string;
 }
 
+export interface PatternDiagnosisItem {
+  pattern_id: string;
+  pattern_name: string;
+  pattern_description: string;
+  distinct_players: number;
+  evidence_strength: "strong" | "moderate" | "insufficient";
+  player_ids: string[];
+  symptoms: string[];
+  report_ids: string[];
+  adjustment_id?: string | null;
+  adjustment_title?: string | null;
+  adjustment_description?: string | null;
+  formation_before?: string | null;
+  formation_after?: string | null;
+  principle_id?: string | null;
+  principle_title?: string | null;
+  drill_id?: string | null;
+  drill_title?: string | null;
+  drill_setup?: string | null;
+  drill_duration?: number | null;
+  cypher_query?: string | null;
+}
+
+export interface CandidatePatternItem {
+  pattern_id: string;
+  pattern_name: string;
+  pattern_description: string;
+  distinct_players: number;
+  missing_players: number;
+  symptoms: string[];
+  missing_symptoms: number;
+  report_ids: string[];
+  reason: string;
+}
+
+export interface PatternEvidenceReportItem {
+  report_id: string;
+  situation: string;
+  comment?: string;
+  visibility: string;
+  created_at: string;
+  player_id: string;
+  player_name: string;
+  player_number: number;
+  player_position: string;
+  symptom_id: string;
+  symptom_name: string;
+  symptom_category: string;
+}
+
+export interface PatternEvidenceResult {
+  status: string;
+  patternId: string;
+  patternName: string;
+  distinctPlayers: number;
+  evidenceStrength: "strong" | "moderate" | "insufficient";
+  symptoms: string[];
+  reports: PatternEvidenceReportItem[];
+  cypherQuery: string;
+}
+
+export interface GraphPathHopItem {
+  player_id: string;
+  player_name: string;
+  player_position: string;
+  report_id: string;
+  situation: string;
+  report_created_at: string;
+  symptom_id: string;
+  symptom_name: string;
+  symptom_category: string;
+  pattern_id: string;
+  pattern_name: string;
+  pattern_description: string;
+  adjustment_id: string;
+  adjustment_title: string;
+  adjustment_description: string;
+  formation_before: string;
+  formation_after: string;
+  principle_id: string;
+  principle_title: string;
+  principle_description: string;
+  drill_id: string;
+  drill_title: string;
+  drill_setup: string;
+  drill_duration: number;
+}
+
+export interface GraphPathResult {
+  status: string;
+  patternId: string;
+  hops: GraphPathHopItem[];
+  nodesCount: number;
+  edgesCount: number;
+  cypherQuery: string;
+}
+
 class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -243,5 +340,34 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     });
+  },
+
+  // Intelligence & Graph Explorer API
+  async getPatterns(): Promise<{
+    status: "ok" | "insufficient_evidence";
+    patterns?: PatternDiagnosisItem[];
+    totalDetected?: number;
+    message?: string;
+    candidatePatterns?: CandidatePatternItem[];
+    manualFlowAvailable?: boolean;
+    cypherQuery?: string | null;
+  }> {
+    return request<{
+      status: "ok" | "insufficient_evidence";
+      patterns?: PatternDiagnosisItem[];
+      totalDetected?: number;
+      message?: string;
+      candidatePatterns?: CandidatePatternItem[];
+      manualFlowAvailable?: boolean;
+      cypherQuery?: string | null;
+    }>("/api/intelligence/patterns");
+  },
+
+  async getPatternEvidence(patternId: string): Promise<PatternEvidenceResult> {
+    return request<PatternEvidenceResult>(`/api/intelligence/patterns/${patternId}/evidence`);
+  },
+
+  async getPatternPath(patternId: string): Promise<GraphPathResult> {
+    return request<GraphPathResult>(`/api/intelligence/patterns/${patternId}/path`);
   },
 };
