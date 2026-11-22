@@ -155,6 +155,21 @@ export function AssignSlotModal({
     }
   }, [slot, unassignedPlayers.length]);
 
+  // Support Esc key to close modal
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        onClose();
+      }
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!slot) return null;
 
   const toggleSecondaryPosition = (p: string) => {

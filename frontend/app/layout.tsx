@@ -4,8 +4,15 @@ import { AuthProvider } from "@/lib/auth-context";
 import { TopNav } from "@/components/top-nav";
 
 export const metadata: Metadata = {
-  title: "MeshMat — Football Intelligence Graph",
-  description: "Connected tactical intelligence powered by Relate and Cypher",
+  title: "MeshMat — Tactical Intelligence & Match Simulator",
+  description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.svg",
+    apple: "/favicon.svg",
+  },
 };
 
 export const viewport: Viewport = {

@@ -741,8 +741,8 @@ export function TacticalPitch({
             </div>
           </div>
 
-          {/* Horizontal Bench Scroll Strip */}
-          <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden py-1 px-1 scrollbar-thin">
+          {/* Horizontal Bench Scroll Strip (Non-wrapping, smooth horizontal scroll for 6+ subs) */}
+          <div className="flex items-center flex-nowrap gap-3 overflow-x-auto overflow-y-hidden py-1 px-1 scrollbar-thin scroll-smooth min-w-0 w-full shrink-0">
             {unassignedPlayers.length > 0 ? (
               unassignedPlayers.map((player) => (
                 <div
@@ -765,12 +765,12 @@ export function TacticalPitch({
                         className="w-full h-full object-cover"
                       />
                       {player.leadershipRole === "captain" && (
-                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 shadow">
+                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 ring-1 ring-slate-950 shadow">
                           C
                         </span>
                       )}
                       {player.leadershipRole === "vice_captain" && (
-                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white shadow">
+                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white ring-1 ring-slate-950 shadow">
                           VC
                         </span>
                       )}
@@ -779,12 +779,12 @@ export function TacticalPitch({
                     <div className="w-11 h-11 rounded-full bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-sm text-amber-300 shadow-md shrink-0 relative">
                       #{player.number}
                       {player.leadershipRole === "captain" && (
-                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 shadow">
+                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 ring-1 ring-slate-950 shadow">
                           C
                         </span>
                       )}
                       {player.leadershipRole === "vice_captain" && (
-                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white shadow">
+                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white ring-1 ring-slate-950 shadow">
                           VC
                         </span>
                       )}
