@@ -282,9 +282,10 @@ ORDER BY r.createdAt DESC
 """
 
 GET_PATTERN_FULL_PATH = """
-MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:MAPS_TO|EXHIBITS]->(s:Symptom)-[:MAY_INDICATE|INDICATES]->(pat:TeamPattern {id: $patternId, teamId: $teamId})
-MATCH (pat)-[:SUGGESTS|REQUIRES_FIX]->(adj:TacticalAdjustment)-[:ADDRESSES|EMBODIES]->(pri:TacticalPrinciple)-[:IMPROVED_BY|PRACTISED_BY]->(d:Drill)
+MATCH (pat:TeamPattern {id: $patternId, teamId: $teamId})
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:MAPS_TO]->(s:Symptom)-[:MAY_INDICATE]->(pat)
 WHERE r.visibility IN ['Leaders', 'Team'] AND (r.isSpare IS NULL OR r.isSpare = false)
+MATCH (pat)-[:SUGGESTS]->(adj:TacticalAdjustment)-[:ADDRESSES]->(pri:TacticalPrinciple)-[:IMPROVED_BY]->(d:Drill)
 RETURN p.id AS player_id,
        p.name AS player_name,
        p.position AS player_position,

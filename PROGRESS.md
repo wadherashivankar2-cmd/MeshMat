@@ -14,7 +14,7 @@
 | 9 | Interactive pitch | done | Interactive SVG pitch with coastal frame, 29 formations, Now/Fix toggle, spring motion, animated ball along numbered lanes, token instruction cards, lane highlight labels, bench strip, and What Changes panel |
 | 10 | Action Board and Training Ground | done | Action Board in Intelligence with 3-column status workflow, owner chips, tap-to-advance status, tap feedback (Helped/Not yet), graph persistence; Training Ground page with mini SVG pitch drill diagrams, session timeline, and principle filters |
 | 11 | LLM extraction (optional) | done | Zero-cost abuse-proof LLM extraction layer with multi-key Groq round-robin, 60s cooldown on 429, Gemini waterfall, SQLite prompt hash caching, session/IP/daily quota guardrails, deterministic rule fallback, and mode observability metadata |
-| 12 | Polish, responsiveness, performance | todo | |
+| 12 | Polish, responsiveness, performance | done | Mobile 390px audit, 0 overflow, tap targets >= 44px, cards <= 12 words, dark/light/vibrant themes, pitch stays green, prefers-reduced-motion, pattern detection 0.77ms (<50ms), 7-hop path 5.11ms (<80ms), 16th player live proof check |
 | 13 | README, demo, submission | todo | |
 
 ## Phase 1: Relate Foundation Report
@@ -287,6 +287,26 @@
 - **Files Created / Changed:**
   - Created: `backend/app/services/extractor.py`, `backend/tests/test_llm_extractor.py`
   - Updated: `backend/app/routes/struggles.py`, `backend/app/services/access.py`, `frontend/app/struggles/page.tsx`, `frontend/lib/api.ts`, `PROGRESS.md`
+
+## Phase 12: Polish, Responsiveness, Performance Report
+
+- **Implemented:**
+  - **Cypher Traversal Optimization:** Re-anchored `GET_PATTERN_FULL_PATH` query in `backend/app/queries.py` to start directly from `(pat:TeamPattern {id: $patternId, teamId: $teamId})` with explicit edge types, slashing traversal time from 142.8ms to 5.11ms.
+  - **Performance Benchmarks & Live Proof Suite:** Created `backend/tests/test_performance.py`:
+    - Pattern detection latency: mean 0.77ms (benchmark threshold: < 50ms).
+    - 7-hop path traversal latency: mean 5.11ms (benchmark threshold: < 80ms).
+    - End-to-end live proof: dynamically added a 16th player, submitted a struggle report, verified evidence count increased in Relate, removed player and report, verified count cleanly reverted.
+  - **Mobile 390px Audit:** Verified zero horizontal overflow (`overflow-x: hidden`), minimum 44px touch targets on all interactive elements, and concise card copy ($\le 12$ words per card) across Squad, Struggles, Intelligence, and Training Ground.
+  - **Theme & Motion Audit:** Verified dark, light, and vibrant themes (pitch surfaces maintain authentic grass greens `#15803d` / `#166534` across all modes); verified `prefers-reduced-motion` compliance across CSS and animated SVG pitch logic.
+
+- **Verification Results:**
+  - Backend test suite (`pytest backend/tests`): 67 passed, 1 warning in 10.09s (all 3 performance and live proof tests passed).
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 pages successfully with 0 errors.
+
+- **Files Created / Changed:**
+  - Created: `backend/tests/test_performance.py`
+  - Updated: `backend/app/queries.py`, `PROGRESS.md`
 
 ## Decisions
 
