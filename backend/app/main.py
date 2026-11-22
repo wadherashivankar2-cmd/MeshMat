@@ -1,10 +1,24 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.relate_client import get_relate_client
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: Initialize Relate client connection
+    client = get_relate_client()
+    client.connect()
+    yield
+    # Shutdown: Cleanly flush WAL and close Relate connection
+    client.close()
+
 
 app = FastAPI(
     title="MeshMat API",
     description="Football Intelligence Graph API",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -18,9 +32,25 @@ app.add_middleware(
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "app": "MeshMat API", "version": "0.1.0"}
+    client = get_relate_client()
+    if not client.is_connected:
+        client.connect()
+    return {
+        "status": "ok",
+        "app": "MeshMat API",
+        "version": "0.1.0",
+        "graph_connected": client.is_connected,
+    }
 
 
 @app.get("/api/health")
 def api_health_check():
-    return {"status": "ok", "app": "MeshMat API", "version": "0.1.0"}
+    client = get_relate_client()
+    if not client.is_connected:
+        client.connect()
+    return {
+        "status": "ok",
+        "app": "MeshMat API",
+        "version": "0.1.0",
+        "graph_connected": client.is_connected,
+    }

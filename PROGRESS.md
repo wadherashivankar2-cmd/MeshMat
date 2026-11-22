@@ -3,7 +3,7 @@
 | Phase | Name | Status | Notes |
 |---|---|---|---|
 | 0 | Setup and scaffold | done | Scaffolded repository, backend (FastAPI), frontend (Next.js 14 + Tailwind + Framer Motion), and verified all checks |
-| 1 | Relate foundation | todo | |
+| 1 | Relate foundation | done | Embedded Relate (relate-db 1.2.0) integrated: relate_client.py, queries.py, schema.py, persistent store data/graph.rl, verified write/restart/read, multi-hop Cypher |
 | 2 | Knowledge graph seed | todo | |
 | 3 | Graph reasoning queries | todo | |
 | 4 | Teams, access and roles | todo | |
@@ -17,35 +17,33 @@
 | 12 | Polish, responsiveness, performance | todo | |
 | 13 | README, demo, submission | todo | |
 
-## Phase 0: Setup and Scaffold Report
+## Phase 1: Relate Foundation Report
 
 - **Implemented:**
-  - Standard repository layout: `/backend`, `/frontend`, `/data`, `/docs`.
-  - Foundational project files: `.gitignore`, `README.md`, `PROGRESS.md`.
-  - Minimal FastAPI application with `/health` and `/api/health` endpoints, CORS middleware, and requirements.
-  - Minimal Next.js 14 frontend application shell with App Router, TypeScript, Tailwind CSS, shadcn/ui configuration, and Framer Motion.
-  - Graphify knowledge graph mapping and project report generated.
+  - Installed and verified `relate-db` 1.2.0 (native embedded engine with Cypher 25 support).
+  - Created `backend/app/relate_client.py`: Thread-safe singleton client managing connection lifecycle, query execution with `$param` binding, and error mapping to `RelateQueryError`.
+  - Created `backend/app/schema.py`: Pydantic V2 schema models for all node types (`Player`, `StruggleReport`, `Symptom`, `TeamPattern`, `TacticalAdjustment`, `TacticalPrinciple`, `Drill`, `ActionFragment`) and relationship definitions.
+  - Created `backend/app/queries.py`: Centralized Cypher definitions for CRUD operations, multi-hop pattern detection, and path retrieval.
+  - Initialized persistent database at `data/graph.rl`.
+  - Connected Relate lifecycle to FastAPI lifespan startup and shutdown in `backend/app/main.py`.
+  - Documented Relate syntax patterns and verified behaviors in `docs/relate-notes.md`.
+  - Built standalone verification script `backend/tests/verify_relate.py` (simulates write -> disconnect -> reconnect -> read -> multi-hop -> error check).
+  - Created comprehensive test suite `backend/tests/test_relate_foundation.py`.
 
 - **Verification Results:**
-  - Python 3.12.10, Node.js v22.23.4, npm 10.9.9.
-  - Backend: `pytest` passed (2/2 tests passed: `test_health`, `test_api_health`).
-  - Backend runtime test: FastAPI started via Uvicorn, returned `{"status":"ok","app":"MeshMat API","version":"0.1.0"}`, and stopped cleanly.
-  - Frontend: `npx tsc --noEmit` passed with 0 errors.
-  - Frontend: `npm run build` succeeded and generated optimized static production artifacts.
-  - Graphify: 29 nodes, 17 edges, 8 communities detected; interactive report and visualization generated.
+  - Standalone script `backend/tests/verify_relate.py`: All 5 steps passed. Data persisted across restart, multi-hop Cypher matched 7-hop path with aggregations (`count(DISTINCT ...)`, `collect(DISTINCT ...)`), and invalid Cypher surfaced `RelateQueryError`.
+  - Full pytest test suite: 9 passed, 0 failed in 0.54s (`test_health.py` and `test_relate_foundation.py`).
+  - Frontend typecheck: `npx tsc --noEmit` passed with 0 errors.
 
 - **Files Created / Changed:**
-  - Foundational: `.gitignore`, `README.md`, `PROGRESS.md`
-  - Backend: `backend/requirements.txt`, `backend/app/__init__.py`, `backend/app/main.py`, `backend/app/routes/.gitkeep`, `backend/app/services/.gitkeep`, `backend/seed/data/.gitkeep`, `backend/tests/__init__.py`, `backend/tests/test_health.py`
-  - Frontend: `frontend/package.json`, `frontend/tsconfig.json`, `frontend/tailwind.config.ts`, `frontend/postcss.config.mjs`, `frontend/components.json`, `frontend/next.config.mjs`, `frontend/next-env.d.ts`, `frontend/lib/utils.ts`, `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/app/page.tsx`, `frontend/components/.gitkeep`
-  - Persistence & docs: `data/.gitkeep`, `docs/.gitkeep`
-  - Graphify: `.graphify/*`
+  - Created: `backend/app/relate_client.py`, `backend/app/schema.py`, `backend/app/queries.py`, `backend/tests/verify_relate.py`, `backend/tests/test_relate_foundation.py`, `docs/relate-notes.md`, `data/graph.rl`
+  - Updated: `backend/requirements.txt`, `backend/app/main.py`, `backend/tests/test_health.py`, `PROGRESS.md`
 
 ## Decisions
 
-- **Frontend:** Next.js 14.2 (App Router) + React 18 + Tailwind CSS + Framer Motion for stable compatibility with shadcn/ui.
-- **Backend:** FastAPI with modular layout (`app/{main.py, routes, services}`, `seed/data`, `tests`).
-- **Access & State:** SQLite (`data/access.db`) for lightweight session/team roles; Neo4j Relate for knowledge graph persistence.
+- **Relate Mode:** Embedded local in-process library mode via `relate-db` with single-file/WAL persistent storage at `data/graph.rl`.
+- **Query Architecture:** Zero raw Cypher strings outside of `backend/app/queries.py`; only `backend/app/relate_client.py` imports or invokes Relate.
+- **Process Model:** Single Uvicorn worker process (`--workers 1`) to preserve single-process MVCC integrity on the persistent `.rl` file.
 
 ## Known issues
 
