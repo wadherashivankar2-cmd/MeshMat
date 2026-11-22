@@ -11,24 +11,24 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", loading = false, disabled, children, ...props }, ref) => {
     const variantStyles = {
       primary:
-        "bg-primary text-slate-950 font-bold hover:bg-primary-hover shadow-[0_4px_14px_rgba(16,185,129,0.3)] hover:shadow-[0_8px_24px_-4px_rgba(16,185,129,0.4)] border border-primary/60",
+        "bg-primary text-slate-950 font-black hover:bg-primary-hover shadow-[0_10px_26px_rgba(16,185,129,0.35)] hover:shadow-[0_16px_36px_-4px_rgba(16,185,129,0.5)] border border-primary/80 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.3)]",
       secondary:
-        "bg-surface-2 text-foreground hover:bg-surface-hover border border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.35)] hover:border-emerald-400/50 hover:shadow-[0_8px_24px_-4px_rgba(16,185,129,0.2)] backdrop-blur-md",
+        "bg-surface-2/90 text-foreground hover:bg-surface-hover border border-white/20 shadow-[0_10px_26px_rgba(0,0,0,0.5)] hover:border-emerald-400/60 hover:shadow-[0_14px_32px_-4px_rgba(16,185,129,0.25)] backdrop-blur-xl [box-shadow:inset_0_1px_0_rgba(255,255,255,0.15)]",
       outline:
-        "border border-white/20 bg-surface/60 backdrop-blur-md text-foreground hover:bg-surface hover:border-primary/60 hover:shadow-[0_6px_20px_rgba(16,185,129,0.2)]",
+        "border border-white/25 bg-surface/70 backdrop-blur-xl text-foreground hover:bg-surface hover:border-primary/70 hover:shadow-[0_10px_28px_rgba(16,185,129,0.25)] [box-shadow:inset_0_1px_0_rgba(255,255,255,0.12)]",
       ghost:
-        "bg-transparent text-muted hover:text-foreground hover:bg-surface-2/70 active:bg-surface-2",
+        "bg-transparent text-muted hover:text-foreground hover:bg-surface-2/80 active:bg-surface-2",
       danger:
-        "bg-bad/15 text-bad border border-bad/40 hover:bg-bad/25 shadow-sm active:translate-y-[1px]",
+        "bg-bad/20 text-bad border border-bad/50 hover:bg-bad/30 shadow-[0_8px_20px_rgba(239,68,68,0.25)] active:translate-y-[1px]",
       accent:
-        "bg-accent text-white font-semibold hover:opacity-95 shadow-[0_4px_14px_rgba(59,130,246,0.35)] hover:shadow-[0_8px_24px_-4px_rgba(59,130,246,0.4)] border border-sky-400/40",
+        "bg-accent text-white font-bold hover:opacity-95 shadow-[0_10px_26px_rgba(59,130,246,0.35)] hover:shadow-[0_16px_36px_-4px_rgba(59,130,246,0.5)] border border-sky-400/50 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.3)]",
     }[variant];
 
     const sizeStyles = {
-      sm: "h-9 px-3.5 text-xs rounded-lg min-h-[36px]",
-      md: "h-11 px-4.5 text-sm rounded-xl min-h-[44px]",
-      lg: "h-13 px-6 text-base rounded-xl min-h-[50px] font-bold",
-      icon: "h-10 w-10 min-h-[40px] min-w-[40px] rounded-xl p-0 flex items-center justify-center",
+      sm: "h-10 px-4 text-xs sm:text-sm rounded-xl min-h-[40px] font-bold",
+      md: "h-12 px-5 text-sm sm:text-base rounded-2xl min-h-[48px] font-bold",
+      lg: "h-14 px-7 text-base sm:text-lg rounded-2xl min-h-[56px] font-black",
+      icon: "h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl p-0 flex items-center justify-center",
     }[size];
 
     return (
@@ -36,8 +36,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex items-center justify-center font-medium transition-all duration-200 ease-out select-none",
-          "hover:-translate-y-0.5 hover:scale-[1.02] active:translate-y-0 active:scale-100",
+          "inline-flex items-center justify-center font-medium transition-all duration-200 ease-out select-none cursor-pointer",
+          "hover:-translate-y-1 hover:scale-[1.03] active:translate-y-0 active:scale-100",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
           "disabled:pointer-events-none disabled:opacity-50 disabled:transform-none disabled:shadow-none",
           variantStyles,

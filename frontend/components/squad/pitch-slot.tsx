@@ -38,19 +38,19 @@ export function PitchSlot({
 
   const posColorMap = {
     gk: {
-      ring: "border-amber-400 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.35)]",
+      ring: "border-amber-400 text-amber-200 shadow-[0_0_20px_rgba(245,158,11,0.45)]",
       badge: "bg-amber-400 text-slate-950",
     },
     def: {
-      ring: "border-sky-400 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.35)]",
+      ring: "border-sky-400 text-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.45)]",
       badge: "bg-sky-400 text-slate-950",
     },
     mid: {
-      ring: "border-emerald-400 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.35)]",
+      ring: "border-emerald-400 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.45)]",
       badge: "bg-emerald-400 text-slate-950",
     },
     fwd: {
-      ring: "border-rose-400 text-rose-200 shadow-[0_0_16px_rgba(251,113,133,0.35)]",
+      ring: "border-rose-400 text-rose-200 shadow-[0_0_20px_rgba(251,113,133,0.45)]",
       badge: "bg-rose-400 text-slate-950",
     },
   }[posGroup];
@@ -114,7 +114,7 @@ export function PitchSlot({
         onClick={onClick}
         className={cn(
           "group flex flex-col items-center cursor-pointer transition-all duration-200 ease-out",
-          "hover:-translate-y-1 hover:scale-110 active:scale-95 focus:outline-none"
+          "hover:-translate-y-1.5 hover:scale-110 active:scale-95 focus:outline-none"
         )}
       >
         {assignedPlayer ? (
@@ -123,28 +123,28 @@ export function PitchSlot({
             {/* Jersey Disc with Position Ring & Metallic Glow */}
             <div
               className={cn(
-                "relative w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 flex items-center justify-center font-black text-sm shadow-xl transition-all duration-200",
+                "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200",
                 "bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 backdrop-blur-md",
                 posColorMap.ring,
                 isSelected
-                  ? "border-primary ring-4 ring-primary/50 scale-105"
+                  ? "border-primary ring-4 ring-primary/60 scale-105"
                   : isOver
-                  ? "border-accent ring-4 ring-accent/60 scale-110"
-                  : "group-hover:ring-2 group-hover:ring-white/40"
+                  ? "border-accent ring-4 ring-accent/70 scale-110"
+                  : "group-hover:ring-2 group-hover:ring-white/50"
               )}
             >
               {/* Inner metallic highlight edge */}
-              <div className="absolute inset-0 rounded-full border border-white/20 pointer-events-none" />
+              <div className="absolute inset-0 rounded-full border border-white/25 pointer-events-none" />
 
               {/* Number */}
-              <span className="font-mono text-white font-extrabold text-sm tracking-tight drop-shadow-md">
+              <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
                 {assignedPlayer.number}
               </span>
 
               {/* Position badge tab */}
               <span
                 className={cn(
-                  "absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded text-[9px] font-mono font-black uppercase shadow-md border border-black/30",
+                  "absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-mono font-black uppercase shadow-lg border border-black/40",
                   posColorMap.badge
                 )}
               >
@@ -154,8 +154,8 @@ export function PitchSlot({
               {/* Struggle indicator dot if reports exist */}
               {assignedPlayer.reportCount > 0 && (
                 <span
-                  title={`${assignedPlayer.reportCount} struggle reports`}
-                  className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-warn text-slate-950 text-[9px] font-black flex items-center justify-center shadow-md border border-black/30"
+                  title={`${assignedPlayer.reportCount} struggle reports in Relate graph`}
+                  className="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-warn text-slate-950 text-[10px] font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse"
                 >
                   !
                 </span>
@@ -165,7 +165,7 @@ export function PitchSlot({
             {/* Player Name Pill */}
             <div
               className={cn(
-                "mt-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-center truncate max-w-[80px] sm:max-w-[90px] shadow-lg backdrop-blur-md transition-all border",
+                "mt-1.5 px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold text-center truncate max-w-[90px] sm:max-w-[120px] shadow-xl backdrop-blur-md transition-all border",
                 isSelected
                   ? "bg-primary text-slate-950 border-primary"
                   : "bg-slate-950/90 text-white/95 border-white/25 group-hover:bg-slate-900 group-hover:border-emerald-400 group-hover:text-emerald-300"
@@ -175,23 +175,24 @@ export function PitchSlot({
             </div>
           </div>
         ) : (
-          /* EMPTY SLOT TARGET */
+          /* EMPTY SLOT TARGET - Direct click-to-add */
           <div className="flex flex-col items-center">
             <div
               className={cn(
-                "w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all duration-200",
+                "w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all duration-200",
                 isOver
-                  ? "border-accent bg-accent/30 scale-115 ring-2 ring-accent shadow-[0_0_16px_rgba(59,130,246,0.5)]"
+                  ? "border-accent bg-accent/40 scale-115 ring-4 ring-accent/60 shadow-[0_0_24px_rgba(59,130,246,0.6)]"
                   : isSelected
-                  ? "border-primary bg-primary/25 scale-105 shadow-[0_0_16px_rgba(16,185,129,0.5)]"
-                  : "border-white/50 bg-black/45 hover:border-emerald-400 hover:bg-black/60 shadow-md"
+                  ? "border-primary bg-primary/35 scale-105 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
+                  : "border-white/60 bg-black/55 hover:border-emerald-400 hover:bg-black/75 shadow-xl hover:shadow-[0_0_20px_rgba(16,185,129,0.4)]"
               )}
+              title={`Click to assign player to ${slot.label}`}
             >
-              <Plus className="w-4 h-4 text-white/80 group-hover:text-emerald-300" />
+              <Plus className="w-5 h-5 sm:w-6 sm:h-6 text-white group-hover:text-emerald-300 transition-colors" />
             </div>
 
             {/* Slot Role Label */}
-            <span className="mt-1 px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-black/80 text-white/90 border border-white/20 uppercase shadow-xs">
+            <span className="mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] sm:text-xs font-mono font-black bg-black/85 text-white/95 border border-white/25 uppercase shadow-md group-hover:border-emerald-400">
               {slot.label}
             </span>
           </div>

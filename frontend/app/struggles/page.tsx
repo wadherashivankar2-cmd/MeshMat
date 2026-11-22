@@ -161,11 +161,11 @@ export default function StrugglesPage() {
 
   if (loading) {
     return (
-      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
-        <Skeleton className="h-10 w-72 rounded-xl" />
+      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <Skeleton className="h-12 w-80 rounded-2xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <Skeleton className="lg:col-span-6 h-[540px] rounded-2xl" />
-          <Skeleton className="lg:col-span-6 h-[540px] rounded-2xl" />
+          <Skeleton className="lg:col-span-6 h-[560px] rounded-3xl" />
+          <Skeleton className="lg:col-span-6 h-[560px] rounded-3xl" />
         </div>
       </div>
     );
@@ -174,31 +174,31 @@ export default function StrugglesPage() {
   const activeCategorySymptoms = taxonomyCategories[selectedCategory] || [];
 
   return (
-    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
               Tactical Struggles & Intake
             </h1>
             <Badge variant="warn" size="md">
               Evidence Ingest
             </Badge>
           </div>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-base sm:text-lg text-muted mt-1.5 max-w-3xl">
             Rapid 30-second reporting flow. Submissions map into the Relate graph to diagnose shared team problems.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <Link href="/intelligence">
-            <Button variant="secondary" size="sm" className="gap-2 text-xs font-bold">
+            <Button variant="secondary" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-md">
               <Compass className="w-4 h-4 text-primary" />
               <span>View Diagnosis</span>
             </Button>
           </Link>
-          <Button variant="outline" size="sm" onClick={fetchData} className="gap-1.5 text-xs font-bold">
+          <Button variant="outline" size="sm" onClick={fetchData} className="gap-1.5 text-xs sm:text-sm font-bold shadow-sm">
             <RefreshCw className="w-4 h-4" />
           </Button>
         </div>

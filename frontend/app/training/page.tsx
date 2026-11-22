@@ -92,35 +92,35 @@ export default function TrainingPage() {
 
   if (loading) {
     return (
-      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-10 w-72 rounded-xl" />
-          <Skeleton className="h-10 w-28 rounded-xl" />
+          <Skeleton className="h-12 w-80 rounded-2xl" />
+          <Skeleton className="h-12 w-32 rounded-2xl" />
         </div>
-        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-56 rounded-3xl" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Skeleton className="h-88 rounded-2xl" />
-          <Skeleton className="h-88 rounded-2xl" />
-          <Skeleton className="h-88 rounded-2xl" />
+          <Skeleton className="h-96 rounded-3xl" />
+          <Skeleton className="h-96 rounded-3xl" />
+          <Skeleton className="h-96 rounded-3xl" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
               Training Ground
             </h1>
             <Badge variant="primary" size="md">
               {session?.team?.name || "Apex FC"} Practice
             </Badge>
           </div>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-base sm:text-lg text-muted mt-1.5 max-w-3xl">
             Graph-selected practice drills linked directly to detected team patterns and coaching principles.
           </p>
         </div>
@@ -132,14 +132,14 @@ export default function TrainingPage() {
             size="sm"
             onClick={handleGenerateSessionPlan}
             loading={generating}
-            className="gap-2 text-xs font-bold shadow-md"
+            className="gap-2 text-xs sm:text-sm font-bold shadow-lg"
           >
             <Sparkles className="w-4 h-4" />
             <span>Generate Session Plan</span>
           </Button>
 
           <Link href="/intelligence">
-            <Button variant="outline" size="sm" className="gap-2 text-xs font-bold">
+            <Button variant="outline" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-sm">
               <Compass className="w-4 h-4" />
               <span>Intelligence</span>
             </Button>

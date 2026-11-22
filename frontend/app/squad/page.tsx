@@ -2,15 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { api, PlayerRosterItem } from "@/lib/api";
+import { api, PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { TacticalPitch } from "@/components/squad/tactical-pitch";
-import { RosterColumn } from "@/components/squad/roster-column";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw, Sparkles, UserPlus } from "lucide-react";
 
 export default function SquadPage() {
   const { session } = useAuth();
@@ -95,6 +94,22 @@ export default function SquadPage() {
     setSelectedSlotId(null);
   };
 
+  // Create new player and immediately assign to slot
+  const handleCreateAndAssignPlayer = async (
+    slotId: string,
+    playerData: { name: string; number: number; position: string; status: PlayerStatus }
+  ) => {
+    const res = await api.addPlayer({
+      name: playerData.name,
+      number: playerData.number,
+      position: playerData.position,
+      status: playerData.status,
+      playing: true,
+    });
+    setRoster((prev) => [...prev, res.player]);
+    handleAssignPlayerToSlot(slotId, res.player);
+  };
+
   // Swap two slots on pitch
   const handleSwapSlots = (sourceSlotId: string, targetSlotId: string) => {
     setPitchAssignments((prev) => {
@@ -148,102 +163,87 @@ export default function SquadPage() {
     setSelectedSlotId(null);
   };
 
-  // Assign clicked player from roster column to currently selected slot
-  const handleAssignPlayerToSelectedSlot = (player: PlayerRosterItem) => {
-    if (selectedSlotId) {
-      handleAssignPlayerToSlot(selectedSlotId, player);
-    } else {
-      // Find first empty slot
-      const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots;
-      const emptySlot = defaultSlots.find((s) => !pitchAssignments[s.id]);
-      if (emptySlot) {
-        handleAssignPlayerToSlot(emptySlot.id, player);
-      }
-    }
-  };
-
   if (loading) {
     return (
-      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-10 w-72 rounded-xl" />
-          <Skeleton className="h-10 w-28 rounded-xl" />
+          <Skeleton className="h-12 w-80 rounded-2xl" />
+          <Skeleton className="h-12 w-32 rounded-2xl" />
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <Skeleton className="lg:col-span-5 h-[560px] rounded-2xl" />
-          <Skeleton className="lg:col-span-7 h-[560px] rounded-2xl" />
-        </div>
+        <Skeleton className="min-h-[80vh] w-full rounded-3xl" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Squad Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
               Tactical Squad Builder
             </h1>
             <Badge variant="primary" size="md">
               {session?.team?.name || "Apex FC"}
             </Badge>
           </div>
-          <p className="text-sm text-muted mt-1">
-            FIFA / Football Manager-style tactical positioning with 28+ formations and 3D player flip cards.
+          <p className="text-sm sm:text-base text-muted mt-1.5 max-w-3xl">
+            Broadcast-grade 11-player tactical positioning canvas framed by stadium floodlights. Tap any slot to assign or create teammates.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <Button variant="secondary" size="sm" onClick={fetchRoster} className="gap-2 text-xs font-bold">
+          {canManageRoster && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setAddModalOpen(true)}
+              className="gap-2 text-xs sm:text-sm font-bold shadow-lg"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Add Player</span>
+            </Button>
+          )}
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchRoster}
+            className="gap-2 text-xs sm:text-sm font-bold shadow-md"
+          >
             <RefreshCw className="w-4 h-4" />
-            <span>Sync Roster</span>
+            <span>Sync Graph</span>
           </Button>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between shadow-sm">
+        <div className="p-4 rounded-2xl border border-bad/30 bg-bad/10 text-bad text-sm flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-5 h-5 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-8 font-bold">
+          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-9 font-bold">
             Retry
           </Button>
         </div>
       )}
 
-      {/* Roster Column + Tactical Pitch Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Scrollable Squad Roster (handles up to 40 players) */}
-        <div className="lg:col-span-5 order-2 lg:order-1">
-          <RosterColumn
-            roster={roster}
-            pitchAssignments={pitchAssignments}
-            selectedSlotId={selectedSlotId}
-            canManageRoster={canManageRoster}
-            onAssignPlayerToSelectedSlot={handleAssignPlayerToSelectedSlot}
-            onOpenAddPlayerModal={() => setAddModalOpen(true)}
-          />
-        </div>
-
-        {/* Right Column: Football Pitch with Coastal Backdrop & 28+ Formations */}
-        <div className="lg:col-span-7 order-1 lg:order-2">
-          <TacticalPitch
-            roster={roster}
-            pitchAssignments={pitchAssignments}
-            selectedSlotId={selectedSlotId}
-            onSelectSlot={setSelectedSlotId}
-            onAssignPlayerToSlot={handleAssignPlayerToSlot}
-            onSwapSlots={handleSwapSlots}
-            onRemovePlayerFromSlot={handleRemovePlayerFromSlot}
-            onAutoFill={handleAutoFill}
-            onClearPitch={handleClearPitch}
-          />
-        </div>
-      </div>
+      {/* 85% FULL-VIEWPORT TACTICAL PITCH HERO CANVAS FRAMED BY /images/football_sta.jpg */}
+      <TacticalPitch
+        roster={roster}
+        pitchAssignments={pitchAssignments}
+        selectedSlotId={selectedSlotId}
+        onSelectSlot={setSelectedSlotId}
+        onAssignPlayerToSlot={handleAssignPlayerToSlot}
+        onSwapSlots={handleSwapSlots}
+        onRemovePlayerFromSlot={handleRemovePlayerFromSlot}
+        onAutoFill={handleAutoFill}
+        onClearPitch={handleClearPitch}
+        onCreateAndAssignPlayer={handleCreateAndAssignPlayer}
+        onOpenAddPlayerModal={() => setAddModalOpen(true)}
+      />
 
       {/* Add Player Modal */}
       <AddPlayerModal

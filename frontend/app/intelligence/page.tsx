@@ -103,13 +103,13 @@ export default function IntelligencePage() {
 
   if (loading) {
     return (
-      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-10 w-72 rounded-xl" />
-          <Skeleton className="h-10 w-28 rounded-xl" />
+          <Skeleton className="h-12 w-80 rounded-2xl" />
+          <Skeleton className="h-12 w-32 rounded-2xl" />
         </div>
-        <Skeleton className="h-72 rounded-2xl" />
-        <Skeleton className="h-[500px] rounded-2xl" />
+        <Skeleton className="h-72 rounded-3xl" />
+        <Skeleton className="h-[520px] rounded-3xl" />
       </div>
     );
   }
@@ -117,30 +117,30 @@ export default function IntelligencePage() {
   const activeDiagnosis = patterns[activePatternIndex] || null;
 
   return (
-    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
               Tactical Intelligence & Graph Diagnosis
             </h1>
             <Badge variant="primary" size="md">
               {session?.team?.name || "Apex FC"}
             </Badge>
           </div>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-base sm:text-lg text-muted mt-1.5 max-w-3xl">
             Relate multi-hop Cypher traversal connects separate player struggles into shared team tactical patterns.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <Button variant="secondary" size="sm" onClick={fetchIntelligence} className="gap-2 text-xs font-bold">
+          <Button variant="secondary" size="sm" onClick={fetchIntelligence} className="gap-2 text-xs sm:text-sm font-bold shadow-md">
             <RefreshCw className="w-4 h-4" />
             <span>Re-run Traversal</span>
           </Button>
           <Link href="/training">
-            <Button variant="primary" size="sm" className="gap-2 text-xs font-bold">
+            <Button variant="primary" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-lg">
               <Dumbbell className="w-4 h-4" />
               <span>Training Drills</span>
             </Button>

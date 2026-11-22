@@ -61,25 +61,25 @@ export default function HomePage() {
   return (
     <main className="min-h-screen flex flex-col justify-between">
       {/* Hero Section */}
-      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 pt-12 pb-20 sm:pt-16 sm:pb-24 space-y-12">
+      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-20 sm:pt-16 sm:pb-24 space-y-12">
         {/* Active Session Notice Banner if already logged in */}
         {session?.team && (
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-between p-4 rounded-2xl border border-primary/40 bg-primary-subtle text-foreground text-xs shadow-md"
+            className="flex items-center justify-between p-5 rounded-3xl border border-primary/40 bg-primary-subtle text-foreground text-sm sm:text-base shadow-xl backdrop-blur-xl"
           >
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
-              <span className="text-sm">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-primary shrink-0" />
+              <span className="text-base font-medium">
                 Active in <strong>{session.team.name}</strong> as <Badge variant="primary" size="md">{session.member?.role ?? "Player"}</Badge>
               </span>
             </div>
             <Button
               variant="primary"
-              size="sm"
+              size="md"
               onClick={() => router.push("/intelligence")}
-              className="gap-1.5 text-xs shrink-0 font-bold"
+              className="gap-2 text-sm shrink-0 font-black shadow-lg"
             >
               <span>Go to Intelligence</span>
               <ArrowRight className="w-4 h-4" />
@@ -88,20 +88,20 @@ export default function HomePage() {
         )}
 
         {/* Hero Title & Pitch */}
-        <div className="text-center space-y-5 max-w-3xl mx-auto">
+        <div className="text-center space-y-6 max-w-4xl mx-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/40 bg-primary-subtle text-primary text-xs font-mono font-bold shadow-sm"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-primary/40 bg-primary-subtle text-primary text-xs sm:text-sm font-mono font-bold shadow-md"
           >
             <Sparkles className="w-4 h-4" />
-            <span>RELATE GRAPH REASONING</span>
+            <span>RELATE GRAPH REASONING & TACTICAL AI</span>
           </motion.div>
 
           <motion.h1
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-foreground leading-[1.08]"
+            className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-foreground leading-[1.06]"
           >
             Connected Football Intelligence
           </motion.h1>
@@ -110,9 +110,9 @@ export default function HomePage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="text-base sm:text-xl text-muted max-w-2xl mx-auto leading-relaxed font-normal"
+            className="text-lg sm:text-2xl text-muted max-w-3xl mx-auto leading-relaxed font-normal"
           >
-            Players report separate struggles. Relate Cypher traverses the graph to find the team's shared tactical problem.
+            Players report separate struggles. Relate Cypher traverses the graph to diagnose your team's shared tactical problem.
           </motion.p>
         </div>
 
