@@ -17,7 +17,7 @@ import {
   Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CURATED_STRENGTHS, CURATED_WEAKNESSES, compressImageToDataUrl } from "../modals/assign-slot-modal";
+import { CURATED_STRENGTHS, CURATED_WEAKNESSES, SIGNIFICANT_FACTORS, compressImageToDataUrl } from "../modals/assign-slot-modal";
 
 export interface Player3DCardProps {
   player: PlayerRosterItem;
@@ -26,6 +26,8 @@ export interface Player3DCardProps {
   onClose: () => void;
   onRemoveFromPitch?: () => void;
   onUpdatePlayer?: (updatedPlayer: PlayerRosterItem) => void;
+  onDeletePlayer?: (playerId: string) => void;
+  teamId?: string;
 }
 
 const ALL_POSITIONS = ["GK", "CB", "LB", "RB", "LWB", "RWB", "DM", "CM", "AM", "LM", "RM", "LW", "RW", "ST"];
@@ -56,6 +58,8 @@ export function Player3DCard({
   onClose,
   onRemoveFromPitch,
   onUpdatePlayer,
+  onDeletePlayer,
+  teamId,
 }: Player3DCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -65,6 +69,12 @@ export function Player3DCard({
   const [editNumber, setEditNumber] = useState(player.number);
   const [editPosition, setEditPosition] = useState(player.position);
   const [editFoot, setEditFoot] = useState<"Right" | "Left" | "Both">(player.preferredFoot || "Right");
+  const [editLeadershipRole, setEditLeadershipRole] = useState<"none" | "captain" | "vice_captain">(
+    player.leadershipRole || "none"
+  );
+  const [editSignificantFactor, setEditSignificantFactor] = useState<string>(
+    player.significantFactor || ""
+  );
   const [editCanAlsoPlay, setEditCanAlsoPlay] = useState<string[]>(
     player.canAlsoPlay && player.canAlsoPlay.length > 0
       ? player.canAlsoPlay
@@ -76,6 +86,8 @@ export function Player3DCard({
   const [customStrength, setCustomStrength] = useState("");
   const [customWeakness, setCustomWeakness] = useState("");
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -87,6 +99,8 @@ export function Player3DCard({
     setEditNumber(player.number);
     setEditPosition(player.position);
     setEditFoot(player.preferredFoot || "Right");
+    setEditLeadershipRole(player.leadershipRole || "none");
+    setEditSignificantFactor(player.significantFactor || "");
     setEditCanAlsoPlay(
       player.canAlsoPlay && player.canAlsoPlay.length > 0
         ? player.canAlsoPlay
@@ -95,6 +109,7 @@ export function Player3DCard({
     setEditAvatarUrl(player.avatarUrl);
     setEditStrengths(player.strengths || []);
     setEditWeaknesses(player.weaknesses || []);
+    setConfirmDelete(false);
     setIsEditing(false);
     setIsFlipped(false);
   }, [player]);
@@ -170,6 +185,8 @@ export function Player3DCard({
       number: Number(editNumber) || player.number,
       position: editPosition.trim().toUpperCase() || player.position,
       preferredFoot: editFoot,
+      leadershipRole: editLeadershipRole,
+      significantFactor: editSignificantFactor || undefined,
       canAlsoPlay: editCanAlsoPlay,
       avatarUrl: editAvatarUrl,
       strengths: editStrengths,
@@ -182,11 +199,13 @@ export function Player3DCard({
         number: updated.number,
         position: updated.position,
         preferredFoot: updated.preferredFoot,
+        leadershipRole: updated.leadershipRole,
+        significantFactor: updated.significantFactor,
         canAlsoPlay: updated.canAlsoPlay,
         avatarUrl: updated.avatarUrl,
         strengths: updated.strengths,
         weaknesses: updated.weaknesses,
-      });
+      }, teamId);
     } catch {
       // Local state update proceeds even if offline or demo
     }
@@ -200,6 +219,20 @@ export function Player3DCard({
       setSaveSuccess(false);
       setIsEditing(false);
     }, 400);
+  };
+
+  const handleDeletePlayer = async () => {
+    setDeleting(true);
+    try {
+      await api.removePlayer(player.id, teamId);
+    } catch (err) {
+      console.warn("Backend removePlayer warning:", err);
+    }
+    if (onDeletePlayer) {
+      onDeletePlayer(player.id);
+    }
+    setDeleting(false);
+    onClose();
   };
 
   const hasAnyTraits =
@@ -295,6 +328,21 @@ export function Player3DCard({
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-400 text-slate-950 uppercase shadow-md">
                         {player.position}
                       </span>
+                      {player.leadershipRole === "captain" && (
+                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase shadow-md border border-amber-300">
+                          Captain (C)
+                        </span>
+                      )}
+                      {player.leadershipRole === "vice_captain" && (
+                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-white text-slate-950 uppercase shadow-md border border-white">
+                          Vice-Captain (VC)
+                        </span>
+                      )}
+                      {player.significantFactor && (
+                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-xs">
+                          ⭐ {player.significantFactor}
+                        </span>
+                      )}
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-white/90 border border-white/15">
                         {player.preferredFoot || "Right"} Foot
                       </span>
@@ -378,41 +426,81 @@ export function Player3DCard({
                   </div>
                 )}
 
-                {/* Bottom Action Buttons: Edit, Flip, Bench */}
-                <div className="pt-2 flex items-center gap-2.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsEditing(true)}
-                    className="flex-1 gap-1.5 text-xs sm:text-sm font-bold border-white/20 hover:border-amber-400 hover:text-amber-300"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                    <span>Edit Profile</span>
-                  </Button>
+                {/* Bottom Action Buttons: Edit, Flip, Bench, Delete */}
+                <div className="pt-2 space-y-2">
+                  {confirmDelete ? (
+                    <div className="p-3 rounded-2xl border border-red-500/60 bg-red-950/70 text-xs flex items-center justify-between gap-3 shadow-lg">
+                      <div className="flex items-center gap-2 text-red-200 font-bold">
+                        <Trash2 className="w-4 h-4 text-red-400 shrink-0" />
+                        <span>Confirm remove {player.name} from squad?</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={handleDeletePlayer}
+                          loading={deleting}
+                          className="text-xs h-7 px-3 font-bold"
+                        >
+                          Confirm
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDelete(false)}
+                          className="text-xs h-7 px-2.5 text-muted hover:text-white"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsEditing(true)}
+                        className="flex-1 gap-1.5 text-xs sm:text-sm font-bold border-white/20 hover:border-amber-400 hover:text-amber-300"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                        <span>Edit Profile</span>
+                      </Button>
 
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => setIsFlipped(true)}
-                    className="flex-1 gap-1.5 text-xs sm:text-sm font-bold shadow-lg"
-                  >
-                    <RotateCw className="w-4 h-4" />
-                    <span>Tactical View</span>
-                  </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setIsFlipped(true)}
+                        className="flex-1 gap-1.5 text-xs sm:text-sm font-bold shadow-lg"
+                      >
+                        <RotateCw className="w-4 h-4" />
+                        <span>Tactical View</span>
+                      </Button>
 
-                  {onRemoveFromPitch && (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => {
-                        onRemoveFromPitch();
-                        onClose();
-                      }}
-                      className="text-xs sm:text-sm font-bold shrink-0 px-3.5"
-                      title="Move player to bench"
-                    >
-                      Bench
-                    </Button>
+                      {onRemoveFromPitch && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            onRemoveFromPitch();
+                            onClose();
+                          }}
+                          className="text-xs sm:text-sm font-bold shrink-0 px-3 border-white/20"
+                          title="Move player to bench"
+                        >
+                          Bench
+                        </Button>
+                      )}
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmDelete(true)}
+                        className="text-xs sm:text-sm font-bold shrink-0 px-2.5 text-muted hover:text-bad hover:bg-bad/10 border border-white/10"
+                        title="Remove player from squad"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -537,60 +625,107 @@ export function Player3DCard({
                   </div>
                 </div>
 
-                {/* Secondary Positions */}
-                <div>
-                  <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
-                    Can Also Play
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALL_POSITIONS.filter((p) => p !== editPosition).map((pos) => {
-                      const isSelected = editCanAlsoPlay.includes(pos);
-                      return (
-                        <button
-                          key={pos}
-                          type="button"
-                          onClick={() => toggleSecondaryPosition(pos)}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all border",
-                            isSelected
-                              ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black"
-                              : "bg-surface-2 text-muted border-white/10 hover:border-white/30"
-                          )}
-                        >
-                          {pos}
-                        </button>
-                      );
-                    })}
+                {/* Significant Factor & Leadership Role */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-amber-400 mb-1 font-bold">
+                      Significant Factor
+                    </label>
+                    <select
+                      value={editSignificantFactor}
+                      onChange={(e) => setEditSignificantFactor(e.target.value)}
+                      className="w-full h-10 px-2 text-xs sm:text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                    >
+                      <option value="">None (Standard Role)</option>
+                      {SIGNIFICANT_FACTORS.map((sf) => (
+                        <option key={sf} value={sf}>
+                          ⭐ {sf}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                      Leadership Role
+                    </label>
+                    <select
+                      value={editLeadershipRole}
+                      onChange={(e) => setEditLeadershipRole(e.target.value as any)}
+                      className="w-full h-10 px-2 text-xs sm:text-sm font-bold rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                    >
+                      <option value="none">None (Squad Player)</option>
+                      <option value="captain">Captain (C)</option>
+                      <option value="vice_captain">Vice-Captain (VC)</option>
+                    </select>
                   </div>
                 </div>
 
-                {/* Curated Strengths Tag Picker */}
-                <div>
-                  <label className="block text-xs font-mono uppercase text-emerald-400 mb-1 font-bold">
-                    Strengths (Click to select)
+                {/* Secondary Positions (Clean Compact Dropdown Selector) */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-mono uppercase text-muted font-bold">
+                    Can Also Play (Versatility)
                   </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CURATED_STRENGTHS.map((s) => {
-                      const isSelected = editStrengths.includes(s);
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleStrength(s)}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
-                            isSelected
-                              ? "bg-emerald-500 text-slate-950 font-bold border-emerald-400 shadow-xs"
-                              : "bg-surface-2 text-muted border-white/10 hover:border-emerald-400/50"
-                          )}
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value && !editCanAlsoPlay.includes(e.target.value)) {
+                        setEditCanAlsoPlay([...editCanAlsoPlay, e.target.value]);
+                      }
+                    }}
+                    className="w-full h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                  >
+                    <option value="">+ Add versatile position...</option>
+                    {ALL_POSITIONS.filter((p) => p !== editPosition && !editCanAlsoPlay.includes(p)).map((pos) => (
+                      <option key={pos} value={pos}>
+                        {pos}
+                      </option>
+                    ))}
+                  </select>
+                  {editCanAlsoPlay.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {editCanAlsoPlay.map((pos) => (
+                        <span
+                          key={pos}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-amber-400 text-slate-950 border border-amber-300 shadow-xs"
                         >
-                          {s}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* Custom strength add */}
-                  <div className="flex items-center gap-1.5 mt-2">
+                          <span>{pos}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleSecondaryPosition(pos)}
+                            className="hover:text-red-900 font-bold ml-0.5"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Curated Strengths Dropdown Selector */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-mono uppercase text-emerald-400 font-bold">
+                    Strengths
+                  </label>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value && !editStrengths.includes(e.target.value)) {
+                        setEditStrengths([...editStrengths, e.target.value]);
+                      }
+                    }}
+                    className="w-full h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-emerald-400"
+                  >
+                    <option value="">+ Add strength from list...</option>
+                    {CURATED_STRENGTHS.filter((s) => !editStrengths.includes(s)).map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex items-center gap-1.5 mt-1">
                     <input
                       type="text"
                       placeholder="Add custom strength..."
@@ -609,35 +744,51 @@ export function Player3DCard({
                       Add
                     </Button>
                   </div>
+
+                  {editStrengths.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {editStrengths.map((s) => (
+                        <span
+                          key={s}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 font-bold border border-emerald-400 shadow-xs"
+                        >
+                          <span>{s}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleStrength(s)}
+                            className="hover:text-red-900 font-bold ml-0.5"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/* Curated Weaknesses / Focus Tag Picker */}
-                <div>
-                  <label className="block text-xs font-mono uppercase text-amber-400 mb-1 font-bold">
-                    Weaknesses / Focus Areas (Click to select)
+                {/* Curated Weaknesses Dropdown Selector */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-mono uppercase text-amber-400 font-bold">
+                    Focus Areas / Weaknesses
                   </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CURATED_WEAKNESSES.map((w) => {
-                      const isSelected = editWeaknesses.includes(w);
-                      return (
-                        <button
-                          key={w}
-                          type="button"
-                          onClick={() => toggleWeakness(w)}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
-                            isSelected
-                              ? "bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-xs"
-                              : "bg-surface-2 text-muted border-white/10 hover:border-amber-400/50"
-                          )}
-                        >
-                          {w}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* Custom weakness add */}
-                  <div className="flex items-center gap-1.5 mt-2">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value && !editWeaknesses.includes(e.target.value)) {
+                        setEditWeaknesses([...editWeaknesses, e.target.value]);
+                      }
+                    }}
+                    className="w-full h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                  >
+                    <option value="">+ Add focus area from list...</option>
+                    {CURATED_WEAKNESSES.filter((w) => !editWeaknesses.includes(w)).map((w) => (
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex items-center gap-1.5 mt-1">
                     <input
                       type="text"
                       placeholder="Add custom focus area..."
@@ -656,6 +807,26 @@ export function Player3DCard({
                       Add
                     </Button>
                   </div>
+
+                  {editWeaknesses.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {editWeaknesses.map((w) => (
+                        <span
+                          key={w}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-amber-400 text-slate-950 font-bold border border-amber-300 shadow-xs"
+                        >
+                          <span>{w}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleWeakness(w)}
+                            className="hover:text-red-900 font-bold ml-0.5"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Form Buttons */}

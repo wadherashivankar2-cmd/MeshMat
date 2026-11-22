@@ -192,10 +192,19 @@ SET p.name = coalesce($name, p.name),
     p.canAlsoPlay = coalesce($canAlsoPlay, p.canAlsoPlay),
     p.avatarUrl = coalesce($avatarUrl, p.avatarUrl),
     p.strengths = coalesce($strengths, p.strengths),
-    p.weaknesses = coalesce($weaknesses, p.weaknesses)
+    p.weaknesses = coalesce($weaknesses, p.weaknesses),
+    p.leadershipRole = coalesce($leadershipRole, p.leadershipRole),
+    p.significantFactor = coalesce($significantFactor, p.significantFactor)
 RETURN p.id AS id, p.name AS name, p.number AS number, p.position AS position,
        p.status AS status, p.playing AS playing, p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay,
-       p.avatarUrl AS avatarUrl, p.strengths AS strengths, p.weaknesses AS weaknesses
+       p.avatarUrl AS avatarUrl, p.strengths AS strengths, p.weaknesses AS weaknesses,
+       p.leadershipRole AS leadershipRole, p.significantFactor AS significantFactor
+"""
+CLEAR_OTHER_CAPTAIN = """
+MATCH (p:Player {teamId: $teamId})
+WHERE p.id <> $id AND p.leadershipRole = $leadershipRole
+SET p.leadershipRole = 'none'
+RETURN p.id AS id
 """
 CREATE_STRUGGLE_REPORT = """
 MATCH (p:Player {id: $playerId, teamId: $teamId})
@@ -252,7 +261,8 @@ RETURN p.id AS id, p.name AS name, p.number AS number,
        p.playing AS playing, p.memberId AS memberId,
        p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay,
        p.pitchX AS pitchX, p.pitchY AS pitchY, p.slotId AS slotId, p.slotLabel AS slotLabel,
-       p.avatarUrl AS avatarUrl, p.strengths AS strengths, p.weaknesses AS weaknesses
+       p.avatarUrl AS avatarUrl, p.strengths AS strengths, p.weaknesses AS weaknesses,
+       p.leadershipRole AS leadershipRole, p.significantFactor AS significantFactor
 ORDER BY p.number ASC
 """
 

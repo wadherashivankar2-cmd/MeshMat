@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { SIGNIFICANT_FACTORS } from "./assign-slot-modal";
 
 interface AddPlayerModalProps {
   isOpen: boolean;
@@ -20,6 +21,8 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
   const [number, setNumber] = useState(16);
   const [position, setPosition] = useState("CM");
   const [status, setStatus] = useState<PlayerStatus>("bench");
+  const [significantFactor, setSignificantFactor] = useState<string>("");
+  const [leadershipRole, setLeadershipRole] = useState<"none" | "captain" | "vice_captain">("none");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,9 +42,13 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         status,
         playing: true,
         teamId: session?.team?.id,
+        significantFactor: significantFactor || undefined,
+        leadershipRole,
       });
       onPlayerAdded(res.player);
       setName("");
+      setSignificantFactor("");
+      setLeadershipRole("none");
       setNumber(number + 1);
       onClose();
     } catch (err: any) {
@@ -103,6 +110,37 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
                   {p}
                 </option>
               ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-amber-400 mb-1.5">Significant Factor</label>
+            <select
+              value={significantFactor}
+              onChange={(e) => setSignificantFactor(e.target.value)}
+              className="w-full h-12 px-3 text-sm font-bold rounded-xl border border-amber-400/50 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
+            >
+              <option value="">None (Standard)</option>
+              {SIGNIFICANT_FACTORS.map((sf) => (
+                <option key={sf} value={sf}>
+                  ⭐ {sf}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-foreground mb-1.5">Leadership Role</label>
+            <select
+              value={leadershipRole}
+              onChange={(e) => setLeadershipRole(e.target.value as any)}
+              className="w-full h-12 px-3 text-sm font-bold rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
+            >
+              <option value="none">None</option>
+              <option value="captain">Captain (C)</option>
+              <option value="vice_captain">Vice-Captain (VC)</option>
             </select>
           </div>
         </div>

@@ -52,6 +52,8 @@ class AddPlayerRequest(BaseModel):
     avatarUrl: Optional[str] = None
     strengths: Optional[List[str]] = Field(default_factory=list)
     weaknesses: Optional[List[str]] = Field(default_factory=list)
+    leadershipRole: Optional[str] = Field(default="none")
+    significantFactor: Optional[str] = None
 
 
 class UpdatePlayerRequest(BaseModel):
@@ -65,6 +67,8 @@ class UpdatePlayerRequest(BaseModel):
     avatarUrl: Optional[str] = None
     strengths: Optional[List[str]] = None
     weaknesses: Optional[List[str]] = None
+    leadershipRole: Optional[str] = None
+    significantFactor: Optional[str] = None
 
 
 # --- Shared Helpers ---
@@ -107,6 +111,8 @@ def _get_enriched_roster(team_id: str, access_service: AccessService, relate_cli
             "avatarUrl": r.get("avatarUrl"),
             "strengths": r.get("strengths") or [],
             "weaknesses": r.get("weaknesses") or [],
+            "leadershipRole": r.get("leadershipRole") or "none",
+            "significantFactor": r.get("significantFactor"),
             "pitchX": r.get("pitchX"),
             "pitchY": r.get("pitchY"),
             "slotId": r.get("slotId"),
@@ -366,6 +372,13 @@ def update_player(
     if not rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found in team roster.")
 
+    if payload.leadershipRole in ("captain", "vice_captain"):
+        relate_client.execute(queries.CLEAR_OTHER_CAPTAIN, {
+            "id": player_id,
+            "teamId": team_id,
+            "leadershipRole": payload.leadershipRole,
+        })
+
     updated_rows = relate_client.execute(queries.UPDATE_PLAYER_TACTICAL, {
         "id": player_id,
         "teamId": team_id,
@@ -379,6 +392,8 @@ def update_player(
         "avatarUrl": payload.avatarUrl,
         "strengths": payload.strengths,
         "weaknesses": payload.weaknesses,
+        "leadershipRole": payload.leadershipRole,
+        "significantFactor": payload.significantFactor,
     })
     player_data = updated_rows[0] if updated_rows else {
         "id": player_id,

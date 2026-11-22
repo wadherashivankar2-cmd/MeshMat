@@ -166,6 +166,24 @@ export function PitchSlot({
                 {slot.label}
               </span>
 
+              {/* Leadership Role Armband Badge (C / VC) */}
+              {assignedPlayer.leadershipRole === "captain" && (
+                <span
+                  title="Team Captain (C)"
+                  className="absolute -top-1.5 -left-1 px-1.5 py-0.2 rounded text-[10px] sm:text-xs font-mono font-black bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-500 text-slate-950 uppercase shadow-[0_0_14px_rgba(251,191,36,0.85)] border border-amber-200 z-20"
+                >
+                  C
+                </span>
+              )}
+              {assignedPlayer.leadershipRole === "vice_captain" && (
+                <span
+                  title="Vice-Captain (VC)"
+                  className="absolute -top-1.5 -left-1 px-1.5 py-0.2 rounded text-[9px] sm:text-[10px] font-mono font-black bg-gradient-to-r from-slate-100 via-white to-slate-300 text-slate-950 uppercase shadow-[0_0_12px_rgba(255,255,255,0.75)] border border-white z-20"
+                >
+                  VC
+                </span>
+              )}
+
               {/* Struggle indicator dot if reports exist */}
               {assignedPlayer.reportCount > 0 && (
                 <span

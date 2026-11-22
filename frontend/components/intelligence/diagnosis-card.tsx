@@ -44,8 +44,8 @@ export function DiagnosisCard({
   const [cypherOpen, setCypherOpen] = useState(false);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
 
-  // INSUFFICIENT EVIDENCE STATE
-  if (insufficientInfo || !diagnosis) {
+  // INSUFFICIENT EVIDENCE STATE ONLY WHEN NO DIAGNOSIS COULD BE COMPUTED
+  if (!diagnosis) {
     return (
       <>
         <Card className="border-warn/40 p-6 space-y-4">
@@ -171,6 +171,22 @@ export function DiagnosisCard({
               "Shared build-up connectivity breakdowns identified across your starting players."}
           </CardDescription>
         </CardHeader>
+
+        {insufficientInfo && (
+          <div className="p-3 rounded-xl border border-amber-400/40 bg-amber-950/30 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                <strong>Live Squad Synergy Active:</strong> Computed directly from starting XI positions, traits & captaincy. Submit reports in /struggles to surface specific breakdown patterns.
+              </span>
+            </div>
+            <Link href="/struggles">
+              <Button variant="outline" size="sm" className="h-6 text-[11px] px-2.5 text-amber-300 border-amber-400/50 hover:bg-amber-400/10 font-bold shrink-0">
+                + Report
+              </Button>
+            </Link>
+          </div>
+        )}
 
         <CardContent className="p-0 space-y-4">
           {/* Contributor Avatars & Evidence Banner */}

@@ -48,6 +48,7 @@ export interface TacticalPitchProps {
   ) => Promise<void>;
   onOpenAddPlayerModal: () => void;
   onUpdatePlayer?: (player: PlayerRosterItem) => void;
+  onDeletePlayer?: (playerId: string) => void;
   dynamicFormationName?: string;
   onFormationChange?: (name: string) => void;
   formationId?: string;
@@ -139,6 +140,7 @@ export function TacticalPitch({
   onCreateAndAssignPlayer,
   onOpenAddPlayerModal,
   onUpdatePlayer,
+  onDeletePlayer,
   dynamicFormationName: externalFormationName,
   onFormationChange,
   formationId: externalFormationId,
@@ -762,22 +764,49 @@ export function TacticalPitch({
                         alt={player.name}
                         className="w-full h-full object-cover"
                       />
+                      {player.leadershipRole === "captain" && (
+                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 shadow">
+                          C
+                        </span>
+                      )}
+                      {player.leadershipRole === "vice_captain" && (
+                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white shadow">
+                          VC
+                        </span>
+                      )}
                     </div>
                   ) : (
-                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-sm text-amber-300 shadow-md shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-sm text-amber-300 shadow-md shrink-0 relative">
                       #{player.number}
+                      {player.leadershipRole === "captain" && (
+                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 shadow">
+                          C
+                        </span>
+                      )}
+                      {player.leadershipRole === "vice_captain" && (
+                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white shadow">
+                          VC
+                        </span>
+                      )}
                     </div>
                   )}
 
                   {/* Name & Primary Pos */}
                   <div className="flex flex-col min-w-0 max-w-[140px]">
-                    <span className="text-[15px] sm:text-[16px] font-black text-white truncate group-hover:text-amber-200">
-                      {player.name}
-                    </span>
-                    <div className="flex items-center gap-2 mt-0.5">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <span className="text-[15px] sm:text-[16px] font-black text-white truncate group-hover:text-amber-200">
+                        {player.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5">
                       <span className="px-2 py-0.2 rounded text-[10px] sm:text-[11px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
                         {player.position}
                       </span>
+                      {player.significantFactor && (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 truncate max-w-[85px]">
+                          {player.significantFactor}
+                        </span>
+                      )}
                       <span className="text-[10px] sm:text-[11px] font-mono text-muted">
                         {player.preferredFoot || "Right"}
                       </span>
@@ -838,6 +867,12 @@ export function TacticalPitch({
             if (slotEntry) {
               onRemovePlayerFromSlot(slotEntry[0]);
             }
+          }}
+          onDeletePlayer={(id) => {
+            if (onDeletePlayer) {
+              onDeletePlayer(id);
+            }
+            setCardPlayer(null);
           }}
         />
       )}

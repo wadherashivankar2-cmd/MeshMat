@@ -33,11 +33,24 @@ interface AssignSlotModalProps {
     avatarUrl?: string;
     strengths?: string[];
     weaknesses?: string[];
+    leadershipRole?: "none" | "captain" | "vice_captain";
+    significantFactor?: string;
   }) => Promise<void>;
   onClose: () => void;
 }
 
 const COMMON_POSITIONS = ["GK", "CB", "LB", "RB", "DM", "CM", "AM", "LM", "RM", "LW", "RW", "ST"];
+
+export const SIGNIFICANT_FACTORS = [
+  "Playmaker",
+  "Ball Winner",
+  "Speedster",
+  "Aerial Threat",
+  "Shot Stopper",
+  "Press Resistant",
+  "Clinical Finisher",
+  "Box-to-Box Engine",
+] as const;
 
 export const CURATED_STRENGTHS = [
   "1v1 Defending",
@@ -111,6 +124,8 @@ export function AssignSlotModal({
   const [number, setNumber] = useState<number>(() => Math.floor(Math.random() * 80) + 12);
   const [position, setPosition] = useState(slot?.label || "CM");
   const [foot, setFoot] = useState<"Right" | "Left" | "Both">("Right");
+  const [significantFactor, setSignificantFactor] = useState<string>("");
+  const [leadershipRole, setLeadershipRole] = useState<"none" | "captain" | "vice_captain">("none");
   const [canAlsoPlay, setCanAlsoPlay] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [selectedStrengths, setSelectedStrengths] = useState<string[]>([]);
@@ -215,12 +230,16 @@ export function AssignSlotModal({
         avatarUrl,
         strengths: selectedStrengths,
         weaknesses: selectedWeaknesses,
+        leadershipRole,
+        significantFactor: significantFactor || undefined,
       });
       setName("");
       setCanAlsoPlay([]);
       setAvatarUrl(undefined);
       setSelectedStrengths([]);
       setSelectedWeaknesses([]);
+      setSignificantFactor("");
+      setLeadershipRole("none");
       onClose();
     } catch (err: any) {
       setError(err.message || "Failed to create player.");
@@ -475,34 +494,87 @@ export function AssignSlotModal({
               </div>
             </div>
 
-            {/* Secondary Positions */}
-            <div>
-              <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
-                Can Also Play (Versatility)
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {COMMON_POSITIONS.filter((p) => p !== position).map((p) => {
-                  const isSelected = canAlsoPlay.includes(p);
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => toggleSecondaryPosition(p)}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all border",
-                        isSelected
-                          ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black"
-                          : "bg-surface-2 text-muted border-white/10 hover:border-white/30"
-                      )}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
+            {/* Significant Factor (Prominent Highlight Selector) & Leadership Role */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
+                  Significant Factor (Tactical Identity)
+                </label>
+                <select
+                  value={significantFactor}
+                  onChange={(e) => setSignificantFactor(e.target.value)}
+                  className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
+                >
+                  <option value="">None (Standard Role)</option>
+                  {SIGNIFICANT_FACTORS.map((sf) => (
+                    <option key={sf} value={sf}>
+                      ⭐ {sf}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                  Leadership Role
+                </label>
+                <select
+                  value={leadershipRole}
+                  onChange={(e) => setLeadershipRole(e.target.value as any)}
+                  className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
+                >
+                  <option value="none">None (Squad Player)</option>
+                  <option value="captain">Captain (C)</option>
+                  <option value="vice_captain">Vice-Captain (VC)</option>
+                </select>
               </div>
             </div>
 
-            {/* Optional Collapsible Strengths & Weaknesses */}
+            {/* Secondary Positions (Clean Compact Dropdown Selector) */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-foreground uppercase tracking-wider">
+                Can Also Play (Versatility)
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value && !canAlsoPlay.includes(e.target.value)) {
+                      setCanAlsoPlay([...canAlsoPlay, e.target.value]);
+                    }
+                  }}
+                  className="flex-1 h-10 px-3 text-xs sm:text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                >
+                  <option value="">+ Add versatile position...</option>
+                  {COMMON_POSITIONS.filter((p) => p !== position && !canAlsoPlay.includes(p)).map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {canAlsoPlay.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {canAlsoPlay.map((p) => (
+                    <span
+                      key={p}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-400 text-slate-950 border border-amber-300 shadow-sm"
+                    >
+                      <span>{p}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleSecondaryPosition(p)}
+                        className="hover:text-red-900 font-bold ml-0.5"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Compact Collapsible Strengths & Weaknesses */}
             <div className="pt-1">
               <button
                 type="button"
@@ -514,58 +586,132 @@ export function AssignSlotModal({
 
               {showTraits && (
                 <div className="mt-2.5 p-3 rounded-2xl border border-white/10 bg-slate-950/60 space-y-3">
-                  {/* Strengths */}
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase text-emerald-400 font-bold mb-1">
+                  {/* Tactical Strengths Dropdown */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-mono uppercase text-emerald-400 font-bold">
                       Tactical Strengths
                     </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {CURATED_STRENGTHS.map((s) => {
-                        const isPicked = selectedStrengths.includes(s);
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => toggleStrength(s)}
-                            className={cn(
-                              "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
-                              isPicked
-                                ? "bg-emerald-500 text-slate-950 font-bold border-emerald-400 shadow-sm"
-                                : "bg-white/5 text-muted border-white/10 hover:border-emerald-400/50"
-                            )}
-                          >
+                    <div className="flex items-center gap-2">
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value && !selectedStrengths.includes(e.target.value)) {
+                            setSelectedStrengths([...selectedStrengths, e.target.value]);
+                          }
+                        }}
+                        className="flex-1 h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-emerald-400"
+                      >
+                        <option value="">+ Select strength from list...</option>
+                        {CURATED_STRENGTHS.filter((s) => !selectedStrengths.includes(s)).map((s) => (
+                          <option key={s} value={s}>
                             {s}
-                          </button>
-                        );
-                      })}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <input
+                        type="text"
+                        placeholder="Or custom strength..."
+                        value={customStrength}
+                        onChange={(e) => setCustomStrength(e.target.value)}
+                        className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-emerald-400 flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleAddCustomStrength}
+                        className="h-8 px-2.5 text-xs font-bold"
+                      >
+                        Add
+                      </Button>
+                    </div>
+
+                    {selectedStrengths.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {selectedStrengths.map((s) => (
+                          <span
+                            key={s}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 font-bold border border-emerald-400 shadow-xs"
+                          >
+                            <span>{s}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleStrength(s)}
+                              className="hover:text-red-900 font-bold ml-0.5"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Weaknesses */}
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase text-amber-400 font-bold mb-1">
+                  {/* Focus Areas / Weaknesses Dropdown */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-mono uppercase text-amber-400 font-bold">
                       Focus Areas / Weaknesses
                     </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {CURATED_WEAKNESSES.map((w) => {
-                        const isPicked = selectedWeaknesses.includes(w);
-                        return (
-                          <button
-                            key={w}
-                            type="button"
-                            onClick={() => toggleWeakness(w)}
-                            className={cn(
-                              "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
-                              isPicked
-                                ? "bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-sm"
-                                : "bg-white/5 text-muted border-white/10 hover:border-amber-400/50"
-                            )}
-                          >
+                    <div className="flex items-center gap-2">
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value && !selectedWeaknesses.includes(e.target.value)) {
+                            setSelectedWeaknesses([...selectedWeaknesses, e.target.value]);
+                          }
+                        }}
+                        className="flex-1 h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                      >
+                        <option value="">+ Select focus area from list...</option>
+                        {CURATED_WEAKNESSES.filter((w) => !selectedWeaknesses.includes(w)).map((w) => (
+                          <option key={w} value={w}>
                             {w}
-                          </button>
-                        );
-                      })}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <input
+                        type="text"
+                        placeholder="Or custom weakness..."
+                        value={customWeakness}
+                        onChange={(e) => setCustomWeakness(e.target.value)}
+                        className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-amber-400 flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleAddCustomWeakness}
+                        className="h-8 px-2.5 text-xs font-bold"
+                      >
+                        Add
+                      </Button>
+                    </div>
+
+                    {selectedWeaknesses.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {selectedWeaknesses.map((w) => (
+                          <span
+                            key={w}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-amber-400 text-slate-950 font-bold border border-amber-300 shadow-xs"
+                          >
+                            <span>{w}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleWeakness(w)}
+                              className="hover:text-red-900 font-bold ml-0.5"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

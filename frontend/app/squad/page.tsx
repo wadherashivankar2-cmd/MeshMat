@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play } from "lucide-react";
 
 const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
 
@@ -413,6 +413,21 @@ export default function SquadPage() {
     });
   };
 
+  // Delete player from roster & pitch
+  const handleDeletePlayer = (playerId: string) => {
+    setRoster((prev) => prev.filter((p) => p.id !== playerId));
+    setPitchAssignments((prev) => {
+      const next = { ...prev };
+      for (const [slotId, p] of Object.entries(next)) {
+        if (p.id === playerId) {
+          delete next[slotId];
+        }
+      }
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
+      return next;
+    });
+  };
+
   if (loading) {
     return (
       <div className="relative w-full h-[calc(100vh-68px)] flex flex-col p-3 sm:p-4">
@@ -440,7 +455,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full h-[calc(100vh-68px)] lg:overflow-hidden overflow-y-auto flex flex-col p-2 sm:p-3 lg:p-3.5 gap-2">
+    <div className="relative w-full min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col p-2 sm:p-3 lg:p-3.5 pt-2 gap-2">
       {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
       <div
         className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
@@ -474,6 +489,18 @@ export default function SquadPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* SIMULATE PLAY CTA BUTTON */}
+          <Link href="/simulate">
+            <Button
+              variant="primary"
+              size="sm"
+              className="gap-1.5 text-xs font-black h-7 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
+            >
+              <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
+              <span>Simulate Play</span>
+            </Button>
+          </Link>
+
           {canManageRoster && (
             <Button
               variant="outline"
@@ -548,6 +575,7 @@ export default function SquadPage() {
           onCreateAndAssignPlayer={handleCreateAndAssignPlayer}
           onOpenAddPlayerModal={() => setAddModalOpen(true)}
           onUpdatePlayer={handleUpdatePlayer}
+          onDeletePlayer={handleDeletePlayer}
         />
       </div>
 

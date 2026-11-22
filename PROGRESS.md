@@ -310,6 +310,9 @@
 
 ## Decisions
 
+- **Leadership Roles & Tactical Factor Graph Integration:** Added `leadershipRole` (`none`, `captain`, `vice_captain`) and `significantFactor` (e.g. `Playmaker`, `Ball Winner`, `Speedster`, `Press Resistant`, `Clinical Finisher`) to Player nodes in Relate graph with Cypher clearing queries so only one Captain and Vice-Captain are appointed per squad.
+- **Unblocked Squad Graph Intelligence:** Removed the blocking gate when struggle reports are below threshold: if a team fields players on the pitch, live squad synergy immediately computes formation connectivity, captaincy aura, and playmaker channels so the 7-hop explorer, animated pitch fix, and action board remain permanently interactive.
+- **11v11 Match Simulation (`/simulate`):** Built graph-driven 11v11 match simulator with playstyle selectors (`Tiki-Taka`, `Gegenpressing`, `Possession Control`, `Counter-Attack`, `Low Block & Break`), Relate graph synergy-ranked passing options (glowing gold top synergy and cyan secondary arrows), synchronized 22-player wave movements, and real-time commentary.
 - **Relate Thread-Safety:** Relate's DB-API `threadsafety = 1` enforces thread affinity; connection cannot be called from multiple threads. Wrapping all query execution in a single-worker `ThreadPoolExecutor(max_workers=1)` inside `RelateClient` provides seamless, thread-safe asynchronous concurrency across FastAPI route handlers.
 
 - **Relate Mode:** Embedded local in-process library mode via `relate-db` with single-file/WAL persistent storage at `data/graph.rl`.

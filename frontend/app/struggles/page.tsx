@@ -260,7 +260,7 @@ export default function StrugglesPage() {
                 >
                   {roster.map((p) => (
                     <option key={p.id} value={p.id}>
-                      #{p.number} {p.name} ({p.position})
+                      #{p.number} {p.name} ({p.position}{p.leadershipRole === "captain" ? " - C" : p.leadershipRole === "vice_captain" ? " - VC" : ""})
                     </option>
                   ))}
                 </select>

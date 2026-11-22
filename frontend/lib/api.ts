@@ -1,6 +1,7 @@
 export type PlayerRole = "owner" | "coach" | "captain" | "vice_captain" | "player";
 export type PlayerStatus = "starter" | "bench" | "reserve";
 export type ReportVisibility = "private" | "leaders" | "team";
+export type LeadershipRole = "none" | "captain" | "vice_captain";
 
 export interface TeamInfo {
   id: string;
@@ -89,6 +90,8 @@ export interface PlayerRosterItem {
   pitchY?: number | null;
   slotId?: string | null;
   slotLabel?: string | null;
+  leadershipRole?: LeadershipRole;
+  significantFactor?: string;
 }
 
 export interface SymptomItem {
@@ -414,6 +417,8 @@ export const api = {
     avatarUrl?: string;
     strengths?: string[];
     weaknesses?: string[];
+    leadershipRole?: LeadershipRole;
+    significantFactor?: string;
   }): Promise<{ status: string; player: PlayerRosterItem }> {
     // Hits either /api/teams/{team_id}/players or /api/squad/players (both supported by backend)
     const endpoint = player.teamId ? `/api/teams/${player.teamId}/players` : "/api/squad/players";
@@ -430,6 +435,8 @@ export const api = {
         avatarUrl: player.avatarUrl,
         strengths: player.strengths,
         weaknesses: player.weaknesses,
+        leadershipRole: player.leadershipRole || "none",
+        significantFactor: player.significantFactor,
       }),
     });
   },
