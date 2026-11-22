@@ -8,6 +8,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TacticalLoader } from "@/components/tactical-loader";
 import { Target, Clock, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +69,10 @@ export default function TrainingPage() {
   if (loading) {
     return (
       <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <TacticalLoader
+          isLoading={loading || generating}
+          label={generating ? "Generating Tactical Training Session Plan..." : "Loading Drills & Principles..."}
+        />
         <div className="flex items-center justify-between">
           <Skeleton className="h-12 w-80 rounded-2xl" />
           <Skeleton className="h-12 w-32 rounded-2xl" />
@@ -84,6 +89,10 @@ export default function TrainingPage() {
 
   return (
     <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <TacticalLoader
+        isLoading={generating}
+        label="Generating Tactical Training Session Plan with Relate..."
+      />
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

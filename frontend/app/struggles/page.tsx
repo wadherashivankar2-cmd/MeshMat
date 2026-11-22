@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TacticalLoader } from "@/components/tactical-loader";
 import {
   AlertTriangle,
   Send,
@@ -175,6 +176,10 @@ export default function StrugglesPage() {
 
   return (
     <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <TacticalLoader
+        isLoading={extracting || submitting}
+        label={extracting ? "Auto-Detecting Tactical Symptoms from Description..." : "Submitting Struggle Report to Graph..."}
+      />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

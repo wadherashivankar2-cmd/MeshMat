@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, memo } from "react";
 import Link from "next/link";
 import { CandidatePatternItem, PatternDiagnosisItem, PatternEvidenceResult } from "@/lib/api";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -35,7 +35,7 @@ interface DiagnosisCardProps {
   onSelectCandidate?: (candidate: CandidatePatternItem) => void;
 }
 
-export function DiagnosisCard({
+export const DiagnosisCard = memo(function DiagnosisCard({
   diagnosis,
   evidence,
   insufficientInfo,
@@ -324,4 +324,4 @@ export function DiagnosisCard({
       )}
     </>
   );
-}
+});

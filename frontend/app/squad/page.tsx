@@ -9,6 +9,7 @@ import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
 import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play } from "lucide-react";
 
@@ -42,6 +43,7 @@ export default function SquadPage() {
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Formation and pitch coordinates state
@@ -97,6 +99,7 @@ export default function SquadPage() {
       }
 
       // Sync to Relate graph backend asynchronously
+      setSyncing(true);
       api
         .saveSquadLayout({
           teamId: tId,
@@ -105,6 +108,9 @@ export default function SquadPage() {
         })
         .catch((err) => {
           console.warn("Backend squad layout sync warning (saved locally):", err?.message);
+        })
+        .finally(() => {
+          setSyncing(false);
         });
     },
     []
@@ -431,6 +437,7 @@ export default function SquadPage() {
   if (loading) {
     return (
       <div className="relative w-full h-[calc(100vh-68px)] flex flex-col p-3 sm:p-4">
+        <TacticalLoader isLoading={loading} label="Loading Squad Roster & Pitch Coordinates..." />
         {/* Full-bleed stadium backdrop */}
         <div
           className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
@@ -456,6 +463,11 @@ export default function SquadPage() {
 
   return (
     <div className="relative w-full min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col p-2 sm:p-3 lg:p-3.5 pt-2 gap-2">
+      <TacticalLoader
+        isLoading={syncing}
+        delayMs={200}
+        label="Syncing Tactical Layout with Relate Graph..."
+      />
       {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
       <div
         className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"

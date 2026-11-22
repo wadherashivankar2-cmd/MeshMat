@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { memo } from "react";
 
 interface DrillDiagramProps {
   drillId: string;
@@ -13,7 +13,7 @@ interface DrillDiagramProps {
  * Mini Pitch SVG Diagram for Practice Drills
  * Renders tactical setup with cones, attacking/defending player tokens, and passing pathways.
  */
-export function DrillDiagram({ drillId, title, setup, className }: DrillDiagramProps) {
+export const DrillDiagram = memo(function DrillDiagram({ drillId, title, setup, className }: DrillDiagramProps) {
   // Deterministic layout variations based on drill type
   const isRondo = drillId.includes("rondo") || drillId.includes("3v2") || drillId.includes("4v3");
   const isFinishing = drillId.includes("box") || drillId.includes("cross") || drillId.includes("finish");
@@ -165,4 +165,4 @@ export function DrillDiagram({ drillId, title, setup, className }: DrillDiagramP
       </svg>
     </div>
   );
-}
+});

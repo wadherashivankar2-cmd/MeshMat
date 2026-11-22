@@ -17,6 +17,7 @@ import { ActionBoard } from "@/components/intelligence/action-board";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TacticalLoader } from "@/components/tactical-loader";
 import { Compass, RefreshCw, AlertCircle, ArrowRight, Dumbbell, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -226,6 +227,7 @@ export default function IntelligencePage() {
   if (loading) {
     return (
       <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <TacticalLoader isLoading={loading} label="Analyzing Relate Graph & Refreshing Pattern Diagnoses..." />
         <div className="flex items-center justify-between">
           <Skeleton className="h-12 w-80 rounded-2xl" />
           <Skeleton className="h-12 w-32 rounded-2xl" />
@@ -240,6 +242,7 @@ export default function IntelligencePage() {
 
   return (
     <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <TacticalLoader isLoading={loading} label="Analyzing Relate Graph & Refreshing Pattern Diagnoses..." />
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

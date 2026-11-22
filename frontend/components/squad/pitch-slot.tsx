@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, memo } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ function getPosGroup(label: string): "gk" | "def" | "mid" | "fwd" {
   return "fwd";
 }
 
-export function PitchSlot({
+export const PitchSlot = memo(function PitchSlot({
   slot,
   assignedPlayer,
   isSelected,
@@ -233,4 +233,4 @@ export function PitchSlot({
       </div>
     </div>
   );
-}
+});

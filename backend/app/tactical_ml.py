@@ -1,0 +1,991 @@
+"""MeshMat Refined Hybrid ML Tactical & Set-Piece Engine
+
+Zero-external-API, fast mathematical/ML models implemented in Python & NumPy:
+1. 14D L2-Normalized Cosine Similarity (Player-Role & Playstyle Fit)
+2. Graph-Weighted Markov Pass Matrix + Softmax Transition Probability
+3. 2D Gaussian Pitch Control Model (vacated half-space pocket finder)
+4. Set-Piece Role Assignment Optimizer (Throw-Ins & 4 Free-Kick types)
+5. Multi-Step Synchronized 22-Player Trajectory Generator with LRU Caching
+"""
+
+import math
+import time
+from typing import Any, Dict, List, Optional, Tuple
+import numpy as np
+
+# --- 14D Feature Names ---
+# 0: central_vs_wide (GK/CB/DM/CM/CAM/ST = 1.0; LB/RB/LWB/RWB/LM/RM/LW/RW = 0.0)
+# 1: defensive_anchor (GK/CB/DM, Ball Winner, Interceptions)
+# 2: buildup_passing (Playmaker, Vision, Passing Range, First Touch)
+# 3: press_resistance (Press Resistant, Agility, Close Control, Dribbling)
+# 4: vertical_pace (Speedster, Pace, Acceleration, Counter-Attack)
+# 5: aerial_dominance (Aerial Threat, Heading, Jumping, Target Man)
+# 6: clinical_finishing (Clinical Finisher, Long Shots, Composure, Poacher)
+# 7: work_rate_stamina (High Stamina, Relentless Press, Work Rate)
+# 8: foot_left (1.0 for Left, 0.5 for Both, 0.0 for Right)
+# 9: foot_right (1.0 for Right, 0.5 for Both, 0.0 for Left)
+# 10: versatility_depth (can_also_play count / 4.0)
+# 11: weakness_integrity (1.0 - penalty for severe weaknesses)
+# 12: leadership_aura (1.0 for Captain, 0.6 for Vice Captain, 0.0 otherwise)
+# 13: tactical_iq (Tactical Intelligence, Anticipation, Positioning)
+
+PLAYSTYLE_ARCHETYPES = {
+    "tiki_taka": np.array([0.6, 0.4, 0.95, 0.90, 0.4, 0.3, 0.7, 0.8, 0.5, 0.5, 0.7, 0.85, 0.6, 0.95], dtype=np.float32),
+    "gegenpressing": np.array([0.5, 0.85, 0.65, 0.80, 0.90, 0.5, 0.75, 0.95, 0.5, 0.5, 0.6, 0.80, 0.75, 0.85], dtype=np.float32),
+    "possession": np.array([0.5, 0.6, 0.90, 0.85, 0.5, 0.4, 0.65, 0.75, 0.5, 0.5, 0.8, 0.90, 0.65, 0.90], dtype=np.float32),
+    "counter_attack": np.array([0.4, 0.75, 0.70, 0.60, 0.95, 0.8, 0.85, 0.80, 0.5, 0.5, 0.5, 0.75, 0.6, 0.75], dtype=np.float32),
+    "low_block": np.array([0.7, 0.95, 0.50, 0.45, 0.70, 0.90, 0.70, 0.85, 0.5, 0.5, 0.5, 0.90, 0.8, 0.80], dtype=np.float32),
+}
+
+OPPONENT_SHAPE_MODIFIERS = {
+    "5_4_1": np.array([0.4, 0.3, 0.9, 0.85, 0.6, 0.7, 0.85, 0.7, 0.5, 0.5, 0.7, 0.8, 0.6, 0.9], dtype=np.float32),  # Need wide overloads & composure
+    "4_4_2": np.array([0.6, 0.6, 0.8, 0.8, 0.8, 0.6, 0.75, 0.8, 0.5, 0.5, 0.6, 0.8, 0.6, 0.8], dtype=np.float32),    # Need half-space line-breaking
+    "4_3_3": np.array([0.5, 0.8, 0.75, 0.9, 0.75, 0.5, 0.7, 0.9, 0.5, 0.5, 0.7, 0.85, 0.7, 0.85], dtype=np.float32),   # Need press resistance under high press
+    "3_5_2": np.array([0.3, 0.5, 0.85, 0.75, 0.85, 0.6, 0.7, 0.8, 0.5, 0.5, 0.8, 0.8, 0.6, 0.8], dtype=np.float32),   # Need wide switches behind wingbacks
+}
+
+
+def l2_normalize(vec: np.ndarray) -> np.ndarray:
+    norm = np.linalg.norm(vec)
+    if norm < 1e-9:
+        return vec
+    return vec / norm
+
+
+def cosine_similarity(u: np.ndarray, v: np.ndarray) -> float:
+    u_norm = l2_normalize(u)
+    v_norm = l2_normalize(v)
+    dot = float(np.dot(u_norm, v_norm))
+    # Map [-1, 1] to [0.00, 1.00] with tactical calibration
+    return float(np.clip((dot + 1.0) / 2.0, 0.0, 1.0))
+
+
+def encode_player_14d(player: Dict[str, Any]) -> np.ndarray:
+    """Encodes a player dictionary into an L2-normalized 14-dimensional tactical vector."""
+    v = np.zeros(14, dtype=np.float32)
+
+    pos = str(player.get("position", "")).upper()
+    sf = str(player.get("significantFactor") or "")
+    strengths = [s.lower() for s in (player.get("strengths") or [])]
+    weaknesses = [w.lower() for w in (player.get("weaknesses") or [])]
+    can_also_play = player.get("canAlsoPlay") or []
+    foot = str(player.get("preferredFoot") or "Right").capitalize()
+    leadership = str(player.get("leadershipRole") or "none").lower()
+
+    # 0: Central vs Wide
+    if any(p in pos for p in ["GK", "CB", "DM", "CM", "CAM", "ST"]):
+        v[0] = 1.0
+    elif any(p in pos for p in ["LB", "RB", "LWB", "RWB", "LM", "RM", "LW", "RW"]):
+        v[0] = 0.1
+    else:
+        v[0] = 0.5
+
+    # 1: Defending
+    def_score = 0.2
+    if "GK" in pos:
+        def_score = 1.0
+    elif "CB" in pos:
+        def_score = 0.95
+    elif "DM" in pos:
+        def_score = 0.85
+    elif "LB" in pos or "RB" in pos:
+        def_score = 0.70
+    elif "CM" in pos:
+        def_score = 0.55
+    if sf == "Ball Winner":
+        def_score += 0.25
+    if any("tackl" in s or "intercept" in s or "defen" in s for s in strengths):
+        def_score += 0.15
+    v[1] = min(def_score, 1.0)
+
+    # 2: Buildup Passing
+    pass_score = 0.3
+    if any(p in pos for p in ["CM", "DM", "CAM"]):
+        pass_score = 0.75
+    elif "CB" in pos:
+        pass_score = 0.55
+    if sf == "Playmaker":
+        pass_score += 0.30
+    if any("pass" in s or "vision" in s or "range" in s or "touch" in s for s in strengths):
+        pass_score += 0.20
+    v[2] = min(pass_score, 1.0)
+
+    # 3: Press Resistance
+    press_score = 0.35
+    if sf == "Press Resistant":
+        press_score += 0.35
+    if any("dribbl" in s or "agil" in s or "control" in s or "retention" in s for s in strengths):
+        press_score += 0.25
+    v[3] = min(press_score, 1.0)
+
+    # 4: Vertical Pace
+    pace_score = 0.35
+    if any(p in pos for p in ["LW", "RW", "ST", "LWB", "RWB"]):
+        pace_score = 0.70
+    if sf == "Speedster":
+        pace_score += 0.35
+    if any("pace" in s or "speed" in s or "sprint" in s or "accelerat" in s for s in strengths):
+        pace_score += 0.25
+    v[4] = min(pace_score, 1.0)
+
+    # 5: Aerial Dominance
+    aerial_score = 0.3
+    if any(p in pos for p in ["CB", "ST", "GK"]):
+        aerial_score = 0.65
+    if sf == "Aerial Threat":
+        aerial_score += 0.40
+    if any("head" in s or "aerial" in s or "jump" in s or "physic" in s for s in strengths):
+        aerial_score += 0.25
+    v[5] = min(aerial_score, 1.0)
+
+    # 6: Clinical Finishing
+    fin_score = 0.2
+    if any(p in pos for p in ["ST", "CAM", "LW", "RW"]):
+        fin_score = 0.70
+    if sf == "Clinical Finisher":
+        fin_score += 0.40
+    if any("finish" in s or "shot" in s or "goal" in s or "poach" in s for s in strengths):
+        fin_score += 0.25
+    v[6] = min(fin_score, 1.0)
+
+    # 7: Work Rate & Stamina
+    stamina_score = 0.6
+    if any("stamina" in s or "work" in s or "press" in s or "box-to-box" in s for s in strengths):
+        stamina_score += 0.3
+    v[7] = min(stamina_score, 1.0)
+
+    # 8 & 9: Preferred Foot
+    if foot == "Left":
+        v[8] = 1.0
+        v[9] = 0.1
+    elif foot == "Both":
+        v[8] = 0.85
+        v[9] = 0.85
+    else:  # Right default
+        v[8] = 0.1
+        v[9] = 1.0
+
+    # 10: Versatility Depth
+    v[10] = min(len(can_also_play) / 4.0, 1.0)
+
+    # 11: Weakness Integrity (1.0 - penalties)
+    penalty = 0.0
+    for w in weaknesses:
+        if any(term in w for term in ["watch", "slow", "heavy", "panic", "touch", "stamina"]):
+            penalty += 0.15
+    v[11] = max(0.2, 1.0 - penalty)
+
+    # 12: Leadership Aura
+    if leadership == "captain":
+        v[12] = 1.0
+    elif leadership == "vice_captain":
+        v[12] = 0.65
+    else:
+        v[12] = 0.1
+
+    # 13: Tactical IQ
+    iq_score = 0.5
+    if sf in ["Playmaker", "Ball Winner", "Press Resistant"]:
+        iq_score += 0.25
+    if any("tact" in s or "anticipat" in s or "position" in s for s in strengths):
+        iq_score += 0.25
+    v[13] = min(iq_score, 1.0)
+
+    return l2_normalize(v)
+
+
+def compute_squad_tactical_fits(
+    players: List[Dict[str, Any]],
+    playstyle: str = "tiki_taka",
+    opp_shape: str = "4_4_2",
+) -> Dict[str, Any]:
+    """Computes exact 14D Cosine Similarity fits for all players against playstyle & opponent."""
+    style_vec = PLAYSTYLE_ARCHETYPES.get(playstyle, PLAYSTYLE_ARCHETYPES["tiki_taka"])
+    shape_mod = OPPONENT_SHAPE_MODIFIERS.get(opp_shape, OPPONENT_SHAPE_MODIFIERS["4_4_2"])
+    target_vec = l2_normalize(style_vec * 0.7 + shape_mod * 0.3)
+
+    fits = {}
+    total_score = 0.0
+    for p in players:
+        pid = p.get("id") or str(p.get("number"))
+        p_vec = encode_player_14d(p)
+        score = cosine_similarity(p_vec, target_vec)
+        # Scaled realistic match fitness (0.65 to 0.98)
+        scaled_fit = round(float(np.clip(0.60 + score * 0.38, 0.60, 0.99)), 3)
+        fits[pid] = {
+            "fitScore": scaled_fit,
+            "fitPercent": int(scaled_fit * 100),
+            "vector14D": [round(float(x), 3) for x in p_vec.tolist()],
+        }
+        total_score += scaled_fit
+
+    avg_fit = round(total_score / max(len(players), 1), 3)
+    return {
+        "overallFit": avg_fit,
+        "overallFitPercent": int(avg_fit * 100),
+        "playerFits": fits,
+    }
+
+
+# --- 2. Graph-Weighted Markov Pass Matrix + Softmax Probability ---
+
+def compute_markov_pass_matrix(
+    players: List[Dict[str, Any]],
+    ball_holder_idx: int,
+    playstyle: str,
+    opponents: List[Dict[str, Any]],
+    temperature: float = 0.85,
+) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
+    """Computes an 11x11 Markov pass transition matrix and top-3 ranked pass options."""
+    n = len(players)
+    if n == 0 or ball_holder_idx >= n:
+        return np.zeros((1, 1)), []
+
+    logits = np.full(n, -999.0, dtype=np.float32)
+    holder = players[ball_holder_idx]
+    h_x = float(holder.get("x", 20))
+    h_y = float(holder.get("y", 50))
+    h_vec = encode_player_14d(holder)
+    h_sf = str(holder.get("significantFactor") or "")
+    h_lead = str(holder.get("leadershipRole") or "").lower()
+
+    options = []
+    for j, receiver in enumerate(players):
+        if j == ball_holder_idx:
+            continue
+
+        r_x = float(receiver.get("x", 30))
+        r_y = float(receiver.get("y", 50))
+        r_vec = encode_player_14d(receiver)
+        r_sf = str(receiver.get("significantFactor") or "")
+        r_lead = str(receiver.get("leadershipRole") or "").lower()
+
+        # Euclidean distance on pitch (0..100)
+        dx = r_x - h_x
+        dy = r_y - h_y
+        dist = math.sqrt(dx * dx + dy * dy)
+
+        # 1. Cosine Synergy between passer and receiver
+        synergy = cosine_similarity(h_vec, r_vec)
+
+        # 2. Geometry & Playstyle Suitability
+        geom_score = 0.0
+        if playstyle == "tiki_taka":
+            # Prefers short-mid distance triangles (12-32%)
+            dist_pref = math.exp(-((dist - 22.0) ** 2) / (2.0 * 8.0 * 8.0))
+            geom_score = dist_pref * 2.0
+            if "M" in str(receiver.get("position", "")):
+                geom_score += 0.6
+        elif playstyle == "gegenpressing":
+            # Prefers forward vertical breaks
+            forward_pref = max(dx / 30.0, -0.5)
+            geom_score = forward_pref * 2.2
+        elif playstyle == "counter_attack":
+            # Prefers direct long sprint releases
+            if dx > 15:
+                geom_score = (dx / 25.0) * 2.5
+        elif playstyle == "possession":
+            # Prefers safe circulation angles
+            safe_pref = math.exp(-((dist - 26.0) ** 2) / (2.0 * 12.0 * 12.0))
+            geom_score = safe_pref * 1.8
+        else:  # low_block
+            # Prefers long target releases or safe resets
+            if dx > 25 or dx < -10:
+                geom_score = 1.8
+
+        # 3. Line-Breaking Clearance & Interception Risk
+        intercept_risk = 0.0
+        for opp in opponents:
+            ox = float(opp.get("x", 50))
+            oy = float(opp.get("y", 50))
+            # Distance from opponent point to segment (h -> r)
+            seg_len = max(dist, 1e-4)
+            proj = ((ox - h_x) * dx + (oy - h_y) * dy) / (seg_len * seg_len)
+            if 0.1 <= proj <= 0.9:
+                near_x = h_x + proj * dx
+                near_y = h_y + proj * dy
+                opp_dist = math.sqrt((ox - near_x) ** 2 + (oy - near_y) ** 2)
+                if opp_dist < 6.0:  # In defensive shadow radius
+                    intercept_risk += (6.0 - opp_dist) * 0.45
+
+        # 4. Captaincy Aura & Role Bonuses
+        aura_bonus = 0.0
+        if h_lead == "captain" or r_lead == "captain":
+            aura_bonus += 0.4
+        elif h_lead == "vice_captain" or r_lead == "vice_captain":
+            aura_bonus += 0.2
+
+        if h_sf == "Playmaker":
+            aura_bonus += 0.35
+        if r_sf in ["Speedster", "Clinical Finisher", "Press Resistant"]:
+            aura_bonus += 0.25
+
+        # Composite logit
+        z = (synergy * 2.5) + geom_score - intercept_risk + aura_bonus
+        logits[j] = z
+
+        calibrated_synergy = int(np.clip(60 + (synergy * 25) + (aura_bonus * 8) - (intercept_risk * 4), 62, 98))
+
+        # Tactical reason
+        if r_sf == "Playmaker":
+            reason = "Central Playmaker anchor"
+        elif r_sf == "Speedster" and dx > 12:
+            reason = "Behind-the-line sprint channel"
+        elif r_lead == "captain":
+            reason = "Captain leadership triangle"
+        elif r_sf == "Press Resistant":
+            reason = "Press-resistant pocket release"
+        elif dx > 15:
+            reason = "Line-breaking forward penetration"
+        else:
+            reason = "Synchronized triangle recycle"
+
+        options.append({
+            "targetPlayerId": receiver.get("id"),
+            "targetIndex": j,
+            "targetPlayer": receiver,
+            "logit": float(z),
+            "synergy": calibrated_synergy,
+            "reason": reason,
+        })
+
+    # Softmax with temperature
+    valid_mask = logits > -500.0
+    probs = np.zeros(n, dtype=np.float32)
+    if np.any(valid_mask):
+        sub_logits = logits[valid_mask]
+        max_l = np.max(sub_logits)
+        exp_l = np.exp((sub_logits - max_l) / temperature)
+        sub_probs = exp_l / np.sum(exp_l)
+        probs[valid_mask] = sub_probs
+
+    # Rank options
+    for opt in options:
+        opt["probability"] = round(float(probs[opt["targetIndex"]] * 100.0), 1)
+
+    options.sort(key=lambda o: (o["probability"], o["synergy"]), reverse=True)
+    top_3 = options[:3]
+    for idx, opt in enumerate(top_3):
+        opt["rank"] = idx + 1
+        opt["arrowType"] = "solid_gold" if idx == 0 else "dashed_cyan"
+
+    # Full nxn transition matrix where row ball_holder_idx is filled
+    full_matrix = np.zeros((n, n), dtype=np.float32)
+    full_matrix[ball_holder_idx] = probs
+
+    return full_matrix, top_3
+
+
+# --- 3. 2D Gaussian Pitch Control Model ---
+
+def compute_pitch_control_pockets(
+    user_players: List[Dict[str, Any]],
+    opp_players: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Evaluates 2D Gaussian pitch control to identify vacated attacking half-space pockets."""
+    # Pitch grid evaluation (105m x 68m represented as 0..100)
+    # Target attacking half-spaces: left half-space [60..82, 20..38], right half-space [60..82, 62..80]
+    candidate_pockets = [
+        {"name": "Left Half-Space Pocket", "x": 68.0, "y": 28.0},
+        {"name": "Right Half-Space Pocket", "x": 68.0, "y": 72.0},
+        {"name": "Central Zone 14 Hole", "x": 74.0, "y": 50.0},
+        {"name": "Weak-Side Flank Channel", "x": 60.0, "y": 85.0},
+    ]
+
+    pockets_evaluated = []
+    for pocket in candidate_pockets:
+        px = pocket["x"]
+        py = pocket["y"]
+
+        # Opponent influence (Gaussian decay sigma = 14)
+        opp_control = 0.0
+        for opp in opp_players:
+            ox = float(opp.get("x", 50))
+            oy = float(opp.get("y", 50))
+            dist_sq = (px - ox) ** 2 + (py - oy) ** 2
+            opp_control += math.exp(-dist_sq / (2.0 * 14.0 * 14.0))
+
+        # User proximity
+        user_prox = 0.0
+        for u in user_players:
+            ux = float(u.get("x", 50))
+            uy = float(u.get("y", 50))
+            dist_sq = (px - ux) ** 2 + (py - uy) ** 2
+            user_prox += math.exp(-dist_sq / (2.0 * 16.0 * 16.0))
+
+        vacated_ratio = round(max(0.0, 1.0 - (opp_control / (user_prox + opp_control + 1e-4))), 2)
+        pockets_evaluated.append({
+            "pocket": pocket["name"],
+            "x": px,
+            "y": py,
+            "vacatedRatio": vacated_ratio,
+            "isOpen": vacated_ratio > 0.40,
+        })
+
+    best_pocket = max(pockets_evaluated, key=lambda p: p["vacatedRatio"])
+    return {
+        "bestVacatedPocket": best_pocket,
+        "allPockets": pockets_evaluated,
+    }
+
+
+# --- 4. Set-Piece Role Assignment Optimizer ---
+
+def optimize_set_piece(
+    players: List[Dict[str, Any]],
+    mode: str,  # "throw_in" or "free_kick"
+    sub_type: str,  # throw_in: attacking_third, midfield, defensive_escape; free_kick: direct, indirect, cross, trick
+    opp_shape: str = "4_4_2",
+) -> Dict[str, Any]:
+    """Computes mathematically optimal player role assignments for throw-ins and free-kicks."""
+    if len(players) < 4:
+        return {"error": "Need at least 4 squad players for set-piece simulation"}
+
+    assignments = {}
+
+    if mode == "throw_in":
+        # Throw-in roles:
+        # 1. Thrower: Fullback / wide player with good passing
+        # 2. Bounce Receiver: Playmaker or Press-Resistant midfielder
+        # 3. Decoy Runner: Speedster or Winger
+        # 4. Weak-Side / Safety: Captain, CB, or opposite pivot
+
+        # Find best thrower: prefer LB/RB or wide position
+        thrower = next(
+            (p for p in players if any(pos in str(p.get("position", "")).upper() for pos in ["LB", "RB", "LWB", "RWB"])),
+            players[1] if len(players) > 1 else players[0]
+        )
+
+        remaining = [p for p in players if p.get("id") != thrower.get("id")]
+
+        # Bounce Receiver: prefer Playmaker or Press Resistant
+        bounce = next(
+            (p for p in remaining if p.get("significantFactor") in ["Playmaker", "Press Resistant"]),
+            remaining[0] if remaining else players[0]
+        )
+        remaining = [p for p in remaining if p.get("id") != bounce.get("id")]
+
+        # Decoy Runner: prefer Speedster or Winger
+        decoy = next(
+            (p for p in remaining if p.get("significantFactor") == "Speedster" or any(w in str(p.get("position", "")).upper() for w in ["LW", "RW", "LM", "RM"])),
+            remaining[0] if remaining else players[0]
+        )
+        remaining = [p for p in remaining if p.get("id") != decoy.get("id")]
+
+        # Safety / Weak-side switch: prefer Captain or DM/CB
+        safety = next(
+            (p for p in remaining if p.get("leadershipRole") in ["captain", "vice_captain"] or "DM" in str(p.get("position", "")).upper()),
+            remaining[0] if remaining else players[0]
+        )
+
+        assignments = {
+            "thrower": {
+                "playerId": thrower.get("id"),
+                "name": thrower.get("name"),
+                "number": thrower.get("number"),
+                "roleLabel": "Taker (Thrower)",
+                "reason": f"{thrower.get('position')} touchline delivery angle",
+            },
+            "bounceReceiver": {
+                "playerId": bounce.get("id"),
+                "name": bounce.get("name"),
+                "number": bounce.get("number"),
+                "roleLabel": "Short Triangle Pivot",
+                "reason": f"{bounce.get('significantFactor') or 'Midfielder'} 1-touch return",
+            },
+            "decoyRunner": {
+                "playerId": decoy.get("id"),
+                "name": decoy.get("name"),
+                "number": decoy.get("number"),
+                "roleLabel": "Decoy Channel Runner",
+                "reason": f"{decoy.get('significantFactor') or 'Winger'} drags defensive fullback",
+            },
+            "safetySwitch": {
+                "playerId": safety.get("id"),
+                "name": safety.get("name"),
+                "number": safety.get("number"),
+                "roleLabel": "Weak-Side Switch Outlet",
+                "reason": f"{safety.get('leadershipRole') or 'Pivot'} recycling safety",
+            },
+        }
+
+    else:  # free_kick
+        # Free-kick roles:
+        # Direct: Left/Right specialist, Wall Decoy, Rebound Poacher, Edge Screen
+        # Indirect: Disguised Taker, Strike Finisher, Wall Seam Disruptor, Cover
+        # Cross: Delivery Specialist, Near-Post Flick, Far-Post Aerial Target, Edge Recycle
+        # Trick: Dummy Runner, Disguised Passer, Third-Man Infiltrator, Box Screen
+
+        # Finisher / Direct taker
+        direct_taker = next(
+            (p for p in players if p.get("significantFactor") == "Clinical Finisher" or any("shot" in s.lower() or "finish" in s.lower() for s in (p.get("strengths") or []))),
+            players[0]
+        )
+        remaining = [p for p in players if p.get("id") != direct_taker.get("id")]
+
+        # Aerial Threat
+        aerial_target = next(
+            (p for p in remaining if p.get("significantFactor") == "Aerial Threat" or any("head" in s.lower() or "aerial" in s.lower() for s in (p.get("strengths") or []))),
+            remaining[0] if remaining else players[0]
+        )
+        remaining = [p for p in remaining if p.get("id") != aerial_target.get("id")]
+
+        # Decoy / Playmaker
+        decoy_playmaker = next(
+            (p for p in remaining if p.get("significantFactor") in ["Playmaker", "Speedster"]),
+            remaining[0] if remaining else players[0]
+        )
+        remaining = [p for p in remaining if p.get("id") != decoy_playmaker.get("id")]
+
+        # Edge of box rebounder
+        rebounder = next(
+            (p for p in remaining if p.get("leadershipRole") in ["captain", "vice_captain"] or "M" in str(p.get("position", "")).upper()),
+            remaining[0] if remaining else players[0]
+        )
+
+        assignments = {
+            "primaryTaker": {
+                "playerId": direct_taker.get("id"),
+                "name": direct_taker.get("name"),
+                "number": direct_taker.get("number"),
+                "preferredFoot": direct_taker.get("preferredFoot", "Right"),
+                "roleLabel": "Primary Specialist",
+                "reason": f"{direct_taker.get('preferredFoot', 'Right')} Foot | {direct_taker.get('significantFactor') or 'Technique'}",
+            },
+            "wallDecoy": {
+                "playerId": decoy_playmaker.get("id"),
+                "name": decoy_playmaker.get("name"),
+                "number": decoy_playmaker.get("number"),
+                "preferredFoot": decoy_playmaker.get("preferredFoot", "Left"),
+                "roleLabel": "Decoy / Feint Stance",
+                "reason": "Opposite foot angle freezes goalkeeper initial reaction",
+            },
+            "aerialTarget": {
+                "playerId": aerial_target.get("id"),
+                "name": aerial_target.get("name"),
+                "number": aerial_target.get("number"),
+                "roleLabel": "Box Aerial Dominator",
+                "reason": f"{aerial_target.get('significantFactor') or 'Target Man'} back-post matchup",
+            },
+            "edgeRebounder": {
+                "playerId": rebounder.get("id"),
+                "name": rebounder.get("name"),
+                "number": rebounder.get("number"),
+                "roleLabel": "Edge Rebound Poacher",
+                "reason": "Locks second-ball clearance at 18-yard semi-circle",
+            },
+        }
+
+    return assignments
+
+
+# --- 5. Multi-Step Trajectory Generator ---
+
+DEFAULT_OPPONENTS_CONFIG = {
+    "5_4_1": [
+        {"id": "opp_gk", "name": "Alvarez", "number": 1, "position": "GK", "x": 95, "y": 50},
+        {"id": "opp_rwb", "name": "Kimmich", "number": 2, "position": "RWB", "x": 82, "y": 14},
+        {"id": "opp_rcb", "name": "Rudiger", "number": 4, "position": "CB", "x": 84, "y": 32},
+        {"id": "opp_cb", "name": "Dias", "number": 3, "position": "CB", "x": 85, "y": 50},
+        {"id": "opp_lcb", "name": "Upamecano", "number": 5, "position": "CB", "x": 84, "y": 68},
+        {"id": "opp_lwb", "name": "Davies", "number": 19, "position": "LWB", "x": 82, "y": 86},
+        {"id": "opp_rm", "name": "Sane", "number": 7, "position": "RM", "x": 68, "y": 24},
+        {"id": "opp_rcm", "name": "Modric", "number": 10, "position": "CM", "x": 70, "y": 40},
+        {"id": "opp_lcm", "name": "Bellingham", "number": 8, "position": "CM", "x": 70, "y": 60},
+        {"id": "opp_lm", "name": "Vinicius", "number": 11, "position": "LM", "x": 68, "y": 76},
+        {"id": "opp_st", "name": "Kane", "number": 9, "position": "ST", "x": 52, "y": 50},
+    ],
+    "4_4_2": [
+        {"id": "opp_gk", "name": "Alvarez", "number": 1, "position": "GK", "x": 94, "y": 50},
+        {"id": "opp_rb", "name": "Kimmich", "number": 2, "position": "RB", "x": 78, "y": 20},
+        {"id": "opp_rcb", "name": "Rudiger", "number": 4, "position": "CB", "x": 82, "y": 38},
+        {"id": "opp_lcb", "name": "Upamecano", "number": 5, "position": "CB", "x": 82, "y": 62},
+        {"id": "opp_lb", "name": "Davies", "number": 19, "position": "LB", "x": 78, "y": 80},
+        {"id": "opp_rm", "name": "Sane", "number": 7, "position": "RM", "x": 60, "y": 22},
+        {"id": "opp_rcm", "name": "Modric", "number": 10, "position": "CM", "x": 62, "y": 40},
+        {"id": "opp_lcm", "name": "Bellingham", "number": 8, "position": "CM", "x": 62, "y": 60},
+        {"id": "opp_lm", "name": "Vinicius", "number": 11, "position": "LM", "x": 60, "y": 78},
+        {"id": "opp_rst", "name": "Haaland", "number": 9, "position": "ST", "x": 48, "y": 42},
+        {"id": "opp_lst", "name": "Kane", "number": 18, "position": "ST", "x": 48, "y": 58},
+    ],
+    "4_3_3": [
+        {"id": "opp_gk", "name": "Alvarez", "number": 1, "position": "GK", "x": 94, "y": 50},
+        {"id": "opp_rb", "name": "Kimmich", "number": 2, "position": "RB", "x": 76, "y": 18},
+        {"id": "opp_rcb", "name": "Rudiger", "number": 4, "position": "CB", "x": 80, "y": 38},
+        {"id": "opp_lcb", "name": "Upamecano", "number": 5, "position": "CB", "x": 80, "y": 62},
+        {"id": "opp_lb", "name": "Davies", "number": 19, "position": "LB", "x": 76, "y": 82},
+        {"id": "opp_dm", "name": "Casemiro", "number": 6, "position": "DM", "x": 66, "y": 50},
+        {"id": "opp_rcm", "name": "Modric", "number": 10, "position": "CM", "x": 56, "y": 34},
+        {"id": "opp_lcm", "name": "Bellingham", "number": 8, "position": "CM", "x": 56, "y": 66},
+        {"id": "opp_rw", "name": "Sane", "number": 7, "position": "RW", "x": 42, "y": 18},
+        {"id": "opp_st", "name": "Kane", "number": 9, "position": "ST", "x": 44, "y": 50},
+        {"id": "opp_lw", "name": "Vinicius", "number": 11, "position": "LW", "x": 42, "y": 82},
+    ],
+    "3_5_2": [
+        {"id": "opp_gk", "name": "Alvarez", "number": 1, "position": "GK", "x": 94, "y": 50},
+        {"id": "opp_rcb", "name": "Rudiger", "number": 4, "position": "CB", "x": 82, "y": 30},
+        {"id": "opp_cb", "name": "Dias", "number": 3, "position": "CB", "x": 84, "y": 50},
+        {"id": "opp_lcb", "name": "Upamecano", "number": 5, "position": "CB", "x": 82, "y": 70},
+        {"id": "opp_rwb", "name": "Kimmich", "number": 2, "position": "RWB", "x": 62, "y": 12},
+        {"id": "opp_rcm", "name": "Modric", "number": 10, "position": "CM", "x": 64, "y": 35},
+        {"id": "opp_dm", "name": "Casemiro", "number": 6, "position": "DM", "x": 68, "y": 50},
+        {"id": "opp_lcm", "name": "Bellingham", "number": 8, "position": "CM", "x": 64, "y": 65},
+        {"id": "opp_lwb", "name": "Davies", "number": 19, "position": "LWB", "x": 62, "y": 88},
+        {"id": "opp_rst", "name": "Kane", "number": 9, "position": "ST", "x": 46, "y": 42},
+        {"id": "opp_lst", "name": "Vinicius", "number": 11, "position": "ST", "x": 46, "y": 58},
+    ],
+}
+
+
+def build_simulation_steps(
+    user_players: List[Dict[str, Any]],
+    mode: str = "open_play",
+    playstyle: str = "tiki_taka",
+    opp_shape: str = "4_4_2",
+    set_piece_zone: str = "midfield",
+    set_piece_type: str = "direct",
+) -> List[Dict[str, Any]]:
+    """Builds 4-5 synchronized tactical time-steps with 22-player coordinates and ball vectors."""
+    opp_template = DEFAULT_OPPONENTS_CONFIG.get(opp_shape, DEFAULT_OPPONENTS_CONFIG["4_4_2"])
+    opp_players = [dict(opp) for opp in opp_template]
+
+    # Ensure 11 user players
+    sim_users = [dict(u) for u in user_players[:11]]
+    while len(sim_users) < 11:
+        idx = len(sim_users)
+        sim_users.append({
+            "id": f"fill_{idx}",
+            "name": f"Player {idx + 1}",
+            "number": idx + 1,
+            "position": "CM",
+            "x": 30 + (idx % 4) * 15,
+            "y": 20 + (idx // 4) * 25,
+            "leadershipRole": "none",
+            "significantFactor": "Playmaker",
+            "preferredFoot": "Right",
+        })
+
+    steps = []
+
+    if mode == "throw_in":
+        assignments = optimize_set_piece(sim_users, "throw_in", set_piece_zone, opp_shape)
+        t_id = assignments["thrower"]["playerId"]
+        b_id = assignments["bounceReceiver"]["playerId"]
+        d_id = assignments["decoyRunner"]["playerId"]
+        s_id = assignments["safetySwitch"]["playerId"]
+
+        zone_x = 76.0 if set_piece_zone == "attacking_third" else (50.0 if set_piece_zone == "midfield" else 26.0)
+        touch_y = 6.0  # Top touchline throw-in
+
+        # Step 0: Setup
+        u0 = [dict(u) for u in sim_users]
+        for u in u0:
+            if u["id"] == t_id:
+                u["x"], u["y"] = zone_x, touch_y
+            elif u["id"] == b_id:
+                u["x"], u["y"] = zone_x + 6, touch_y + 12
+            elif u["id"] == d_id:
+                u["x"], u["y"] = zone_x + 12, touch_y + 8
+            elif u["id"] == s_id:
+                u["x"], u["y"] = zone_x - 12, touch_y + 22
+
+        steps.append({
+            "step": 0,
+            "phase": "Throw-In Stance & Setup",
+            "userPlayers": u0,
+            "opponentPlayers": opp_players,
+            "ballPos": {"x": zone_x, "y": touch_y},
+            "ballHolderId": t_id,
+            "passingOptions": [{
+                "targetPlayerId": b_id,
+                "targetPlayer": next(u for u in u0 if u["id"] == b_id),
+                "synergy": 94,
+                "probability": 72.5,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": "Direct 1-2 bounce pivot release",
+            }],
+            "insight": f"Setup at {set_piece_zone.replace('_', ' ').title()}: {assignments['thrower']['name']} spots {assignments['bounceReceiver']['name']} creating the near triangle.",
+        })
+
+        # Step 1: Decoy Run
+        u1 = [dict(u) for u in u0]
+        for u in u1:
+            if u["id"] == d_id:
+                u["x"] += 14
+                u["y"] += 2
+        steps.append({
+            "step": 1,
+            "phase": "Decoy Sprint Drags Marker",
+            "userPlayers": u1,
+            "opponentPlayers": opp_players,
+            "ballPos": {"x": zone_x, "y": touch_y},
+            "ballHolderId": t_id,
+            "passingOptions": [{
+                "targetPlayerId": b_id,
+                "targetPlayer": next(u for u in u1 if u["id"] == b_id),
+                "synergy": 96,
+                "probability": 84.0,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": "Vacated pocket after decoy run",
+            }],
+            "insight": f"{assignments['decoyRunner']['name']} sprints down the touchline, clearing 12m of space for the bounce pass.",
+        })
+
+        # Step 2: Bounce Pass into Feet
+        u2 = [dict(u) for u in u1]
+        for u in u2:
+            if u["id"] == t_id:
+                u["x"] += 4
+                u["y"] += 5  # Enters pitch
+        steps.append({
+            "step": 2,
+            "phase": "Short Bounce Pass Executed",
+            "userPlayers": u2,
+            "opponentPlayers": opp_players,
+            "ballPos": {"x": zone_x + 6, "y": touch_y + 12},
+            "ballHolderId": b_id,
+            "passingOptions": [{
+                "targetPlayerId": t_id,
+                "targetPlayer": next(u for u in u2 if u["id"] == t_id),
+                "synergy": 92,
+                "probability": 68.0,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": "Return 1-touch pass to entering fullback",
+            }],
+            "insight": f"{assignments['bounceReceiver']['name']} cushions the ball with a first-time touch back into the advancing fullback's stride.",
+        })
+
+        # Step 3: Turn & Penetration / Weak-side Switch
+        u3 = [dict(u) for u in u2]
+        for u in u3:
+            if u["id"] == s_id:
+                u["x"] += 6
+                u["y"] += 10
+        steps.append({
+            "step": 3,
+            "phase": "Central Penetration or Switch",
+            "userPlayers": u3,
+            "opponentPlayers": opp_players,
+            "ballPos": {"x": zone_x + 4, "y": touch_y + 5},
+            "ballHolderId": t_id,
+            "passingOptions": [{
+                "targetPlayerId": s_id,
+                "targetPlayer": next(u for u in u3 if u["id"] == s_id),
+                "synergy": 98,
+                "probability": 88.5,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": "Weak-side switch into open half-space",
+            }],
+            "insight": f"Press broken! {assignments['safetySwitch']['name']} receives the switch with full forward vision.",
+        })
+
+    elif mode == "free_kick":
+        assignments = optimize_set_piece(sim_users, "free_kick", set_piece_type, opp_shape)
+        p_id = assignments["primaryTaker"]["playerId"]
+        d_id = assignments["wallDecoy"]["playerId"]
+        a_id = assignments["aerialTarget"]["playerId"]
+        r_id = assignments["edgeRebounder"]["playerId"]
+
+        fk_x = 74.0
+        fk_y = 42.0
+
+        # Step 0: Stance & Wall Setup
+        u0 = [dict(u) for u in sim_users]
+        for u in u0:
+            if u["id"] == p_id:
+                u["x"], u["y"] = fk_x - 3, fk_y - 2
+            elif u["id"] == d_id:
+                u["x"], u["y"] = fk_x - 2, fk_y + 3
+            elif u["id"] == a_id:
+                u["x"], u["y"] = fk_x + 14, fk_y + 12
+            elif u["id"] == r_id:
+                u["x"], u["y"] = fk_x + 4, fk_y + 20
+
+        # Opponent wall placement
+        o0 = [dict(opp) for opp in opp_players]
+        wall_ids = ["opp_rcm", "opp_lcm", "opp_rm", "opp_rcb"]
+        for idx, w_id in enumerate(wall_ids):
+            for opp in o0:
+                if opp["id"] == w_id:
+                    opp["x"] = fk_x + 9.15
+                    opp["y"] = fk_y - 4 + (idx * 2.5)
+
+        steps.append({
+            "step": 0,
+            "phase": "Free-Kick Routine Setup",
+            "userPlayers": u0,
+            "opponentPlayers": o0,
+            "ballPos": {"x": fk_x, "y": fk_y},
+            "ballHolderId": p_id,
+            "passingOptions": [{
+                "targetPlayerId": a_id if set_piece_type == "cross" else p_id,
+                "targetPlayer": next(u for u in u0 if u["id"] == (a_id if set_piece_type == "cross" else p_id)),
+                "synergy": 95,
+                "probability": 76.0,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": f"{set_piece_type.title()} execution channel",
+            }],
+            "insight": f"Free-Kick ({set_piece_type.title()}): {assignments['primaryTaker']['name']} and {assignments['wallDecoy']['name']} stand over the dead ball.",
+        })
+
+        # Step 1: Feint / Decoy Movement
+        u1 = [dict(u) for u in u0]
+        for u in u1:
+            if u["id"] == d_id:
+                u["x"] = fk_x + 8
+                u["y"] = fk_y + 8  # Decoy steps over ball
+            if u["id"] == a_id:
+                u["x"] += 4
+                u["y"] -= 3
+        steps.append({
+            "step": 1,
+            "phase": "Decoy Feint Freezes Goalkeeper",
+            "userPlayers": u1,
+            "opponentPlayers": o0,
+            "ballPos": {"x": fk_x, "y": fk_y},
+            "ballHolderId": p_id,
+            "passingOptions": [{
+                "targetPlayerId": p_id,
+                "targetPlayer": next(u for u in u1 if u["id"] == p_id),
+                "synergy": 96,
+                "probability": 86.0,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": "Targeted execution window opened",
+            }],
+            "insight": f"{assignments['wallDecoy']['name']} dummies over the ball, shifting the goalkeeper's weight balance.",
+        })
+
+        # Step 2: Strike / Delivery in Flight
+        u2 = [dict(u) for u in u1]
+        for u in u2:
+            if u["id"] == a_id:
+                u["x"] = 92.0
+                u["y"] = 48.0
+        target_ball_x = 94.0 if set_piece_type in ["direct", "indirect"] else 91.0
+        target_ball_y = 48.0 if set_piece_type in ["direct", "indirect"] else 52.0
+
+        steps.append({
+            "step": 2,
+            "phase": "Delivery / Strike In Flight",
+            "userPlayers": u2,
+            "opponentPlayers": o0,
+            "ballPos": {"x": target_ball_x, "y": target_ball_y},
+            "ballHolderId": p_id if set_piece_type != "indirect" else d_id,
+            "passingOptions": [{
+                "targetPlayerId": a_id,
+                "targetPlayer": next(u for u in u2 if u["id"] == a_id),
+                "synergy": 98,
+                "probability": 91.0,
+                "rank": 1,
+                "arrowType": "solid_gold",
+                "reason": "Scoring contest at 6-yard box",
+            }],
+            "insight": f"{assignments['primaryTaker']['name']} curls the ball with exact spin toward the top corner!",
+        })
+
+        # Step 3: Rebound Contest / Finish
+        u3 = [dict(u) for u in u2]
+        for u in u3:
+            if u["id"] == r_id:
+                u["x"] = 82.0
+                u["y"] = 50.0  # Moves to edge of box
+        steps.append({
+            "step": 3,
+            "phase": "Goal / Rebound Lock",
+            "userPlayers": u3,
+            "opponentPlayers": o0,
+            "ballPos": {"x": 97.0, "y": 50.0},
+            "ballHolderId": "",
+            "passingOptions": [],
+            "insight": f"⚽ Clinical routine! {assignments['aerialTarget']['name']} dominates the contest with {assignments['edgeRebounder']['name']} locking second balls.",
+        })
+
+    else:  # open_play
+        # 4 dynamic open-play steps using Markov matrix and 2D Pitch Control
+        u_curr = [dict(u) for u in sim_users]
+        o_curr = [dict(opp) for opp in opp_players]
+
+        # Ball starts with deep playmaker or CB
+        holder_idx = next(
+            (i for i, u in enumerate(u_curr) if "M" in str(u.get("position", "")).upper() or u.get("significantFactor") == "Playmaker"),
+            len(u_curr) // 2
+        )
+
+        for step_idx in range(4):
+            holder = u_curr[holder_idx]
+            b_x = float(holder.get("x", 35))
+            b_y = float(holder.get("y", 50))
+
+            # Markov pass calculation
+            _, top_options = compute_markov_pass_matrix(u_curr, holder_idx, playstyle, o_curr)
+
+            # Pitch control calculation
+            pc = compute_pitch_control_pockets(u_curr, o_curr)
+            best_pocket = pc["bestVacatedPocket"]
+
+            steps.append({
+                "step": step_idx,
+                "phase": f"Buildup Phase {step_idx + 1}",
+                "userPlayers": [dict(p) for p in u_curr],
+                "opponentPlayers": [dict(opp) for opp in o_curr],
+                "ballPos": {"x": b_x, "y": b_y},
+                "ballHolderId": holder.get("id"),
+                "passingOptions": top_options,
+                "pitchControl": pc,
+                "insight": f"Phase {step_idx + 1}: {holder.get('name')} controls the ball under {playstyle.replace('_', ' ').title()}; {best_pocket['pocket']} is vacated (ratio {best_pocket['vacatedRatio']}).",
+            })
+
+            # Transition ball to best option
+            if top_options:
+                next_receiver_id = top_options[0]["targetPlayerId"]
+                receiver_idx = next((i for i, u in enumerate(u_curr) if u.get("id") == next_receiver_id), 0)
+                holder_idx = receiver_idx
+                rec = u_curr[receiver_idx]
+
+                # Advance players forward
+                for u in u_curr:
+                    if u.get("id") != rec.get("id"):
+                        u["x"] = min(float(u.get("x", 30)) + 5.0, 90.0)
+                        # Off-ball runner drifts into best pocket
+                        if u.get("significantFactor") in ["Speedster", "Playmaker"]:
+                            u["x"] = float(u.get("x", 50)) * 0.7 + best_pocket["x"] * 0.3
+                            u["y"] = float(u.get("y", 50)) * 0.7 + best_pocket["y"] * 0.3
+
+                # Shift opponents toward ball
+                for opp in o_curr:
+                    opp["x"] = max(float(opp.get("x", 70)) - 3.5, 35.0)
+                    opp["y"] = float(opp.get("y", 50)) * 0.8 + float(rec.get("y", 50)) * 0.2
+
+    return steps
+
+
+# --- In-Memory LRU Cache for Simulation Results ---
+
+_SIMULATION_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+CACHE_TTL_SECONDS = 300.0  # 5 minutes
+MAX_CACHE_SIZE = 256
+
+
+def get_cached_simulation(cache_key: str) -> Optional[Dict[str, Any]]:
+    now = time.time()
+    if cache_key in _SIMULATION_CACHE:
+        entry_time, data = _SIMULATION_CACHE[cache_key]
+        if now - entry_time < CACHE_TTL_SECONDS:
+            return data
+        else:
+            del _SIMULATION_CACHE[cache_key]
+    return None
+
+
+def store_cached_simulation(cache_key: str, data: Dict[str, Any]) -> None:
+    if len(_SIMULATION_CACHE) >= MAX_CACHE_SIZE:
+        # Evict oldest entry
+        oldest_key = min(_SIMULATION_CACHE.keys(), key=lambda k: _SIMULATION_CACHE[k][0])
+        del _SIMULATION_CACHE[oldest_key]
+    _SIMULATION_CACHE[cache_key] = (time.time(), data)

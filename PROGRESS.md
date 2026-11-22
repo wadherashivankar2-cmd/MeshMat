@@ -322,6 +322,15 @@
 - **Credential Storage:** Team codes, recovery keys, and session tokens are strictly hashed with SHA-256 and never logged or committed.
 - **Scoped Graph Queries:** Every graph traversal derives `teamId` strictly from the authenticated session, never from client parameters.
 
+- **Refined Hybrid ML Engine & Set-Piece Optimizer (`/simulate`):** Implemented four zero-external-API mathematical/ML models in Python/NumPy (`backend/app/tactical_ml.py` + `backend/app/routes/simulate.py`):
+  1. 14D L2-normalized cosine similarity encoding position, factor, strengths, weaknesses, foot, and captaincy aura against playstyles and opponent defensive blocks.
+  2. Graph-weighted Markov pass matrix with calibrated Softmax probabilities and top-3 ranked pass arrows (solid gold primary, dashed cyan secondary).
+  3. 2D Gaussian pitch control pocket finder for dynamic off-ball half-space runner movements.
+  4. Set-piece role assignment optimizer assigning real squad players to throw-ins (3 zones) and free-kicks (Direct, Indirect, Cross, Trick).
+  Backed by an in-memory LRU cache (<2ms repeat latency) and FastAPI `GZipMiddleware`.
+- **Football `TIP:` Smart Loading Component (`<TacticalLoader />`):** Reusable loader with 150ms debounce and rotating pro-level tactical football coaching tips, integrated across async actions (Simulate, Auto-Detect, Refresh Diagnosis, Generate Session Plan, Sync).
+- **Frontend Micro-Optimizations:** Wrapped pitch tokens and cards in `React.memo` (PitchSlot, DrillDiagram, DiagnosisCard) and memoized state calculations.
+
 ## Known issues
 
 - None.

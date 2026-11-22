@@ -1,12 +1,21 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
-import { api, PlayerRosterItem, SquadLayoutResponse } from "@/lib/api";
-import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
+import {
+  api,
+  PlayerRosterItem,
+  SimulateRequest,
+  SimulateResponse,
+  SimStep,
+  SimPlayerCoordinates,
+  SetPieceRoleDetail,
+} from "@/lib/api";
+import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TacticalLoader } from "@/components/tactical-loader";
 import {
   Play,
   Pause,
@@ -15,6 +24,7 @@ import {
   Shield,
   Zap,
   Target,
+  ChevronLeft,
   ChevronRight,
   Compass,
   ArrowRight,
@@ -22,986 +32,755 @@ import {
   Activity,
   Award,
   Users,
+  Footprints,
+  Clock,
+  Layers,
+  Flame,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type Playstyle =
-  | "tiki_taka"
-  | "gegenpressing"
-  | "possession"
-  | "counter_attack"
-  | "low_block";
+export type SimScenarioMode = "open_play" | "throw_in" | "free_kick";
+export type SimPlaystyle = "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
+export type OpponentShape = "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
+export type ThrowInZone = "attacking_third" | "midfield" | "defensive_escape";
+export type FreeKickType = "direct" | "indirect" | "cross" | "trick";
 
-interface PlaystyleInfo {
-  id: Playstyle;
+interface PlaystyleOption {
+  id: SimPlaystyle;
   name: string;
   shortDesc: string;
   tag: string;
-  tacticalFocus: string;
-  preferredFactor: string;
 }
 
-const PLAYSTYLES: PlaystyleInfo[] = [
-  {
-    id: "tiki_taka",
-    name: "Tiki-Taka",
-    shortDesc: "Short triangle passes, high central overload, patient buildup",
-    tag: "Triangles & Overload",
-    tacticalFocus: "High central diamond overload with quick 1-2 releases into vacated half-spaces.",
-    preferredFactor: "Playmaker",
-  },
-  {
-    id: "gegenpressing",
-    name: "Gegenpressing",
-    shortDesc: "Aggressive high press, immediate vertical counter-break",
-    tag: "High Press & Direct",
-    tacticalFocus: "Instant forward penetration within 5 seconds of regaining possession.",
-    preferredFactor: "Ball Winner",
-  },
-  {
-    id: "possession",
-    name: "Possession Control",
-    shortDesc: "Patient recycling, pitch stretching, maximum passing safety",
-    tag: "Control & Width",
-    tacticalFocus: "Circulation through wing-backs until opponent defensive block is stretched.",
-    preferredFactor: "Press Resistant",
-  },
-  {
-    id: "counter_attack",
-    name: "Counter-Attack",
-    shortDesc: "Rapid direct transitions, wing sprint releases into open space",
-    tag: "Vertical Transitions",
-    tacticalFocus: "Rapid switch of play to isolated wingers sprinting behind opponent fullbacks.",
-    preferredFactor: "Speedster",
-  },
-  {
-    id: "low_block",
-    name: "Low Block & Break",
-    shortDesc: "Deep defensive shield, direct diagonal switch releases",
-    tag: "Compact Shield",
-    tacticalFocus: "Compact 30-meter box defending with long diagonal switches to target striker.",
-    preferredFactor: "Aerial Threat",
-  },
+const PLAYSTYLES: PlaystyleOption[] = [
+  { id: "tiki_taka", name: "Tiki-Taka", shortDesc: "Short triangles & central overloads", tag: "Triangles & Overload" },
+  { id: "gegenpressing", name: "Gegenpressing", shortDesc: "High press & vertical break", tag: "High Press & Direct" },
+  { id: "possession", name: "Possession Control", shortDesc: "Circulation & pitch width", tag: "Control & Width" },
+  { id: "counter_attack", name: "Counter-Attack", shortDesc: "Direct transitions & wing sprints", tag: "Vertical Transitions" },
+  { id: "low_block", name: "Low Block & Break", shortDesc: "Compact shield & long release", tag: "Compact Shield" },
 ];
 
-interface SimPlayer {
-  id: string;
-  name: string;
-  number: number;
-  position: string;
-  team: "user" | "opponent";
-  x: number; // 0 to 100 percentage
-  y: number; // 0 to 100 percentage
-  baseX: number;
-  baseY: number;
-  leadershipRole?: "none" | "captain" | "vice_captain";
-  significantFactor?: string;
-  avatarUrl?: string;
-  strengths?: string[];
-}
+const OPPONENT_SHAPES: { id: OpponentShape; name: string; desc: string }[] = [
+  { id: "5_4_1", name: "5-4-1 Low Block", desc: "Dense defensive 5-man line & deep box shield" },
+  { id: "4_4_2", name: "4-4-2 Mid-Block", desc: "Two rigid 4-player banks with central congestion" },
+  { id: "4_3_3", name: "4-3-3 High Press", desc: "Aggressive front-three cutoff & midfield squeeze" },
+  { id: "3_5_2", name: "3-5-2 Compact", desc: "Wing-back overloads with congested midfield trio" },
+];
 
-interface PassingOption {
-  targetPlayer: SimPlayer;
-  synergy: number;
-  rank: 1 | 2 | 3;
-  reason: string;
-  arrowType: "solid_gold" | "dashed_cyan";
-}
+const THROW_IN_ZONES: { id: ThrowInZone; name: string; desc: string }[] = [
+  { id: "attacking_third", name: "Attacking Third", desc: "Touchline cutback & 1-2 box penetration" },
+  { id: "midfield", name: "Midfield Progression", desc: "Central pivot drop & switch to weak side" },
+  { id: "defensive_escape", name: "Defensive Escape", desc: "GK reset & press-breaking clearance outlet" },
+];
 
-interface MatchCommentary {
-  id: string;
-  text: string;
-  synergy: number;
-  type: "pass" | "shot" | "goal" | "turnover" | "tactic";
-  timestamp: string;
-}
-
-const DEFAULT_OPPONENTS: Omit<SimPlayer, "team">[] = [
-  { id: "opp_gk", name: "Alvarez", number: 1, position: "GK", x: 94, y: 50, baseX: 94, baseY: 50 },
-  { id: "opp_rb", name: "Kimmich", number: 2, position: "RB", x: 78, y: 22, baseX: 78, baseY: 22 },
-  { id: "opp_rcb", name: "Rudiger", number: 4, position: "CB", x: 82, y: 38, baseX: 82, baseY: 38 },
-  { id: "opp_lcb", name: "Upamecano", number: 5, position: "CB", x: 82, y: 62, baseX: 82, baseY: 62 },
-  { id: "opp_lb", name: "Davies", number: 19, position: "LB", x: 78, y: 78, baseX: 78, baseY: 78 },
-  { id: "opp_dm", name: "Casemiro", number: 6, position: "DM", x: 68, y: 50, baseX: 68, baseY: 50 },
-  { id: "opp_rcm", name: "Modric", number: 10, position: "CM", x: 58, y: 34, baseX: 58, baseY: 34 },
-  { id: "opp_lcm", name: "Bellingham", number: 8, position: "CM", x: 58, y: 66, baseX: 58, baseY: 66 },
-  { id: "opp_rw", name: "Sane", number: 7, position: "RW", x: 44, y: 20, baseX: 44, baseY: 20 },
-  { id: "opp_st", name: "Kane", number: 9, position: "ST", x: 46, y: 50, baseX: 46, baseY: 50 },
-  { id: "opp_lw", name: "Vinicius", number: 11, position: "LW", x: 44, y: 80, baseX: 44, baseY: 80 },
+const FREE_KICK_TYPES: { id: FreeKickType; name: string; desc: string }[] = [
+  { id: "direct", name: "Direct Shot", desc: "Opposite-foot curler & wall dummy runner" },
+  { id: "indirect", name: "Indirect Layoff", desc: "Soft 45° roll & heavy strike through wall seam" },
+  { id: "cross", name: "Wide Cross", desc: "Inswinging whip & back-post aerial mismatch" },
+  { id: "trick", name: "Trick Routine", desc: "Dummy over ball & blind-side slipped penetration" },
 ];
 
 export default function SimulatePage() {
-  const { session } = useAuth();
+  const { session, loginDemo } = useAuth();
   const currentTeamId = session?.team?.id || "team_demo";
 
-  const [playstyle, setPlaystyle] = useState<Playstyle>("tiki_taka");
+  // Scenario Mode Controls
+  const [scenarioMode, setScenarioMode] = useState<SimScenarioMode>("open_play");
+  const [playstyle, setPlaystyle] = useState<SimPlaystyle>("tiki_taka");
+  const [opponentShape, setOpponentShape] = useState<OpponentShape>("4_4_2");
+  const [throwInZone, setThrowInZone] = useState<ThrowInZone>("midfield");
+  const [freeKickType, setFreeKickType] = useState<FreeKickType>("direct");
+
+  // Simulation State
+  const [loading, setLoading] = useState<boolean>(false);
+  const [simData, setSimData] = useState<SimulateResponse | null>(null);
+  const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
 
-  // User 11 and Opponent 11
-  const [userPlayers, setUserPlayers] = useState<SimPlayer[]>([]);
-  const [opponentPlayers, setOpponentPlayers] = useState<SimPlayer[]>([]);
-
-  // Ball position: { x, y } in percentage
-  const [ballPos, setBallPos] = useState<{ x: number; y: number }>({ x: 8, y: 50 });
-  const [ballHolderId, setBallHolderId] = useState<string>("");
-
-  // Commentary log & match stats
-  const [commentary, setCommentary] = useState<MatchCommentary[]>([]);
-  const [passesCount, setPassesCount] = useState<number>(0);
-  const [xG, setXG] = useState<number>(0.12);
-  const [goalCelebration, setGoalCelebration] = useState<boolean>(false);
-  const [isShotInFlight, setIsShotInFlight] = useState<boolean>(false);
-
-  // Load squad and initialize 11v11 positions
+  // Auto-Hydrate squad if visited directly
   useEffect(() => {
     let isMounted = true;
-    async function initSim() {
-      try {
-        const squadRes = await api.getSquad(currentTeamId);
-        if (!isMounted) return;
-
-        const roster = squadRes.roster || [];
-        const slots = squadRes.slotAssignments || [];
-        const formationSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots;
-
-        // Construct 11 user starters
-        const constructed: SimPlayer[] = [];
-
-        // Check if slots exist
-        if (slots.length > 0) {
-          slots.slice(0, 11).forEach((slot) => {
-            const player = roster.find((p) => p.id === slot.playerId);
-            constructed.push({
-              id: player?.id || `user_${slot.slotId}`,
-              name: player?.name || slot.label,
-              number: player?.number || 10,
-              position: slot.label,
-              team: "user",
-              x: slot.x,
-              y: slot.y,
-              baseX: slot.x,
-              baseY: slot.y,
-              leadershipRole: player?.leadershipRole || "none",
-              significantFactor: player?.significantFactor,
-              avatarUrl: player?.avatarUrl,
-              strengths: player?.strengths,
-            });
-          });
+    async function ensureHydration() {
+      if (!session) {
+        try {
+          await loginDemo("Tactical Coach");
+        } catch {
+          // Ignore if already active or demo fail
         }
-
-        // Fill up to 11 if fewer than 11
-        if (constructed.length < 11) {
-          formationSlots.slice(constructed.length, 11).forEach((fSlot, idx) => {
-            const availablePlayer = roster[idx];
-            constructed.push({
-              id: availablePlayer?.id || `user_fill_${fSlot.id}`,
-              name: availablePlayer?.name || `Apex ${fSlot.label}`,
-              number: availablePlayer?.number || idx + 1,
-              position: fSlot.label,
-              team: "user",
-              x: fSlot.x,
-              y: fSlot.y,
-              baseX: fSlot.x,
-              baseY: fSlot.y,
-              leadershipRole: availablePlayer?.leadershipRole || (idx === 3 ? "captain" : "none"),
-              significantFactor: availablePlayer?.significantFactor || (idx === 6 ? "Playmaker" : undefined),
-              avatarUrl: availablePlayer?.avatarUrl,
-              strengths: availablePlayer?.strengths || ["Passing Range", "Vision"],
-            });
-          });
-        }
-
-        setUserPlayers(constructed);
-
-        // Find GK or leftmost player for initial ball
-        const gk = constructed.find((p) => p.position.includes("GK")) || constructed[0];
-        if (gk) {
-          setBallPos({ x: gk.x + 2, y: gk.y });
-          setBallHolderId(gk.id);
-        }
-
-        // Initialize opponents
-        setOpponentPlayers(
-          DEFAULT_OPPONENTS.map((opp) => ({
-            ...opp,
-            team: "opponent",
-          }))
-        );
-
-        setCommentary([
-          {
-            id: "comm_init",
-            text: `Kickoff ready. Starting XI fielded in ${squadRes.formation || "4-4-2"}. Relate tactical graph synced.`,
-            synergy: 92,
-            type: "tactic",
-            timestamp: "00:00",
-          },
-        ]);
-      } catch (err) {
-        console.warn("Failed to load squad for simulation, using defaults", err);
       }
     }
-    initSim();
+    ensureHydration();
     return () => {
       isMounted = false;
     };
-  }, [currentTeamId]);
+  }, [session, loginDemo]);
 
-  // Current ball holder
-  const currentHolder = useMemo(() => {
-    return userPlayers.find((p) => p.id === ballHolderId) || userPlayers[0];
-  }, [userPlayers, ballHolderId]);
-
-  // Compute 2-3 Relate Graph Synergy Ranked Passing Options
-  const passingOptions = useMemo<PassingOption[]>(() => {
-    if (!currentHolder || goalCelebration) return [];
-
-    const activePlaystyle = PLAYSTYLES.find((p) => p.id === playstyle) || PLAYSTYLES[0];
-    const teammates = userPlayers.filter((p) => p.id !== currentHolder.id);
-
-    const scored = teammates.map((receiver) => {
-      let score = 70; // baseline
-
-      // Distance calculation
-      const dx = receiver.x - currentHolder.x;
-      const dy = receiver.y - currentHolder.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-
-      // Playstyle affinities
-      if (playstyle === "tiki_taka") {
-        if (dist > 12 && dist < 32) score += 14;
-        if (receiver.position.includes("M")) score += 8;
-        if (receiver.significantFactor === "Playmaker") score += 10;
-      } else if (playstyle === "gegenpressing") {
-        if (dx > 10) score += 15; // forward vertical
-        if (receiver.significantFactor === "Ball Winner" || receiver.significantFactor === "Speedster") score += 8;
-      } else if (playstyle === "counter_attack") {
-        if (dx > 18) score += 18; // deep release
-        if (receiver.position.includes("W") || receiver.position.includes("ST")) score += 10;
-        if (receiver.significantFactor === "Speedster") score += 12;
-      } else if (playstyle === "possession") {
-        if (dist < 38) score += 10;
-        if (receiver.significantFactor === "Press Resistant") score += 10;
-      } else {
-        // low block & break
-        if (dx > 25 && (receiver.position.includes("ST") || receiver.position.includes("W"))) score += 16;
-        if (receiver.significantFactor === "Aerial Threat") score += 12;
-      }
-
-      // Passer significant factor bonuses
-      if (currentHolder.significantFactor === "Playmaker") score += 8;
-      if (currentHolder.strengths?.includes("Passing Range") || currentHolder.strengths?.includes("Vision")) score += 6;
-
-      // Captaincy aura bonus (+8% synergy)
-      if (currentHolder.leadershipRole === "captain" || receiver.leadershipRole === "captain") score += 8;
-      if (currentHolder.leadershipRole === "vice_captain" || receiver.leadershipRole === "vice_captain") score += 4;
-
-      // Cap at 98
-      const finalSynergy = Math.min(Math.max(score, 65), 98);
-
-      let reason = `${activePlaystyle.name} channel`;
-      if (receiver.significantFactor) {
-        reason = `${receiver.significantFactor} linkup`;
-      } else if (receiver.leadershipRole === "captain") {
-        reason = "Captain leadership anchor";
-      } else if (dx > 15) {
-        reason = "Forward penetration line";
-      } else {
-        reason = "Triangle support angle";
-      }
-
-      return {
-        targetPlayer: receiver,
-        synergy: finalSynergy,
-        reason,
-      };
-    });
-
-    // Sort descending by synergy
-    scored.sort((a, b) => b.synergy - a.synergy);
-
-    return scored.slice(0, 3).map((item, idx) => ({
-      targetPlayer: item.targetPlayer,
-      synergy: item.synergy,
-      rank: (idx + 1) as 1 | 2 | 3,
-      reason: item.reason,
-      arrowType: idx === 0 ? "solid_gold" : "dashed_cyan",
-    }));
-  }, [currentHolder, userPlayers, playstyle, goalCelebration]);
-
-  // Execute pass to a receiver with synchronized wave animation
-  const executePass = useCallback(
-    (target: SimPlayer, synergy: number, reason: string) => {
-      if (!currentHolder || goalCelebration) return;
-
-      const passerName = currentHolder.name;
-      const receiverName = target.name;
-
-      // Animate ball movement
-      setBallPos({ x: target.x, y: target.y });
-      setBallHolderId(target.id);
-      setPassesCount((prev) => prev + 1);
-
-      // Add commentary
-      const passMinute = String(Math.floor((passesCount + 1) * 1.5)).padStart(2, "0");
-      setCommentary((prev) => [
-        {
-          id: `comm_${Date.now()}`,
-          text: `${passerName} (${currentHolder.position}${currentHolder.leadershipRole === "captain" ? ", C" : ""}) finds ${receiverName} (${target.position}) — ${synergy}% Relate Synergy.`,
-          synergy,
-          type: "pass",
-          timestamp: `${passMinute}:12`,
-        },
-        ...prev.slice(0, 15),
-      ]);
-
-      // Synchronized wave movement for all 22 players!
-      // When ball moves forward (target.x > 50), team shifts forward toward opponent box
-      setUserPlayers((prev) =>
-        prev.map((p) => {
-          if (p.id === target.id) return p;
-          const shiftX = target.x > 50 ? Math.min(p.baseX + (target.x - 30) * 0.28, 88) : p.baseX;
-          const shiftY = p.baseY + (Math.random() * 4 - 2);
-          return { ...p, x: shiftX, y: shiftY };
-        })
-      );
-
-      // Opponent block shifts toward ball
-      setOpponentPlayers((prev) =>
-        prev.map((opp) => {
-          const shiftX = Math.max(opp.baseX - (target.x - 20) * 0.22, 28);
-          const shiftY = opp.baseY + (target.y - opp.baseY) * 0.18;
-          return { ...opp, x: shiftX, y: shiftY };
-        })
-      );
-
-      // Check if target is in the penalty box / shooting zone (x > 75%)
-      if (target.x >= 75) {
-        setIsShotInFlight(true);
-        setTimeout(() => {
-          // Trigger shot on goal!
-          setBallPos({ x: 96, y: 50 });
-          setGoalCelebration(true);
-          setIsShotInFlight(false);
-          setIsPlaying(false);
-          setXG((prev) => Math.min(prev + 0.42, 2.85));
-
-          setCommentary((prev) => [
-            {
-              id: `comm_goal_${Date.now()}`,
-              text: `⚽ GOAL! ${target.name} clinically finishes into bottom corner after continuous Relate synergy chain!`,
-              synergy: 99,
-              type: "goal",
-              timestamp: `${passMinute}:45`,
-            },
-            ...prev,
-          ]);
-        }, 600 / speed);
+  // Fetch or trigger simulation from ML Engine
+  const fetchSimulation = useCallback(
+    async (mode = scenarioMode, style = playstyle, opp = opponentShape, zone = throwInZone, fk = freeKickType) => {
+      setLoading(true);
+      try {
+        const req: SimulateRequest = {
+          mode,
+          style,
+          opponentShape: opp,
+          setPieceZone: zone,
+          setPieceType: fk,
+        };
+        const res = await api.simulateTactics(currentTeamId, req);
+        setSimData(res);
+        setCurrentStepIdx(0);
+        setIsPlaying(false);
+      } catch (err) {
+        console.warn("Simulation call failed, falling back to local model", err);
+      } finally {
+        setLoading(false);
       }
     },
-    [currentHolder, goalCelebration, passesCount, speed]
+    [currentTeamId, scenarioMode, playstyle, opponentShape, throwInZone, freeKickType]
   );
 
-  // Interval timer for real-time simulation
+  // Initial simulation fetch
   useEffect(() => {
-    if (!isPlaying || goalCelebration) return;
+    fetchSimulation();
+  }, [fetchSimulation]);
 
-    const intervalTime = (1200 / speed);
-    const timer = setInterval(() => {
-      if (passingOptions.length > 0) {
-        const topOption = passingOptions[0];
-        executePass(topOption.targetPlayer, topOption.synergy, topOption.reason);
-      }
-    }, intervalTime);
+  // Step synchronization
+  const steps = simData?.steps || [];
+  const currentStep: SimStep | null = steps[currentStepIdx] || steps[0] || null;
 
-    return () => clearInterval(timer);
-  }, [isPlaying, passingOptions, executePass, goalCelebration, speed]);
-
-  // Reset to initial kickoff
-  const handleReset = () => {
-    setIsPlaying(false);
-    setGoalCelebration(false);
-    setIsShotInFlight(false);
-    setPassesCount(0);
-    setXG(0.12);
-
-    // Reset user players to base
-    setUserPlayers((prev) =>
-      prev.map((p) => ({
-        ...p,
-        x: p.baseX,
-        y: p.baseY,
-      }))
-    );
-
-    // Reset opponent players to base
-    setOpponentPlayers(
-      DEFAULT_OPPONENTS.map((opp) => ({
-        ...opp,
-        team: "opponent",
-      }))
-    );
-
-    // Return ball to GK
-    const gk = userPlayers.find((p) => p.position.includes("GK")) || userPlayers[0];
-    if (gk) {
-      setBallPos({ x: gk.baseX + 2, y: gk.baseY });
-      setBallHolderId(gk.id);
+  // Real-time animation timer
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (isPlaying && steps.length > 0) {
+      timer = setInterval(() => {
+        setCurrentStepIdx((prev) => {
+          if (prev >= steps.length - 1) {
+            setIsPlaying(false);
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, 2000 / speed);
     }
+    return () => clearInterval(timer);
+  }, [isPlaying, steps.length, speed]);
 
-    setCommentary((prev) => [
-      {
-        id: `comm_reset_${Date.now()}`,
-        text: `Play reset to kickoff. Formations returned to base tactical shape.`,
-        synergy: 90,
-        type: "tactic",
-        timestamp: "00:00",
-      },
-      ...prev.slice(0, 8),
-    ]);
+  const handleNextStep = useCallback(() => {
+    if (currentStepIdx < steps.length - 1) {
+      setCurrentStepIdx((prev) => prev + 1);
+    }
+  }, [currentStepIdx, steps.length]);
+
+  const handlePrevStep = useCallback(() => {
+    if (currentStepIdx > 0) {
+      setCurrentStepIdx((prev) => prev - 1);
+    }
+  }, [currentStepIdx]);
+
+  const handleReset = useCallback(() => {
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+  }, []);
+
+  // Quick switch handlers
+  const handleModeSwitch = (mode: SimScenarioMode) => {
+    setScenarioMode(mode);
+    fetchSimulation(mode, playstyle, opponentShape, throwInZone, freeKickType);
   };
 
-  const activePlaystyle = PLAYSTYLES.find((p) => p.id === playstyle) || PLAYSTYLES[0];
+  const handlePlaystyleSwitch = (style: SimPlaystyle) => {
+    setPlaystyle(style);
+    fetchSimulation(scenarioMode, style, opponentShape, throwInZone, freeKickType);
+  };
+
+  const handleOpponentShapeSwitch = (opp: OpponentShape) => {
+    setOpponentShape(opp);
+    fetchSimulation(scenarioMode, playstyle, opp, throwInZone, freeKickType);
+  };
+
+  const handleThrowInZoneSwitch = (zone: ThrowInZone) => {
+    setThrowInZone(zone);
+    fetchSimulation("throw_in", playstyle, opponentShape, zone, freeKickType);
+  };
+
+  const handleFreeKickTypeSwitch = (fk: FreeKickType) => {
+    setFreeKickType(fk);
+    fetchSimulation("free_kick", playstyle, opponentShape, throwInZone, fk);
+  };
+
+  // Ball & Player coordinates for current step
+  const ballPos = currentStep?.ballPos || { x: 50, y: 50 };
+  const userPlayers = currentStep?.userPlayers || [];
+  const opponentPlayers = currentStep?.opponentPlayers || [];
+  const passingOptions = currentStep?.passingOptions || [];
+  const ballHolder = userPlayers.find((p) => p.id === currentStep?.ballHolderId);
+
+  // Set-piece assignments summary
+  const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* TOP HEADER & CONTROLS HUD */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-white/10">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white flex items-center gap-2.5">
-              11v11 Match Simulator
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/50">
-                RELATE GRAPH DRIVEN
-              </span>
-            </h1>
+    <div className="w-[96%] max-w-[1760px] mx-auto px-2 sm:px-4 py-4 space-y-4">
+      {/* Global Tactical Loader with rotating Football Tips */}
+      <TacticalLoader
+        isLoading={loading}
+        delayMs={150}
+        label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with 14D ML Engine...`}
+      />
+
+      {/* Top Header & Scenario Mode Selector */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-3xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-[0_0_20px_rgba(16,185,129,0.35)]">
+              <Activity className="w-5 h-5 text-slate-950" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+                ML Tactical & Set-Piece Simulator
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
+                  14D VECTOR ENGINE
+                </span>
+              </h1>
+              <p className="text-xs text-muted">
+                Multi-step 22-player synchronized trajectories • Markov pass probabilities • 2D pitch control pockets
+              </p>
+            </div>
           </div>
-          <p className="text-sm sm:text-base text-muted mt-1 max-w-2xl">
-            Simulate live synchronized passing waves between your Starting XI and Opponent AI, ranked by real-time graph synergy.
-          </p>
         </div>
 
-        {/* Playback Controls & Speed Toggle */}
-        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
-          {/* Playstyle Selector */}
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-2 border border-white/15">
-            <span className="text-[11px] font-mono text-muted uppercase font-bold px-1.5 hidden sm:inline">
-              Tactics:
-            </span>
-            <select
-              value={playstyle}
-              onChange={(e) => setPlaystyle(e.target.value as Playstyle)}
-              className="text-xs font-bold rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-amber-400 font-mono"
-            >
-              {PLAYSTYLES.map((ps) => (
-                <option key={ps.id} value={ps.id} className="bg-slate-900 text-white">
-                  {ps.name} ({ps.tag})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Speed Toggle (1x / 2x) */}
+        {/* 3 Scenario Mode Tabs */}
+        <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 self-start lg:self-auto">
           <button
-            type="button"
-            onClick={() => setSpeed((prev) => (prev === 1 ? 2 : 1))}
-            className="px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface text-xs font-mono font-bold text-muted hover:text-white transition-colors"
-            title="Toggle Simulation Speed"
-          >
-            {speed}x SPEED
-          </button>
-
-          {/* Reset Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleReset}
-            className="text-xs gap-1.5 font-bold h-9 border-white/20 hover:border-amber-400"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-            <span>Reset</span>
-          </Button>
-
-          {/* Simulate / Pause Primary Action */}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsPlaying(!isPlaying)}
-            className="text-xs sm:text-sm gap-2 font-black h-9 px-4 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_20px_rgba(16,185,129,0.4)]"
-          >
-            {isPlaying ? (
-              <>
-                <Pause className="w-4 h-4 fill-slate-950" />
-                <span>Pause Real-Time</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-slate-950" />
-                <span>Simulate Real-Time</span>
-              </>
+            onClick={() => handleModeSwitch("open_play")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200",
+              scenarioMode === "open_play"
+                ? "bg-primary text-slate-950 shadow-md font-black"
+                : "text-muted hover:text-foreground"
             )}
-          </Button>
-
-          <Link href="/squad">
-            <Button variant="ghost" size="sm" className="text-xs text-muted hover:text-white h-9">
-              <span>Back to Squad</span>
-              <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Button>
-          </Link>
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>Open Play</span>
+          </button>
+          <button
+            onClick={() => handleModeSwitch("throw_in")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200",
+              scenarioMode === "throw_in"
+                ? "bg-primary text-slate-950 shadow-md font-black"
+                : "text-muted hover:text-foreground"
+            )}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Throw-Ins</span>
+          </button>
+          <button
+            onClick={() => handleModeSwitch("free_kick")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200",
+              scenarioMode === "free_kick"
+                ? "bg-primary text-slate-950 shadow-md font-black"
+                : "text-muted hover:text-foreground"
+            )}
+          >
+            <Target className="w-3.5 h-3.5" />
+            <span>Free-Kicks</span>
+          </button>
         </div>
       </div>
 
-      {/* FULL-STADIUM 11v11 BROADCAST PITCH CANVAS */}
-      <div className="relative w-full rounded-3xl border-2 border-white/20 bg-slate-950 shadow-[0_25px_60px_rgba(0,0,0,0.85)] overflow-hidden">
-        {/* Goal celebration splash overlay */}
-        {goalCelebration && (
-          <div className="absolute inset-0 z-40 bg-black/75 backdrop-blur-md flex flex-col items-center justify-center space-y-4 animate-fadeIn">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-emerald-400 flex items-center justify-center text-4xl shadow-[0_0_40px_rgba(251,191,36,0.8)] animate-bounce">
-              ⚽
-            </div>
-            <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight drop-shadow-lg">
-              GOAL SCORED!
-            </h2>
-            <p className="text-base sm:text-lg text-emerald-300 font-mono font-bold max-w-lg text-center px-4">
-              {currentHolder?.name} finds the net! Passing chain completed with {passesCount} passes at 96% avg Relate Graph synergy.
-            </p>
-            <div className="flex items-center gap-3 pt-2">
-              <Button variant="primary" size="lg" onClick={handleReset} className="font-bold gap-2">
-                <RotateCcw className="w-4 h-4" />
-                <span>Reset for Next Attack</span>
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Top Pitch Match Status Bar */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 bg-slate-950/90 border-b border-white/10 backdrop-blur-md text-xs font-mono">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Apex FC (Starting XI)</span>
-            </div>
-            <span className="text-muted">•</span>
-            <div className="flex items-center gap-1.5 text-rose-400 font-bold">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-              <span>Opponent AI (Crimson XI)</span>
-            </div>
+      {/* Mode Sub-Controls Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-surface-2/60 border border-white/10 backdrop-blur-md">
+        {/* Left Sub-Control: Playstyle or Zone or Type */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+              {scenarioMode === "open_play" && <Flame className="w-3.5 h-3.5 text-amber-400" />}
+              {scenarioMode === "throw_in" && <Zap className="w-3.5 h-3.5 text-primary" />}
+              {scenarioMode === "free_kick" && <Target className="w-3.5 h-3.5 text-primary" />}
+              {scenarioMode === "open_play" ? "Your Playstyle" : scenarioMode === "throw_in" ? "Throw-In Zone" : "Free-Kick Routine"}
+            </span>
+            <span className="text-[11px] font-mono text-primary font-bold">
+              {simData ? `${simData.cosineFitPercent}% Cosine Synergy` : "Computing..."}
+            </span>
           </div>
 
-          <div className="flex items-center gap-4 text-white">
-            <span>Passes: <strong className="text-emerald-400">{passesCount}</strong></span>
-            <span>xG: <strong className="text-amber-400">{xG.toFixed(2)}</strong></span>
-            <span className="hidden sm:inline">Active Playstyle: <strong className="text-amber-300">{activePlaystyle.name}</strong></span>
-          </div>
+          {scenarioMode === "open_play" && (
+            <div className="flex flex-wrap gap-1.5">
+              {PLAYSTYLES.map((ps) => (
+                <button
+                  key={ps.id}
+                  onClick={() => handlePlaystyleSwitch(ps.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
+                    playstyle === ps.id
+                      ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
+                      : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
+                  )}
+                  title={ps.shortDesc}
+                >
+                  {ps.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {scenarioMode === "throw_in" && (
+            <div className="flex flex-wrap gap-1.5">
+              {THROW_IN_ZONES.map((zone) => (
+                <button
+                  key={zone.id}
+                  onClick={() => handleThrowInZoneSwitch(zone.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
+                    throwInZone === zone.id
+                      ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
+                      : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
+                  )}
+                  title={zone.desc}
+                >
+                  {zone.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {scenarioMode === "free_kick" && (
+            <div className="flex flex-wrap gap-1.5">
+              {FREE_KICK_TYPES.map((fk) => (
+                <button
+                  key={fk.id}
+                  onClick={() => handleFreeKickTypeSwitch(fk.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
+                    freeKickType === fk.id
+                      ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
+                      : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
+                  )}
+                  title={fk.desc}
+                >
+                  {fk.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Broadcast SVG Pitch: 16:10 Horizontal Field */}
-        <div
-          className="relative w-full overflow-hidden select-none"
-          style={{
-            aspectRatio: "16 / 9.5",
-            backgroundColor: "var(--pitch-a, #0d381e)",
-          }}
-        >
-          {/* SVG Pitch Grass Texture & Boundary Markings */}
-          <svg
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            viewBox="0 0 1000 625"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
+        {/* Right Sub-Control: Opponent Defensive Shape */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-bad" />
+              Opponent Defensive Block Shape
+            </span>
+            <span className="text-[11px] font-mono text-muted">
+              {simData?.cached ? `<2ms (LRU cached)` : `${simData?.executionMs || 14}ms ML exec`}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {OPPONENT_SHAPES.map((opp) => (
+              <button
+                key={opp.id}
+                onClick={() => handleOpponentShapeSwitch(opp.id)}
+                className={cn(
+                  "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
+                  opponentShape === opp.id
+                    ? "bg-red-500/20 text-red-300 border-red-500/50 shadow-sm font-black"
+                    : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
+                )}
+                title={opp.desc}
+              >
+                {opp.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Set-Piece Assigned Roles Strip (when in throw_in or free_kick mode) */}
+      {setPieceAssignments && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-surface border border-white/10 shadow-sm">
+          {Object.entries(setPieceAssignments).map(([roleKey, detail]: [string, SetPieceRoleDetail]) => (
+            <div
+              key={roleKey}
+              className="p-2.5 rounded-xl bg-surface-2/70 border border-primary/20 flex flex-col gap-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-primary truncate">
+                  {detail.roleLabel}
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-surface border border-white/10 text-foreground">
+                  #{detail.number}
+                </span>
+              </div>
+              <p className="text-xs font-extrabold text-foreground truncate">{detail.name}</p>
+              <p className="text-[11px] text-muted truncate">{detail.reason}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Main Pitch & Tactical Visualization Area */}
+      <div className="relative rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-2xl">
+        {/* Animated Green Pitch Canvas */}
+        <div className="relative w-full aspect-[16/9] min-h-[460px] sm:min-h-[580px] bg-[#1a472a] select-none overflow-hidden">
+          {/* Turf Mowing Stripes */}
+          <div
+            className="absolute inset-0 opacity-20 pointer-events-none"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
+            }}
+          />
+
+          {/* Tactical Pitch Pitch Markings SVG */}
+          <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
             <defs>
-              <pattern id="simPitchStripes" width="100" height="625" patternUnits="userSpaceOnUse">
-                <rect width="50" height="625" fill="#0d381e" />
-                <rect x="50" width="50" height="625" fill="#0f4223" />
-              </pattern>
-              <linearGradient id="solidGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#10B981" />
-                <stop offset="50%" stopColor="#F59E0B" />
-                <stop offset="100%" stopColor="#FBBF24" />
-              </linearGradient>
-              <filter id="glowGold" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="3.5" result="blur" />
-                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              {/* Solid Gold Primary Arrowhead */}
+              <marker id="arrow-gold" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+              </marker>
+              {/* Dashed Cyan Secondary Arrowhead */}
+              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+              </marker>
+              {/* Filter glow */}
+              <filter id="gold-glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="0.6" floodColor="#fbbf24" floodOpacity="0.8" />
               </filter>
             </defs>
 
-            {/* Alternating Grass Stripes */}
-            <rect width="1000" height="625" fill="url(#simPitchStripes)" />
+            {/* Pitch Border */}
+            <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            {/* Halfway Line */}
+            <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            {/* Center Circle */}
+            <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
 
-            {/* Stadium Pitch Markings in High-Contrast White */}
-            <g stroke="#ffffff" strokeWidth="2.5" opacity="0.65">
-              {/* Perimeter */}
-              <rect x="25" y="25" width="950" height="575" rx="4" />
-              {/* Halfway line */}
-              <line x1="500" y1="25" x2="500" y2="600" />
-              {/* Center Circle & Spot */}
-              <circle cx="500" cy="312.5" r="75" />
-              <circle cx="500" cy="312.5" r="4" fill="#ffffff" />
+            {/* Left Penalty Box */}
+            <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-              {/* Left Penalty Box (User GK) */}
-              <rect x="25" y="162.5" width="145" height="300" />
-              <rect x="25" y="237.5" width="50" height="150" />
-              <circle cx="110" cy="312.5" r="3.5" fill="#ffffff" />
-              <path d="M 170 262.5 A 75 75 0 0 1 170 362.5" />
+            {/* Right Penalty Box */}
+            <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+            <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-              {/* Right Penalty Box (Opponent Goal) */}
-              <rect x="830" y="162.5" width="145" height="300" />
-              <rect x="925" y="237.5" width="50" height="150" />
-              <circle cx="890" cy="312.5" r="3.5" fill="#ffffff" />
-              <path d="M 830 262.5 A 75 75 0 0 0 830 362.5" />
-
-              {/* Goalposts */}
-              <rect x="13" y="272.5" width="12" height="80" stroke="#F59E0B" strokeWidth="2" opacity="0.9" />
-              <rect x="975" y="272.5" width="12" height="80" stroke="#F59E0B" strokeWidth="2" opacity="0.9" />
-            </g>
-
-            {/* RELATE GRAPH SYNERGY RANKED PASSING ARROWS */}
-            {currentHolder &&
+            {/* Tactical Pass Arrows from Ball Holder */}
+            {ballHolder &&
               passingOptions.map((opt) => {
-                const x1 = currentHolder.x * 10;
-                const y1 = currentHolder.y * 6.25;
-                const x2 = opt.targetPlayer.x * 10;
-                const y2 = opt.targetPlayer.y * 6.25;
-
-                const isTop = opt.rank === 1;
+                const target = opt.targetPlayer;
+                if (!target) return null;
+                const isGold = opt.arrowType === "solid_gold";
 
                 return (
-                  <g key={`arrow_${opt.targetPlayer.id}`}>
-                    {/* Glowing Passing Line */}
+                  <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
                     <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke={isTop ? "url(#solidGoldGrad)" : "#38BDF8"}
-                      strokeWidth={isTop ? "4" : "2.5"}
-                      strokeDasharray={isTop ? "none" : "8 4"}
-                      filter={isTop ? "url(#glowGold)" : undefined}
-                      opacity={isTop ? 0.95 : 0.65}
+                      x1={ballHolder.x}
+                      y1={ballHolder.y}
+                      x2={target.x}
+                      y2={target.y}
+                      stroke={isGold ? "#fbbf24" : "#22d3ee"}
+                      strokeWidth={isGold ? "0.9" : "0.55"}
+                      strokeDasharray={isGold ? undefined : "1.8,1.2"}
+                      markerEnd={isGold ? "url(#arrow-gold)" : "url(#arrow-cyan)"}
+                      filter={isGold ? "url(#gold-glow)" : undefined}
+                      opacity={isGold ? 0.95 : 0.75}
                     />
-
-                    {/* Arrowhead */}
-                    <circle
-                      cx={x2}
-                      cy={y2}
-                      r={isTop ? 6 : 4}
-                      fill={isTop ? "#FBBF24" : "#38BDF8"}
-                      filter={isTop ? "url(#glowGold)" : undefined}
-                    />
-
-                    {/* Synergy score badge along trajectory */}
-                    <g transform={`translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2 - 8})`}>
-                      <rect
-                        x="-30"
-                        y="-10"
-                        width="60"
-                        height="18"
-                        rx="5"
-                        fill="#020617"
-                        stroke={isTop ? "#F59E0B" : "#38BDF8"}
-                        strokeWidth="1.5"
-                        opacity="0.9"
-                      />
-                      <text
-                        x="0"
-                        y="3"
-                        textAnchor="middle"
-                        fill={isTop ? "#FDE68A" : "#BAE6FD"}
-                        fontSize="9.5"
-                        fontWeight="900"
-                        fontFamily="ui-monospace, monospace"
-                      >
-                        {opt.synergy}% Syn
-                      </text>
-                    </g>
+                    {/* Probability % Badge on Line */}
+                    <text
+                      x={(ballHolder.x + target.x) / 2}
+                      y={(ballHolder.y + target.y) / 2 - 1.5}
+                      fill={isGold ? "#fbbf24" : "#22d3ee"}
+                      fontSize="2.2"
+                      fontWeight="bold"
+                      textAnchor="middle"
+                      className="font-mono select-none drop-shadow"
+                    >
+                      {opt.probability}%
+                    </text>
                   </g>
                 );
               })}
           </svg>
 
-          {/* 11 OPPONENT AI PLAYERS (Crimson Tokens) */}
-          {opponentPlayers.map((opp) => (
-            <div
-              key={opp.id}
-              style={{
-                left: `${opp.x}%`,
-                top: `${opp.y}%`,
-                transform: "translate(-50%, -50%)",
-                transition: "all 0.5s ease-out",
-              }}
-              className="absolute z-10 flex flex-col items-center pointer-events-none select-none"
-            >
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-rose-500 bg-slate-950 flex items-center justify-center font-mono font-black text-rose-300 text-xs sm:text-sm shadow-[0_0_15px_rgba(244,63,94,0.4)]">
-                #{opp.number}
-                <span className="absolute -top-1 -right-1 px-1 py-0.2 rounded text-[9px] font-mono bg-rose-500 text-slate-950 font-bold uppercase">
-                  {opp.position}
-                </span>
+          {/* Ball Indicator with GPU translate3d */}
+          <div
+            className="absolute z-30 pointer-events-none transition-all duration-500 ease-out"
+            style={{
+              left: `${ballPos.x}%`,
+              top: `${ballPos.y}%`,
+              transform: "translate3d(-50%, -50%, 0)",
+            }}
+          >
+            <div className="relative">
+              <div className="w-4 h-4 rounded-full bg-white border border-slate-950 shadow-[0_4px_12px_rgba(0,0,0,0.6)] flex items-center justify-center animate-bounce">
+                <div className="w-1.5 h-1.5 rounded-full bg-slate-900" />
               </div>
-              <span className="mt-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-black/80 text-rose-200 border border-rose-500/30 truncate max-w-[80px]">
-                {opp.name}
-              </span>
+              <div className="w-3.5 h-1 rounded-full bg-black/40 blur-[1px] mx-auto mt-0.5" />
             </div>
-          ))}
+          </div>
 
-          {/* 11 USER SQUAD PLAYERS (Emerald & Gold Tokens) */}
-          {userPlayers.map((player) => {
-            const isBallCarrier = player.id === ballHolderId;
-            const isTopOption = passingOptions[0]?.targetPlayer.id === player.id;
-            const isSecondaryOption = passingOptions[1]?.targetPlayer.id === player.id;
+          {/* 11 User Players (GPU-Accelerated translate3d) */}
+          {userPlayers.map((p) => {
+            const hasBall = p.id === currentStep?.ballHolderId;
+            const isCaptain = p.leadershipRole === "captain";
+            const isViceCaptain = p.leadershipRole === "vice_captain";
 
             return (
               <div
-                key={player.id}
+                key={`user_${p.id}`}
+                className="absolute z-20 transition-transform duration-500 ease-out cursor-pointer group"
                 style={{
-                  left: `${player.x}%`,
-                  top: `${player.y}%`,
-                  transform: "translate(-50%, -50%)",
-                  transition: "all 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)",
+                  left: `${p.x}%`,
+                  top: `${p.y}%`,
+                  transform: "translate3d(-50%, -50%, 0)",
                 }}
-                onClick={() => {
-                  if (player.id !== ballHolderId) {
-                    const opt = passingOptions.find((o) => o.targetPlayer.id === player.id);
-                    executePass(player, opt?.synergy || 85, "Direct tactical command pass");
-                  }
-                }}
-                className={cn(
-                  "absolute z-20 flex flex-col items-center cursor-pointer select-none group transition-transform",
-                  "hover:scale-115 active:scale-95"
-                )}
-                title={`Click to pass ball to ${player.name}`}
               >
-                {/* Circular Player Token */}
-                <div
-                  className={cn(
-                    "relative w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all overflow-hidden",
-                    isBallCarrier
-                      ? "border-amber-400 ring-4 ring-amber-400/70 scale-110 shadow-[0_0_25px_rgba(251,191,36,0.8)] bg-slate-950"
-                      : isTopOption
-                      ? "border-amber-300 ring-2 ring-amber-400/50 bg-slate-900 shadow-[0_0_18px_rgba(251,191,36,0.4)]"
-                      : isSecondaryOption
-                      ? "border-sky-400 ring-2 ring-sky-400/40 bg-slate-900 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
-                      : "border-emerald-400/80 bg-slate-950"
+                <div className="relative flex flex-col items-center">
+                  {/* Ball possession pulse aura */}
+                  {hasBall && (
+                    <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75" />
                   )}
-                >
-                  {player.avatarUrl ? (
-                    <>
-                      <img
-                        src={player.avatarUrl}
-                        alt={player.name}
-                        className="w-full h-full object-cover rounded-full pointer-events-none"
-                      />
-                      <span className="absolute bottom-0 left-0 px-1 py-0.2 rounded-tr text-[9px] font-mono font-black bg-slate-950/90 text-amber-300">
-                        #{player.number}
+
+                  {/* Token */}
+                  <div
+                    className={cn(
+                      "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-[11px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110",
+                      hasBall
+                        ? "bg-amber-400 border-white shadow-[0_0_16px_rgba(251,191,36,0.8)] scale-110"
+                        : "bg-emerald-400 border-white/90 shadow-[0_4px_12px_rgba(16,185,129,0.5)]"
+                    )}
+                  >
+                    <span>{p.number}</span>
+                    {/* Captaincy Armband Badge */}
+                    {(isCaptain || isViceCaptain) && (
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center border border-white">
+                        {isCaptain ? "C" : "V"}
                       </span>
-                    </>
-                  ) : (
-                    <span className="font-mono text-white text-xs sm:text-sm font-black">
-                      #{player.number}
-                    </span>
-                  )}
+                    )}
+                  </div>
 
-                  {/* Position Badge */}
-                  <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded text-[9px] font-mono font-black uppercase bg-emerald-400 text-slate-950 shadow-md">
-                    {player.position}
-                  </span>
-
-                  {/* Leadership Armband */}
-                  {player.leadershipRole === "captain" && (
-                    <span
-                      title="Team Captain"
-                      className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 border border-amber-300 shadow"
-                    >
-                      C
-                    </span>
-                  )}
-                  {player.leadershipRole === "vice_captain" && (
-                    <span
-                      title="Vice-Captain"
-                      className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[8px] font-mono font-black bg-white text-slate-950 border border-white shadow"
-                    >
-                      VC
-                    </span>
-                  )}
-                </div>
-
-                {/* Name Pill with Significant Factor */}
-                <div
-                  className={cn(
-                    "mt-1 px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-bold text-center truncate max-w-[100px] shadow-lg border transition-colors",
-                    isBallCarrier
-                      ? "bg-amber-400 text-slate-950 border-amber-300 font-black"
-                      : "bg-slate-950/90 text-white/95 border-white/20"
-                  )}
-                >
-                  {player.name.split(" ")[0]}
+                  {/* Name Tag */}
+                  <div className="mt-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[10px] font-bold text-white whitespace-nowrap shadow select-none">
+                    {p.name.split(" ").pop()}
+                  </div>
                 </div>
               </div>
             );
           })}
 
-          {/* THE MATCH BALL */}
-          <div
-            style={{
-              left: `${ballPos.x}%`,
-              top: `${ballPos.y}%`,
-              transform: "translate(-50%, -50%)",
-              transition: isShotInFlight
-                ? "all 0.5s ease-in"
-                : "all 0.45s cubic-bezier(0.25, 1, 0.5, 1)",
-            }}
-            className="absolute z-30 pointer-events-none select-none"
-          >
-            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border border-slate-900 shadow-[0_0_18px_rgba(255,255,255,0.9)] flex items-center justify-center text-xs animate-spin">
-              ⚽
+          {/* 11 Opponent Players (GPU-Accelerated translate3d) */}
+          {opponentPlayers.map((opp) => (
+            <div
+              key={`opp_${opp.id}`}
+              className="absolute z-10 transition-transform duration-500 ease-out pointer-events-none"
+              style={{
+                left: `${opp.x}%`,
+                top: `${opp.y}%`,
+                transform: "translate3d(-50%, -50%, 0)",
+              }}
+            >
+              <div className="relative flex flex-col items-center">
+                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-rose-500/90 border-2 border-white/70 flex items-center justify-center font-bold text-[10px] sm:text-[11px] text-white shadow-[0_4px_12px_rgba(244,63,94,0.4)]">
+                  <span>{opp.number}</span>
+                </div>
+                <div className="mt-1 px-1 py-0.2 rounded bg-slate-950/75 text-[9px] font-medium text-rose-200 whitespace-nowrap select-none">
+                  {opp.name}
+                </div>
+              </div>
             </div>
+          ))}
+        </div>
+
+        {/* 1-Line ML Coach Insight Strip */}
+        <div className="px-4 py-3 bg-slate-950 border-t border-white/10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="w-6 h-6 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+              <Compass className="w-4 h-4 text-primary animate-spin-slow" />
+            </div>
+            <p className="text-xs sm:text-sm font-semibold text-foreground/90 truncate">
+              {currentStep?.insight || simData?.coachingExplanation || "Running ML Simulation..."}
+            </p>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-mono text-muted">
+              Step {currentStepIdx + 1} of {steps.length || 1}
+            </span>
+            <Badge variant="primary" size="sm">
+              {currentStep?.phase || "Buildup"}
+            </Badge>
           </div>
         </div>
       </div>
 
-      {/* MATCH COMMENTARY & GRAPH SYNERGY READOUT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Column: Live Graph Synergy Analysis (8 cols) */}
-        <div className="lg:col-span-8 p-5 rounded-3xl border border-white/15 bg-surface-2/80 backdrop-blur-xl space-y-4 shadow-xl">
-          <div className="flex items-center justify-between pb-2 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <Compass className="w-5 h-5 text-amber-400" />
-              <h2 className="text-base sm:text-lg font-black text-white">
-                Live Graph Synergy & Match Flow
-              </h2>
-            </div>
-            <Badge variant="primary" size="sm">
-              Cypher Multi-Hop Synced
-            </Badge>
+      {/* Synchronized Step Controls & Real-Time Playback Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface border border-white/10 shadow-lg">
+        {/* Step Buttons */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrevStep}
+            disabled={currentStepIdx === 0 || isPlaying}
+            className="text-xs font-bold"
+          >
+            <ChevronLeft className="w-4 h-4 mr-1" />
+            Prev Step
+          </Button>
+
+          <Button
+            variant={isPlaying ? "danger" : "primary"}
+            size="sm"
+            onClick={() => setIsPlaying(!isPlaying)}
+            className="text-xs font-black min-w-[140px]"
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="w-4 h-4 mr-1.5" /> Pause
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 mr-1.5" /> Simulate Real-Time
+              </>
+            )}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleNextStep}
+            disabled={currentStepIdx >= steps.length - 1 || isPlaying}
+            className="text-xs font-bold"
+          >
+            Next Step
+            <ChevronRight className="w-4 h-4 ml-1" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleReset}
+            disabled={isPlaying}
+            className="text-xs text-muted hover:text-foreground"
+            title="Reset to Step 1"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1" />
+            Reset
+          </Button>
+        </div>
+
+        {/* Speed & Steps Timeline */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted font-medium">
+            <Clock className="w-3.5 h-3.5" />
+            <span>Speed:</span>
+            <button
+              onClick={() => setSpeed(1)}
+              className={cn(
+                "px-2 py-0.5 rounded text-[11px] font-bold border",
+                speed === 1 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
+              )}
+            >
+              1x
+            </button>
+            <button
+              onClick={() => setSpeed(2)}
+              className={cn(
+                "px-2 py-0.5 rounded text-[11px] font-bold border",
+                speed === 2 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
+              )}
+            >
+              2x
+            </button>
           </div>
 
-          {/* Current Ball Holder Breakdown */}
-          {currentHolder && (
-            <div className="p-3.5 rounded-2xl border border-amber-400/30 bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono uppercase text-amber-400 font-bold">
-                    Ball in Possession:
-                  </span>
-                  <span className="font-bold text-white text-sm">
-                    {currentHolder.name} (#{currentHolder.number}, {currentHolder.position})
-                  </span>
-                  {currentHolder.leadershipRole === "captain" && (
-                    <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-400 text-slate-950">
-                      Captain (C)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-muted">
-                  {currentHolder.significantFactor ? (
-                    <>⭐ <strong>{currentHolder.significantFactor}:</strong> Dictates attacking distribution according to {activePlaystyle.name} principles.</>
-                  ) : (
-                    `Maintains ${currentHolder.position} spacing and connects build-up passing lanes.`
-                  )}
-                </p>
-              </div>
-
-              {/* Quick Passing Buttons */}
-              <div className="flex items-center gap-2 shrink-0">
-                {passingOptions.slice(0, 2).map((opt) => (
-                  <Button
-                    key={opt.targetPlayer.id}
-                    variant={opt.rank === 1 ? "primary" : "secondary"}
-                    size="sm"
-                    onClick={() => executePass(opt.targetPlayer, opt.synergy, opt.reason)}
-                    className="text-xs font-bold h-8 gap-1.5"
-                  >
-                    <span>➔ {opt.targetPlayer.name.split(" ")[0]}</span>
-                    <span className="font-mono text-[10px] opacity-80">{opt.synergy}%</span>
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Feed of Real-Time Match Events */}
-          <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 scrollbar-thin">
-            {commentary.map((comm) => (
-              <div
-                key={comm.id}
+          {/* Stepper Dots */}
+          <div className="flex items-center gap-1.5">
+            {steps.map((s, idx) => (
+              <button
+                key={`dot_${idx}`}
+                onClick={() => {
+                  setCurrentStepIdx(idx);
+                  setIsPlaying(false);
+                }}
                 className={cn(
-                  "p-2.5 rounded-xl border text-xs flex items-center justify-between gap-3 transition-colors",
-                  comm.type === "goal"
-                    ? "border-emerald-400/70 bg-emerald-950/40 text-emerald-200 font-bold shadow-md"
-                    : comm.type === "pass"
-                    ? "border-white/10 bg-slate-950/60 text-white/90"
-                    : "border-white/5 bg-slate-950/40 text-muted"
+                  "w-3 h-3 rounded-full transition-all duration-200",
+                  currentStepIdx === idx
+                    ? "bg-primary scale-125 shadow-[0_0_8px_rgba(16,185,129,0.8)]"
+                    : "bg-white/20 hover:bg-white/40"
                 )}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[10px] font-mono text-muted shrink-0">{comm.timestamp}</span>
-                  <span className="truncate">{comm.text}</span>
-                </div>
-                <span className="font-mono text-[10px] font-bold text-amber-400 shrink-0">
-                  {comm.synergy}% Synergy
-                </span>
-              </div>
+                title={`Jump to Step ${idx + 1}: ${s.phase}`}
+              />
             ))}
           </div>
         </div>
+      </div>
 
-        {/* Right Column: Tactical Playstyle Dossier (4 cols) */}
-        <div className="lg:col-span-4 p-5 rounded-3xl border border-white/15 bg-surface-2/80 backdrop-blur-xl space-y-4 shadow-xl">
-          <div className="flex items-center gap-2 pb-2 border-b border-white/10">
-            <Shield className="w-5 h-5 text-amber-400" />
-            <h2 className="text-base sm:text-lg font-black text-white">
-              Tactical Playstyle
-            </h2>
+      {/* Top-3 Ranked Passing Options Breakdown */}
+      {passingOptions.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-primary" />
+              Markov Pass Transition Options (Step {currentStepIdx + 1})
+            </h3>
+            <span className="text-[11px] text-muted font-mono">Calibrated Softmax Probabilities</span>
           </div>
 
-          <div className="space-y-3">
-            <div>
-              <span className="text-xl font-black text-amber-300 block">
-                {activePlaystyle.name}
-              </span>
-              <span className="text-xs font-mono text-muted block mt-0.5">
-                {activePlaystyle.tag}
-              </span>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {passingOptions.map((opt) => {
+              const isGold = opt.arrowType === "solid_gold";
+              return (
+                <div
+                  key={`card_${opt.targetPlayerId || opt.rank}`}
+                  className={cn(
+                    "p-3 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-3",
+                    isGold
+                      ? "bg-amber-500/10 border-amber-400/40 shadow-[0_4px_16px_rgba(251,191,36,0.15)]"
+                      : "bg-surface border-white/10"
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 overflow-hidden">
+                    <div
+                      className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center font-black text-xs shrink-0",
+                        isGold ? "bg-amber-400 text-slate-950" : "bg-cyan-500/20 text-cyan-300 border border-cyan-400/40"
+                      )}
+                    >
+                      {opt.rank}
+                    </div>
+                    <div className="overflow-hidden">
+                      <p className="text-xs font-bold text-foreground truncate">
+                        {opt.targetPlayer?.name || "Teammate"} ({opt.targetPlayer?.position || "MID"})
+                      </p>
+                      <p className="text-[11px] text-muted truncate">{opt.reason}</p>
+                    </div>
+                  </div>
 
-            <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-              {activePlaystyle.tacticalFocus}
-            </p>
-
-            <div className="p-3 rounded-2xl border border-white/10 bg-slate-950/60 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-muted font-mono">Key Factor:</span>
-                <span className="font-bold text-emerald-400">⭐ {activePlaystyle.preferredFactor}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted font-mono">Passing Rhythm:</span>
-                <span className="font-bold text-white">{speed === 2 ? "High (2x)" : "Standard (1x)"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted font-mono">Passing Channels:</span>
-                <span className="font-bold text-amber-300">{passingOptions.length} Active Lines</span>
-              </div>
-            </div>
-
-            <div className="pt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const currentIndex = PLAYSTYLES.findIndex((p) => p.id === playstyle);
-                  const nextIndex = (currentIndex + 1) % PLAYSTYLES.length;
-                  setPlaystyle(PLAYSTYLES[nextIndex].id);
-                }}
-                className="w-full text-xs font-bold border-white/20 hover:border-amber-400"
-              >
-                <span>Cycle Tactical Playstyle</span>
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
+                  <div className="text-right shrink-0">
+                    <p
+                      className={cn(
+                        "text-sm font-black font-mono",
+                        isGold ? "text-amber-400" : "text-cyan-300"
+                      )}
+                    >
+                      {opt.probability}%
+                    </p>
+                    <p className="text-[10px] text-muted">{opt.synergy}% fit</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

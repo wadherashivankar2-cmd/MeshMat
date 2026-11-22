@@ -569,4 +569,83 @@ export const api = {
   async getTrainingSession(): Promise<TrainingSessionResult> {
     return request<TrainingSessionResult>("/api/training/session");
   },
+
+  // Tactical ML Simulation API
+  async simulateTactics(teamId: string, req: SimulateRequest): Promise<SimulateResponse> {
+    const endpoint = teamId ? `/api/teams/${teamId}/simulate` : "/api/simulate";
+    return request<SimulateResponse>(endpoint, {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+  },
 };
+
+export interface SimPlayerCoordinates {
+  id: string;
+  name: string;
+  number: number;
+  position: string;
+  x: number;
+  y: number;
+  leadershipRole?: string;
+  significantFactor?: string;
+  preferredFoot?: string;
+  strengths?: string[];
+}
+
+export interface SimPassingOption {
+  targetPlayerId: string;
+  targetPlayer: any;
+  synergy: number;
+  probability: number;
+  rank: 1 | 2 | 3;
+  arrowType: "solid_gold" | "dashed_cyan";
+  reason: string;
+}
+
+export interface SimStep {
+  step: number;
+  phase: string;
+  userPlayers: SimPlayerCoordinates[];
+  opponentPlayers: SimPlayerCoordinates[];
+  ballPos: { x: number; y: number };
+  ballHolderId: string;
+  passingOptions: SimPassingOption[];
+  insight: string;
+  pitchControl?: any;
+}
+
+export interface SetPieceRoleDetail {
+  playerId: string;
+  name: string;
+  number: number;
+  preferredFoot?: string;
+  roleLabel: string;
+  reason: string;
+}
+
+export interface SimulateRequest {
+  mode: "open_play" | "throw_in" | "free_kick";
+  style: "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
+  opponentShape: "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
+  setPieceZone?: "attacking_third" | "midfield" | "defensive_escape";
+  setPieceType?: "direct" | "indirect" | "cross" | "trick";
+}
+
+export interface SimulateResponse {
+  status: string;
+  teamId: string;
+  mode: "open_play" | "throw_in" | "free_kick";
+  style: string;
+  opponentShape: string;
+  setPieceZone?: string;
+  setPieceType?: string;
+  cosineFit: number;
+  cosineFitPercent: number;
+  playerFits: Record<string, { fitScore: number; fitPercent: number; vector14D: number[] }>;
+  setPieceAssignments?: Record<string, SetPieceRoleDetail>;
+  steps: SimStep[];
+  coachingExplanation: string;
+  cached: boolean;
+  executionMs: number;
+}

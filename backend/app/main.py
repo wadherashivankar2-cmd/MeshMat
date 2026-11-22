@@ -1,8 +1,9 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from app.relate_client import get_relate_client
-from app.routes import auth, fragments, intelligence, squad, struggles, training
+from app.routes import auth, fragments, intelligence, simulate, squad, struggles, training
 
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Register API routes
 app.include_router(auth.router)
@@ -38,6 +40,7 @@ app.include_router(struggles.router)
 app.include_router(intelligence.router)
 app.include_router(fragments.router)
 app.include_router(training.router)
+app.include_router(simulate.router)
 
 
 @app.get("/health")

@@ -56,7 +56,7 @@ export function TopNav() {
         </div>
 
         {/* Desktop Navigation Tabs */}
-        {session && (
+        {(session || pathname !== "/") && (
           <nav className="hidden md:flex items-center gap-2">
             {NAV_ITEMS.map((item) => {
               const active = pathname.startsWith(item.href);
@@ -106,7 +106,7 @@ export function TopNav() {
           )}
 
           {/* Mobile menu trigger */}
-          {session && (
+          {(session || pathname !== "/") && (
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 min-h-[38px] min-w-[38px] flex items-center justify-center"
@@ -119,9 +119,9 @@ export function TopNav() {
       </div>
 
       {/* Mobile Navigation Drawer / Dropdown */}
-      {session && mobileMenuOpen && (
+      {(session || pathname !== "/") && mobileMenuOpen && (
         <div className="md:hidden border-t border-border bg-surface px-4 py-3 space-y-2 animate-in slide-in-from-top-2">
-          {session.team && (
+          {session?.team && (
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <span className="text-xs font-semibold text-foreground">{session.team.name}</span>
               <Badge variant="primary" size="sm">
