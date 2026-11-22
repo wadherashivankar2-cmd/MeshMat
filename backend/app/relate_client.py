@@ -5,12 +5,15 @@ Per AGENTS.md Section 12: 'Only relate_client.py talks to Relate. All Cypher liv
 
 Handles:
 - Singleton connection management
+- Thread-safe query execution via dedicated single-worker executor:
+  (Resolves Relate DB-API threadsafety=1 thread affinity and exclusive file lock constraints)
 - Automatic path configuration (default: data/graph.rl)
 - Lifespan initialization and clean shutdown
 - Query execution with parameter binding
 - Error translation and surfacing (never swallowed)
 """
 
+import concurrent.futures
 import os
 from typing import Any, Dict, List, Optional
 import relate
@@ -32,7 +35,7 @@ class RelateConnectionError(RelateClientError):
 
 
 class RelateClient:
-    """Singleton client managing the in-process Relate graph connection."""
+    """Singleton client managing the in-process Relate graph connection via a dedicated thread."""
 
     _instance: Optional["RelateClient"] = None
 
@@ -42,6 +45,7 @@ class RelateClient:
             self.db_path = os.getenv("RELATE_GRAPH_PATH", "data/graph.rl")
         else:
             self.db_path = db_path
+        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate_worker")
         self._conn: Optional[relate.Connection] = None
 
     @classmethod
@@ -64,25 +68,43 @@ class RelateClient:
     @property
     def is_connected(self) -> bool:
         """Check if an active connection exists."""
-        return self._conn is not None
+        if self._executor is None:
+            return False
+        try:
+            return self._executor.submit(lambda: self._conn is not None).result()
+        except Exception:
+            return False
 
     def connect(self) -> relate.Connection:
-        """Connect to the Relate graph database."""
-        if self._conn is None:
-            try:
-                # Ensure parent directory exists for file-backed databases
-                if self.db_path != ":memory:":
-                    parent = os.path.dirname(self.db_path)
-                    if parent and not os.path.exists(parent):
-                        os.makedirs(parent, exist_ok=True)
+        """Connect to the Relate graph database on the dedicated worker thread."""
+        if self._executor is None:
+            self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate_worker")
+        try:
+            return self._executor.submit(self._do_connect).result()
+        except Exception as e:
+            raise RelateConnectionError(f"Failed to connect to Relate at '{self.db_path}': {e}") from e
 
-                self._conn = relate.connect(self.db_path)
-            except Exception as e:
-                raise RelateConnectionError(f"Failed to connect to Relate at '{self.db_path}': {e}") from e
+    def _do_connect(self) -> relate.Connection:
+        if self._conn is None:
+            if self.db_path != ":memory:":
+                parent = os.path.dirname(self.db_path)
+                if parent and not os.path.exists(parent):
+                    os.makedirs(parent, exist_ok=True)
+            self._conn = relate.connect(self.db_path)
         return self._conn
 
     def close(self) -> None:
-        """Flush write-ahead log and close the Relate connection."""
+        """Flush write-ahead log and close the Relate connection cleanly."""
+        if self._executor is not None:
+            try:
+                self._executor.submit(self._do_close).result()
+            except Exception:
+                pass
+            finally:
+                self._executor.shutdown(wait=True)
+                self._executor = None
+
+    def _do_close(self) -> None:
         if self._conn is not None:
             try:
                 self._conn.close()
@@ -96,25 +118,30 @@ class RelateClient:
         Execute a Cypher query with parameters and return results as a list of dicts.
         Surfaces errors cleanly rather than swallowing them.
         """
-        conn = self.connect()
+        if not self.is_connected:
+            self.connect()
+
         try:
-            cursor = conn.execute(query, params or {})
-            rows = []
-            for row in cursor:
-                rows.append(row.data())
-            return rows
-        except relate.Error as e:
-            raise RelateQueryError(f"Relate Cypher execution failed: {e}") from e
+            return self._executor.submit(self._do_execute, query, params or {}).result()
+        except RelateQueryError:
+            raise
         except Exception as e:
-            raise RelateQueryError(f"Unexpected error executing Cypher query: {e}") from e
+            # Unwrap concurrent.futures ExecutionError
+            cause = e.__cause__ if hasattr(e, "__cause__") and e.__cause__ else e
+            if isinstance(cause, relate.Error):
+                raise RelateQueryError(f"Relate Cypher execution failed: {cause}") from cause
+            raise RelateQueryError(f"Relate Cypher execution failed: {cause}") from cause
+
+    def _do_execute(self, query: str, params: Dict[str, Any]) -> List[Dict[str, Any]]:
+        cursor = self._conn.execute(query, params)
+        rows = []
+        for row in cursor:
+            rows.append(row.data())
+        return rows
 
     def execute_raw(self, query: str, params: Optional[Dict[str, Any]] = None):
-        """Execute a query and return the raw cursor for streaming large results."""
-        conn = self.connect()
-        try:
-            return conn.execute(query, params or {})
-        except relate.Error as e:
-            raise RelateQueryError(f"Relate Cypher execution failed: {e}") from e
+        """Execute query returning rows as dicts."""
+        return self.execute(query, params)
 
 
 def get_relate_client(db_path: Optional[str] = None) -> RelateClient:

@@ -105,3 +105,15 @@ ORDER BY distinct_players DESC
   - `relate.exceptions.IntegrityError`: Constraint violations.
   - `relate.exceptions.OperationalError`: I/O, storage, or locking conflicts.
 - Always catch `relate.Error` in the client abstraction layer and map to domain exceptions so higher layers (services/routes) never leak internal database details.
+
+---
+
+## 7. Thread Affinity & Multi-Threaded Server Model (FastAPI / Uvicorn)
+
+- **Finding:** Relate connections are strictly thread-affine (`threadsafety = 1`). A connection opened on thread A cannot be used on thread B (`ProgrammingError: Relate connection used from a thread other than the one that opened it`).
+- **File Lock Constraint:** Relate file storage acquires an exclusive OS lock (`OperationalError: storage locked`). Opening multiple connections to the same file from different threads fails with `storage locked`.
+- **Architectural Solution:** `RelateClient` uses a single dedicated worker thread (`concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate_worker")`).
+- **Benefits:**
+  - 100% of Relate calls happen on the single thread that opened the connection.
+  - Zero thread-affinity violations across FastAPI lifespan, async/sync worker threads, and TestClient threads.
+  - Exactly one connection exists per database file, eliminating `storage locked` errors while preserving single-process MVCC integrity.

@@ -430,6 +430,59 @@ SET p.memberId = null
 RETURN p.id AS id
 """
 
+# --- Additional Query Helpers for Routes ---
+
+GET_ALL_SYMPTOMS = """
+MATCH (s:Symptom)
+RETURN s.id AS id, s.name AS name, s.category AS category
+ORDER BY s.category ASC, s.name ASC
+"""
+
+GET_TEAM_REPORTS = """
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)
+WHERE r.teamId = $teamId AND (r.isSpare IS NULL OR r.isSpare = false)
+OPTIONAL MATCH (r)-[:MAPS_TO]->(s:Symptom)
+RETURN r.id AS id,
+       r.teamId AS teamId,
+       r.situation AS situation,
+       r.comment AS comment,
+       r.visibility AS visibility,
+       r.createdAt AS createdAt,
+       p.id AS playerId,
+       p.name AS playerName,
+       p.number AS playerNumber,
+       p.position AS playerPosition,
+       s.id AS symptomId,
+       s.name AS symptomName,
+       s.category AS symptomCategory
+ORDER BY r.createdAt DESC
+"""
+
+GET_TEAM_DRILLS = """
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:MAPS_TO]->(s:Symptom)-[:MAY_INDICATE]->(pat:TeamPattern)
+WHERE r.teamId = $teamId AND r.visibility IN ['Leaders', 'Team'] AND (r.isSpare IS NULL OR r.isSpare = false)
+MATCH (pat)-[:SUGGESTS]->(adj:TacticalAdjustment)-[:ADDRESSES]->(pri:TacticalPrinciple)-[:IMPROVED_BY]->(d:Drill)
+RETURN DISTINCT d.id AS id,
+       d.title AS title,
+       d.setup AS setup,
+       d.coachingPoints AS coachingPoints,
+       d.durationMinutes AS durationMinutes,
+       pri.title AS principleTitle,
+       adj.title AS adjustmentTitle,
+       pat.name AS patternName
+ORDER BY d.durationMinutes ASC
+"""
+
+GET_ALL_DRILLS = """
+MATCH (d:Drill)
+RETURN d.id AS id,
+       d.title AS title,
+       d.setup AS setup,
+       d.coachingPoints AS coachingPoints,
+       d.durationMinutes AS durationMinutes
+ORDER BY d.title ASC
+"""
+
 DELETE_ALL_DATA_FOR_TEAM = """
 MATCH (n {teamId: $teamId})
 DETACH DELETE n

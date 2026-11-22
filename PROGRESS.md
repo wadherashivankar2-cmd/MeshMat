@@ -7,8 +7,7 @@
 | 2 | Knowledge graph seed | done | Seeded demo team (Apex FC, 15 players expandable to 40), tactical taxonomy (14 sym, 5 pat, 6 adj, 7 pri, 11 drill), 10 reports, 4 fragments, pitch coords; verified idempotency, live check |
 | 3 | Graph reasoning queries | done | Deterministic Cypher pattern detection, evidence retrieval, full 7-hop path, sub-threshold missing evidence analysis, fragment decomposition & persistence |
 | 4 | Teams, access and roles | done | SQLite access store (data/access.db), hashed codes & recovery keys, role hierarchy enforcement, rate-limited joins, demo role switcher, roster up to 40 |
-| 5 | Backend API | todo | |
-| 5 | Backend API | todo | |
+| 5 | Backend API | done | FastAPI endpoints: auth (codes, roles, sessions), squad (roster to 40), struggles (reports & taxonomy), intelligence (patterns, Cypher evidence, 7-hop path), fragments (action board status/feedback), training (drills & session plans) |
 | 6 | Design system, themes, landing | todo | |
 | 7 | Squad and Struggles pages | todo | |
 | 8 | Intelligence: diagnosis and graph explorer | todo | |
@@ -112,7 +111,34 @@
   - Created: `backend/app/services/access.py`, `backend/tests/test_access.py`
   - Updated: `backend/app/queries.py`, `backend/app/schema.py`, `PROGRESS.md`
 
+## Phase 5: Backend API Report
+
+- **Implemented:**
+  - Dedicated single-worker `ThreadPoolExecutor(max_workers=1)` in `backend/app/relate_client.py` ensuring Relate calls execute serially on a single dedicated worker thread, resolving Relate's DB-API `threadsafety = 1` thread-affinity and file-locking constraints across all FastAPI threads.
+  - Authentication & Session routes (`backend/app/routes/auth.py`): `/create-team` (generates code + recovery key), `/join` (rate-limited, claims or registers player), `/demo` & `/demo/switch-role` (demo role switcher for judges), `/me`, `/rotate-code`, `/transfer-ownership`, `/change-role`, `/remove-member`, `/recover`, and `/logout`.
+  - Squad routes (`backend/app/routes/squad.py`): `/` (roster enriched with claimed roles and report counts), `/{player_id}`, `/add` (supports roster growth up to 40), and `/{player_id}` DELETE.
+  - Struggles routes (`backend/app/routes/struggles.py`): `/taxonomy` (categorized symptoms), `/` GET (privacy filtering: Private reports author-only, Leaders reports masked as 'Teammate' for Players), and `/` POST (submits report and persists to Relate graph).
+  - Intelligence routes (`backend/app/routes/intelligence.py`): `/diagnose` (deterministic pattern diagnosis with evidence strength), `/evidence/{pattern_id}` (detailed player/report evidence with real Cypher query), and `/path/{pattern_id}` (full 7-hop path traversal for Graph Explorer drawer).
+  - Action Board Fragment routes (`backend/app/routes/fragments.py`): `/` (all team fragments), `/by-adjustment/{adjustment_id}`, `/by-pattern/{pattern_id}`, and `/{fragment_id}` PATCH (updates status and coach feedback with graph persistence).
+  - Training routes (`backend/app/routes/training.py`): `/drills` (drills linked to patterns) and `/plan` (structured session timeline: warmup, main phase, match application).
+  - Session dependency (`backend/app/routes/deps.py`): Extracts token from `Authorization: Bearer <token>`, `x-session-token`, or `meshmat_session` cookie; validates session; enforces role hierarchy; strictly injects `teamId` into queries.
+  - Registered all routers in `backend/app/main.py`.
+  - Comprehensive test suite `backend/tests/test_api_endpoints.py`: 12 tests covering auth lifecycle, roster growth, struggle submission, pattern diagnosis, real Cypher evidence, 7-hop path, fragment patching, privacy enforcement, role boundaries, and dynamic live check.
+
+- **Verification Results:**
+  - Full pytest test suite: 51 passed, 0 failed in 7.19s (`test_health`, `test_relate_foundation`, `test_seed`, `test_reasoning_queries`, `test_access`, `test_api_endpoints`).
+  - Live check passed: adding a report via POST `/api/struggles` dynamically updates intelligence diagnosis pattern metrics in real-time.
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Passed successfully.
+  - Graphify update: Re-ran `/graphify .` updating `.graphify/graph.json` and `GRAPH_REPORT.md` (298 nodes, 1192 edges, 22 communities).
+
+- **Files Created / Changed:**
+  - Created: `backend/app/routes/auth.py`, `backend/app/routes/deps.py`, `backend/app/routes/squad.py`, `backend/app/routes/struggles.py`, `backend/app/routes/intelligence.py`, `backend/app/routes/fragments.py`, `backend/app/routes/training.py`, `backend/tests/test_api_endpoints.py`
+  - Updated: `backend/app/main.py`, `backend/app/relate_client.py`, `backend/app/queries.py`, `backend/seed/seed_graph.py`, `docs/relate-notes.md`, `PROGRESS.md`
+
 ## Decisions
+
+- **Relate Thread-Safety:** Relate's DB-API `threadsafety = 1` enforces thread affinity; connection cannot be called from multiple threads. Wrapping all query execution in a single-worker `ThreadPoolExecutor(max_workers=1)` inside `RelateClient` provides seamless, thread-safe asynchronous concurrency across FastAPI route handlers.
 
 - **Relate Mode:** Embedded local in-process library mode via `relate-db` with single-file/WAL persistent storage at `data/graph.rl`.
 - **Query Architecture:** Zero raw Cypher strings outside of `backend/app/queries.py`; only `backend/app/relate_client.py` imports or invokes Relate.

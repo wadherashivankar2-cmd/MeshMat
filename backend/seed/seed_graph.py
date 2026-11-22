@@ -90,7 +90,7 @@ def seed_database(client: Optional[RelateClient] = None, db_path: Optional[str] 
     Safe to run repeatedly; uses MERGE throughout.
     """
     if client is None:
-        client = RelateClient(db_path=db_path)
+        client = get_relate_client(db_path=db_path)
     client.connect()
 
     # 1. Teams
