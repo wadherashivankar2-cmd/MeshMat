@@ -146,6 +146,7 @@ class PatternDiagnosis(BaseModel):
 
     pattern_id: str
     pattern_name: str
+    pattern_description: Optional[str] = ""
     distinct_players: int
     evidence_strength: EvidenceStrength
     player_ids: List[str] = Field(default_factory=list)
@@ -153,7 +154,122 @@ class PatternDiagnosis(BaseModel):
     report_ids: List[str] = Field(default_factory=list)
     adjustment_id: Optional[str] = None
     adjustment_title: Optional[str] = None
+    adjustment_description: Optional[str] = None
+    formation_before: Optional[str] = None
+    formation_after: Optional[str] = None
+    principle_id: Optional[str] = None
     principle_title: Optional[str] = None
     drill_id: Optional[str] = None
     drill_title: Optional[str] = None
+    drill_setup: Optional[str] = None
+    drill_duration: Optional[int] = None
     cypher_query: Optional[str] = None
+
+
+class CandidatePattern(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    pattern_id: str
+    pattern_name: str
+    pattern_description: Optional[str] = ""
+    distinct_players: int
+    missing_players: int
+    symptoms: List[str] = Field(default_factory=list)
+    missing_symptoms: int
+    report_ids: List[str] = Field(default_factory=list)
+    reason: str
+
+
+class InsufficientEvidenceResult(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: str = "insufficient_evidence"
+    message: str
+    candidate_patterns: List[CandidatePattern] = Field(default_factory=list)
+    manual_flow_available: bool = True
+    cypher_query: Optional[str] = None
+
+
+class PatternEvidenceReport(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    report_id: str
+    situation: str
+    comment: Optional[str] = ""
+    visibility: str
+    created_at: str
+    player_id: str
+    player_name: str
+    player_number: int
+    player_position: str
+    symptom_id: str
+    symptom_name: str
+    symptom_category: str
+
+
+class PatternEvidence(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    pattern_id: str
+    pattern_name: str
+    distinct_players: int
+    evidence_strength: EvidenceStrength
+    symptoms: List[str] = Field(default_factory=list)
+    reports: List[PatternEvidenceReport] = Field(default_factory=list)
+    cypher_query: Optional[str] = None
+
+
+class GraphPathHop(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    player_id: str
+    player_name: str
+    player_position: str
+    report_id: str
+    situation: str
+    report_created_at: str
+    symptom_id: str
+    symptom_name: str
+    symptom_category: str
+    pattern_id: str
+    pattern_name: str
+    pattern_description: str
+    adjustment_id: str
+    adjustment_title: str
+    adjustment_description: str
+    formation_before: str
+    formation_after: str
+    principle_id: str
+    principle_title: str
+    principle_description: str
+    drill_id: str
+    drill_title: str
+    drill_setup: str
+    drill_duration: int
+
+
+class GraphExplorerData(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    pattern_id: str
+    hops: List[GraphPathHop] = Field(default_factory=list)
+    nodes_count: int = 0
+    edges_count: int = 0
+    cypher_query: str
+
+
+class ActionFragmentDetail(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    team_id: str
+    task: str
+    kind: str
+    status: FragmentStatus
+    feedback: Optional[str] = ""
+    updated_at: str
+    adjustment_id: Optional[str] = None
+    adjustment_title: Optional[str] = None
+    player_id: Optional[str] = None
+    player_name: Optional[str] = None
+    player_position: Optional[str] = None

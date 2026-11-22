@@ -225,29 +225,171 @@ WHERE distinct_players >= 3 AND size(symptoms) >= 2
 MATCH (pat)-[:SUGGESTS]->(adj:TacticalAdjustment)-[:ADDRESSES]->(pri:TacticalPrinciple)-[:IMPROVED_BY]->(d:Drill)
 RETURN DISTINCT pat.id AS pattern_id,
        pat.name AS pattern_name,
+       pat.description AS pattern_description,
        distinct_players,
        player_ids,
        symptoms,
        report_ids,
        adj.id AS adjustment_id,
        adj.title AS adjustment_title,
+       adj.description AS adjustment_description,
+       adj.formationBefore AS formation_before,
+       adj.formationAfter AS formation_after,
+       pri.id AS principle_id,
        pri.title AS principle_title,
        d.id AS drill_id,
-       d.title AS drill_title
+       d.title AS drill_title,
+       d.setup AS drill_setup,
+       d.durationMinutes AS drill_duration
 ORDER BY distinct_players DESC
+"""
+
+DETECT_CANDIDATE_PATTERNS = """
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)
+WHERE r.teamId = $teamId AND r.visibility IN ['Leaders', 'Team'] AND (r.isSpare IS NULL OR r.isSpare = false)
+MATCH (r)-[:MAPS_TO]->(s:Symptom)-[:MAY_INDICATE]->(pat:TeamPattern)
+WITH pat, 
+     count(DISTINCT p.id) AS distinct_players,
+     collect(DISTINCT p.id) AS player_ids,
+     collect(DISTINCT s.name) AS symptoms,
+     collect(DISTINCT r.id) AS report_ids
+RETURN DISTINCT pat.id AS pattern_id,
+       pat.name AS pattern_name,
+       pat.description AS pattern_description,
+       distinct_players,
+       player_ids,
+       symptoms,
+       report_ids
+ORDER BY distinct_players DESC
+"""
+
+GET_PATTERN_EVIDENCE = """
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:MAPS_TO]->(s:Symptom)-[:MAY_INDICATE]->(pat:TeamPattern {id: $patternId, teamId: $teamId})
+WHERE r.teamId = $teamId AND r.visibility IN ['Leaders', 'Team'] AND (r.isSpare IS NULL OR r.isSpare = false)
+RETURN r.id AS report_id,
+       r.situation AS situation,
+       r.comment AS comment,
+       r.visibility AS visibility,
+       r.createdAt AS created_at,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.number AS player_number,
+       p.position AS player_position,
+       s.id AS symptom_id,
+       s.name AS symptom_name,
+       s.category AS symptom_category
+ORDER BY r.createdAt DESC
 """
 
 GET_PATTERN_FULL_PATH = """
 MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:MAPS_TO|EXHIBITS]->(s:Symptom)-[:MAY_INDICATE|INDICATES]->(pat:TeamPattern {id: $patternId, teamId: $teamId})
 MATCH (pat)-[:SUGGESTS|REQUIRES_FIX]->(adj:TacticalAdjustment)-[:ADDRESSES|EMBODIES]->(pri:TacticalPrinciple)-[:IMPROVED_BY|PRACTISED_BY]->(d:Drill)
-WHERE r.visibility IN ['Leaders', 'Team']
-RETURN p.name AS player_name,
+WHERE r.visibility IN ['Leaders', 'Team'] AND (r.isSpare IS NULL OR r.isSpare = false)
+RETURN p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position,
+       r.id AS report_id,
        r.situation AS situation,
+       r.createdAt AS report_created_at,
+       s.id AS symptom_id,
        s.name AS symptom_name,
+       s.category AS symptom_category,
+       pat.id AS pattern_id,
        pat.name AS pattern_name,
+       pat.description AS pattern_description,
+       adj.id AS adjustment_id,
        adj.title AS adjustment_title,
+       adj.description AS adjustment_description,
+       adj.formationBefore AS formation_before,
+       adj.formationAfter AS formation_after,
+       pri.id AS principle_id,
        pri.title AS principle_title,
-       d.title AS drill_title
+       pri.description AS principle_description,
+       d.id AS drill_id,
+       d.title AS drill_title,
+       d.setup AS drill_setup,
+       d.durationMinutes AS drill_duration
+"""
+
+# --- Action Fragment Queries ---
+
+GET_ADJUSTMENT_FRAGMENTS = """
+MATCH (adj:TacticalAdjustment {id: $adjustmentId})-[:BROKEN_INTO]->(f:ActionFragment)
+OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
+RETURN f.id AS id,
+       f.teamId AS team_id,
+       f.task AS task,
+       f.kind AS kind,
+       f.status AS status,
+       f.feedback AS feedback,
+       f.updatedAt AS updated_at,
+       adj.id AS adjustment_id,
+       adj.title AS adjustment_title,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position
+ORDER BY f.id ASC
+"""
+
+GET_PATTERN_FRAGMENTS = """
+MATCH (pat:TeamPattern {id: $patternId})-[:SUGGESTS]->(adj:TacticalAdjustment)-[:BROKEN_INTO]->(f:ActionFragment)
+OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
+RETURN f.id AS id,
+       f.teamId AS team_id,
+       f.task AS task,
+       f.kind AS kind,
+       f.status AS status,
+       f.feedback AS feedback,
+       f.updatedAt AS updated_at,
+       adj.id AS adjustment_id,
+       adj.title AS adjustment_title,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position
+ORDER BY f.id ASC
+"""
+
+GET_TEAM_ACTION_FRAGMENTS = """
+MATCH (f:ActionFragment {teamId: $teamId})
+OPTIONAL MATCH (adj:TacticalAdjustment)-[:BROKEN_INTO]->(f)
+OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
+RETURN f.id AS id,
+       f.teamId AS team_id,
+       f.task AS task,
+       f.kind AS kind,
+       f.status AS status,
+       f.feedback AS feedback,
+       f.updatedAt AS updated_at,
+       adj.id AS adjustment_id,
+       adj.title AS adjustment_title,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position
+ORDER BY f.id ASC
+"""
+
+GET_FRAGMENT_BY_ID = """
+MATCH (f:ActionFragment {id: $fragmentId})
+OPTIONAL MATCH (adj:TacticalAdjustment)-[:BROKEN_INTO]->(f)
+OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
+RETURN f.id AS id,
+       f.teamId AS team_id,
+       f.task AS task,
+       f.kind AS kind,
+       f.status AS status,
+       f.feedback AS feedback,
+       f.updatedAt AS updated_at,
+       adj.id AS adjustment_id,
+       adj.title AS adjustment_title,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position
+"""
+
+UPDATE_FRAGMENT = """
+MATCH (f:ActionFragment {id: $fragmentId})
+SET f.status = $status, f.feedback = $feedback, f.updatedAt = $updatedAt
+RETURN f.id AS id, f.status AS status, f.feedback AS feedback, f.updatedAt AS updated_at
 """
 
 # --- Entity Count Verification Queries ---

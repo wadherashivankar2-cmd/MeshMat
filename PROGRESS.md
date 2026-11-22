@@ -5,7 +5,7 @@
 | 0 | Setup and scaffold | done | Scaffolded repository, backend (FastAPI), frontend (Next.js 14 + Tailwind + Framer Motion), and verified all checks |
 | 1 | Relate foundation | done | Embedded Relate (relate-db 1.2.0) integrated: relate_client.py, queries.py, schema.py, persistent store data/graph.rl, verified write/restart/read, multi-hop Cypher |
 | 2 | Knowledge graph seed | done | Seeded demo team (Apex FC, 15 players expandable to 40), tactical taxonomy (14 sym, 5 pat, 6 adj, 7 pri, 11 drill), 10 reports, 4 fragments, pitch coords; verified idempotency, live check |
-| 3 | Graph reasoning queries | todo | |
+| 3 | Graph reasoning queries | done | Deterministic Cypher pattern detection, evidence retrieval, full 7-hop path, sub-threshold missing evidence analysis, fragment decomposition & persistence |
 | 4 | Teams, access and roles | todo | |
 | 5 | Backend API | todo | |
 | 6 | Design system, themes, landing | todo | |
@@ -58,6 +58,31 @@
   - Created: `backend/seed/seed_graph.py`, `backend/seed/data/*.json` (11 JSON data files), `backend/tests/test_seed.py`
   - Updated: `backend/app/queries.py`, `data/graph.rl`, `PROGRESS.md`
 
+## Phase 3: Graph Reasoning Queries Report
+
+- **Implemented:**
+  - Queries in `backend/app/queries.py`: Multi-hop pattern detection (`DETECT_TEAM_PATTERNS`), candidate sub-threshold query (`DETECT_CANDIDATE_PATTERNS`), concrete evidence retrieval (`GET_PATTERN_EVIDENCE`), full 7-hop path traversal (`GET_PATTERN_FULL_PATH`), fragment retrieval by adjustment/pattern/team, and fragment mutation (`UPDATE_FRAGMENT`).
+  - Reasoning service `backend/app/services/reasoning.py`:
+    - `compute_evidence_strength`: Strict Blueprint Section 4B rule (Strong: $\ge 5$, Moderate: 3-4, Insufficient: $<3$) with zero hidden scoring.
+    - `detect_team_patterns`: Deterministic Cypher execution; returns `PatternDiagnosis` or `InsufficientEvidenceResult` detailing missing players/symptoms for candidates with zero LLM fabrication.
+    - `get_pattern_evidence`: Returns reports, player info, symptoms, and the exact Cypher query string.
+    - `get_pattern_full_path`: Returns full 7-hop traversal connecting `Player -> Report -> Symptom -> Pattern -> Adjustment -> Principle -> Drill` with node/edge counts and Cypher query string for Graph Explorer.
+    - `get_adjustment_fragments` & `get_pattern_fragments`: Action fragment decomposition.
+    - `update_action_fragment`: Updates fragment status (`todo`, `in_progress`, `done`) and feedback with real graph persistence.
+  - Comprehensive pytest suite `backend/tests/test_reasoning_queries.py`: 9 targeted tests covering all Done When criteria.
+
+- **Verification Results:**
+  - Full pytest test suite: 26 passed, 0 failed in 3.02s (`test_health`, `test_relate_foundation`, `test_seed`, `test_reasoning_queries`).
+  - Player inflation check passed: repeated reports from 1 player do not inflate distinct player counts.
+  - Private report exclusion passed: Private reports are strictly ignored in pattern detection and evidence.
+  - Live check passed: activating spare report dynamically updates distinct player count from 3 to 4.
+  - Sub-threshold check passed: teams below threshold return "insufficient evidence" with missing requirements and zero fabricated patterns.
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+
+- **Files Created / Changed:**
+  - Created: `backend/app/services/reasoning.py`, `backend/tests/test_reasoning_queries.py`
+  - Updated: `backend/app/queries.py`, `backend/app/schema.py`, `data/graph.rl`, `PROGRESS.md`
+
 ## Decisions
 
 - **Relate Mode:** Embedded local in-process library mode via `relate-db` with single-file/WAL persistent storage at `data/graph.rl`.
@@ -66,6 +91,8 @@
 - **Seed Idempotency:** All seed insertions use Cypher `MERGE` on unique IDs (`id`) with `ON CREATE SET` and `ON MATCH SET` to guarantee deterministic, zero-duplicate seeding.
 - **Dual Relationship Handling:** When alias relationships exist (e.g. `MAPS_TO` and `EXHIBITS`), traversal queries match canonical relationships (`MAPS_TO`, `SUGGESTS`, etc.) or deduplicate with `DISTINCT` to avoid Cartesian duplication.
 - **Roster Flexibility:** The Player model is unbound by fixed sizes, supporting roster growth from 15 up to 40 players.
+- **Deterministic Reasoning Over LLM:** Pattern detection and evidence strength calculations are 100% Cypher/graph deterministic. The LLM never creates graph evidence or decides patterns.
+- **Sub-threshold Transparency:** Below-threshold patterns return explicit `InsufficientEvidenceResult` detailing missing players and symptoms, keeping evidence separate from interpretation.
 
 ## Known issues
 
