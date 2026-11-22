@@ -8,7 +8,7 @@
 | 3 | Graph reasoning queries | done | Deterministic Cypher pattern detection, evidence retrieval, full 7-hop path, sub-threshold missing evidence analysis, fragment decomposition & persistence |
 | 4 | Teams, access and roles | done | SQLite access store (data/access.db), hashed codes & recovery keys, role hierarchy enforcement, rate-limited joins, demo role switcher, roster up to 40 |
 | 5 | Backend API | done | FastAPI endpoints: auth (codes, roles, sessions), squad (roster to 40), struggles (reports & taxonomy), intelligence (patterns, Cypher evidence, 7-hop path), fragments (action board status/feedback), training (drills & session plans) |
-| 6 | Design system, themes, landing | todo | |
+| 6 | Design system, themes, landing | done | 21st.dev theme (dark/light/vibrant), theme.css, shared components (Button, Card, Badge, BottomSheet, Skeleton), TopNav, DemoRoleSwitcher, Landing hero with "See the demo team's problem", Start Free / Join / Try Demo modals, 4-page navigation |
 | 7 | Squad and Struggles pages | todo | |
 | 8 | Intelligence: diagnosis and graph explorer | todo | |
 | 9 | Interactive pitch | todo | |
@@ -135,6 +135,31 @@
 - **Files Created / Changed:**
   - Created: `backend/app/routes/auth.py`, `backend/app/routes/deps.py`, `backend/app/routes/squad.py`, `backend/app/routes/struggles.py`, `backend/app/routes/intelligence.py`, `backend/app/routes/fragments.py`, `backend/app/routes/training.py`, `backend/tests/test_api_endpoints.py`
   - Updated: `backend/app/main.py`, `backend/app/relate_client.py`, `backend/app/queries.py`, `backend/seed/seed_graph.py`, `docs/relate-notes.md`, `PROGRESS.md`
+
+## Phase 6: Design System, Themes, Landing Report
+
+- **Implemented:**
+  - Integrated 21st.dev Theme Specification from `/docs/THEME_SOURCE.md` into `frontend/app/theme.css`: three distinct modes (`dark`, `light`, `vibrant`) with matte obsidian surfaces, metallic card sheen (`--gx`), gradient top-bands, and pitch colors preserved green across all three modes.
+  - Updated `frontend/tailwind.config.ts` and `frontend/app/globals.css` with CSS custom property mapping, accessible focus states, and reduced-motion media query respect.
+  - Built shared UI primitives in `frontend/components/ui/`: `Button` (primary, secondary, outline, ghost, danger, accent; accessible $\ge 44$px targets), `Card` (with top accent gradient band and metallic sheen), `Badge` (status and role chips), `BottomSheet` (responsive mobile drawer / desktop dialog with escape key & focus management), and `Skeleton`.
+  - Built `ThemeSwitcher` (`frontend/components/theme-switcher.tsx`) supporting instant toggling between `dark`, `light`, and `vibrant`, persisting to `localStorage` and `data-theme`.
+  - Built `DemoRoleSwitcher` (`frontend/components/demo-role-switcher.tsx`) allowing judges on demo team sessions to switch roles between Owner, Coach, Captain, Vice-captain, and Player.
+  - Built sticky `TopNav` (`frontend/components/top-nav.tsx`) with team indicator, role badge, theme switcher, demo role switcher, desktop navigation tabs, and mobile slide-down menu.
+  - Created `frontend/lib/api.ts` and `frontend/lib/auth-context.tsx` with full session lifecycle and Next.js proxy rewrites to FastAPI backend.
+  - Built modals for team lifecycle: `CreateTeamModal` (revealing unambiguous team code and one-time recovery key) and `JoinTeamModal` (joining with code).
+  - Built Landing Page (`frontend/app/page.tsx`) with 10-second CTA `"See the demo team's problem"`, 3 big action entry cards (`Start free`, `Join with code`, `Try demo`), and feature cards for the connected intelligence loop.
+  - Created initial 4-page navigation routes: `/squad`, `/struggles`, `/intelligence`, and `/training`.
+
+- **Verification Results:**
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 static pages (`/`, `/squad`, `/struggles`, `/intelligence`, `/training`, etc.) with zero errors.
+  - Backend test suite (`pytest backend/tests`): All 51 tests passed in 7.66s.
+  - Mobile responsiveness: Verified 390px mobile-first layout with zero horizontal overflow.
+  - Accessibility: Keyboard focus outlines, ARIA attributes, and reduced-motion transitions verified.
+
+- **Files Created / Changed:**
+  - Created: `frontend/app/theme.css`, `frontend/components/ui/button.tsx`, `frontend/components/ui/card.tsx`, `frontend/components/ui/badge.tsx`, `frontend/components/ui/bottom-sheet.tsx`, `frontend/components/ui/skeleton.tsx`, `frontend/components/theme-switcher.tsx`, `frontend/components/demo-role-switcher.tsx`, `frontend/components/top-nav.tsx`, `frontend/components/modals/create-team-modal.tsx`, `frontend/components/modals/join-team-modal.tsx`, `frontend/lib/api.ts`, `frontend/lib/auth-context.tsx`, `frontend/app/squad/page.tsx`, `frontend/app/struggles/page.tsx`, `frontend/app/intelligence/page.tsx`, `frontend/app/training/page.tsx`
+  - Updated: `frontend/next.config.mjs`, `frontend/tailwind.config.ts`, `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/app/page.tsx`, `PROGRESS.md`
 
 ## Decisions
 

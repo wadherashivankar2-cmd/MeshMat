@@ -1,0 +1,155 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
+import { ThemeSwitcher } from "./theme-switcher";
+import { DemoRoleSwitcher } from "./demo-role-switcher";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Users, AlertTriangle, Compass, Target, LogOut, Menu, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const NAV_ITEMS = [
+  { href: "/squad", label: "Squad", icon: Users },
+  { href: "/struggles", label: "Struggles", icon: AlertTriangle },
+  { href: "/intelligence", label: "Intelligence", icon: Compass },
+  { href: "/training", label: "Training", icon: Target },
+];
+
+export function TopNav() {
+  const pathname = usePathname();
+  const { session, logout } = useAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-surface/90 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+        {/* Logo & Team indicator */}
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-sm group-hover:scale-105 transition-transform">
+              M
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-sm tracking-tight text-foreground flex items-center gap-1.5">
+                MeshMat
+                <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-primary-subtle text-primary border border-primary/20">
+                  GRAPH
+                </span>
+              </span>
+            </div>
+          </Link>
+
+          {session && (
+            <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-border/60">
+              <span className="text-xs font-semibold text-foreground truncate max-w-[140px]">
+                {session.team.name}
+              </span>
+              <Badge variant="primary" size="sm">
+                {session.member.role}
+              </Badge>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Navigation Tabs */}
+        {session && (
+          <nav className="hidden md:flex items-center gap-1">
+            {NAV_ITEMS.map((item) => {
+              const active = pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
+                    active
+                      ? "bg-surface-2 text-primary font-bold shadow-sm border border-border"
+                      : "text-muted hover:text-foreground hover:bg-surface-2/60"
+                  )}
+                >
+                  <Icon className={cn("w-3.5 h-3.5", active ? "text-primary" : "text-muted")} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Right Action Controls: Role switcher, Theme, Auth */}
+        <div className="flex items-center gap-2">
+          {session?.team.is_demo && <DemoRoleSwitcher />}
+
+          <ThemeSwitcher />
+
+          {session ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => logout()}
+              className="text-xs text-muted hover:text-bad"
+              title="Sign out of current team session"
+            >
+              <LogOut className="w-3.5 h-3.5 mr-1" />
+              <span className="hidden sm:inline">Leave</span>
+            </Button>
+          ) : (
+            <Link href="/">
+              <Button variant="primary" size="sm" className="text-xs">
+                Enter Team
+              </Button>
+            </Link>
+          )}
+
+          {/* Mobile menu trigger */}
+          {session && (
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 min-h-[38px] min-w-[38px] flex items-center justify-center"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Navigation Drawer / Dropdown */}
+      {session && mobileMenuOpen && (
+        <div className="md:hidden border-t border-border bg-surface px-4 py-3 space-y-2 animate-in slide-in-from-top-2">
+          <div className="flex items-center justify-between pb-2 border-b border-border/60">
+            <span className="text-xs font-semibold text-foreground">{session.team.name}</span>
+            <Badge variant="primary" size="sm">
+              {session.member.role}
+            </Badge>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {NAV_ITEMS.map((item) => {
+              const active = pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    "flex items-center gap-2 p-2.5 rounded-lg text-xs font-medium transition-colors border",
+                    active
+                      ? "bg-surface-2 text-primary font-bold border-border shadow-sm"
+                      : "bg-surface-2/40 text-foreground border-transparent hover:bg-surface-2"
+                  )}
+                >
+                  <Icon className={cn("w-4 h-4", active ? "text-primary" : "text-muted")} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
