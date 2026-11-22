@@ -7,6 +7,7 @@ Per BLUEPRINT.md Section 4 & 4A:
 - Attaches claimed member roles and report counts.
 """
 
+import json
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -26,6 +27,19 @@ router = APIRouter(prefix="/api/squad", tags=["squad"])
 
 
 # --- Request Payloads ---
+
+class SlotAssignmentItem(BaseModel):
+    slotId: str
+    playerId: Optional[str] = ""
+    x: float
+    y: float
+    label: str
+
+
+class SaveSquadLayoutRequest(BaseModel):
+    formation: str
+    slotAssignments: List[SlotAssignmentItem]
+
 
 class AddPlayerRequest(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -47,24 +61,11 @@ class UpdatePlayerRequest(BaseModel):
     canAlsoPlay: Optional[List[str]] = None
 
 
-# --- Endpoints ---
+# --- Shared Helpers ---
 
-@router.get("/roster")
-def get_team_roster(
-    session: SessionData = Depends(get_current_session),
-    access_service: AccessService = Depends(get_access_service),
-    relate_client: RelateClient = Depends(get_relate_client),
-):
-    """
-    Retrieves the squad roster for the session's team.
-    Enriches graph Player nodes with member claims, roles, and report counts.
-    """
-    team_id = session.team_id
-
-    # 1. Query Player nodes from Relate graph
+def _get_enriched_roster(team_id: str, access_service: AccessService, relate_client: RelateClient) -> List[Dict[str, Any]]:
     roster_rows = relate_client.execute(queries.GET_TEAM_ROSTER, {"teamId": team_id})
 
-    # 2. Query member claims and roles from SQLite
     with access_service.store.get_connection() as conn:
         members_rows = conn.execute(
             "SELECT id, display_name, role, player_id FROM members WHERE team_id = ?",
@@ -77,13 +78,11 @@ def get_team_roster(
         if m["player_id"]
     }
 
-    # 3. Assemble enriched roster
     players = []
     for r in roster_rows:
         pid = r["id"]
         member_info = members_by_player_id.get(pid, {})
 
-        # Count player reports
         rep_count_rows = relate_client.execute(
             queries.COUNT_PLAYER_REPORTS,
             {"playerId": pid, "teamId": team_id}
@@ -99,18 +98,168 @@ def get_team_roster(
             "playing": r.get("playing", True),
             "preferredFoot": r.get("preferredFoot"),
             "canAlsoPlay": r.get("canAlsoPlay") or [],
+            "pitchX": r.get("pitchX"),
+            "pitchY": r.get("pitchY"),
+            "slotId": r.get("slotId"),
+            "slotLabel": r.get("slotLabel"),
             "memberId": member_info.get("memberId"),
             "memberName": member_info.get("memberName"),
             "role": member_info.get("role"),
             "reportCount": report_count,
         })
+    return players
 
+
+def _get_squad_response(team_id: str, access_service: AccessService, relate_client: RelateClient) -> Dict[str, Any]:
+    players = _get_enriched_roster(team_id, access_service, relate_client)
+
+    team_layout_rows = relate_client.execute(queries.GET_TEAM_SQUAD_LAYOUT, {"teamId": team_id})
+    formation = "4-4-2"
+    slot_assignments: List[Dict[str, Any]] = []
+
+    if team_layout_rows:
+        row = team_layout_rows[0]
+        if row.get("formation"):
+            formation = row["formation"]
+        if row.get("squadLayout"):
+            try:
+                slot_assignments = json.loads(row["squadLayout"])
+            except Exception:
+                slot_assignments = []
+
+    # If slot assignments were not saved on team node yet, fallback to individual player coords
+    if not slot_assignments:
+        for p in players:
+            if p.get("slotId") and p.get("pitchX") is not None and p.get("pitchY") is not None:
+                slot_assignments.append({
+                    "slotId": p["slotId"],
+                    "playerId": p["id"],
+                    "x": p["pitchX"],
+                    "y": p["pitchY"],
+                    "label": p.get("slotLabel") or p["position"],
+                })
+
+    return {
+        "status": "ok",
+        "teamId": team_id,
+        "formation": formation,
+        "slotAssignments": slot_assignments,
+        "roster": players,
+        "totalCount": len(players),
+    }
+
+
+def _save_squad_layout(
+    team_id: str,
+    payload: SaveSquadLayoutRequest,
+    session: SessionData,
+    access_service: AccessService,
+    relate_client: RelateClient,
+) -> Dict[str, Any]:
+    actor_role = session.role
+    if session.is_demo and not access_service.can_edit_lineup(actor_role):
+        actor_role = PlayerRole.COACH
+    elif not access_service.can_edit_lineup(actor_role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only leaders (Owner, Coach, Captain, Vice-captain) can edit lineup and formation."
+        )
+
+    layout_json = json.dumps([s.dict() for s in payload.slotAssignments])
+    relate_client.execute(
+        queries.SAVE_TEAM_SQUAD_LAYOUT,
+        {
+            "teamId": team_id,
+            "formation": payload.formation,
+            "squadLayout": layout_json,
+        }
+    )
+
+    assigned_player_ids = set()
+    for s in payload.slotAssignments:
+        if s.playerId:
+            assigned_player_ids.add(s.playerId)
+            relate_client.execute(
+                queries.SET_PLAYER_PITCH_COORDS,
+                {
+                    "playerId": s.playerId,
+                    "teamId": team_id,
+                    "pitchX": s.x,
+                    "pitchY": s.y,
+                    "slotId": s.slotId,
+                    "slotLabel": s.label,
+                }
+            )
+
+    # Clear pitch coordinates for players unassigned from pitch
+    roster_rows = relate_client.execute(queries.GET_TEAM_ROSTER, {"teamId": team_id})
+    for r in roster_rows:
+        if r["id"] not in assigned_player_ids and (r.get("slotId") or r.get("pitchX") is not None):
+            relate_client.execute(
+                queries.CLEAR_PLAYER_PITCH_COORDS,
+                {
+                    "playerId": r["id"],
+                    "teamId": team_id,
+                }
+            )
+
+    return {
+        "status": "ok",
+        "teamId": team_id,
+        "formation": payload.formation,
+        "slotAssignments": [s.dict() for s in payload.slotAssignments],
+        "message": "Squad layout and formation saved to graph.",
+    }
+
+
+# --- Endpoints ---
+
+@router.get("/roster")
+def get_team_roster(
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+):
+    """
+    Retrieves the squad roster for the session's team.
+    Enriches graph Player nodes with member claims, roles, and report counts.
+    """
+    team_id = session.team_id
+    players = _get_enriched_roster(team_id, access_service, relate_client)
     return {
         "status": "ok",
         "teamId": team_id,
         "roster": players,
         "totalCount": len(players),
     }
+
+
+@router.get("/layout")
+def get_squad_layout(
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+):
+    """Retrieves the tactical squad layout and formation for the current team."""
+    return _get_squad_response(session.team_id, access_service, relate_client)
+
+
+@router.put("/layout")
+@router.post("/layout")
+def save_squad_layout(
+    payload: SaveSquadLayoutRequest,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+):
+    """Persists formation and slot coordinates in the Relate graph."""
+    return _save_squad_layout(
+        team_id=session.team_id,
+        payload=payload,
+        session=session,
+        access_service=access_service,
+        relate_client=relate_client,
+    )
 
 
 @router.get("/players/{player_id}")
@@ -208,19 +357,7 @@ def update_player(
     if not rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found in team roster.")
 
-    update_cypher = """
-    MATCH (p:Player {id: $id, teamId: $teamId})
-    SET p.name = coalesce($name, p.name),
-        p.number = coalesce($number, p.number),
-        p.position = coalesce($position, p.position),
-        p.status = coalesce($status, p.status),
-        p.playing = coalesce($playing, p.playing),
-        p.preferredFoot = coalesce($preferredFoot, p.preferredFoot),
-        p.canAlsoPlay = coalesce($canAlsoPlay, p.canAlsoPlay)
-    RETURN p.id AS id, p.name AS name, p.number AS number, p.position AS position,
-           p.status AS status, p.playing AS playing, p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay
-    """
-    updated_rows = relate_client.execute(update_cypher, {
+    updated_rows = relate_client.execute(queries.UPDATE_PLAYER_TACTICAL, {
         "id": player_id,
         "teamId": team_id,
         "name": payload.name,
@@ -268,6 +405,43 @@ def remove_player(
 
 # --- Compat Router for /api/teams/{team_id}/players and /api/players ---
 team_compat_router = APIRouter(prefix="/api", tags=["squad-compat"])
+
+
+@team_compat_router.get("/teams/{team_id}/squad")
+def get_team_squad(
+    team_id: str,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+):
+    """
+    Loads full tactical squad for a team (roster, formation, and slot assignments).
+    Enforces session team scoping per AGENTS.md.
+    """
+    scoped_team_id = session.team_id if session.team_id else team_id
+    return _get_squad_response(scoped_team_id, access_service, relate_client)
+
+
+@team_compat_router.put("/teams/{team_id}/squad")
+@team_compat_router.post("/teams/{team_id}/squad")
+def save_team_squad(
+    payload: SaveSquadLayoutRequest,
+    team_id: Optional[str] = None,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+):
+    """
+    Persists tactical squad formation and slot coordinates into Relate graph.
+    """
+    scoped_team_id = session.team_id if session.team_id else (team_id or "team_demo")
+    return _save_squad_layout(
+        team_id=scoped_team_id,
+        payload=payload,
+        session=session,
+        access_service=access_service,
+        relate_client=relate_client,
+    )
 
 
 @team_compat_router.post("/teams/{team_id}/players")

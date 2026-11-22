@@ -51,6 +51,23 @@ export interface DemoLoginResult {
   role: PlayerRole;
 }
 
+export interface SlotAssignment {
+  slotId: string;
+  playerId: string;
+  x: number;
+  y: number;
+  label: string;
+}
+
+export interface SquadLayoutResponse {
+  status: string;
+  teamId: string;
+  formation: string;
+  slotAssignments: SlotAssignment[];
+  roster: PlayerRosterItem[];
+  totalCount: number;
+}
+
 export interface PlayerRosterItem {
   id: string;
   name: string;
@@ -68,6 +85,10 @@ export interface PlayerRosterItem {
   weaknesses?: string[];
   avatarUrl?: string;
   canAlsoPlay?: string[];
+  pitchX?: number | null;
+  pitchY?: number | null;
+  slotId?: string | null;
+  slotLabel?: string | null;
 }
 
 export interface SymptomItem {
@@ -359,6 +380,26 @@ export const api = {
   // Squad API
   async getRoster(): Promise<{ status: string; teamId: string; roster: PlayerRosterItem[]; totalCount: number }> {
     return request<{ status: string; teamId: string; roster: PlayerRosterItem[]; totalCount: number }>("/api/squad/roster");
+  },
+
+  async getSquad(teamId?: string): Promise<SquadLayoutResponse> {
+    const endpoint = teamId ? `/api/teams/${teamId}/squad` : "/api/squad/layout";
+    return request<SquadLayoutResponse>(endpoint);
+  },
+
+  async saveSquadLayout(layout: {
+    formation: string;
+    slotAssignments: SlotAssignment[];
+    teamId?: string;
+  }): Promise<{ status: string; formation: string; slotAssignments: SlotAssignment[] }> {
+    const endpoint = layout.teamId ? `/api/teams/${layout.teamId}/squad` : "/api/squad/layout";
+    return request<{ status: string; formation: string; slotAssignments: SlotAssignment[] }>(endpoint, {
+      method: "PUT",
+      body: JSON.stringify({
+        formation: layout.formation,
+        slotAssignments: layout.slotAssignments,
+      }),
+    });
   },
 
   async addPlayer(player: {

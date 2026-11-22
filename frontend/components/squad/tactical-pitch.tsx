@@ -46,6 +46,10 @@ export interface TacticalPitchProps {
   onUpdatePlayer?: (player: PlayerRosterItem) => void;
   dynamicFormationName?: string;
   onFormationChange?: (name: string) => void;
+  formationId?: string;
+  placedSlots?: FormationSlot[];
+  onFormationSelect?: (formationId: string, slots: FormationSlot[]) => void;
+  onSlotsChange?: (slots: FormationSlot[], formationName: string) => void;
 }
 
 /**
@@ -133,17 +137,43 @@ export function TacticalPitch({
   onUpdatePlayer,
   dynamicFormationName: externalFormationName,
   onFormationChange,
+  formationId: externalFormationId,
+  placedSlots: externalPlacedSlots,
+  onFormationSelect,
+  onSlotsChange,
 }: TacticalPitchProps) {
-  const [activeFormationId, setActiveFormationId] = useState<string>(DEFAULT_FORMATION_ID);
+  const [activeFormationId, setActiveFormationId] = useState<string>(
+    externalFormationId || DEFAULT_FORMATION_ID
+  );
   const [formationPickerOpen, setFormationPickerOpen] = useState(false);
 
   // Placed slots state allowing free-form coordinates
   const [placedSlots, setPlacedSlots] = useState<FormationSlot[]>(() =>
-    FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }))
+    externalPlacedSlots && externalPlacedSlots.length > 0
+      ? externalPlacedSlots.map((s) => ({ ...s }))
+      : FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }))
   );
   const [internalFormationName, setInternalFormationName] = useState<string>(
-    FORMATIONS[DEFAULT_FORMATION_ID].name
+    externalFormationName || FORMATIONS[DEFAULT_FORMATION_ID].name
   );
+
+  useEffect(() => {
+    if (externalFormationId) {
+      setActiveFormationId(externalFormationId);
+    }
+  }, [externalFormationId]);
+
+  useEffect(() => {
+    if (externalPlacedSlots && externalPlacedSlots.length > 0) {
+      setPlacedSlots(externalPlacedSlots);
+    }
+  }, [externalPlacedSlots]);
+
+  useEffect(() => {
+    if (externalFormationName) {
+      setInternalFormationName(externalFormationName);
+    }
+  }, [externalFormationName]);
 
   const displayFormationName = externalFormationName || internalFormationName;
 
@@ -172,9 +202,11 @@ export function TacticalPitch({
     const preset = FORMATIONS[presetId];
     if (!preset) return;
     setActiveFormationId(presetId);
-    setPlacedSlots(preset.slots.map((s) => ({ ...s })));
+    const newSlots = preset.slots.map((s) => ({ ...s }));
+    setPlacedSlots(newSlots);
     setInternalFormationName(preset.name);
     if (onFormationChange) onFormationChange(preset.name);
+    if (onFormationSelect) onFormationSelect(presetId, newSlots);
     setFormationPickerOpen(false);
   };
 
@@ -234,6 +266,7 @@ export function TacticalPitch({
           const newName = matchingPreset ? matchingPreset.name : `${inferred} Adaptive`;
           setInternalFormationName(newName);
           if (onFormationChange) onFormationChange(newName);
+          if (onSlotsChange) onSlotsChange(next, newName);
 
           return next;
         });
@@ -262,6 +295,7 @@ export function TacticalPitch({
             const newName = matchingPreset ? matchingPreset.name : `${inferred} Adaptive`;
             setInternalFormationName(newName);
             if (onFormationChange) onFormationChange(newName);
+            if (onSlotsChange) onSlotsChange(next, newName);
             return next;
           });
           onAssignPlayerToSlot(emptySlot.id, player);

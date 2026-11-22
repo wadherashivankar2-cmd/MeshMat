@@ -1,22 +1,57 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { api, PlayerRosterItem, PlayerStatus } from "@/lib/api";
-import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
-import { TacticalPitch } from "@/components/squad/tactical-pitch";
+import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
+import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
+import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, Sparkles, UserPlus, ArrowRight, Shield } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight } from "lucide-react";
+
+const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
+
+interface SavedLayoutStorage {
+  formationId: string;
+  formationName?: string;
+  slotAssignments: SlotAssignment[];
+  timestamp?: number;
+}
+
+function getSavedLayoutFromStorage(tId: string): SavedLayoutStorage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(`${SQUAD_STORAGE_KEY_PREFIX}${tId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.slotAssignments) && parsed.slotAssignments.length > 0) {
+      return parsed;
+    }
+  } catch (err) {
+    console.error("Failed to read squad layout from localStorage", err);
+  }
+  return null;
+}
 
 export default function SquadPage() {
   const { session } = useAuth();
+  const currentTeamId = session?.team?.id || "team_demo";
+
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Formation and pitch coordinates state
+  const [formationId, setFormationId] = useState<string>(DEFAULT_FORMATION_ID);
+  const [formationName, setFormationName] = useState<string>(
+    FORMATIONS[DEFAULT_FORMATION_ID]?.name || "4-4-2 Flat"
+  );
+  const [placedSlots, setPlacedSlots] = useState<FormationSlot[]>(() =>
+    FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }))
+  );
 
   // Pitch assignments: slotId -> PlayerRosterItem
   const [pitchAssignments, setPitchAssignments] = useState<Record<string, PlayerRosterItem>>({});
@@ -25,19 +60,137 @@ export default function SquadPage() {
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
 
-  const fetchRoster = async () => {
+  // Track latest state in ref to avoid stale closures in saving
+  const teamIdRef = useRef(currentTeamId);
+  teamIdRef.current = currentTeamId;
+
+  // Save tactical layout to localStorage immediately and sync to backend Relate graph
+  const persistSquadLayout = useCallback(
+    (
+      tId: string,
+      fId: string,
+      fName: string,
+      slots: FormationSlot[],
+      assignments: Record<string, PlayerRosterItem>
+    ) => {
+      const slotAssignments: SlotAssignment[] = slots.map((s) => ({
+        slotId: s.id,
+        playerId: assignments[s.id]?.id || "",
+        x: s.x,
+        y: s.y,
+        label: s.label,
+      }));
+
+      const storageData: SavedLayoutStorage = {
+        formationId: fId,
+        formationName: fName,
+        slotAssignments,
+        timestamp: Date.now(),
+      };
+
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`${SQUAD_STORAGE_KEY_PREFIX}${tId}`, JSON.stringify(storageData));
+        } catch (e) {
+          console.error("Failed to save squad layout to localStorage", e);
+        }
+      }
+
+      // Sync to Relate graph backend asynchronously
+      api
+        .saveSquadLayout({
+          teamId: tId,
+          formation: fName || fId,
+          slotAssignments,
+        })
+        .catch((err) => {
+          console.warn("Backend squad layout sync warning (saved locally):", err?.message);
+        });
+    },
+    []
+  );
+
+  const fetchSquadData = async (targetTeamId: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getRoster();
-      setRoster(res.roster);
+      // Fetch full squad (roster + graph-persisted layout)
+      const res = await api.getSquad(targetTeamId);
+      const fetchedRoster = res.roster || [];
+      setRoster(fetchedRoster);
 
-      // Auto-assign starters to default 4-4-2 slots initially
-      const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots;
+      // 1. Priority A: Hydrate immediately from localStorage BEFORE falling back to 4-4-2
+      const localLayout = getSavedLayoutFromStorage(targetTeamId);
+      if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0) {
+        const restoredSlots: FormationSlot[] = localLayout.slotAssignments.map((sa) => ({
+          id: sa.slotId,
+          label: sa.label || "POS",
+          role: inferTacticalRole(sa.x, sa.y).role,
+          x: sa.x,
+          y: sa.y,
+        }));
+
+        const restoredAssignments: Record<string, PlayerRosterItem> = {};
+        for (const sa of localLayout.slotAssignments) {
+          if (sa.playerId) {
+            const p = fetchedRoster.find((ply) => ply.id === sa.playerId);
+            if (p) {
+              restoredAssignments[sa.slotId] = p;
+            }
+          }
+        }
+
+        const restoredFId = localLayout.formationId || DEFAULT_FORMATION_ID;
+        const restoredFName =
+          localLayout.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
+
+        setPlacedSlots(restoredSlots);
+        setFormationId(restoredFId);
+        setFormationName(restoredFName);
+        setPitchAssignments(restoredAssignments);
+        setLoading(false);
+        return;
+      }
+
+      // 2. Priority B: Hydrate from Relate graph backend if present
+      if (res.slotAssignments && res.slotAssignments.length > 0) {
+        const restoredSlots: FormationSlot[] = res.slotAssignments.map((sa) => ({
+          id: sa.slotId,
+          label: sa.label || "POS",
+          role: inferTacticalRole(sa.x, sa.y).role,
+          x: sa.x,
+          y: sa.y,
+        }));
+
+        const restoredAssignments: Record<string, PlayerRosterItem> = {};
+        for (const sa of res.slotAssignments) {
+          if (sa.playerId) {
+            const p = fetchedRoster.find((ply) => ply.id === sa.playerId);
+            if (p) {
+              restoredAssignments[sa.slotId] = p;
+            }
+          }
+        }
+
+        const restoredFId = res.formation || DEFAULT_FORMATION_ID;
+        const restoredFName = FORMATIONS[restoredFId]?.name || restoredFId;
+
+        setPlacedSlots(restoredSlots);
+        setFormationId(restoredFId);
+        setFormationName(restoredFName);
+        setPitchAssignments(restoredAssignments);
+
+        // Mirror to localStorage
+        persistSquadLayout(targetTeamId, restoredFId, restoredFName, restoredSlots, restoredAssignments);
+        setLoading(false);
+        return;
+      }
+
+      // 3. Priority C: Default 4-4-2 fallback only when no local or backend layout exists
+      const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }));
       const initialMap: Record<string, PlayerRosterItem> = {};
+      const unassigned = [...fetchedRoster];
 
-      // Match positions intelligently
-      const unassigned = [...res.roster];
       for (const slot of defaultSlots) {
         const matchIdx = unassigned.findIndex((p) => {
           if (slot.label === "GK" && p.position.includes("GK")) return true;
@@ -61,39 +214,93 @@ export default function SquadPage() {
           unassigned.splice(idx, 1);
         }
       }
+
+      setPlacedSlots(defaultSlots);
+      setFormationId(DEFAULT_FORMATION_ID);
+      setFormationName(FORMATIONS[DEFAULT_FORMATION_ID].name);
       setPitchAssignments(initialMap);
+
+      // Persist the initial layout immediately so subsequent navigations preserve it
+      persistSquadLayout(
+        targetTeamId,
+        DEFAULT_FORMATION_ID,
+        FORMATIONS[DEFAULT_FORMATION_ID].name,
+        defaultSlots,
+        initialMap
+      );
     } catch (err: any) {
-      setError(err.message || "Failed to load squad roster from Relate graph.");
+      setError(err.message || "Failed to load squad from Relate graph.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchRoster();
-  }, []);
+    fetchSquadData(currentTeamId);
+  }, [currentTeamId]);
 
   const canManageRoster = session?.member?.role
     ? ["owner", "coach", "captain", "vice_captain"].includes(session.member.role.toLowerCase() as any)
     : false;
 
-  // Drag and drop assignment
+  // Handle formation preset selection (e.g. 4-3-3, 3-5-2, 4-2-3-1, etc.)
+  const handleFormationSelect = (newFormationId: string, newSlots: FormationSlot[]) => {
+    const fName = FORMATIONS[newFormationId]?.name || newFormationId;
+    setFormationId(newFormationId);
+    setFormationName(fName);
+    setPlacedSlots(newSlots);
+
+    // Adapt existing pitch assignments to new formation slots
+    const nextAssignments: Record<string, PlayerRosterItem> = {};
+    const unassigned = [...roster];
+
+    // Preserve players whose slot IDs match directly
+    for (const slot of newSlots) {
+      if (pitchAssignments[slot.id]) {
+        nextAssignments[slot.id] = pitchAssignments[slot.id];
+        const idx = unassigned.findIndex((p) => p.id === pitchAssignments[slot.id].id);
+        if (idx !== -1) unassigned.splice(idx, 1);
+      }
+    }
+
+    // For any unassigned slots in the new formation, map remaining fielded players
+    const remainingAssigned = Object.values(pitchAssignments).filter(
+      (p) => !Object.values(nextAssignments).some((np) => np.id === p.id)
+    );
+    for (const slot of newSlots) {
+      if (!nextAssignments[slot.id] && remainingAssigned.length > 0) {
+        nextAssignments[slot.id] = remainingAssigned.shift()!;
+      }
+    }
+
+    setPitchAssignments(nextAssignments);
+    persistSquadLayout(currentTeamId, newFormationId, fName, newSlots, nextAssignments);
+  };
+
+  // Handle free-form drag coordinate change of pitch slots
+  const handleSlotsChange = (newSlots: FormationSlot[], newFormationName: string) => {
+    setPlacedSlots(newSlots);
+    setFormationName(newFormationName);
+    persistSquadLayout(currentTeamId, formationId, newFormationName, newSlots, pitchAssignments);
+  };
+
+  // Assign player to slot
   const handleAssignPlayerToSlot = (slotId: string, player: PlayerRosterItem) => {
     setPitchAssignments((prev) => {
       const next = { ...prev };
-      // If player was already in another slot, clear that slot
       for (const [sId, p] of Object.entries(next)) {
         if (p.id === player.id) {
           delete next[sId];
         }
       }
       next[slotId] = player;
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
       return next;
     });
     setSelectedSlotId(null);
   };
 
-  // Create new player and immediately assign to slot
+  // Create new player and assign to slot
   const handleCreateAndAssignPlayer = async (
     slotId: string,
     playerData: {
@@ -111,7 +318,7 @@ export default function SquadPage() {
       position: playerData.position,
       status: playerData.status,
       playing: true,
-      teamId: session?.team?.id,
+      teamId: currentTeamId,
       preferredFoot: playerData.preferredFoot,
       canAlsoPlay: playerData.canAlsoPlay,
     });
@@ -138,6 +345,7 @@ export default function SquadPage() {
         next[targetSlotId] = sourcePlayer;
         delete next[sourceSlotId];
       }
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
       return next;
     });
   };
@@ -147,6 +355,7 @@ export default function SquadPage() {
     setPitchAssignments((prev) => {
       const next = { ...prev };
       delete next[slotId];
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
       return next;
     });
   };
@@ -158,8 +367,7 @@ export default function SquadPage() {
       const assignedIds = new Set(Object.values(next).map((p) => p.id));
       const available = roster.filter((p) => !assignedIds.has(p.id));
 
-      const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots;
-      for (const slot of defaultSlots) {
+      for (const slot of placedSlots) {
         if (!next[slot.id] && available.length > 0) {
           const matchIdx = available.findIndex((p) => p.position.includes(slot.label));
           const idx = matchIdx !== -1 ? matchIdx : 0;
@@ -167,6 +375,7 @@ export default function SquadPage() {
           available.splice(idx, 1);
         }
       }
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
       return next;
     });
   };
@@ -175,6 +384,7 @@ export default function SquadPage() {
   const handleClearPitch = () => {
     setPitchAssignments({});
     setSelectedSlotId(null);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, {});
   };
 
   // Inline update player profile
@@ -189,6 +399,7 @@ export default function SquadPage() {
           next[slotId] = { ...p, ...updatedPlayer };
         }
       }
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
       return next;
     });
   };
@@ -269,9 +480,9 @@ export default function SquadPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={fetchRoster}
+            onClick={() => fetchSquadData(currentTeamId)}
             className="gap-1 text-xs text-muted hover:text-white h-7 px-2"
-            title="Sync graph roster"
+            title="Sync graph roster & layout"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Sync</span>
@@ -301,7 +512,7 @@ export default function SquadPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-7 font-bold">
+          <Button variant="outline" size="sm" onClick={() => fetchSquadData(currentTeamId)} className="text-xs h-7 font-bold">
             Retry
           </Button>
         </div>
@@ -313,6 +524,12 @@ export default function SquadPage() {
           roster={roster}
           pitchAssignments={pitchAssignments}
           selectedSlotId={selectedSlotId}
+          formationId={formationId}
+          placedSlots={placedSlots}
+          dynamicFormationName={formationName}
+          onFormationSelect={handleFormationSelect}
+          onSlotsChange={handleSlotsChange}
+          onFormationChange={(name) => setFormationName(name)}
           onSelectSlot={setSelectedSlotId}
           onAssignPlayerToSlot={handleAssignPlayerToSlot}
           onSwapSlots={handleSwapSlots}

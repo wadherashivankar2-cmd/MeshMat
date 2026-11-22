@@ -148,6 +148,51 @@ MERGE (p)-[:OWNS_TASK]->(f)
 
 # Legacy / direct create helpers
 CREATE_PLAYER = MERGE_PLAYER
+
+# --- Squad & Tactical Layout Queries ---
+
+SAVE_TEAM_SQUAD_LAYOUT = """
+MATCH (t:Team {id: $teamId})
+SET t.formation = $formation,
+    t.squadLayout = $squadLayout
+RETURN t.id AS id, t.formation AS formation, t.squadLayout AS squadLayout
+"""
+
+GET_TEAM_SQUAD_LAYOUT = """
+MATCH (t:Team {id: $teamId})
+RETURN t.id AS id, t.formation AS formation, t.squadLayout AS squadLayout
+"""
+
+SET_PLAYER_PITCH_COORDS = """
+MATCH (p:Player {id: $playerId, teamId: $teamId})
+SET p.pitchX = $pitchX,
+    p.pitchY = $pitchY,
+    p.slotId = $slotId,
+    p.slotLabel = $slotLabel
+RETURN p.id AS id
+"""
+
+CLEAR_PLAYER_PITCH_COORDS = """
+MATCH (p:Player {id: $playerId, teamId: $teamId})
+SET p.pitchX = null,
+    p.pitchY = null,
+    p.slotId = null,
+    p.slotLabel = null
+RETURN p.id AS id
+"""
+
+UPDATE_PLAYER_TACTICAL = """
+MATCH (p:Player {id: $id, teamId: $teamId})
+SET p.name = coalesce($name, p.name),
+    p.number = coalesce($number, p.number),
+    p.position = coalesce($position, p.position),
+    p.status = coalesce($status, p.status),
+    p.playing = coalesce($playing, p.playing),
+    p.preferredFoot = coalesce($preferredFoot, p.preferredFoot),
+    p.canAlsoPlay = coalesce($canAlsoPlay, p.canAlsoPlay)
+RETURN p.id AS id, p.name AS name, p.number AS number, p.position AS position,
+       p.status AS status, p.playing AS playing, p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay
+"""
 CREATE_STRUGGLE_REPORT = """
 MATCH (p:Player {id: $playerId, teamId: $teamId})
 CREATE (r:StruggleReport {
@@ -200,7 +245,9 @@ GET_TEAM_ROSTER = """
 MATCH (p:Player {teamId: $teamId})
 RETURN p.id AS id, p.name AS name, p.number AS number,
        p.position AS position, p.status AS status,
-       p.playing AS playing, p.memberId AS memberId
+       p.playing AS playing, p.memberId AS memberId,
+       p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay,
+       p.pitchX AS pitchX, p.pitchY AS pitchY, p.slotId AS slotId, p.slotLabel AS slotLabel
 ORDER BY p.number ASC
 """
 
