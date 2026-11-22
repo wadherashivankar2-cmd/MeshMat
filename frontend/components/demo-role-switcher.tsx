@@ -20,11 +20,11 @@ export function DemoRoleSwitcher({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
 
-  if (!session || !session.team.is_demo) {
+  if (!session || !session?.team?.is_demo) {
     return null;
   }
 
-  const currentRole = session.member.role;
+  const currentRole = session?.member?.role || "Player";
 
   const handleRoleSelect = async (role: PlayerRole) => {
     if (role === currentRole) {

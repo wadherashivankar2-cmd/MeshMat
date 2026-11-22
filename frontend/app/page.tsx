@@ -63,7 +63,7 @@ export default function HomePage() {
       {/* Hero Section */}
       <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 pt-12 pb-20 sm:pt-16 sm:pb-24 space-y-12">
         {/* Active Session Notice Banner if already logged in */}
-        {session && (
+        {session?.team && (
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -72,7 +72,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
               <span className="text-sm">
-                Active in <strong>{session.team.name}</strong> as <Badge variant="primary" size="md">{session.member.role}</Badge>
+                Active in <strong>{session.team.name}</strong> as <Badge variant="primary" size="md">{session.member?.role ?? "Player"}</Badge>
               </span>
             </div>
             <Button

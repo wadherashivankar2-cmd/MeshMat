@@ -75,8 +75,8 @@ export default function SquadPage() {
     fetchRoster();
   }, []);
 
-  const canManageRoster = session
-    ? ["owner", "coach", "captain", "vice_captain"].includes(session.member.role)
+  const canManageRoster = session?.member?.role
+    ? ["owner", "coach", "captain", "vice_captain"].includes(session.member.role.toLowerCase() as any)
     : false;
 
   // Drag and drop assignment

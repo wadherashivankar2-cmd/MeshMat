@@ -42,13 +42,13 @@ export function TopNav() {
             </div>
           </Link>
 
-          {session && (
+          {session?.team && (
             <div className="hidden sm:flex items-center gap-2.5 pl-3.5 border-l border-white/10">
               <span className="text-xs font-semibold text-foreground truncate max-w-[160px]">
                 {session.team.name}
               </span>
               <Badge variant="primary" size="sm">
-                {session.member.role}
+                {session.member?.role ?? "Player"}
               </Badge>
             </div>
           )}
@@ -81,7 +81,7 @@ export function TopNav() {
 
         {/* Right Action Controls: Role switcher, Theme, Auth */}
         <div className="flex items-center gap-2">
-          {session?.team.is_demo && <DemoRoleSwitcher />}
+          {session?.team?.is_demo && <DemoRoleSwitcher />}
 
           <ThemeSwitcher />
 
@@ -120,12 +120,14 @@ export function TopNav() {
       {/* Mobile Navigation Drawer / Dropdown */}
       {session && mobileMenuOpen && (
         <div className="md:hidden border-t border-border bg-surface px-4 py-3 space-y-2 animate-in slide-in-from-top-2">
-          <div className="flex items-center justify-between pb-2 border-b border-border/60">
-            <span className="text-xs font-semibold text-foreground">{session.team.name}</span>
-            <Badge variant="primary" size="sm">
-              {session.member.role}
-            </Badge>
-          </div>
+          {session.team && (
+            <div className="flex items-center justify-between pb-2 border-b border-border/60">
+              <span className="text-xs font-semibold text-foreground">{session.team.name}</span>
+              <Badge variant="primary" size="sm">
+                {session.member?.role ?? "Player"}
+              </Badge>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2 pt-1">
             {NAV_ITEMS.map((item) => {
               const active = pathname.startsWith(item.href);
