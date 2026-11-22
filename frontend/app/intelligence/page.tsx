@@ -13,6 +13,7 @@ import {
 import { DiagnosisCard } from "@/components/intelligence/diagnosis-card";
 import { GraphExplorer } from "@/components/intelligence/graph-explorer";
 import { InteractivePitch } from "@/components/pitch/interactive-pitch";
+import { ActionBoard } from "@/components/intelligence/action-board";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -226,6 +227,11 @@ export default function IntelligencePage() {
           adjustmentId={activeDiagnosis?.adjustment_id}
           showAdjustmentPicker={true}
         />
+      </div>
+
+      {/* Section 4: Action Board (Owned Fragment Tasks) */}
+      <div className="pt-4 border-t border-border">
+        <ActionBoard adjustmentId={activeDiagnosis?.adjustment_id} />
       </div>
     </div>
   );

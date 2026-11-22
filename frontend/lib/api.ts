@@ -187,6 +187,48 @@ export interface GraphPathResult {
   cypherQuery: string;
 }
 
+export type FragmentStatusType = "todo" | "in_progress" | "done";
+
+export interface ActionFragmentItem {
+  id: string;
+  team_id: string;
+  task: string;
+  kind: string;
+  status: FragmentStatusType;
+  feedback?: string;
+  updated_at: string;
+  adjustment_id?: string | null;
+  adjustment_title?: string | null;
+  player_id?: string | null;
+  player_name?: string | null;
+  player_position?: string | null;
+}
+
+export interface DrillItem {
+  id: string;
+  title: string;
+  setup: string;
+  coachingPoints: string[];
+  durationMinutes: number;
+  principleTitle?: string;
+  adjustmentTitle?: string;
+  patternName?: string;
+}
+
+export interface SessionTimelineItem {
+  stage: string;
+  phase: string;
+  drill: DrillItem;
+  durationMinutes: number;
+}
+
+export interface TrainingSessionResult {
+  status: string;
+  teamId: string;
+  totalMinutes: number;
+  timeline: SessionTimelineItem[];
+}
+
 class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -369,5 +411,37 @@ export const api = {
 
   async getPatternPath(patternId: string): Promise<GraphPathResult> {
     return request<GraphPathResult>(`/api/intelligence/patterns/${patternId}/path`);
+  },
+
+  // Action Fragments API
+  async getTeamFragments(): Promise<{ status: string; fragments: ActionFragmentItem[]; total: number }> {
+    return request<{ status: string; fragments: ActionFragmentItem[]; total: number }>("/api/fragments");
+  },
+
+  async getAdjustmentFragments(adjustmentId: string): Promise<{ status: string; adjustmentId: string; fragments: ActionFragmentItem[]; total: number }> {
+    return request<{ status: string; adjustmentId: string; fragments: ActionFragmentItem[]; total: number }>(`/api/fragments/by-adjustment/${adjustmentId}`);
+  },
+
+  async getPatternFragments(patternId: string): Promise<{ status: string; patternId: string; fragments: ActionFragmentItem[]; total: number }> {
+    return request<{ status: string; patternId: string; fragments: ActionFragmentItem[]; total: number }>(`/api/fragments/by-pattern/${patternId}`);
+  },
+
+  async updateFragment(
+    fragmentId: string,
+    payload: { status?: FragmentStatusType; feedback?: string }
+  ): Promise<{ status: string; fragment: ActionFragmentItem; message: string }> {
+    return request<{ status: string; fragment: ActionFragmentItem; message: string }>(`/api/fragments/${fragmentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // Training API
+  async getTrainingDrills(): Promise<{ status: string; teamId: string; source: string; drills: DrillItem[]; total: number }> {
+    return request<{ status: string; teamId: string; source: string; drills: DrillItem[]; total: number }>("/api/training/drills");
+  },
+
+  async getTrainingSession(): Promise<TrainingSessionResult> {
+    return request<TrainingSessionResult>("/api/training/session");
   },
 };

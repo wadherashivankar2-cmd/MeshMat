@@ -255,6 +255,14 @@ def test_fragments_list_and_patch(api_client, demo_auth_headers):
     assert updated["status"] == "done"
     assert updated["feedback"] == "Completed in Tuesday session"
 
+    # Reload check: verify changes persist across queries in the Relate graph
+    reload_resp = api_client.get("/api/fragments", headers=demo_auth_headers)
+    assert reload_resp.status_code == 200
+    reloaded_frags = reload_resp.json()["fragments"]
+    reloaded_target = next(f for f in reloaded_frags if f["id"] == target_id)
+    assert reloaded_target["status"] == "done"
+    assert reloaded_target["feedback"] == "Completed in Tuesday session"
+
 
 # --- 6. Training Endpoints Tests ---
 

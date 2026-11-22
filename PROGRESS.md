@@ -12,7 +12,7 @@
 | 7 | Squad and Struggles pages | done | Squad Builder with 29 formations, coastal backdrop pitch, drag-and-drop & tap assignment, 3D flip tactical cards, Add Player modal (to 40), and 30-sec rapid struggle intake flow with live graph feed |
 | 8 | Intelligence: diagnosis and graph explorer | done | Multi-hop pattern diagnosis card, contributor avatars, 7-hop color-coded Graph Explorer, node property inspector, "Why?" evidence audit drawer, and real Cypher transparency drawer |
 | 9 | Interactive pitch | done | Interactive SVG pitch with coastal frame, 29 formations, Now/Fix toggle, spring motion, animated ball along numbered lanes, token instruction cards, lane highlight labels, bench strip, and What Changes panel |
-| 10 | Action Board and Training Ground | todo | |
+| 10 | Action Board and Training Ground | done | Action Board in Intelligence with 3-column status workflow, owner chips, tap-to-advance status, tap feedback (Helped/Not yet), graph persistence; Training Ground page with mini SVG pitch drill diagrams, session timeline, and principle filters |
 | 11 | LLM extraction (optional) | todo | |
 | 12 | Polish, responsiveness, performance | todo | |
 | 13 | README, demo, submission | todo | |
@@ -236,6 +236,35 @@
 - **Files Created / Changed:**
   - Created: `frontend/lib/tactical-adjustments.ts`, `frontend/components/pitch/interactive-pitch.tsx`
   - Updated: `frontend/app/intelligence/page.tsx`, `frontend/app/page.tsx`, `PROGRESS.md`, `.graphify/*`
+
+## Phase 10: Action Board and Training Ground Report
+
+- **Implemented:**
+  - Built `ActionBoard` (`frontend/components/intelligence/action-board.tsx`):
+    - Embedded directly inside the Intelligence page below the interactive pitch.
+    - 3-column status workflow: "To Do" (`todo`), "Doing" (`in_progress`), "Done" (`done`).
+    - Filter controls: "All Tasks" vs "My Tasks" (scoped to session player).
+    - Owned fragment task cards with kind badge (`player`, `practice`, `check`), owner chip with player name and position, and concise descriptions ($\le 12$ words).
+    - Single-tap status advancement with optimistic UI and immediate graph persistence via `PATCH /api/fragments/{id}`.
+    - Tap feedback options (`Helped` / `Not yet`), persisting immediately into the Relate graph with visual confirmation and quote display.
+  - Built Full Training Ground Page (`frontend/app/training/page.tsx`):
+    - Mini SVG pitch setup diagrams (`frontend/components/training/drill-diagram.tsx`) displaying tactical grids, cones, attacking/defending player tokens, ball, and passing lines.
+    - Structured session plan generator synthesizing 3 drills (Warm-up & Activation &rarr; Main Positional Overload Phase &rarr; Match Application, 45-60 min) from active graph patterns.
+    - Visual color-coded session timeline progress bar with phase breakdown.
+    - Tactical principle filter chips allowing coaches to isolate drills by linked principle (e.g. Overload first phase, Third-man combinations, Rest defense, Touchline traps).
+    - Detailed drill cards with setup dimensions, duration badges, and concise bulleted coaching points.
+  - Extended `frontend/lib/api.ts` with typed methods for team/adjustment/pattern fragments, fragment status/feedback patching, training drills, and session plans.
+  - Enhanced `test_fragments_list_and_patch` in `backend/tests/test_api_endpoints.py` with an explicit reload verification check confirming fragment status and feedback persist across separate graph queries.
+
+- **Verification Results:**
+  - Backend test suite (`pytest backend/tests`): 51 passed in 7.36s.
+  - Persistence check: Verified that patching fragment status and feedback persists in Relate and survives subsequent reloads.
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 pages successfully with 0 errors.
+
+- **Files Created / Changed:**
+  - Created: `frontend/components/intelligence/action-board.tsx`, `frontend/components/training/drill-diagram.tsx`
+  - Updated: `frontend/app/intelligence/page.tsx`, `frontend/app/training/page.tsx`, `frontend/lib/api.ts`, `backend/tests/test_api_endpoints.py`, `PROGRESS.md`
 
 ## Decisions
 
