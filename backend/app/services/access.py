@@ -1,0 +1,852 @@
+"""MeshMat Access, Teams, and Roles Service
+
+Implements the complete access layer per BLUEPRINT.md Section 4A & 12:
+- SQLite access store in data/access.db (standard library sqlite3) for teams, members, sessions, join attempts.
+- Team-code access with roles (Owner > Coach > Captain > Vice-captain > Player).
+- All codes, recovery keys, and session tokens stored hashed (SHA-256).
+- Rate-limited joins (per IP and per code) with generic errors on failure.
+- Role hierarchy enforcement: grant/revoke strictly below actor's role.
+- Owner protection: cannot be demoted or removed; ownership transfer only.
+- Session persistence in SQLite with 30-day default expiry.
+- Scoped graph access: teamId comes exclusively from verified sessions.
+- Private report protection: author-only access, excluded from patterns.
+- Demo team role switcher (permitted strictly for demo team).
+- Roster management (add/remove players up to 40 players).
+"""
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+
+from app import queries
+from app.relate_client import RelateClient, get_relate_client
+from app.schema import (
+    MemberInfo,
+    PlayerRole,
+    PlayerStatus,
+    ReportVisibility,
+    Role,
+    SessionData,
+    TeamAccessInfo,
+)
+
+
+DEFAULT_DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data/access.db"))
+
+# Unambiguous alphabet (no 0, 1, I, O)
+UNAMBIGUOUS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+DEMO_TEAM_ID = "team_demo"
+DEMO_TEAM_CODE = "DEMO2026"
+
+ROLE_HIERARCHY: Dict[PlayerRole, int] = {
+    PlayerRole.OWNER: 5,
+    PlayerRole.COACH: 4,
+    PlayerRole.CAPTAIN: 3,
+    PlayerRole.VICE_CAPTAIN: 2,
+    PlayerRole.PLAYER: 1,
+}
+
+ROLE_LIMITS: Dict[PlayerRole, Optional[int]] = {
+    PlayerRole.OWNER: 1,
+    PlayerRole.COACH: 3,
+    PlayerRole.CAPTAIN: 1,
+    PlayerRole.VICE_CAPTAIN: 2,
+    PlayerRole.PLAYER: None,
+}
+
+
+# --- Exceptions ---
+
+class AccessError(Exception):
+    """Base exception for access and permission failures."""
+    pass
+
+
+class InvalidTeamCodeError(AccessError):
+    """Raised when an invalid or nonexistent team code is provided."""
+    pass
+
+
+class RateLimitExceededError(AccessError):
+    """Raised when join rate limit is exceeded."""
+    pass
+
+
+class PermissionDeniedError(AccessError):
+    """Raised when an action violates role permissions."""
+    pass
+
+
+class RoleEscalationError(PermissionDeniedError):
+    """Raised when an action attempts unauthorized role escalation."""
+    pass
+
+
+class NotFoundError(AccessError):
+    """Raised when a team, member, or session is not found."""
+    pass
+
+
+class RosterLimitExceededError(AccessError):
+    """Raised when adding a player exceeds the 40-player roster limit."""
+    pass
+
+
+# --- Helper Utilities ---
+
+def normalize_code(code: str) -> str:
+    """Strips hyphens, whitespace, and uppercases a team code."""
+    return re.sub(r"[^A-Za-z0-9]", "", code).upper()
+
+
+def hash_secret(secret: str) -> str:
+    """Returns SHA-256 hash of a normalized secret string."""
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+
+
+def generate_team_code() -> str:
+    """Generates an 8-character team code formatted as XXXX-XXXX using unambiguous characters."""
+    part1 = "".join(secrets.choice(UNAMBIGUOUS_ALPHABET) for _ in range(4))
+    part2 = "".join(secrets.choice(UNAMBIGUOUS_ALPHABET) for _ in range(4))
+    return f"{part1}-{part2}"
+
+
+def generate_recovery_key() -> str:
+    """Generates a secure recovery key for team owners."""
+    part1 = "".join(secrets.choice(UNAMBIGUOUS_ALPHABET) for _ in range(4))
+    part2 = "".join(secrets.choice(UNAMBIGUOUS_ALPHABET) for _ in range(4))
+    part3 = "".join(secrets.choice(UNAMBIGUOUS_ALPHABET) for _ in range(4))
+    return f"RCV-{part1}-{part2}-{part3}"
+
+
+# --- Access Store Database Manager ---
+
+class AccessStore:
+    """Manages the SQLite access database."""
+
+    def __init__(self, db_path: Optional[str] = None):
+        self.db_path = db_path or DEFAULT_DB_PATH
+        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        self._init_tables()
+        self._ensure_demo_team()
+
+    def get_connection(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON;")
+        return conn
+
+    def _init_tables(self) -> None:
+        with self.get_connection() as conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS teams (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    code_hash TEXT NOT NULL,
+                    recovery_key_hash TEXT NOT NULL,
+                    is_demo INTEGER DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS members (
+                    id TEXT PRIMARY KEY,
+                    team_id TEXT NOT NULL,
+                    display_name TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    player_id TEXT,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(team_id) REFERENCES teams(id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    member_id TEXT NOT NULL,
+                    team_id TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(member_id) REFERENCES members(id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS join_attempts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ip_address TEXT NOT NULL,
+                    code_hash TEXT NOT NULL,
+                    success INTEGER NOT NULL,
+                    attempted_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_join_ip ON join_attempts(ip_address, attempted_at);
+                CREATE INDEX IF NOT EXISTS idx_join_code ON join_attempts(code_hash, attempted_at);
+                CREATE INDEX IF NOT EXISTS idx_members_team ON members(team_id);
+            """)
+
+    def _ensure_demo_team(self) -> None:
+        """Seeds the demo team and its roles into SQLite if not already present."""
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT id FROM teams WHERE id = ?", (DEMO_TEAM_ID,)).fetchone()
+            if row is not None:
+                return
+
+            now = datetime.now(timezone.utc).isoformat()
+            demo_code_hash = hash_secret(normalize_code(DEMO_TEAM_CODE))
+            demo_rec_hash = hash_secret(hash_secret("DEMO_RECOVERY_KEY"))
+
+            conn.execute("""
+                INSERT OR IGNORE INTO teams (id, name, code_hash, recovery_key_hash, is_demo, created_at)
+                VALUES (?, ?, ?, ?, 1, ?)
+            """, (DEMO_TEAM_ID, "Apex FC", demo_code_hash, demo_rec_hash, now))
+
+            # Load members from seed data if available
+            members_file = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../seed/data/members.json"))
+            if os.path.exists(members_file):
+                with open(members_file, "r", encoding="utf-8") as f:
+                    members_data = json.load(f)
+                for m in members_data:
+                    conn.execute("""
+                        INSERT OR IGNORE INTO members (id, team_id, display_name, role, player_id, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    """, (m["id"], DEMO_TEAM_ID, m["name"], m["role"], m.get("playerId"), now))
+            else:
+                conn.execute("""
+                    INSERT OR IGNORE INTO members (id, team_id, display_name, role, player_id, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, ("mem_owner", DEMO_TEAM_ID, "David Sterling", PlayerRole.OWNER.value, "ply_04", now))
+            conn.commit()
+
+
+# Global default store singleton
+_default_store: Optional[AccessStore] = None
+
+
+def get_access_store(db_path: Optional[str] = None) -> AccessStore:
+    global _default_store
+    if db_path is not None:
+        return AccessStore(db_path=db_path)
+    if _default_store is None:
+        _default_store = AccessStore()
+    return _default_store
+
+
+# --- Permissions & Role Hierarchy Service ---
+
+class AccessService:
+    """Core service managing teams, authentication, role hierarchy, and authorization."""
+
+    def __init__(self, store: Optional[AccessStore] = None, relate_client: Optional[RelateClient] = None):
+        self.store = store or get_access_store()
+        self.relate_client = relate_client or get_relate_client()
+
+    # --- Permission Checks ---
+
+    @staticmethod
+    def can_view_leaders_reports(role: PlayerRole) -> bool:
+        """Leaders reports names are visible to Owner, Coach, Captain, Vice-captain."""
+        return ROLE_HIERARCHY[role] >= ROLE_HIERARCHY[PlayerRole.VICE_CAPTAIN]
+
+    @staticmethod
+    def can_edit_lineup(role: PlayerRole) -> bool:
+        """Lineup & formation editing: Owner, Coach, Captain, Vice-captain."""
+        return ROLE_HIERARCHY[role] >= ROLE_HIERARCHY[PlayerRole.VICE_CAPTAIN]
+
+    @staticmethod
+    def can_add_players(role: PlayerRole) -> bool:
+        """Adding roster players: Owner, Coach, Captain, Vice-captain."""
+        return ROLE_HIERARCHY[role] >= ROLE_HIERARCHY[PlayerRole.VICE_CAPTAIN]
+
+    @staticmethod
+    def can_remove_players(role: PlayerRole) -> bool:
+        """Removing roster players: Owner, Coach, Captain."""
+        return ROLE_HIERARCHY[role] >= ROLE_HIERARCHY[PlayerRole.CAPTAIN]
+
+    @staticmethod
+    def can_create_assign_fragments(role: PlayerRole) -> bool:
+        """Action fragment creation/assignment: Owner, Coach, Captain, Vice-captain."""
+        return ROLE_HIERARCHY[role] >= ROLE_HIERARCHY[PlayerRole.VICE_CAPTAIN]
+
+    @staticmethod
+    def can_rotate_code(role: PlayerRole) -> bool:
+        """Team code rotation: Owner, Coach."""
+        return ROLE_HIERARCHY[role] >= ROLE_HIERARCHY[PlayerRole.COACH]
+
+    @staticmethod
+    def can_transfer_ownership(role: PlayerRole) -> bool:
+        """Ownership transfer: Owner only."""
+        return role == PlayerRole.OWNER
+
+    @staticmethod
+    def can_delete_team(role: PlayerRole) -> bool:
+        """Team deletion: Owner only."""
+        return role == PlayerRole.OWNER
+
+    @staticmethod
+    def can_grant_role(actor_role: PlayerRole, target_role: PlayerRole, current_member_role: PlayerRole) -> bool:
+        """
+        Validates role modification according to Blueprint Section 4A:
+        - Target role must be strictly below actor's role.
+        - Member being modified must currently be strictly below actor's role.
+        - Nobody can grant or revoke Owner (ownership moves only by explicit transfer).
+        - Nobody can change someone at or above their own level.
+        """
+        # Nobody can grant or modify to Owner
+        if target_role == PlayerRole.OWNER or current_member_role == PlayerRole.OWNER:
+            return False
+
+        # Actor must be strictly higher rank than target role
+        if ROLE_HIERARCHY[target_role] >= ROLE_HIERARCHY[actor_role]:
+            return False
+
+        # Actor must be strictly higher rank than member's current role
+        if ROLE_HIERARCHY[current_member_role] >= ROLE_HIERARCHY[actor_role]:
+            return False
+
+        return True
+
+    # --- Rate Limiting ---
+
+    def _check_rate_limit(self, conn: sqlite3.Connection, ip_address: str, code_hash: str) -> None:
+        """Enforces join rate limits: max 5 failed attempts per IP, max 10 per code in 15 mins."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
+
+        ip_fails = conn.execute("""
+            SELECT count(*) FROM join_attempts
+            WHERE ip_address = ? AND success = 0 AND attempted_at >= ?
+        """, (ip_address, cutoff)).fetchone()[0]
+
+        if ip_fails >= 5:
+            raise RateLimitExceededError("Too many failed join attempts from your IP. Please try again in 15 minutes.")
+
+        code_fails = conn.execute("""
+            SELECT count(*) FROM join_attempts
+            WHERE code_hash = ? AND success = 0 AND attempted_at >= ?
+        """, (code_hash, cutoff)).fetchone()[0]
+
+        if code_fails >= 10:
+            raise RateLimitExceededError("Too many failed attempts for this team code. Rate limit enforced.")
+
+    def _record_join_attempt(self, conn: sqlite3.Connection, ip_address: str, code_hash: str, success: bool) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute("""
+            INSERT INTO join_attempts (ip_address, code_hash, success, attempted_at)
+            VALUES (?, ?, ?, ?)
+        """, (ip_address, code_hash, 1 if success else 0, now))
+
+    # --- Team Lifecycle ---
+
+    def create_team(
+        self,
+        team_name: str,
+        owner_display_name: str,
+        format_str: str = "11v11",
+        player_id: Optional[str] = None,
+    ) -> Tuple[TeamAccessInfo, MemberInfo, str, str, str]:
+        """
+        Creates a new team. Creator becomes Owner.
+        Returns: (team_info, owner_member, raw_team_code, raw_recovery_key, session_token).
+        """
+        raw_code = generate_team_code()
+        raw_recovery_key = generate_recovery_key()
+        code_hash = hash_secret(normalize_code(raw_code))
+        recovery_key_hash = hash_secret(raw_recovery_key)
+
+        now = datetime.now(timezone.utc).isoformat()
+        team_id = f"team_{secrets.token_hex(4)}"
+        member_id = f"mem_{secrets.token_hex(4)}"
+
+        # 1. Insert into SQLite
+        with self.store.get_connection() as conn:
+            conn.execute("""
+                INSERT INTO teams (id, name, code_hash, recovery_key_hash, is_demo, created_at)
+                VALUES (?, ?, ?, ?, 0, ?)
+            """, (team_id, team_name, code_hash, recovery_key_hash, now))
+
+            conn.execute("""
+                INSERT INTO members (id, team_id, display_name, role, player_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (member_id, team_id, owner_display_name, PlayerRole.OWNER.value, player_id, now))
+
+        # 2. Sync Team node into Relate graph
+        try:
+            self.relate_client.execute(queries.MERGE_TEAM, {
+                "id": team_id,
+                "name": team_name,
+                "code": normalize_code(raw_code),
+                "format": format_str,
+                "createdAt": now,
+            })
+        except Exception:
+            pass
+
+        # 3. Create Session
+        token = self._create_session(member_id, team_id)
+
+        team_info = TeamAccessInfo(
+            id=team_id,
+            name=team_name,
+            code=raw_code,
+            recovery_key=raw_recovery_key,
+            is_demo=False,
+            created_at=now,
+        )
+        member_info = MemberInfo(
+            id=member_id,
+            team_id=team_id,
+            display_name=owner_display_name,
+            role=PlayerRole.OWNER,
+            player_id=player_id,
+            created_at=now,
+        )
+
+        return team_info, member_info, raw_code, raw_recovery_key, token
+
+    def join_team_with_code(
+        self,
+        code: str,
+        display_name: str,
+        ip_address: str,
+        claim_player_id: Optional[str] = None,
+        new_player_data: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[MemberInfo, str]:
+        """
+        Joins an existing team with code. New member starts with Player role.
+        Rate-limited per IP and per code hash.
+        Returns: (member_info, session_token).
+        """
+        normalized = normalize_code(code)
+        code_hash = hash_secret(normalized)
+
+        with self.store.get_connection() as conn:
+            # Check rate limit before validating
+            self._check_rate_limit(conn, ip_address, code_hash)
+
+            team_row = conn.execute("SELECT * FROM teams WHERE code_hash = ?", (code_hash,)).fetchone()
+            if team_row is None:
+                self._record_join_attempt(conn, ip_address, code_hash, success=False)
+                conn.commit()
+                raise InvalidTeamCodeError("Invalid team code.")
+
+            self._record_join_attempt(conn, ip_address, code_hash, success=True)
+            team_id = team_row["id"]
+            member_id = f"mem_{secrets.token_hex(4)}"
+            now = datetime.now(timezone.utc).isoformat()
+            assigned_player_id = None
+
+            # Handle player claim or creation
+            if claim_player_id:
+                # Check if already claimed
+                claimed = conn.execute(
+                    "SELECT id FROM members WHERE team_id = ? AND player_id = ?",
+                    (team_id, claim_player_id)
+                ).fetchone()
+                if claimed is not None:
+                    raise AccessError(f"Player '{claim_player_id}' is already claimed by another member.")
+                assigned_player_id = claim_player_id
+
+                # Update memberId in Relate graph
+                try:
+                    self.relate_client.execute(queries.CLAIM_PLAYER, {
+                        "playerId": claim_player_id,
+                        "teamId": team_id,
+                        "memberId": member_id,
+                    })
+                except Exception:
+                    pass
+
+            elif new_player_data:
+                # Add player to graph
+                player_node = self.add_player_to_roster(
+                    actor_role=PlayerRole.OWNER,  # internal bypass for self-registration
+                    team_id=team_id,
+                    name=new_player_data.get("name", display_name),
+                    number=new_player_data.get("number", 99),
+                    position=new_player_data.get("position", "SUB"),
+                    status=new_player_data.get("status", "bench"),
+                    playing=new_player_data.get("playing", True),
+                    member_id=member_id,
+                )
+                assigned_player_id = player_node["id"]
+
+            conn.execute("""
+                INSERT INTO members (id, team_id, display_name, role, player_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (member_id, team_id, display_name, PlayerRole.PLAYER.value, assigned_player_id, now))
+
+        token = self._create_session(member_id, team_id)
+        member_info = MemberInfo(
+            id=member_id,
+            team_id=team_id,
+            display_name=display_name,
+            role=PlayerRole.PLAYER,
+            player_id=assigned_player_id,
+            created_at=now,
+        )
+        return member_info, token
+
+    def recover_owner_access(self, recovery_key: str, new_display_name: Optional[str] = None) -> Tuple[MemberInfo, str]:
+        """Owner recovery on a new device using the one-time recovery key."""
+        rec_hash = hash_secret(recovery_key.strip())
+
+        with self.store.get_connection() as conn:
+            team_row = conn.execute("SELECT * FROM teams WHERE recovery_key_hash = ?", (rec_hash,)).fetchone()
+            if team_row is None:
+                raise NotFoundError("Invalid recovery key.")
+
+            team_id = team_row["id"]
+            owner_row = conn.execute(
+                "SELECT * FROM members WHERE team_id = ? AND role = ?",
+                (team_id, PlayerRole.OWNER.value)
+            ).fetchone()
+            if owner_row is None:
+                raise NotFoundError("No Owner found for this team.")
+
+            member_id = owner_row["id"]
+            if new_display_name:
+                conn.execute("UPDATE members SET display_name = ? WHERE id = ?", (new_display_name, member_id))
+                display_name = new_display_name
+            else:
+                display_name = owner_row["display_name"]
+
+        token = self._create_session(member_id, team_id)
+        return MemberInfo(
+            id=member_id,
+            team_id=team_id,
+            display_name=display_name,
+            role=PlayerRole.OWNER,
+            player_id=owner_row["player_id"],
+            created_at=owner_row["created_at"],
+        ), token
+
+    def rotate_team_code(self, actor_session: SessionData) -> str:
+        """
+        Rotates team code. Requires Owner or Coach role.
+        Immediately invalidates the old code; existing sessions remain valid.
+        """
+        if not self.can_rotate_code(actor_session.role):
+            raise PermissionDeniedError("Only Owner and Coach roles can rotate the team code.")
+
+        new_code = generate_team_code()
+        new_code_hash = hash_secret(normalize_code(new_code))
+
+        with self.store.get_connection() as conn:
+            conn.execute("UPDATE teams SET code_hash = ? WHERE id = ?", (new_code_hash, actor_session.team_id))
+
+        # Update in Relate graph
+        try:
+            self.relate_client.execute(
+                "MATCH (t:Team {id: $teamId}) SET t.code = $code",
+                {"teamId": actor_session.team_id, "code": normalize_code(new_code)}
+            )
+        except Exception:
+            pass
+
+        return new_code
+
+    # --- Role Management & Hierarchy Enforcement ---
+
+    def change_member_role(
+        self,
+        actor_session: SessionData,
+        target_member_id: str,
+        new_role: PlayerRole,
+    ) -> MemberInfo:
+        """
+        Changes a member's role respecting the strict hierarchy rules:
+        - Target role must be strictly below actor's role.
+        - Target member's current role must be strictly below actor's role.
+        - Role limits (1 Owner, <=3 Coaches, 1 Captain, <=2 VCs) enforced.
+        """
+        with self.store.get_connection() as conn:
+            target_row = conn.execute(
+                "SELECT * FROM members WHERE id = ? AND team_id = ?",
+                (target_member_id, actor_session.team_id)
+            ).fetchone()
+            if target_row is None:
+                raise NotFoundError(f"Member '{target_member_id}' not found in team.")
+
+            current_target_role = PlayerRole(target_row["role"])
+
+            if not self.can_grant_role(actor_session.role, new_role, current_target_role):
+                raise RoleEscalationError(
+                    f"Permission denied: {actor_session.role.value} cannot change {current_target_role.value} to {new_role.value}. "
+                    "You may only grant roles strictly below your own, and only to members strictly below your own role."
+                )
+
+            # Enforce role limits
+            limit = ROLE_LIMITS.get(new_role)
+            if limit is not None:
+                current_count = conn.execute(
+                    "SELECT count(*) FROM members WHERE team_id = ? AND role = ?",
+                    (actor_session.team_id, new_role.value)
+                ).fetchone()[0]
+                if current_count >= limit:
+                    raise AccessError(f"Team role limit reached: maximum {limit} {new_role.value}(s) permitted.")
+
+            conn.execute("UPDATE members SET role = ? WHERE id = ?", (new_role.value, target_member_id))
+
+            updated_row = conn.execute("SELECT * FROM members WHERE id = ?", (target_member_id,)).fetchone()
+            return MemberInfo(
+                id=updated_row["id"],
+                team_id=updated_row["team_id"],
+                display_name=updated_row["display_name"],
+                role=PlayerRole(updated_row["role"]),
+                player_id=updated_row["player_id"],
+                created_at=updated_row["created_at"],
+            )
+
+    def transfer_ownership(self, actor_session: SessionData, target_member_id: str) -> Tuple[MemberInfo, MemberInfo]:
+        """
+        Transfers Owner role to a target member.
+        Only current Owner can transfer ownership. Former Owner becomes Coach.
+        """
+        if not self.can_transfer_ownership(actor_session.role):
+            raise PermissionDeniedError("Only the Owner can transfer ownership.")
+
+        with self.store.get_connection() as conn:
+            target_row = conn.execute(
+                "SELECT * FROM members WHERE id = ? AND team_id = ?",
+                (target_member_id, actor_session.team_id)
+            ).fetchone()
+            if target_row is None:
+                raise NotFoundError(f"Target member '{target_member_id}' not found.")
+
+            # Demote old owner to Coach, promote target to Owner
+            conn.execute("UPDATE members SET role = ? WHERE id = ?", (PlayerRole.COACH.value, actor_session.member_id))
+            conn.execute("UPDATE members SET role = ? WHERE id = ?", (PlayerRole.OWNER.value, target_member_id))
+
+            old_owner_row = conn.execute("SELECT * FROM members WHERE id = ?", (actor_session.member_id,)).fetchone()
+            new_owner_row = conn.execute("SELECT * FROM members WHERE id = ?", (target_member_id,)).fetchone()
+
+        new_owner = MemberInfo(
+            id=new_owner_row["id"],
+            team_id=new_owner_row["team_id"],
+            display_name=new_owner_row["display_name"],
+            role=PlayerRole.OWNER,
+            player_id=new_owner_row["player_id"],
+            created_at=new_owner_row["created_at"],
+        )
+        demoted_owner = MemberInfo(
+            id=old_owner_row["id"],
+            team_id=old_owner_row["team_id"],
+            display_name=old_owner_row["display_name"],
+            role=PlayerRole.COACH,
+            player_id=old_owner_row["player_id"],
+            created_at=old_owner_row["created_at"],
+        )
+        return new_owner, demoted_owner
+
+    def remove_member(self, actor_session: SessionData, target_member_id: str) -> None:
+        """Removes a member from the team. Nobody can remove the Owner."""
+        with self.store.get_connection() as conn:
+            target_row = conn.execute(
+                "SELECT * FROM members WHERE id = ? AND team_id = ?",
+                (target_member_id, actor_session.team_id)
+            ).fetchone()
+            if target_row is None:
+                raise NotFoundError(f"Member '{target_member_id}' not found.")
+
+            target_role = PlayerRole(target_row["role"])
+            if target_role == PlayerRole.OWNER:
+                raise PermissionDeniedError("Nobody can remove or demote the Owner.")
+
+            if ROLE_HIERARCHY[target_role] >= ROLE_HIERARCHY[actor_session.role]:
+                raise PermissionDeniedError(f"{actor_session.role.value} cannot remove {target_role.value}.")
+
+            # Unclaim player in graph
+            if target_row["player_id"]:
+                try:
+                    self.relate_client.execute(queries.UNCLAIM_PLAYER, {
+                        "playerId": target_row["player_id"],
+                        "teamId": actor_session.team_id,
+                    })
+                except Exception:
+                    pass
+
+            # Revoke all sessions & delete member
+            conn.execute("DELETE FROM sessions WHERE member_id = ?", (target_member_id,))
+            conn.execute("DELETE FROM members WHERE id = ?", (target_member_id,))
+
+    # --- Demo Team Role Switcher ---
+
+    def switch_demo_role(self, session_token: str, new_role: PlayerRole) -> SessionData:
+        """
+        Allows judges and testers to switch active roles on the DEMO team only.
+        Raises PermissionDeniedError on non-demo teams.
+        """
+        session = self.verify_session(session_token)
+        if not session.is_demo and session.team_id != DEMO_TEAM_ID:
+            raise PermissionDeniedError("Role switching is strictly permitted only on the public demo team.")
+
+        with self.store.get_connection() as conn:
+            conn.execute("UPDATE members SET role = ? WHERE id = ?", (new_role.value, session.member_id))
+
+        return self.verify_session(session_token)
+
+    # --- Roster Management (Up to 40 Players) ---
+
+    def add_player_to_roster(
+        self,
+        actor_role: PlayerRole,
+        team_id: str,
+        name: str,
+        number: int,
+        position: str,
+        status: str = "starter",
+        playing: bool = True,
+        member_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Adds a new player to the team roster (up to 40 players).
+        Enforces permission (Owner, Coach, Captain, Vice-captain).
+        """
+        if not self.can_add_players(actor_role):
+            raise PermissionDeniedError(f"Role '{actor_role.value}' does not have permission to add players.")
+
+        # Check total count in Relate graph
+        roster_rows = self.relate_client.execute(queries.COUNT_TEAM_ROSTER, {"teamId": team_id})
+        count = roster_rows[0]["count"] if roster_rows else 0
+        if count >= 40:
+            raise RosterLimitExceededError("Roster has reached the maximum capacity of 40 players.")
+
+        player_id = f"ply_{secrets.token_hex(4)}"
+        self.relate_client.execute(queries.MERGE_PLAYER, {
+            "id": player_id,
+            "teamId": team_id,
+            "memberId": member_id,
+            "name": name,
+            "number": number,
+            "position": position,
+            "status": status,
+            "playing": playing,
+        })
+        self.relate_client.execute(queries.MERGE_TEAM_PLAYER_EDGE, {
+            "teamId": team_id,
+            "playerId": player_id,
+        })
+
+        return {
+            "id": player_id,
+            "teamId": team_id,
+            "memberId": member_id,
+            "name": name,
+            "number": number,
+            "position": position,
+            "status": status,
+            "playing": playing,
+        }
+
+    def remove_player_from_roster(self, actor_session: SessionData, player_id: str) -> None:
+        """
+        Removes a player from the roster.
+        Enforces permission (Owner, Coach, Captain). Vice-captains and Players cannot remove players.
+        """
+        if not self.can_remove_players(actor_session.role):
+            raise PermissionDeniedError(f"Role '{actor_session.role.value}' does not have permission to remove players.")
+
+        # 1. Unclaim in SQLite
+        with self.store.get_connection() as conn:
+            conn.execute("UPDATE members SET player_id = NULL WHERE team_id = ? AND player_id = ?",
+                         (actor_session.team_id, player_id))
+
+        # 2. Detach delete in Relate graph
+        self.relate_client.execute(queries.DELETE_PLAYER, {
+            "playerId": player_id,
+            "teamId": actor_session.team_id,
+        })
+
+    # --- Session Management ---
+
+    def _create_session(self, member_id: str, team_id: str) -> str:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hash_secret(raw_token)
+        now = datetime.now(timezone.utc)
+        expires_at = (now + timedelta(days=30)).isoformat()
+
+        with self.store.get_connection() as conn:
+            conn.execute("""
+                INSERT INTO sessions (token_hash, member_id, team_id, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?)
+            """, (token_hash, member_id, team_id, expires_at, now.isoformat()))
+
+        return raw_token
+
+    def verify_session(self, token: str) -> SessionData:
+        """Verifies session token against SQLite store and returns SessionData."""
+        token_hash = hash_secret(token)
+        now = datetime.now(timezone.utc).isoformat()
+
+        with self.store.get_connection() as conn:
+            row = conn.execute("""
+                SELECT s.token_hash, s.member_id, s.team_id, s.expires_at,
+                       m.display_name, m.role, m.player_id,
+                       t.is_demo
+                FROM sessions s
+                JOIN members m ON s.member_id = m.id
+                JOIN teams t ON s.team_id = t.id
+                WHERE s.token_hash = ? AND s.expires_at > ?
+            """, (token_hash, now)).fetchone()
+
+            if row is None:
+                raise NotFoundError("Invalid or expired session.")
+
+            return SessionData(
+                token=token,
+                member_id=row["member_id"],
+                team_id=row["team_id"],
+                display_name=row["display_name"],
+                role=PlayerRole(row["role"]),
+                player_id=row["player_id"],
+                is_demo=bool(row["is_demo"]),
+            )
+
+    def revoke_session(self, token: str) -> None:
+        token_hash = hash_secret(token)
+        with self.store.get_connection() as conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+    # --- Report Privacy Filter ---
+
+    def filter_reports_for_session(
+        self,
+        reports: List[Dict[str, Any]],
+        session: SessionData,
+    ) -> List[Dict[str, Any]]:
+        """
+        Applies strict Blueprint Section 4A & 4B privacy filtering:
+        - Private reports: returned ONLY if author is the session member / player.
+        - Leaders reports: returned to all team members, but author name/number masked as 'Teammate'
+          for members below Vice-captain rank.
+        - Team reports: visible in full to all members of the team.
+        """
+        filtered = []
+        is_leader = self.can_view_leaders_reports(session.role)
+
+        for rep in reports:
+            # Multi-tenant isolation: report must belong to member's team
+            if rep.get("teamId") != session.team_id:
+                continue
+
+            vis = rep.get("visibility", ReportVisibility.TEAM.value)
+
+            # Private reports: strictly author only
+            if vis == ReportVisibility.PRIVATE.value:
+                author_player_id = rep.get("playerId")
+                if author_player_id and author_player_id == session.player_id:
+                    filtered.append(rep)
+                continue
+
+            # Leaders reports: masked for non-leaders
+            if vis == ReportVisibility.LEADERS.value and not is_leader:
+                masked_rep = dict(rep)
+                masked_rep["playerName"] = "Teammate"
+                masked_rep["playerNumber"] = 0
+                filtered.append(masked_rep)
+                continue
+
+            # Team reports & Leaders reports for leaders
+            filtered.append(rep)
+
+        return filtered

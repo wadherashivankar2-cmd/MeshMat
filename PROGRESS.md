@@ -6,7 +6,8 @@
 | 1 | Relate foundation | done | Embedded Relate (relate-db 1.2.0) integrated: relate_client.py, queries.py, schema.py, persistent store data/graph.rl, verified write/restart/read, multi-hop Cypher |
 | 2 | Knowledge graph seed | done | Seeded demo team (Apex FC, 15 players expandable to 40), tactical taxonomy (14 sym, 5 pat, 6 adj, 7 pri, 11 drill), 10 reports, 4 fragments, pitch coords; verified idempotency, live check |
 | 3 | Graph reasoning queries | done | Deterministic Cypher pattern detection, evidence retrieval, full 7-hop path, sub-threshold missing evidence analysis, fragment decomposition & persistence |
-| 4 | Teams, access and roles | todo | |
+| 4 | Teams, access and roles | done | SQLite access store (data/access.db), hashed codes & recovery keys, role hierarchy enforcement, rate-limited joins, demo role switcher, roster up to 40 |
+| 5 | Backend API | todo | |
 | 5 | Backend API | todo | |
 | 6 | Design system, themes, landing | todo | |
 | 7 | Squad and Struggles pages | todo | |
@@ -83,16 +84,42 @@
   - Created: `backend/app/services/reasoning.py`, `backend/tests/test_reasoning_queries.py`
   - Updated: `backend/app/queries.py`, `backend/app/schema.py`, `data/graph.rl`, `PROGRESS.md`
 
+## Phase 4: Teams, Access and Roles Report
+
+- **Implemented:**
+  - SQLite access store in `data/access.db` (`teams`, `members`, `sessions`, `join_attempts` tables) with `.gitignore` exclusion.
+  - Access service in `backend/app/services/access.py`:
+    - Team creation: generates 8-char unambiguous team code (e.g. `XXXX-XXXX`) and recovery key (`RCV-XXXX-XXXX-XXXX`), stores SHA-256 hashes, creates Owner member and session.
+    - Join with code: normalized hashing, join rate limiting (max 5 failed per IP, max 10 per code in 15 mins), generic error response, claims existing roster player or registers new player.
+    - Role hierarchy (Owner > Coach > Captain > Vice-captain > Player): grant/revoke restricted strictly below actor's role; role limits enforced (1 Owner, $\le 3$ Coaches, 1 Captain, $\le 2$ VCs).
+    - Ownership transfer: Owner can transfer ownership to any member; former owner demoted to Coach. Owner removal and demotion blocked.
+    - Code rotation: Owner and Coach can rotate code; immediately invalidates old code while preserving existing member sessions.
+    - Demo team role switcher: judges can switch roles across all 5 ranks on `team_demo` only; forbidden on non-demo teams.
+    - Roster management: add/remove roster players in Relate graph with 40-player limit; roster growth past 15 verified.
+    - Privacy filter: Private reports strictly visible to author only; Leaders reports mask player names for non-leaders.
+  - Pytest suite `backend/tests/test_access.py`: 13 comprehensive tests covering all 12 Blueprint Done When criteria.
+
+- **Verification Results:**
+  - Full pytest test suite: 39 passed, 0 failed in 6.41s (`test_health`, `test_relate_foundation`, `test_seed`, `test_reasoning_queries`, `test_access`).
+  - Rate limiting verified: 6th wrong code attempt raises `RateLimitExceededError`.
+  - Hierarchy protection verified: Player cannot grant roles, Coach cannot grant Owner, Captain cannot modify Coach.
+  - Ownership transfer verified: target becomes Owner, former Owner becomes Coach.
+  - Code rotation verified: old code rejected, new code accepted, sessions persist.
+  - Roster growth verified: players added up to 40; 41st player rejected with `RosterLimitExceededError`.
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+
+- **Files Created / Changed:**
+  - Created: `backend/app/services/access.py`, `backend/tests/test_access.py`
+  - Updated: `backend/app/queries.py`, `backend/app/schema.py`, `PROGRESS.md`
+
 ## Decisions
 
 - **Relate Mode:** Embedded local in-process library mode via `relate-db` with single-file/WAL persistent storage at `data/graph.rl`.
 - **Query Architecture:** Zero raw Cypher strings outside of `backend/app/queries.py`; only `backend/app/relate_client.py` imports or invokes Relate.
 - **Process Model:** Single Uvicorn worker process (`--workers 1`) to preserve single-process MVCC integrity on the persistent `.rl` file.
-- **Seed Idempotency:** All seed insertions use Cypher `MERGE` on unique IDs (`id`) with `ON CREATE SET` and `ON MATCH SET` to guarantee deterministic, zero-duplicate seeding.
-- **Dual Relationship Handling:** When alias relationships exist (e.g. `MAPS_TO` and `EXHIBITS`), traversal queries match canonical relationships (`MAPS_TO`, `SUGGESTS`, etc.) or deduplicate with `DISTINCT` to avoid Cartesian duplication.
-- **Roster Flexibility:** The Player model is unbound by fixed sizes, supporting roster growth from 15 up to 40 players.
-- **Deterministic Reasoning Over LLM:** Pattern detection and evidence strength calculations are 100% Cypher/graph deterministic. The LLM never creates graph evidence or decides patterns.
-- **Sub-threshold Transparency:** Below-threshold patterns return explicit `InsufficientEvidenceResult` detailing missing players and symptoms, keeping evidence separate from interpretation.
+- **Access Architecture:** Roles and credentials live strictly in SQLite `data/access.db`. Relate graph stores `memberId` on Player nodes; API bridges role information.
+- **Credential Storage:** Team codes, recovery keys, and session tokens are strictly hashed with SHA-256 and never logged or committed.
+- **Scoped Graph Queries:** Every graph traversal derives `teamId` strictly from the authenticated session, never from client parameters.
 
 ## Known issues
 

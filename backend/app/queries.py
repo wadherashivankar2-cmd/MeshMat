@@ -408,6 +408,28 @@ RETURN labels(n)[0] AS label, count(n) AS count
 ORDER BY label ASC
 """
 
+COUNT_TEAM_ROSTER = """
+MATCH (p:Player {teamId: $teamId})
+RETURN count(p) AS count
+"""
+
+DELETE_PLAYER = """
+MATCH (p:Player {id: $playerId, teamId: $teamId})
+DETACH DELETE p
+"""
+
+CLAIM_PLAYER = """
+MATCH (p:Player {id: $playerId, teamId: $teamId})
+SET p.memberId = $memberId
+RETURN p.id AS id, p.memberId AS memberId
+"""
+
+UNCLAIM_PLAYER = """
+MATCH (p:Player {id: $playerId, teamId: $teamId})
+SET p.memberId = null
+RETURN p.id AS id
+"""
+
 DELETE_ALL_DATA_FOR_TEAM = """
 MATCH (n {teamId: $teamId})
 DETACH DELETE n

@@ -19,6 +19,43 @@ class PlayerRole(str, Enum):
     PLAYER = "Player"
 
 
+Role = PlayerRole
+
+
+class SessionData(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    token: str
+    member_id: str
+    team_id: str
+    display_name: str
+    role: PlayerRole
+    player_id: Optional[str] = None
+    is_demo: bool = False
+
+
+class MemberInfo(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    team_id: str
+    display_name: str
+    role: PlayerRole
+    player_id: Optional[str] = None
+    created_at: str
+
+
+class TeamAccessInfo(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    name: str
+    code: Optional[str] = None
+    recovery_key: Optional[str] = None
+    is_demo: bool = False
+    created_at: str
+
+
 class PlayerStatus(str, Enum):
     STARTER = "starter"
     BENCH = "bench"
