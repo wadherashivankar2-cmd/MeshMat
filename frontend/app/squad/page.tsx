@@ -164,59 +164,59 @@ export default function SquadPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-10 w-72 rounded-xl" />
+          <Skeleton className="h-10 w-28 rounded-xl" />
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <Skeleton className="lg:col-span-4 h-[500px] rounded-2xl" />
-          <Skeleton className="lg:col-span-8 h-[500px] rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <Skeleton className="lg:col-span-5 h-[560px] rounded-2xl" />
+          <Skeleton className="lg:col-span-7 h-[560px] rounded-2xl" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
       {/* Squad Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
               Tactical Squad Builder
             </h1>
             <Badge variant="primary" size="md">
               {session?.team?.name || "Apex FC"}
             </Badge>
           </div>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-sm text-muted mt-1">
             FIFA / Football Manager-style tactical positioning with 28+ formations and 3D player flip cards.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Button variant="secondary" size="sm" onClick={fetchRoster} className="gap-1.5 text-xs">
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Sync</span>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <Button variant="secondary" size="sm" onClick={fetchRoster} className="gap-2 text-xs font-bold">
+            <RefreshCw className="w-4 h-4" />
+            <span>Sync Roster</span>
           </Button>
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="p-4 rounded-2xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2.5">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-7">
+          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-8 font-bold">
             Retry
           </Button>
         </div>
       )}
 
       {/* Roster Column + Tactical Pitch Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Scrollable Squad Roster (handles up to 40 players) */}
         <div className="lg:col-span-5 order-2 lg:order-1">
           <RosterColumn

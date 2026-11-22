@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Plus, User, AlertCircle } from "lucide-react";
+import { Plus } from "lucide-react";
 
 interface PitchSlotProps {
   slot: FormationSlot;
@@ -14,6 +14,14 @@ interface PitchSlotProps {
   onDropPlayer: (slotId: string, player: PlayerRosterItem) => void;
   onSwapSlots: (sourceSlotId: string, targetSlotId: string) => void;
   onSlotDragStart: (slotId: string) => void;
+}
+
+function getPosGroup(label: string): "gk" | "def" | "mid" | "fwd" {
+  const l = label.toUpperCase();
+  if (l.includes("GK")) return "gk";
+  if (["CB", "LB", "RB", "WB", "LWB", "RWB"].some((k) => l.includes(k))) return "def";
+  if (["CM", "DM", "AM", "LM", "RM"].some((k) => l.includes(k))) return "mid";
+  return "fwd";
 }
 
 export function PitchSlot({
@@ -26,6 +34,26 @@ export function PitchSlot({
   onSlotDragStart,
 }: PitchSlotProps) {
   const [isOver, setIsOver] = useState(false);
+  const posGroup = getPosGroup(slot.label);
+
+  const posColorMap = {
+    gk: {
+      ring: "border-amber-400 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.35)]",
+      badge: "bg-amber-400 text-slate-950",
+    },
+    def: {
+      ring: "border-sky-400 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.35)]",
+      badge: "bg-sky-400 text-slate-950",
+    },
+    mid: {
+      ring: "border-emerald-400 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.35)]",
+      badge: "bg-emerald-400 text-slate-950",
+    },
+    fwd: {
+      ring: "border-rose-400 text-rose-200 shadow-[0_0_16px_rgba(251,113,133,0.35)]",
+      badge: "bg-rose-400 text-slate-950",
+    },
+  }[posGroup];
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -85,32 +113,41 @@ export function PitchSlot({
         onDrop={handleDrop}
         onClick={onClick}
         className={cn(
-          "group flex flex-col items-center cursor-pointer transition-all duration-200",
-          "hover:scale-110 active:scale-95 focus:outline-none"
+          "group flex flex-col items-center cursor-pointer transition-all duration-200 ease-out",
+          "hover:-translate-y-1 hover:scale-110 active:scale-95 focus:outline-none"
         )}
       >
         {assignedPlayer ? (
           /* ASSIGNED PLAYER TOKEN */
           <div className="flex flex-col items-center">
-            {/* Jersey Disc */}
+            {/* Jersey Disc with Position Ring & Metallic Glow */}
             <div
               className={cn(
-                "relative w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 flex items-center justify-center font-black text-sm shadow-lg transition-all",
-                "bg-gradient-to-b from-surface via-surface-2 to-surface",
+                "relative w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 flex items-center justify-center font-black text-sm shadow-xl transition-all duration-200",
+                "bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 backdrop-blur-md",
+                posColorMap.ring,
                 isSelected
-                  ? "border-primary ring-4 ring-primary/40 scale-105"
+                  ? "border-primary ring-4 ring-primary/50 scale-105"
                   : isOver
-                  ? "border-accent ring-4 ring-accent/50 scale-110"
-                  : "border-white/80 hover:border-primary"
+                  ? "border-accent ring-4 ring-accent/60 scale-110"
+                  : "group-hover:ring-2 group-hover:ring-white/40"
               )}
             >
+              {/* Inner metallic highlight edge */}
+              <div className="absolute inset-0 rounded-full border border-white/20 pointer-events-none" />
+
               {/* Number */}
-              <span className="font-mono text-foreground font-bold text-sm tracking-tight drop-shadow-sm">
+              <span className="font-mono text-white font-extrabold text-sm tracking-tight drop-shadow-md">
                 {assignedPlayer.number}
               </span>
 
               {/* Position badge tab */}
-              <span className="absolute -top-1.5 -right-1 px-1 py-0.2 rounded text-[9px] font-mono font-bold bg-primary text-slate-950 uppercase shadow-xs">
+              <span
+                className={cn(
+                  "absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded text-[9px] font-mono font-black uppercase shadow-md border border-black/30",
+                  posColorMap.badge
+                )}
+              >
                 {slot.label}
               </span>
 
@@ -118,7 +155,7 @@ export function PitchSlot({
               {assignedPlayer.reportCount > 0 && (
                 <span
                   title={`${assignedPlayer.reportCount} struggle reports`}
-                  className="absolute -bottom-1 -left-1 w-3.5 h-3.5 rounded-full bg-warn text-slate-950 text-[8px] font-bold flex items-center justify-center shadow-xs"
+                  className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-warn text-slate-950 text-[9px] font-black flex items-center justify-center shadow-md border border-black/30"
                 >
                   !
                 </span>
@@ -128,10 +165,10 @@ export function PitchSlot({
             {/* Player Name Pill */}
             <div
               className={cn(
-                "mt-1 px-2 py-0.5 rounded-md text-[10px] font-medium text-center truncate max-w-[76px] sm:max-w-[84px] shadow-sm backdrop-blur-md transition-colors",
+                "mt-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-center truncate max-w-[80px] sm:max-w-[90px] shadow-lg backdrop-blur-md transition-all border",
                 isSelected
-                  ? "bg-primary text-slate-950 font-bold"
-                  : "bg-black/75 text-white/95 border border-white/20 group-hover:bg-black/90 group-hover:border-primary/60"
+                  ? "bg-primary text-slate-950 border-primary"
+                  : "bg-slate-950/90 text-white/95 border-white/25 group-hover:bg-slate-900 group-hover:border-emerald-400 group-hover:text-emerald-300"
               )}
             >
               {assignedPlayer.name.split(" ")[0]}
@@ -142,19 +179,19 @@ export function PitchSlot({
           <div className="flex flex-col items-center">
             <div
               className={cn(
-                "w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all",
+                "w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all duration-200",
                 isOver
-                  ? "border-accent bg-accent/30 scale-115 ring-2 ring-accent"
+                  ? "border-accent bg-accent/30 scale-115 ring-2 ring-accent shadow-[0_0_16px_rgba(59,130,246,0.5)]"
                   : isSelected
-                  ? "border-primary bg-primary/20 scale-105"
-                  : "border-white/60 bg-black/35 hover:border-primary hover:bg-black/50"
+                  ? "border-primary bg-primary/25 scale-105 shadow-[0_0_16px_rgba(16,185,129,0.5)]"
+                  : "border-white/50 bg-black/45 hover:border-emerald-400 hover:bg-black/60 shadow-md"
               )}
             >
-              <Plus className="w-3.5 h-3.5 text-white/70" />
+              <Plus className="w-4 h-4 text-white/80 group-hover:text-emerald-300" />
             </div>
 
             {/* Slot Role Label */}
-            <span className="mt-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-black/60 text-white/80 border border-white/10 uppercase">
+            <span className="mt-1 px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-black/80 text-white/90 border border-white/20 uppercase shadow-xs">
               {slot.label}
             </span>
           </div>

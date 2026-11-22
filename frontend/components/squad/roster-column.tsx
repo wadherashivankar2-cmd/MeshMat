@@ -19,6 +19,14 @@ interface RosterColumnProps {
 
 const POSITION_FILTERS = ["ALL", "DEF", "MID", "FWD", "GK"] as const;
 
+function getRosterPosGroup(pos: string): "gk" | "def" | "mid" | "fwd" {
+  const p = pos.toUpperCase();
+  if (p.includes("GK")) return "gk";
+  if (["CB", "LB", "RB", "WB", "LWB", "RWB"].some((k) => p.includes(k))) return "def";
+  if (["CM", "DM", "AM", "LM", "RM"].some((k) => p.includes(k))) return "mid";
+  return "fwd";
+}
+
 export function RosterColumn({
   roster,
   pitchAssignments,
@@ -135,6 +143,13 @@ export function RosterColumn({
         ) : (
           filteredRoster.map((player) => {
             const isFielded = fieldedPlayerIds.has(player.id);
+            const posGroup = getRosterPosGroup(player.position);
+            const avatarRing = {
+              gk: "border-amber-400/80 text-amber-200 ring-1 ring-amber-400/40",
+              def: "border-sky-400/80 text-sky-200 ring-1 ring-sky-400/40",
+              mid: "border-emerald-400/80 text-emerald-200 ring-1 ring-emerald-400/40",
+              fwd: "border-rose-400/80 text-rose-200 ring-1 ring-rose-400/40",
+            }[posGroup];
 
             return (
               <div
@@ -142,29 +157,29 @@ export function RosterColumn({
                 draggable={true}
                 onDragStart={(e) => handleDragStart(e, player)}
                 className={cn(
-                  "p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing group",
+                  "p-3 rounded-xl border transition-all duration-200 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing group select-none",
                   isFielded
-                    ? "bg-surface-2/40 border-border/40 opacity-80"
-                    : "bg-surface-2/70 border-border hover:border-primary/60 hover:bg-surface-hover shadow-xs"
+                    ? "bg-surface-2/40 border-white/10 opacity-75 hover:opacity-100 hover:border-white/20"
+                    : "bg-surface-2/80 border-white/15 hover:border-emerald-400/60 hover:bg-surface-hover hover:-translate-y-0.5 hover:scale-[1.01] hover:shadow-[0_8px_24px_-4px_rgba(16,185,129,0.25)] shadow-sm"
                 )}
               >
                 {/* Left: Drag Handle & Square Avatar Thumbnail */}
-                <div className="flex items-center gap-2 min-w-0">
-                  <GripVertical className="w-3.5 h-3.5 text-muted/40 group-hover:text-muted shrink-0" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <GripVertical className="w-4 h-4 text-muted/40 group-hover:text-muted shrink-0" />
 
-                  {/* Square Avatar with Jersey Number */}
+                  {/* Square Avatar with Jersey Number & Position Ring */}
                   <div
                     className={cn(
-                      "w-9 h-9 rounded-lg border flex items-center justify-center font-mono font-black text-xs shrink-0 shadow-xs relative overflow-hidden",
+                      "w-10 h-10 rounded-xl border-2 flex items-center justify-center font-mono font-black text-xs shrink-0 shadow-md relative overflow-hidden transition-transform group-hover:scale-105",
                       isFielded
                         ? "bg-surface border-border text-muted"
-                        : "bg-gradient-to-br from-surface via-surface-2 to-surface border-border/80 text-foreground"
+                        : cn("bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900", avatarRing)
                     )}
                   >
                     <span>{player.number}</span>
                     <div
                       className={cn(
-                        "absolute bottom-0 inset-x-0 h-0.5",
+                        "absolute bottom-0 inset-x-0 h-1",
                         isFielded ? "bg-muted" : "bg-primary"
                       )}
                     />
@@ -172,21 +187,21 @@ export function RosterColumn({
 
                   {/* Player Name & Role */}
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-foreground truncate max-w-[110px] sm:max-w-[130px]">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-foreground truncate max-w-[120px] sm:max-w-[150px]">
                         {player.name}
                       </span>
                       {player.role && (
-                        <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-surface border border-border text-muted">
+                        <span className="text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded bg-surface border border-white/10 text-muted">
                           {player.role}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <Badge variant="outline" size="sm">
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant="outline" size="sm" className={cn("text-[10px]", avatarRing)}>
                         {player.position}
                       </Badge>
-                      <span className="text-[10px] font-mono text-muted uppercase">
+                      <span className="text-[10px] font-mono text-muted uppercase font-semibold">
                         {player.status}
                       </span>
                     </div>

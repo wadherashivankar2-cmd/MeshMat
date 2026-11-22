@@ -163,126 +163,141 @@ export function TacticalPitch({
         {/* Soft scenic overlay tint for contrast */}
         <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
 
-        {/* SVG FOOTBALL PITCH CONTAINER */}
+        {/* SVG FOOTBALL PITCH CONTAINER (Landscape Broadcast 16:10 Orientation) */}
         <div
-          className="relative w-full mx-auto max-w-[500px] rounded-xl shadow-2xl overflow-hidden border-2 border-white/40"
+          className="relative w-full mx-auto max-w-[980px] rounded-2xl shadow-2xl overflow-hidden border-2 border-white/40"
           style={{
-            aspectRatio: "3 / 4.1",
+            aspectRatio: "16 / 10",
             backgroundColor: "var(--pitch-a)",
           }}
         >
           {/* Pitch SVG markings */}
           <svg
             className="absolute inset-0 w-full h-full pointer-events-none"
-            viewBox="0 0 300 410"
+            viewBox="0 0 1000 625"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
           >
-            {/* Alternating Mown Grass Stripes */}
-            {[0, 41, 82, 123, 164, 205, 246, 287, 328, 369].map((y, i) => (
+            {/* Alternating Mown Grass Stripes (10 Vertical Turf Bands) */}
+            {[0, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((x, i) => (
               <rect
                 key={i}
-                x="0"
-                y={y}
-                width="300"
-                height="41"
+                x={x}
+                y="0"
+                width="100"
+                height="625"
                 fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
               />
             ))}
 
             {/* Pitch Outer Boundary Line */}
             <rect
-              x="12"
-              y="12"
-              width="276"
-              height="386"
+              x="35"
+              y="30"
+              width="930"
+              height="565"
+              rx="2"
+              stroke="var(--pitch-line)"
+              strokeWidth="3"
+            />
+
+            {/* Halfway Line (Vertical across the center) */}
+            <line
+              x1="500"
+              y1="30"
+              x2="500"
+              y2="595"
               stroke="var(--pitch-line)"
               strokeWidth="2.5"
             />
 
-            {/* Halfway Line */}
-            <line
-              x1="12"
-              y1="205"
-              x2="288"
-              y2="205"
-              stroke="var(--pitch-line)"
-              strokeWidth="2"
-            />
-
             {/* Center Circle & Spot */}
             <circle
-              cx="150"
-              cy="205"
-              r="34"
+              cx="500"
+              cy="312.5"
+              r="75"
+              stroke="var(--pitch-line)"
+              strokeWidth="2.5"
+            />
+            <circle cx="500" cy="312.5" r="4" fill="var(--pitch-line)" />
+
+            {/* LEFT (Home / Goalkeeper) Goal & Penalty Area */}
+            <rect
+              x="15"
+              y="262.5"
+              width="20"
+              height="100"
+              stroke="var(--pitch-line)"
+              strokeWidth="2.5"
+            />
+            {/* Left 18-yard Box */}
+            <rect
+              x="35"
+              y="142.5"
+              width="165"
+              height="340"
+              stroke="var(--pitch-line)"
+              strokeWidth="2.5"
+            />
+            {/* Left 6-yard Box */}
+            <rect
+              x="35"
+              y="217.5"
+              width="55"
+              height="190"
               stroke="var(--pitch-line)"
               strokeWidth="2"
             />
-            <circle cx="150" cy="205" r="2.5" fill="var(--pitch-line)" />
-
-            {/* TOP (Opponent) Penalty Area (16.5m) */}
-            <rect
-              x="62"
-              y="12"
-              width="176"
-              height="60"
-              stroke="var(--pitch-line)"
-              strokeWidth="2"
-            />
-
-            {/* TOP 6-yard Box */}
-            <rect
-              x="102"
-              y="12"
-              width="96"
-              height="22"
-              stroke="var(--pitch-line)"
-              strokeWidth="1.8"
-            />
-
-            {/* TOP Penalty Spot & Arc */}
-            <circle cx="150" cy="46" r="2" fill="var(--pitch-line)" />
+            {/* Left Penalty Spot & Arc */}
+            <circle cx="145" cy="312.5" r="3.5" fill="var(--pitch-line)" />
             <path
-              d="M 124 72 A 28 28 0 0 0 176 72"
+              d="M 200 242.5 A 75 75 0 0 1 200 382.5"
               stroke="var(--pitch-line)"
-              strokeWidth="1.8"
+              strokeWidth="2"
               fill="none"
             />
 
-            {/* BOTTOM (Home) Penalty Area (16.5m) */}
+            {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
             <rect
-              x="62"
-              y="338"
-              width="176"
-              height="60"
+              x="965"
+              y="262.5"
+              width="20"
+              height="100"
+              stroke="var(--pitch-line)"
+              strokeWidth="2.5"
+            />
+            {/* Right 18-yard Box */}
+            <rect
+              x="800"
+              y="142.5"
+              width="165"
+              height="340"
+              stroke="var(--pitch-line)"
+              strokeWidth="2.5"
+            />
+            {/* Right 6-yard Box */}
+            <rect
+              x="910"
+              y="217.5"
+              width="55"
+              height="190"
               stroke="var(--pitch-line)"
               strokeWidth="2"
             />
-
-            {/* BOTTOM 6-yard Box */}
-            <rect
-              x="102"
-              y="376"
-              width="96"
-              height="22"
-              stroke="var(--pitch-line)"
-              strokeWidth="1.8"
-            />
-
-            {/* BOTTOM Penalty Spot & Arc */}
-            <circle cx="150" cy="364" r="2" fill="var(--pitch-line)" />
+            {/* Right Penalty Spot & Arc */}
+            <circle cx="855" cy="312.5" r="3.5" fill="var(--pitch-line)" />
             <path
-              d="M 124 338 A 28 28 0 0 1 176 338"
+              d="M 800 242.5 A 75 75 0 0 0 800 382.5"
               stroke="var(--pitch-line)"
-              strokeWidth="1.8"
+              strokeWidth="2"
               fill="none"
             />
 
             {/* Corner Arcs */}
-            <path d="M 12 24 A 12 12 0 0 0 24 12" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
-            <path d="M 288 24 A 12 12 0 0 1 276 12" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
-            <path d="M 12 386 A 12 12 0 0 1 24 398" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
-            <path d="M 288 386 A 12 12 0 0 0 276 398" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
+            <path d="M 35 55 A 25 25 0 0 0 60 30" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+            <path d="M 940 30 A 25 25 0 0 0 965 55" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+            <path d="M 35 570 A 25 25 0 0 1 60 595" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+            <path d="M 940 595 A 25 25 0 0 1 965 570" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
           </svg>
 
           {/* 11 FORMATION SLOTS */}

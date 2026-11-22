@@ -43,6 +43,15 @@ export interface StarterPlayer {
   defaultSlot: string; // e.g. "gk", "lb", "cb1", "cb2", "rb", etc.
 }
 
+// Helper for position category styling
+function getStarterPosGroup(pos: string): "gk" | "def" | "mid" | "fwd" {
+  const p = pos.toUpperCase();
+  if (p.includes("GK")) return "gk";
+  if (["CB", "LB", "RB", "WB", "LWB", "RWB"].some((k) => p.includes(k))) return "def";
+  if (["CM", "DM", "AM", "LM", "RM"].some((k) => p.includes(k))) return "mid";
+  return "fwd";
+}
+
 const DEFAULT_STARTERS: StarterPlayer[] = [
   { id: "ply_01", name: "Samir Khedira", number: 1, position: "GK", defaultSlot: "gk" },
   { id: "ply_05", name: "Mateo Rossi", number: 5, position: "LB", defaultSlot: "lb" },
@@ -554,18 +563,18 @@ export function InteractivePitch({
               <span>390px Mobile View</span>
             </div>
 
-            {/* SVG FOOTBALL PITCH CONTAINER */}
+            {/* SVG FOOTBALL PITCH CONTAINER (Landscape Broadcast 16:10 Orientation) */}
             <div
-              className="relative w-full mx-auto max-w-[460px] rounded-xl shadow-2xl overflow-hidden border-2 border-white/40"
+              className="relative w-full mx-auto max-w-[980px] rounded-2xl shadow-2xl overflow-hidden border-2 border-white/40"
               style={{
-                aspectRatio: "3 / 4.1",
+                aspectRatio: "16 / 10",
                 backgroundColor: "var(--pitch-a)",
               }}
             >
               {/* Pitch SVG markings */}
               <svg
                 className="absolute inset-0 w-full h-full pointer-events-none"
-                viewBox="0 0 300 410"
+                viewBox="0 0 1000 625"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
@@ -577,8 +586,8 @@ export function InteractivePitch({
                     viewBox="0 0 10 10"
                     refX="8"
                     refY="5"
-                    markerWidth="6"
-                    markerHeight="6"
+                    markerWidth="7"
+                    markerHeight="7"
                     orient="auto-start-reverse"
                   >
                     <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--lane-safe, #10b981)" />
@@ -590,8 +599,8 @@ export function InteractivePitch({
                     viewBox="0 0 10 10"
                     refX="8"
                     refY="5"
-                    markerWidth="8"
-                    markerHeight="8"
+                    markerWidth="9"
+                    markerHeight="9"
                     orient="auto-start-reverse"
                   >
                     <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--lane-through, #06b6d4)" />
@@ -603,8 +612,8 @@ export function InteractivePitch({
                     viewBox="0 0 10 10"
                     refX="8"
                     refY="5"
-                    markerWidth="7"
-                    markerHeight="7"
+                    markerWidth="8"
+                    markerHeight="8"
                     orient="auto-start-reverse"
                   >
                     <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--lane-switch, #f59e0b)" />
@@ -616,137 +625,146 @@ export function InteractivePitch({
                     viewBox="0 0 10 10"
                     refX="8"
                     refY="5"
-                    markerWidth="9"
-                    markerHeight="9"
+                    markerWidth="10"
+                    markerHeight="10"
                     orient="auto-start-reverse"
                   >
                     <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffffff" />
                   </marker>
                 </defs>
 
-                {/* Alternating Mown Grass Stripes (10 stripes in --pitch-a and --pitch-b) */}
-                {[0, 41, 82, 123, 164, 205, 246, 287, 328, 369].map((y, i) => (
+                {/* Alternating Mown Grass Stripes (10 vertical stripes across width) */}
+                {[0, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((x, i) => (
                   <rect
                     key={i}
-                    x="0"
-                    y={y}
-                    width="300"
-                    height="41"
+                    x={x}
+                    y="0"
+                    width="100"
+                    height="625"
                     fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
                   />
                 ))}
 
                 {/* Pitch Outer Boundary Line */}
                 <rect
-                  x="12"
-                  y="12"
-                  width="276"
-                  height="386"
+                  x="35"
+                  y="30"
+                  width="930"
+                  height="565"
+                  rx="2"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="3"
+                />
+
+                {/* Halfway Line (Vertical) */}
+                <line
+                  x1="500"
+                  y1="30"
+                  x2="500"
+                  y2="595"
                   stroke="var(--pitch-line)"
                   strokeWidth="2.5"
                 />
 
-                {/* Halfway Line */}
-                <line
-                  x1="12"
-                  y1="205"
-                  x2="288"
-                  y2="205"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="2"
-                />
-
                 {/* Center Circle & Spot */}
                 <circle
-                  cx="150"
-                  cy="205"
-                  r="34"
+                  cx="500"
+                  cy="312.5"
+                  r="75"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="2.5"
+                />
+                <circle cx="500" cy="312.5" r="4" fill="var(--pitch-line)" />
+
+                {/* LEFT (Home) Goal & Penalty Area */}
+                <rect
+                  x="15"
+                  y="262.5"
+                  width="20"
+                  height="100"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="2.5"
+                />
+                <rect
+                  x="35"
+                  y="142.5"
+                  width="165"
+                  height="340"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="2.5"
+                />
+                <rect
+                  x="35"
+                  y="217.5"
+                  width="55"
+                  height="190"
                   stroke="var(--pitch-line)"
                   strokeWidth="2"
                 />
-                <circle cx="150" cy="205" r="2.5" fill="var(--pitch-line)" />
-
-                {/* TOP (Opponent) Penalty Area (16.5m) */}
-                <rect
-                  x="62"
-                  y="12"
-                  width="176"
-                  height="60"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="2"
-                />
-
-                {/* TOP 6-yard Box */}
-                <rect
-                  x="102"
-                  y="12"
-                  width="96"
-                  height="22"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="1.8"
-                />
-
-                {/* TOP Penalty Spot & Arc */}
-                <circle cx="150" cy="46" r="2" fill="var(--pitch-line)" />
+                <circle cx="145" cy="312.5" r="3.5" fill="var(--pitch-line)" />
                 <path
-                  d="M 124 72 A 28 28 0 0 0 176 72"
+                  d="M 200 242.5 A 75 75 0 0 1 200 382.5"
                   stroke="var(--pitch-line)"
-                  strokeWidth="1.8"
+                  strokeWidth="2"
                   fill="none"
                 />
 
-                {/* BOTTOM (Home) Penalty Area (16.5m) */}
+                {/* RIGHT (Opponent) Goal & Penalty Area */}
                 <rect
-                  x="62"
-                  y="338"
-                  width="176"
-                  height="60"
+                  x="965"
+                  y="262.5"
+                  width="20"
+                  height="100"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="2.5"
+                />
+                <rect
+                  x="800"
+                  y="142.5"
+                  width="165"
+                  height="340"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="2.5"
+                />
+                <rect
+                  x="910"
+                  y="217.5"
+                  width="55"
+                  height="190"
                   stroke="var(--pitch-line)"
                   strokeWidth="2"
                 />
-
-                {/* BOTTOM 6-yard Box */}
-                <rect
-                  x="102"
-                  y="376"
-                  width="96"
-                  height="22"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="1.8"
-                />
-
-                {/* BOTTOM Penalty Spot & Arc */}
-                <circle cx="150" cy="364" r="2" fill="var(--pitch-line)" />
+                <circle cx="855" cy="312.5" r="3.5" fill="var(--pitch-line)" />
                 <path
-                  d="M 124 338 A 28 28 0 0 1 176 338"
+                  d="M 800 242.5 A 75 75 0 0 0 800 382.5"
                   stroke="var(--pitch-line)"
-                  strokeWidth="1.8"
+                  strokeWidth="2"
                   fill="none"
                 />
 
                 {/* Corner Arcs */}
-                <path d="M 12 24 A 12 12 0 0 0 24 12" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
-                <path d="M 288 24 A 12 12 0 0 1 276 12" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
-                <path d="M 12 386 A 12 12 0 0 1 24 398" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
-                <path d="M 288 386 A 12 12 0 0 0 276 398" stroke="var(--pitch-line)" strokeWidth="1.8" fill="none" />
+                <path d="M 35 55 A 25 25 0 0 0 60 30" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+                <path d="M 940 30 A 25 25 0 0 0 965 55" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+                <path d="M 35 570 A 25 25 0 0 1 60 595" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+                <path d="M 940 595 A 25 25 0 0 1 965 570" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
               </svg>
 
               {/* SVG PASSING LANES (Rendered when Fix mode or active) */}
               {tacticalMode === "fix" && (
                 <svg
                   className="absolute inset-0 w-full h-full pointer-events-auto"
-                  viewBox="0 0 300 410"
+                  viewBox="0 0 1000 625"
                 >
                   {lanes.map((lane) => {
                     const fromPos = playerPositions[lane.from];
                     const toPos = playerPositions[lane.to];
                     if (!fromPos || !toPos) return null;
 
-                    // Convert percentage to 300 x 410 SVG viewBox
-                    const x1 = (fromPos.x / 100) * 300;
-                    const y1 = (fromPos.y / 100) * 410;
-                    const x2 = (toPos.x / 100) * 300;
-                    const y2 = (toPos.y / 100) * 410;
+                    // Convert percentage to 1000 x 625 SVG viewBox
+                    const x1 = (fromPos.x / 100) * 1000;
+                    const y1 = (fromPos.y / 100) * 625;
+                    const x2 = (toPos.x / 100) * 1000;
+                    const y2 = (toPos.y / 100) * 625;
 
                     const isHighlighted = activeLaneHighlight?.order === lane.order;
 
@@ -756,7 +774,7 @@ export function InteractivePitch({
                     const dx = x2 - x1;
                     const dy = y2 - y1;
                     // Offset perpendicular to the line for slight curve
-                    const curveOffset = lane.type === "through" ? 22 : 0;
+                    const curveOffset = lane.type === "through" ? 36 : 0;
                     const cx = midX - (dy / Math.hypot(dx, dy || 1)) * curveOffset;
                     const cy = midY + (dx / Math.hypot(dx, dy || 1)) * curveOffset;
 
@@ -767,11 +785,11 @@ export function InteractivePitch({
                     if (lane.type === "through") {
                       strokeColor = "var(--lane-through, #06b6d4)";
                       markerUrl = "url(#marker-through)";
-                      strokeDash = "5,4";
+                      strokeDash = "8,6";
                     } else if (lane.type === "switch") {
                       strokeColor = "var(--lane-switch, #f59e0b)";
                       markerUrl = "url(#marker-switch)";
-                      strokeDash = "10,5";
+                      strokeDash = "14,7";
                     }
 
                     if (isHighlighted) {
@@ -795,7 +813,7 @@ export function InteractivePitch({
                           d={pathString}
                           fill="none"
                           stroke="transparent"
-                          strokeWidth="24"
+                          strokeWidth="36"
                         />
 
                         {/* Visible Passing Lane Path */}
@@ -803,12 +821,12 @@ export function InteractivePitch({
                           d={pathString}
                           fill="none"
                           stroke={strokeColor}
-                          strokeWidth={isHighlighted ? "4.5" : "3"}
+                          strokeWidth={isHighlighted ? "5.5" : "3.5"}
                           strokeDasharray={strokeDash}
                           markerEnd={markerUrl}
                           className={cn(
                             "transition-all duration-300",
-                            isHighlighted && "filter drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]"
+                            isHighlighted && "filter drop-shadow-[0_0_12px_rgba(255,255,255,0.9)]"
                           )}
                         />
 
@@ -816,17 +834,17 @@ export function InteractivePitch({
                         <circle
                           cx={midX}
                           cy={midY}
-                          r="7.5"
+                          r="12"
                           className={cn(
-                            "fill-slate-950 stroke-1",
-                            isHighlighted ? "stroke-white" : "stroke-border"
+                            "fill-slate-950 stroke-2",
+                            isHighlighted ? "stroke-white" : "stroke-white/60"
                           )}
                         />
                         <text
                           x={midX}
-                          y={midY + 3}
+                          y={midY + 4}
                           textAnchor="middle"
-                          className="text-[8px] font-mono font-bold fill-white pointer-events-none"
+                          className="text-[10px] font-mono font-black fill-white pointer-events-none"
                         >
                           {lane.order}
                         </text>
@@ -910,26 +928,36 @@ export function InteractivePitch({
                     )}
 
                     {/* Main Token Circle */}
-                    <div
-                      className={cn(
-                        "w-9 h-9 sm:w-10 sm:h-10 rounded-full flex flex-col items-center justify-center font-bold text-white shadow-xl border-2 transition-transform group-hover:scale-110",
-                        player.position === "GK"
-                          ? "bg-amber-600 border-amber-300"
-                          : "bg-slate-900/90 border-white/70",
-                        isMoved && tacticalMode === "fix" && "border-primary shadow-[0_0_14px_rgba(20,241,149,0.9)]",
-                        isPulsing && "scale-125 border-white bg-primary text-slate-950"
-                      )}
-                    >
-                      <span className="text-[11px] sm:text-xs leading-none font-mono">
-                        {player.number}
-                      </span>
-                      <span className="text-[8px] font-mono leading-none tracking-tighter opacity-80 uppercase mt-0.5">
-                        {pos.role.split(" ")[0]}
-                      </span>
-                    </div>
+                    {(() => {
+                      const posCat = getStarterPosGroup(player.position);
+                      const ringStyle = {
+                        gk: "bg-amber-600 border-amber-300 text-amber-100 shadow-[0_0_14px_rgba(245,158,11,0.4)]",
+                        def: "bg-slate-950 border-sky-400 text-sky-200 shadow-[0_0_14px_rgba(56,189,248,0.4)]",
+                        mid: "bg-slate-950 border-emerald-400 text-emerald-200 shadow-[0_0_14px_rgba(16,185,129,0.4)]",
+                        fwd: "bg-slate-950 border-rose-400 text-rose-200 shadow-[0_0_14px_rgba(251,113,133,0.4)]",
+                      }[posCat];
+
+                      return (
+                        <div
+                          className={cn(
+                            "w-9 h-9 sm:w-10 sm:h-10 rounded-full flex flex-col items-center justify-center font-bold text-white shadow-xl border-2 transition-all duration-200 group-hover:scale-110",
+                            ringStyle,
+                            isMoved && tacticalMode === "fix" && "border-primary ring-2 ring-primary/60 shadow-[0_0_16px_rgba(20,241,149,0.9)]",
+                            isPulsing && "scale-125 border-white bg-primary text-slate-950 ring-4 ring-white/60"
+                          )}
+                        >
+                          <span className="text-[11px] sm:text-xs leading-none font-mono font-black">
+                            {player.number}
+                          </span>
+                          <span className="text-[8px] font-mono font-bold leading-none tracking-tighter opacity-90 uppercase mt-0.5">
+                            {pos.role.split(" ")[0]}
+                          </span>
+                        </div>
+                      );
+                    })()}
 
                     {/* Player Name Tag Tooltip underneath */}
-                    <div className="absolute left-1/2 -translate-x-1/2 top-full mt-0.5 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-xs text-[9px] font-medium text-white/95 whitespace-nowrap shadow-sm pointer-events-none group-hover:bg-primary group-hover:text-slate-950 transition-colors">
+                    <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 px-2 py-0.5 rounded-md bg-slate-950/95 border border-white/20 backdrop-blur-md text-[9px] font-bold text-white whitespace-nowrap shadow-lg pointer-events-none group-hover:border-emerald-400 group-hover:text-emerald-300 transition-colors">
                       {player.name.split(" ")[1] || player.name}
                     </div>
                   </div>

@@ -24,18 +24,18 @@ export function TopNav() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-surface/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl shadow-lg shadow-black/20">
+      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
         {/* Logo & Team indicator */}
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-sm group-hover:scale-105 transition-transform">
+        <div className="flex items-center gap-3.5">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] group-hover:scale-105 group-hover:shadow-[0_6px_20px_rgba(16,185,129,0.5)] transition-all">
               M
             </div>
             <div className="flex flex-col">
-              <span className="font-bold text-sm tracking-tight text-foreground flex items-center gap-1.5">
+              <span className="font-extrabold text-base tracking-tight text-foreground flex items-center gap-2">
                 MeshMat
-                <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-primary-subtle text-primary border border-primary/20">
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-primary-subtle text-primary border border-primary/30">
                   GRAPH
                 </span>
               </span>
@@ -43,8 +43,8 @@ export function TopNav() {
           </Link>
 
           {session && (
-            <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-border/60">
-              <span className="text-xs font-semibold text-foreground truncate max-w-[140px]">
+            <div className="hidden sm:flex items-center gap-2.5 pl-3.5 border-l border-white/10">
+              <span className="text-xs font-semibold text-foreground truncate max-w-[160px]">
                 {session.team.name}
               </span>
               <Badge variant="primary" size="sm">
@@ -56,7 +56,7 @@ export function TopNav() {
 
         {/* Desktop Navigation Tabs */}
         {session && (
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1.5">
             {NAV_ITEMS.map((item) => {
               const active = pathname.startsWith(item.href);
               const Icon = item.icon;
@@ -65,13 +65,13 @@ export function TopNav() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
+                    "flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 select-none",
                     active
-                      ? "bg-surface-2 text-primary font-bold shadow-sm border border-border"
-                      : "text-muted hover:text-foreground hover:bg-surface-2/60"
+                      ? "bg-surface-2 text-primary font-bold shadow-md border border-primary/40 [box-shadow:0_4px_16px_rgba(16,185,129,0.15)]"
+                      : "text-muted hover:text-foreground hover:bg-surface-2/70 hover:border-white/10 border border-transparent hover:-translate-y-0.5"
                   )}
                 >
-                  <Icon className={cn("w-3.5 h-3.5", active ? "text-primary" : "text-muted")} />
+                  <Icon className={cn("w-4 h-4", active ? "text-primary" : "text-muted")} />
                   <span>{item.label}</span>
                 </Link>
               );

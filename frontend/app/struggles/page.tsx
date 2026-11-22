@@ -161,11 +161,11 @@ export default function StrugglesPage() {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
-        <Skeleton className="h-8 w-64" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <Skeleton className="lg:col-span-6 h-[480px] rounded-2xl" />
-          <Skeleton className="lg:col-span-6 h-[480px] rounded-2xl" />
+      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
+        <Skeleton className="h-10 w-72 rounded-xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <Skeleton className="lg:col-span-6 h-[540px] rounded-2xl" />
+          <Skeleton className="lg:col-span-6 h-[540px] rounded-2xl" />
         </div>
       </div>
     );
@@ -174,32 +174,32 @@ export default function StrugglesPage() {
   const activeCategorySymptoms = taxonomyCategories[selectedCategory] || [];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
               Tactical Struggles & Intake
             </h1>
             <Badge variant="warn" size="md">
               Evidence Ingest
             </Badge>
           </div>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-sm text-muted mt-1">
             Rapid 30-second reporting flow. Submissions map into the Relate graph to diagnose shared team problems.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <Link href="/intelligence">
-            <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
-              <Compass className="w-3.5 h-3.5 text-primary" />
+            <Button variant="secondary" size="sm" className="gap-2 text-xs font-bold">
+              <Compass className="w-4 h-4 text-primary" />
               <span>View Diagnosis</span>
             </Button>
           </Link>
-          <Button variant="outline" size="sm" onClick={fetchData} className="gap-1 text-xs">
-            <RefreshCw className="w-3.5 h-3.5" />
+          <Button variant="outline" size="sm" onClick={fetchData} className="gap-1.5 text-xs font-bold">
+            <RefreshCw className="w-4 h-4" />
           </Button>
         </div>
       </div>

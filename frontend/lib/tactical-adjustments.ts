@@ -61,9 +61,9 @@ export const TACTICAL_ADJUSTMENTS: Record<string, TacticalAdjustmentData> = {
       { from: "ply_06", to: "ply_11", type: "switch", order: 4, label: "Switch to LW" },
     ],
     moves: [
-      { slot: "ply_06", dx: 0, dy: 18, newRole: "Central Sweeper" },
-      { slot: "ply_02", dx: -10, dy: -12, newRole: "Inverted Half-Space" },
-      { slot: "ply_05", dx: 10, dy: -14, newRole: "Advanced Wingback" },
+      { slot: "ply_06", dx: -18, dy: 0, newRole: "Central Sweeper" },
+      { slot: "ply_02", dx: 12, dy: -10, newRole: "Inverted Half-Space" },
+      { slot: "ply_05", dx: 14, dy: 10, newRole: "Advanced Wingback" },
     ],
     whatChanges: [
       { id: "c1", label: "DM drops between CBs", iconName: "move-down" },
@@ -97,8 +97,8 @@ export const TACTICAL_ADJUSTMENTS: Record<string, TacticalAdjustmentData> = {
       { from: "ply_10", to: "ply_09", type: "through", order: 3, label: "Through to ST" },
     ],
     moves: [
-      { slot: "ply_05", dx: 14, dy: -14, newRole: "Inverted Pivot" },
-      { slot: "ply_02", dx: -8, dy: -6, newRole: "Midfield Protector" },
+      { slot: "ply_05", dx: 14, dy: 14, newRole: "Inverted Pivot" },
+      { slot: "ply_02", dx: 6, dy: -8, newRole: "Midfield Protector" },
     ],
     whatChanges: [
       { id: "c1", label: "LB tucks into pivot", iconName: "layers" },
@@ -132,9 +132,9 @@ export const TACTICAL_ADJUSTMENTS: Record<string, TacticalAdjustmentData> = {
       { from: "ply_09", to: "ply_11", type: "through", order: 3, label: "Layoff to LW Run" },
     ],
     moves: [
-      { slot: "ply_09", dx: 0, dy: 16, newRole: "False 9 Playmaker" },
-      { slot: "ply_07", dx: -10, dy: -12, newRole: "Inverted Inside Forward" },
-      { slot: "ply_11", dx: 10, dy: -12, newRole: "Diagonal Runner" },
+      { slot: "ply_09", dx: -16, dy: 0, newRole: "False 9 Playmaker" },
+      { slot: "ply_07", dx: 12, dy: -10, newRole: "Inverted Inside Forward" },
+      { slot: "ply_11", dx: 12, dy: 10, newRole: "Diagonal Runner" },
     ],
     whatChanges: [
       { id: "c1", label: "ST drops false 9", iconName: "move-down" },
@@ -167,9 +167,9 @@ export const TACTICAL_ADJUSTMENTS: Record<string, TacticalAdjustmentData> = {
       { from: "ply_02", to: "ply_06", type: "safe", order: 2, label: "Intercept to DM" },
     ],
     moves: [
-      { slot: "ply_07", dx: -6, dy: 10, newRole: "Pressing Winger" },
-      { slot: "ply_11", dx: 6, dy: 10, newRole: "Pressing Winger" },
-      { slot: "ply_10", dx: 0, dy: -8, newRole: "Second Striker" },
+      { slot: "ply_07", dx: -10, dy: -6, newRole: "Pressing Winger" },
+      { slot: "ply_11", dx: -10, dy: 6, newRole: "Pressing Winger" },
+      { slot: "ply_10", dx: 8, dy: 0, newRole: "Second Striker" },
     ],
     whatChanges: [
       { id: "c1", label: "Force wide touchline", iconName: "maximize" },
@@ -202,9 +202,9 @@ export const TACTICAL_ADJUSTMENTS: Record<string, TacticalAdjustmentData> = {
       { from: "ply_10", to: "ply_11", type: "switch", order: 2, label: "Diagonal Switch to LW" },
     ],
     moves: [
-      { slot: "ply_08", dx: 10, dy: -8, newRole: "Overload Creator" },
-      { slot: "ply_10", dx: 14, dy: -8, newRole: "Pocket Link" },
-      { slot: "ply_11", dx: -12, dy: -12, newRole: "Isolated Winger" },
+      { slot: "ply_08", dx: 8, dy: 10, newRole: "Overload Creator" },
+      { slot: "ply_10", dx: 8, dy: 14, newRole: "Pocket Link" },
+      { slot: "ply_11", dx: 12, dy: -12, newRole: "Isolated Winger" },
     ],
     whatChanges: [
       { id: "c1", label: "Overload right half-space", iconName: "users" },
@@ -237,8 +237,8 @@ export const TACTICAL_ADJUSTMENTS: Record<string, TacticalAdjustmentData> = {
       { from: "ply_06", to: "ply_08", type: "through", order: 2, label: "Break Line to High Pivot" },
     ],
     moves: [
-      { slot: "ply_06", dx: 0, dy: 10, newRole: "Deep Build-up 6" },
-      { slot: "ply_08", dx: 0, dy: -10, newRole: "Advanced Pocket 8" },
+      { slot: "ply_06", dx: -10, dy: 0, newRole: "Deep Build-up 6" },
+      { slot: "ply_08", dx: 10, dy: 0, newRole: "Advanced Pocket 8" },
     ],
     whatChanges: [
       { id: "c1", label: "One 6 drops deep", iconName: "move-down" },

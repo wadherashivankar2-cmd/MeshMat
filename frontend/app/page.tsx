@@ -61,47 +61,47 @@ export default function HomePage() {
   return (
     <main className="min-h-screen flex flex-col justify-between">
       {/* Hero Section */}
-      <div className="max-w-5xl mx-auto px-4 pt-10 pb-16 sm:pt-16 sm:pb-20 space-y-10">
+      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 pt-12 pb-20 sm:pt-16 sm:pb-24 space-y-12">
         {/* Active Session Notice Banner if already logged in */}
         {session && (
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-between p-3.5 rounded-xl border border-primary/30 bg-primary-subtle text-foreground text-xs"
+            className="flex items-center justify-between p-4 rounded-2xl border border-primary/40 bg-primary-subtle text-foreground text-xs shadow-md"
           >
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-              <span>
-                Active in <strong>{session.team.name}</strong> as <Badge variant="primary">{session.member.role}</Badge>
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
+              <span className="text-sm">
+                Active in <strong>{session.team.name}</strong> as <Badge variant="primary" size="md">{session.member.role}</Badge>
               </span>
             </div>
             <Button
               variant="primary"
               size="sm"
               onClick={() => router.push("/intelligence")}
-              className="gap-1 text-xs shrink-0"
+              className="gap-1.5 text-xs shrink-0 font-bold"
             >
               <span>Go to Intelligence</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-4 h-4" />
             </Button>
           </motion.div>
         )}
 
         {/* Hero Title & Pitch */}
-        <div className="text-center space-y-4 max-w-2xl mx-auto">
+        <div className="text-center space-y-5 max-w-3xl mx-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary/30 bg-primary-subtle text-primary text-xs font-mono font-medium"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/40 bg-primary-subtle text-primary text-xs font-mono font-bold shadow-sm"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" />
             <span>RELATE GRAPH REASONING</span>
           </motion.div>
 
           <motion.h1
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-3xl sm:text-5xl font-black tracking-tight text-foreground"
+            className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-foreground leading-[1.08]"
           >
             Connected Football Intelligence
           </motion.h1>
@@ -110,7 +110,7 @@ export default function HomePage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="text-sm sm:text-base text-muted max-w-xl mx-auto leading-relaxed"
+            className="text-base sm:text-xl text-muted max-w-2xl mx-auto leading-relaxed font-normal"
           >
             Players report separate struggles. Relate Cypher traverses the graph to find the team's shared tactical problem.
           </motion.p>
@@ -121,19 +121,19 @@ export default function HomePage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
-          className="max-w-md mx-auto"
+          className="max-w-lg mx-auto"
         >
           <Button
             variant="primary"
             size="lg"
             loading={jumpLoading}
             onClick={handleSeeDemoProblem}
-            className="w-full text-base font-bold shadow-lg shadow-primary/20 gap-2 h-14"
+            className="w-full text-lg font-black shadow-xl shadow-primary/25 gap-2.5 h-16 rounded-2xl"
           >
             <Play className="w-5 h-5 fill-current" />
             <span>See the demo team's problem</span>
           </Button>
-          <p className="text-center text-[11px] text-muted mt-2">
+          <p className="text-center text-xs text-muted mt-2.5">
             Instant 1-click jump into Apex FC diagnosis with live Relate graph.
           </p>
         </motion.div>
@@ -143,33 +143,34 @@ export default function HomePage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="pt-4"
+          className="pt-6"
         >
-          <div className="text-center pb-4">
-            <span className="text-xs uppercase font-mono font-semibold text-muted tracking-wider">
+          <div className="text-center pb-5">
+            <span className="text-xs uppercase font-mono font-bold text-muted tracking-wider">
               Or Choose Your Entry Mode
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {/* Button 1: Start free */}
             <Card
               withTopBand
               bandColor="var(--chart-1)"
-              className="hover:border-primary/50 transition-colors cursor-pointer text-left"
+              interactive
+              className="text-left"
               onClick={() => setCreateModalOpen(true)}
             >
-              <CardHeader>
-                <div className="w-10 h-10 rounded-xl bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center mb-1">
-                  <Sparkles className="w-5 h-5" />
+              <CardHeader className="p-6">
+                <div className="w-12 h-12 rounded-2xl bg-primary-subtle text-primary border border-primary/30 flex items-center justify-center mb-2 shadow-sm">
+                  <Sparkles className="w-6 h-6" />
                 </div>
-                <CardTitle>Start Free</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-2xl font-black">Start Free</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">
                   Create team. Get private team code and owner key.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <Button variant="outline" size="sm" className="w-full text-xs">
+              <CardContent className="p-6 pt-0">
+                <Button variant="outline" size="md" className="w-full text-xs font-bold h-11">
                   Create Team
                 </Button>
               </CardContent>
@@ -179,20 +180,21 @@ export default function HomePage() {
             <Card
               withTopBand
               bandColor="var(--chart-2)"
-              className="hover:border-accent/50 transition-colors cursor-pointer text-left"
+              interactive
+              className="text-left"
               onClick={() => setJoinModalOpen(true)}
             >
-              <CardHeader>
-                <div className="w-10 h-10 rounded-xl bg-accent-subtle text-accent border border-accent/20 flex items-center justify-center mb-1">
-                  <KeyRound className="w-5 h-5" />
+              <CardHeader className="p-6">
+                <div className="w-12 h-12 rounded-2xl bg-accent-subtle text-accent border border-accent/30 flex items-center justify-center mb-2 shadow-sm">
+                  <KeyRound className="w-6 h-6" />
                 </div>
-                <CardTitle>Join With Code</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-2xl font-black">Join With Code</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">
                   Enter code from your coach or captain.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <Button variant="outline" size="sm" className="w-full text-xs">
+              <CardContent className="p-6 pt-0">
+                <Button variant="outline" size="md" className="w-full text-xs font-bold h-11">
                   Enter Code
                 </Button>
               </CardContent>
@@ -202,20 +204,21 @@ export default function HomePage() {
             <Card
               withTopBand
               bandColor="var(--chart-3)"
-              className="hover:border-warn/50 transition-colors cursor-pointer text-left"
+              interactive
+              className="text-left"
               onClick={handleTryDemo}
             >
-              <CardHeader>
-                <div className="w-10 h-10 rounded-xl bg-warn/10 text-warn border border-warn/20 flex items-center justify-center mb-1">
-                  <ShieldCheck className="w-5 h-5" />
+              <CardHeader className="p-6">
+                <div className="w-12 h-12 rounded-2xl bg-warn/15 text-warn border border-warn/30 flex items-center justify-center mb-2 shadow-sm">
+                  <ShieldCheck className="w-6 h-6" />
                 </div>
-                <CardTitle>Try Demo</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-2xl font-black">Try Demo</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">
                   Apex FC seeded team with judge role switcher.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <Button variant="outline" size="sm" loading={demoLoading} className="w-full text-xs">
+              <CardContent className="p-6 pt-0">
+                <Button variant="outline" size="md" loading={demoLoading} className="w-full text-xs font-bold h-11">
                   Launch Demo
                 </Button>
               </CardContent>

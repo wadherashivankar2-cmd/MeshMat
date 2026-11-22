@@ -92,55 +92,55 @@ export default function TrainingPage() {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-8 w-28" />
+          <Skeleton className="h-10 w-72 rounded-xl" />
+          <Skeleton className="h-10 w-28 rounded-xl" />
         </div>
-        <Skeleton className="h-44 rounded-2xl" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Skeleton className="h-80 rounded-2xl" />
-          <Skeleton className="h-80 rounded-2xl" />
-          <Skeleton className="h-80 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Skeleton className="h-88 rounded-2xl" />
+          <Skeleton className="h-88 rounded-2xl" />
+          <Skeleton className="h-88 rounded-2xl" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-foreground">
               Training Ground
             </h1>
             <Badge variant="primary" size="md">
               {session?.team?.name || "Apex FC"} Practice
             </Badge>
           </div>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="text-sm text-muted mt-1">
             Graph-selected practice drills linked directly to detected team patterns and coaching principles.
           </p>
         </div>
 
         {/* Header Action Controls */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <Button
             variant="primary"
             size="sm"
             onClick={handleGenerateSessionPlan}
             loading={generating}
-            className="gap-1.5 text-xs shadow-sm font-semibold"
+            className="gap-2 text-xs font-bold shadow-md"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" />
             <span>Generate Session Plan</span>
           </Button>
 
           <Link href="/intelligence">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <Compass className="w-3.5 h-3.5" />
+            <Button variant="outline" size="sm" className="gap-2 text-xs font-bold">
+              <Compass className="w-4 h-4" />
               <span>Intelligence</span>
             </Button>
           </Link>

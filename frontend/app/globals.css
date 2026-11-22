@@ -5,6 +5,19 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-size: 16px;
+  }
+  @media (min-width: 768px) {
+    html {
+      font-size: 16.5px;
+    }
+  }
+  @media (min-width: 1280px) {
+    html {
+      font-size: 17px;
+    }
+  }
   * {
     box-sizing: border-box;
   }
@@ -25,8 +38,16 @@
   overflow: hidden;
   background-color: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--card-shadow);
-  border-radius: 0.85rem;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-radius: 0.95rem;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: all 200ms ease-out;
+}
+
+.card-metallic:hover {
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow: 0 14px 34px -8px rgba(16, 185, 129, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .card-metallic::after {
@@ -54,6 +75,46 @@
   border-top-right-radius: inherit;
 }
 
+/* Tactical floating surfaces */
+.floating-surface {
+  box-shadow: 0 10px 32px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: all 200ms ease-out;
+}
+
+.floating-surface:hover {
+  transform: translateY(-2px) scale(1.01);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 16px 36px -6px rgba(16, 185, 129, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Position-Colored Glow Rings */
+.pos-token-gk {
+  border-color: #f59e0b !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.35) !important;
+}
+
+.pos-token-def {
+  border-color: #38bdf8 !important;
+  color: #7dd3fc !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35) !important;
+}
+
+.pos-token-mid {
+  border-color: #10b981 !important;
+  color: #6ee7b7 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35) !important;
+}
+
+.pos-token-fwd {
+  border-color: #fb7185 !important;
+  color: #fda4af !important;
+  box-shadow: 0 0 14px rgba(251, 113, 133, 0.35) !important;
+}
+
 /* Accessible focus ring */
 :focus-visible {
   outline: 2px solid var(--primary);
@@ -67,5 +128,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    transform: none !important;
   }
 }
