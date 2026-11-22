@@ -1,0 +1,46 @@
+[
+  {
+    "id": "frag_01",
+    "teamId": "team_demo",
+    "adjustmentId": "adj_drop_dm",
+    "playerId": "ply_06",
+    "task": "Drop between or beside CBs when GK/CB has ball to create back-3 overload",
+    "kind": "player",
+    "status": "in_progress",
+    "feedback": "Helped immediately against 2-striker press",
+    "updatedAt": "2026-11-21T12:00:00Z"
+  },
+  {
+    "id": "frag_02",
+    "teamId": "team_demo",
+    "adjustmentId": "adj_drop_dm",
+    "playerId": "ply_08",
+    "task": "Scan shoulder before receiving, offer diagonal angle to CBs",
+    "kind": "player",
+    "status": "todo",
+    "feedback": "",
+    "updatedAt": "2026-11-21T12:00:00Z"
+  },
+  {
+    "id": "frag_03",
+    "teamId": "team_demo",
+    "adjustmentId": "adj_drop_dm",
+    "playerId": "ply_03",
+    "task": "Wait for DM drop trigger before committing wide pass",
+    "kind": "player",
+    "status": "done",
+    "feedback": "Much clearer exit route",
+    "updatedAt": "2026-11-21T12:00:00Z"
+  },
+  {
+    "id": "frag_04",
+    "teamId": "team_demo",
+    "adjustmentId": "adj_drop_dm",
+    "playerId": "ply_08",
+    "task": "Execute 3v2 build-up rondo for 15 minutes at start of practice",
+    "kind": "practice",
+    "status": "todo",
+    "feedback": "",
+    "updatedAt": "2026-11-21T12:00:00Z"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  { "id": "mem_owner", "name": "David Sterling", "role": "Owner", "teamId": "team_demo", "playerId": "ply_04" },
+  { "id": "mem_coach", "name": "Julian Vega", "role": "Coach", "teamId": "team_demo", "playerId": null },
+  { "id": "mem_capt", "name": "Marcus Vance", "role": "Captain", "teamId": "team_demo", "playerId": "ply_08" },
+  { "id": "mem_vc", "name": "Leo Moreno", "role": "Vice-captain", "teamId": "team_demo", "playerId": "ply_09" },
+  { "id": "mem_01", "name": "Samir Khedira", "role": "Player", "teamId": "team_demo", "playerId": "ply_01" },
+  { "id": "mem_02", "name": "Tariq Davies", "role": "Player", "teamId": "team_demo", "playerId": "ply_02" },
+  { "id": "mem_03", "name": "Lucas Silva", "role": "Player", "teamId": "team_demo", "playerId": "ply_03" },
+  { "id": "mem_05", "name": "Mateo Rossi", "role": "Player", "teamId": "team_demo", "playerId": "ply_05" },
+  { "id": "mem_06", "name": "Amir Haddad", "role": "Player", "teamId": "team_demo", "playerId": "ply_06" },
+  { "id": "mem_07", "name": "Kai Lindner", "role": "Player", "teamId": "team_demo", "playerId": "ply_07" },
+  { "id": "mem_10", "name": "Nico Alvarez", "role": "Player", "teamId": "team_demo", "playerId": "ply_10" },
+  { "id": "mem_11", "name": "Yuki Tanaka", "role": "Player", "teamId": "team_demo", "playerId": "ply_11" },
+  { "id": "mem_12", "name": "Jonas Berg", "role": "Player", "teamId": "team_demo", "playerId": "ply_12" },
+  { "id": "mem_13", "name": "Tomasz Novak", "role": "Player", "teamId": "team_demo", "playerId": "ply_13" },
+  { "id": "mem_14", "name": "Ethan Ward", "role": "Player", "teamId": "team_demo", "playerId": "ply_14" },
+  { "id": "mem_15", "name": "Ben Carter", "role": "Player", "teamId": "team_demo", "playerId": "ply_15" }
+]

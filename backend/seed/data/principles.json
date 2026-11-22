@@ -1,0 +1,9 @@
+[
+  { "id": "pri_overload_first", "title": "Create +1 Overload in First Build-up Phase", "description": "Numerical superiority in defensive third gives the ball-carrier free time to scan and pass." },
+  { "id": "pri_third_man", "title": "Third-Man Combinations", "description": "Pass into an intermediate player to find the facing free man with forward vision." },
+  { "id": "pri_half_space", "title": "Occupying Opposite Half-Spaces", "description": "Staggers passing lanes and prevents single defender from screening multiple options." },
+  { "id": "pri_rest_defense", "title": "3-2 Structure Behind the Ball", "description": "Maintains defensive balance to snuff out counter-attacks instantly upon turnover." },
+  { "id": "pri_touchline_trap", "title": "Funnel Play to Wide Touchlines", "description": "Uses the touchline as an extra defender during pressing phases." },
+  { "id": "pri_box_occupation", "title": "Dynamic Box Filling", "description": "Three distinct arrival waves: near post dart, penalty spot, and cutback edge." },
+  { "id": "pri_switch_tempo", "title": "Two-Touch Circulation for Switch", "description": "Rapid ball speed shifts opposing defensive block before they can slide across." }
+]

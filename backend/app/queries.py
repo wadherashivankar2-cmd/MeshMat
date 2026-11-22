@@ -5,22 +5,149 @@ Never write raw Cypher strings in routes, UI components, or general services.
 Compliant with Cypher 25 / Relate standards.
 """
 
-# --- Creation & Mutation Queries ---
+# --- Creation & Idempotent MERGE Queries ---
 
-CREATE_PLAYER = """
-CREATE (p:Player {
-    id: $id,
-    teamId: $teamId,
-    memberId: $memberId,
-    name: $name,
-    number: $number,
-    position: $position,
-    status: $status,
-    playing: $playing
-})
+MERGE_TEAM = """
+MERGE (t:Team {id: $id})
+ON CREATE SET t.name = $name, t.code = $code, t.format = $format, t.createdAt = $createdAt
+ON MATCH SET t.name = $name, t.code = $code, t.format = $format
+RETURN t.id AS id
+"""
+
+MERGE_PLAYER = """
+MERGE (p:Player {id: $id})
+ON CREATE SET p.teamId = $teamId, p.memberId = $memberId, p.name = $name,
+              p.number = $number, p.position = $position, p.status = $status, p.playing = $playing
+ON MATCH SET p.teamId = $teamId, p.memberId = $memberId, p.name = $name,
+             p.number = $number, p.position = $position, p.status = $status, p.playing = $playing
 RETURN p.id AS id
 """
 
+MERGE_TEAM_PLAYER_EDGE = """
+MATCH (t:Team {id: $teamId})
+MATCH (p:Player {id: $playerId})
+MERGE (t)-[r:HAS_PLAYER]->(p)
+RETURN count(r) AS c
+"""
+
+MERGE_SYMPTOM = """
+MERGE (s:Symptom {id: $id})
+ON CREATE SET s.name = $name, s.category = $category
+ON MATCH SET s.name = $name, s.category = $category
+RETURN s.id AS id
+"""
+
+MERGE_TEAM_PATTERN = """
+MERGE (pat:TeamPattern {id: $id})
+ON CREATE SET pat.teamId = $teamId, pat.name = $name, pat.description = $description
+ON MATCH SET pat.teamId = $teamId, pat.name = $name, pat.description = $description
+RETURN pat.id AS id
+"""
+
+MERGE_TACTICAL_ADJUSTMENT = """
+MERGE (adj:TacticalAdjustment {id: $id})
+ON CREATE SET adj.title = $title, adj.description = $description,
+              adj.formationBefore = $formationBefore, adj.formationAfter = $formationAfter,
+              adj.lanes = $lanes, adj.moves = $moves
+ON MATCH SET adj.title = $title, adj.description = $description,
+             adj.formationBefore = $formationBefore, adj.formationAfter = $formationAfter,
+             adj.lanes = $lanes, adj.moves = $moves
+RETURN adj.id AS id
+"""
+
+MERGE_TACTICAL_PRINCIPLE = """
+MERGE (pri:TacticalPrinciple {id: $id})
+ON CREATE SET pri.title = $title, pri.description = $description
+ON MATCH SET pri.title = $title, pri.description = $description
+RETURN pri.id AS id
+"""
+
+MERGE_DRILL = """
+MERGE (d:Drill {id: $id})
+ON CREATE SET d.title = $title, d.setup = $setup,
+              d.coachingPoints = $coachingPoints, d.durationMinutes = $durationMinutes
+ON MATCH SET d.title = $title, d.setup = $setup,
+             d.coachingPoints = $coachingPoints, d.durationMinutes = $durationMinutes
+RETURN d.id AS id
+"""
+
+MERGE_STRUGGLE_REPORT = """
+MERGE (r:StruggleReport {id: $id})
+ON CREATE SET r.teamId = $teamId, r.situation = $situation, r.comment = $comment,
+              r.visibility = $visibility, r.createdAt = $createdAt, r.isSpare = $isSpare
+ON MATCH SET r.teamId = $teamId, r.situation = $situation, r.comment = $comment,
+             r.visibility = $visibility, r.createdAt = $createdAt, r.isSpare = $isSpare
+RETURN r.id AS id
+"""
+
+MERGE_PLAYER_SUBMITTED_REPORT = """
+MATCH (p:Player {id: $playerId})
+MATCH (r:StruggleReport {id: $reportId})
+MERGE (p)-[rel:SUBMITTED]->(r)
+RETURN count(rel) AS c
+"""
+
+MERGE_REPORT_SYMPTOM_EDGE = """
+MATCH (r:StruggleReport {id: $reportId})
+MATCH (s:Symptom {id: $symptomId})
+MERGE (r)-[rel:MAPS_TO]->(s)
+MERGE (r)-[rel2:EXHIBITS]->(s)
+RETURN count(rel) AS c
+"""
+
+MERGE_SYMPTOM_PATTERN_EDGE = """
+MATCH (s:Symptom {id: $symptomId})
+MATCH (pat:TeamPattern {id: $patternId})
+MERGE (s)-[rel:MAY_INDICATE]->(pat)
+MERGE (s)-[rel2:INDICATES]->(pat)
+RETURN count(rel) AS c
+"""
+
+MERGE_PATTERN_ADJUSTMENT_EDGE = """
+MATCH (pat:TeamPattern {id: $patternId})
+MATCH (adj:TacticalAdjustment {id: $adjustmentId})
+MERGE (pat)-[rel:SUGGESTS]->(adj)
+MERGE (pat)-[rel2:REQUIRES_FIX]->(adj)
+RETURN count(rel) AS c
+"""
+
+MERGE_ADJUSTMENT_PRINCIPLE_EDGE = """
+MATCH (adj:TacticalAdjustment {id: $adjustmentId})
+MATCH (pri:TacticalPrinciple {id: $principleId})
+MERGE (adj)-[rel:ADDRESSES]->(pri)
+MERGE (adj)-[rel2:EMBODIES]->(pri)
+RETURN count(rel) AS c
+"""
+
+MERGE_PRINCIPLE_DRILL_EDGE = """
+MATCH (pri:TacticalPrinciple {id: $principleId})
+MATCH (d:Drill {id: $drillId})
+MERGE (pri)-[rel:IMPROVED_BY]->(d)
+MERGE (pri)-[rel2:PRACTISED_BY]->(d)
+RETURN count(rel) AS c
+"""
+
+MERGE_ACTION_FRAGMENT = """
+MERGE (f:ActionFragment {id: $id})
+ON CREATE SET f.teamId = $teamId, f.task = $task, f.kind = $kind,
+              f.status = $status, f.feedback = $feedback, f.updatedAt = $updatedAt
+ON MATCH SET f.teamId = $teamId, f.task = $task, f.kind = $kind,
+             f.status = $status, f.feedback = $feedback, f.updatedAt = $updatedAt
+RETURN f.id AS id
+"""
+
+MERGE_FRAGMENT_EDGES = """
+MATCH (adj:TacticalAdjustment {id: $adjustmentId})
+MATCH (f:ActionFragment {id: $fragmentId})
+MATCH (p:Player {id: $playerId})
+MERGE (adj)-[:BROKEN_INTO]->(f)
+MERGE (adj)-[:GENERATES]->(f)
+MERGE (f)-[:ASSIGNED_TO]->(p)
+MERGE (p)-[:OWNS_TASK]->(f)
+"""
+
+# Legacy / direct create helpers
+CREATE_PLAYER = MERGE_PLAYER
 CREATE_STRUGGLE_REPORT = """
 MATCH (p:Player {id: $playerId, teamId: $teamId})
 CREATE (r:StruggleReport {
@@ -29,110 +156,38 @@ CREATE (r:StruggleReport {
     situation: $situation,
     comment: $comment,
     visibility: $visibility,
-    createdAt: $createdAt
+    createdAt: $createdAt,
+    isSpare: false
 })
 CREATE (p)-[:SUBMITTED]->(r)
 RETURN r.id AS id
 """
-
-CREATE_SYMPTOM = """
-CREATE (s:Symptom {
-    id: $id,
-    name: $name,
-    category: $category
-})
-RETURN s.id AS id
-"""
-
-LINK_REPORT_TO_SYMPTOM = """
-MATCH (r:StruggleReport {id: $reportId, teamId: $teamId})
-MATCH (s:Symptom {id: $symptomId})
-CREATE (r)-[:EXHIBITS]->(s)
-"""
-
-CREATE_TEAM_PATTERN = """
-CREATE (pat:TeamPattern {
-    id: $id,
-    teamId: $teamId,
-    name: $name,
-    description: $description
-})
-RETURN pat.id AS id
-"""
-
-LINK_SYMPTOM_TO_PATTERN = """
-MATCH (s:Symptom {id: $symptomId})
-MATCH (pat:TeamPattern {id: $patternId, teamId: $teamId})
-CREATE (s)-[:INDICATES]->(pat)
-"""
-
+CREATE_SYMPTOM = MERGE_SYMPTOM
+LINK_REPORT_TO_SYMPTOM = MERGE_REPORT_SYMPTOM_EDGE
+CREATE_TEAM_PATTERN = MERGE_TEAM_PATTERN
+LINK_SYMPTOM_TO_PATTERN = MERGE_SYMPTOM_PATTERN_EDGE
 CREATE_TACTICAL_ADJUSTMENT = """
-CREATE (adj:TacticalAdjustment {
-    id: $id,
-    title: $title,
-    description: $description,
-    formationBefore: $formationBefore,
-    formationAfter: $formationAfter
-})
+MERGE (adj:TacticalAdjustment {id: $id})
+ON CREATE SET adj.title = $title, adj.description = $description,
+              adj.formationBefore = $formationBefore, adj.formationAfter = $formationAfter
+ON MATCH SET adj.title = $title, adj.description = $description,
+             adj.formationBefore = $formationBefore, adj.formationAfter = $formationAfter
 RETURN adj.id AS id
 """
-
-LINK_PATTERN_TO_ADJUSTMENT = """
-MATCH (pat:TeamPattern {id: $patternId, teamId: $teamId})
-MATCH (adj:TacticalAdjustment {id: $adjustmentId})
-CREATE (pat)-[:REQUIRES_FIX]->(adj)
-"""
-
-CREATE_TACTICAL_PRINCIPLE = """
-CREATE (pri:TacticalPrinciple {
-    id: $id,
-    title: $title,
-    description: $description
-})
-RETURN pri.id AS id
-"""
-
-LINK_ADJUSTMENT_TO_PRINCIPLE = """
-MATCH (adj:TacticalAdjustment {id: $adjustmentId})
-MATCH (pri:TacticalPrinciple {id: $principleId})
-CREATE (adj)-[:EMBODIES]->(pri)
-"""
-
-CREATE_DRILL = """
-CREATE (d:Drill {
-    id: $id,
-    title: $title,
-    setup: $setup,
-    coachingPoints: $coachingPoints,
-    durationMinutes: $durationMinutes
-})
-RETURN d.id AS id
-"""
-
-LINK_PRINCIPLE_TO_DRILL = """
-MATCH (pri:TacticalPrinciple {id: $principleId})
-MATCH (d:Drill {id: $drillId})
-CREATE (pri)-[:PRACTISED_BY]->(d)
-"""
-
-CREATE_ACTION_FRAGMENT = """
-MATCH (adj:TacticalAdjustment {id: $adjustmentId})
-MATCH (p:Player {id: $playerId, teamId: $teamId})
-CREATE (f:ActionFragment {
-    id: $id,
-    teamId: $teamId,
-    task: $task,
-    status: $status,
-    feedback: $feedback,
-    updatedAt: $updatedAt
-})
-CREATE (adj)-[:GENERATES]->(f)
-CREATE (p)-[:OWNS_TASK]->(f)
-RETURN f.id AS id
-"""
+LINK_PATTERN_TO_ADJUSTMENT = MERGE_PATTERN_ADJUSTMENT_EDGE
+CREATE_TACTICAL_PRINCIPLE = MERGE_TACTICAL_PRINCIPLE
+LINK_ADJUSTMENT_TO_PRINCIPLE = MERGE_ADJUSTMENT_PRINCIPLE_EDGE
+CREATE_DRILL = MERGE_DRILL
+LINK_PRINCIPLE_TO_DRILL = MERGE_PRINCIPLE_DRILL_EDGE
+CREATE_ACTION_FRAGMENT = MERGE_ACTION_FRAGMENT
 
 
 # --- Read & Traversal Queries ---
+
+GET_TEAM_BY_ID = """
+MATCH (t:Team {id: $id})
+RETURN t.id AS id, t.name AS name, t.code AS code, t.format AS format, t.createdAt AS createdAt
+"""
 
 GET_PLAYER_BY_ID = """
 MATCH (p:Player {id: $id, teamId: $teamId})
@@ -158,16 +213,17 @@ RETURN count(r) AS report_count
 # --- Core Multi-Hop Pattern Detection Query ---
 
 DETECT_TEAM_PATTERNS = """
-MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:EXHIBITS]->(s:Symptom)-[:INDICATES]->(pat:TeamPattern)
-WHERE r.teamId = $teamId AND r.visibility IN ['Leaders', 'Team']
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)
+WHERE r.teamId = $teamId AND r.visibility IN ['Leaders', 'Team'] AND (r.isSpare IS NULL OR r.isSpare = false)
+MATCH (r)-[:MAPS_TO]->(s:Symptom)-[:MAY_INDICATE]->(pat:TeamPattern)
 WITH pat, 
      count(DISTINCT p.id) AS distinct_players,
      collect(DISTINCT p.id) AS player_ids,
      collect(DISTINCT s.name) AS symptoms,
      collect(DISTINCT r.id) AS report_ids
 WHERE distinct_players >= 3 AND size(symptoms) >= 2
-MATCH (pat)-[:REQUIRES_FIX]->(adj:TacticalAdjustment)-[:EMBODIES]->(pri:TacticalPrinciple)-[:PRACTISED_BY]->(d:Drill)
-RETURN pat.id AS pattern_id,
+MATCH (pat)-[:SUGGESTS]->(adj:TacticalAdjustment)-[:ADDRESSES]->(pri:TacticalPrinciple)-[:IMPROVED_BY]->(d:Drill)
+RETURN DISTINCT pat.id AS pattern_id,
        pat.name AS pattern_name,
        distinct_players,
        player_ids,
@@ -182,8 +238,8 @@ ORDER BY distinct_players DESC
 """
 
 GET_PATTERN_FULL_PATH = """
-MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:EXHIBITS]->(s:Symptom)-[:INDICATES]->(pat:TeamPattern {id: $patternId, teamId: $teamId})
-MATCH (pat)-[:REQUIRES_FIX]->(adj:TacticalAdjustment)-[:EMBODIES]->(pri:TacticalPrinciple)-[:PRACTISED_BY]->(d:Drill)
+MATCH (p:Player)-[:SUBMITTED]->(r:StruggleReport)-[:MAPS_TO|EXHIBITS]->(s:Symptom)-[:MAY_INDICATE|INDICATES]->(pat:TeamPattern {id: $patternId, teamId: $teamId})
+MATCH (pat)-[:SUGGESTS|REQUIRES_FIX]->(adj:TacticalAdjustment)-[:ADDRESSES|EMBODIES]->(pri:TacticalPrinciple)-[:IMPROVED_BY|PRACTISED_BY]->(d:Drill)
 WHERE r.visibility IN ['Leaders', 'Team']
 RETURN p.name AS player_name,
        r.situation AS situation,
@@ -192,6 +248,22 @@ RETURN p.name AS player_name,
        adj.title AS adjustment_title,
        pri.title AS principle_title,
        d.title AS drill_title
+"""
+
+# --- Entity Count Verification Queries ---
+
+COUNT_ALL_NODES = """
+MATCH (n) RETURN count(n) AS count
+"""
+
+COUNT_ALL_RELATIONSHIPS = """
+MATCH ()-[r]->() RETURN count(r) AS count
+"""
+
+COUNT_NODES_BY_LABEL = """
+MATCH (n)
+RETURN labels(n)[0] AS label, count(n) AS count
+ORDER BY label ASC
 """
 
 DELETE_ALL_DATA_FOR_TEAM = """

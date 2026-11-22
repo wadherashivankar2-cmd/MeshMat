@@ -1,0 +1,123 @@
+[
+  {
+    "id": "drill_3v2_build",
+    "title": "3v2 Build-up Box",
+    "setup": "18x18m grid with 2 CBs + 1 DM vs 2 pressing forwards",
+    "coachingPoints": [
+      "Open body shape to receive across the body",
+      "Commit pressing forward before passing",
+      "Firm pass into front foot"
+    ],
+    "durationMinutes": 15
+  },
+  {
+    "id": "drill_4v3_rondo",
+    "title": "4v3 Box Midfield Progression",
+    "setup": "20x25m central channel rondo with 2 mini goals",
+    "coachingPoints": [
+      "Play third-man on blind side",
+      "One-touch bounce passes",
+      "Quick vertical scan before receiving"
+    ],
+    "durationMinutes": 20
+  },
+  {
+    "id": "drill_switch_play",
+    "title": "Switch of Play Waves",
+    "setup": "Half-pitch with wide zones and 1 central target zone",
+    "coachingPoints": [
+      "Two touch maximum in central zone",
+      "Driven flighted pass to opposite winger",
+      "Timing of winger overlapping run"
+    ],
+    "durationMinutes": 20
+  },
+  {
+    "id": "drill_touchline_press",
+    "title": "Touchline Press Trap",
+    "setup": "30x40m grid divided into thirds along touchline",
+    "coachingPoints": [
+      "Angle body to block central lane",
+      "Trigger press as ball travels wide",
+      "Near-side full support lock"
+    ],
+    "durationMinutes": 15
+  },
+  {
+    "id": "drill_box_delivery",
+    "title": "Cross and Cutback Finishing Waves",
+    "setup": "Penalty box with 2 wide servers and 3 central runners",
+    "coachingPoints": [
+      "Staggered arrival times",
+      "Near post dart to clear space",
+      "Cutback zone composure"
+    ],
+    "durationMinutes": 20
+  },
+  {
+    "id": "drill_rest_def_counter",
+    "title": "5v3 Rest Defense Transition",
+    "setup": "Full half-pitch; attacking team attacks goal, defending team counters to target gates",
+    "coachingPoints": [
+      "Lock central corridor on turnover",
+      "Immediate counter-press within 5s",
+      "Drop depth on uncontested ball"
+    ],
+    "durationMinutes": 25
+  },
+  {
+    "id": "drill_shadow_switch",
+    "title": "Shadow Shift & Switch",
+    "setup": "Full width grid with 4 mannequin lines",
+    "coachingPoints": [
+      "Fast ball circulation",
+      "Scan far side early",
+      "Weight of long pass"
+    ],
+    "durationMinutes": 15
+  },
+  {
+    "id": "drill_false9_link",
+    "title": "False-9 Drop & Spin Combo",
+    "setup": "Central zone outside penalty area with 1 defender",
+    "coachingPoints": [
+      "Drop sharply to create separation",
+      "One touch set for runner",
+      "Winger blind-side diagonal run"
+    ],
+    "durationMinutes": 20
+  },
+  {
+    "id": "drill_first_phase_rondo",
+    "title": "4v2 + 1 First Phase Rondo",
+    "setup": "25x20m area with goalkeeper",
+    "coachingPoints": [
+      "Use goalkeeper as free plus-one",
+      "Patience until pressing line commits",
+      "Break first line firmly"
+    ],
+    "durationMinutes": 15
+  },
+  {
+    "id": "drill_midblock_slide",
+    "title": "Mid-Block Compactness Drill",
+    "setup": "Full width, 30m length between halfway line and box",
+    "coachingPoints": [
+      "Distances between lines under 12 meters",
+      "Collective shift as unit",
+      "No ball allowed between lines"
+    ],
+    "durationMinutes": 20
+  },
+  {
+    "id": "drill_counter_press_3s",
+    "title": "3-Second Counter-Press Surge",
+    "setup": "Small sided pitch 30x25m",
+    "coachingPoints": [
+      "Sprint immediately on ball loss",
+      "Close nearest passing option",
+      "Win back within 3 seconds"
+    ],
+    "durationMinutes": 15
+  }
+]

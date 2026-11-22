@@ -1,0 +1,100 @@
+[
+  {
+    "id": "adj_drop_dm",
+    "title": "Drop DM between CBs (Back-3 Build-up)",
+    "description": "DM drops between or beside CBs to form 3v2 build-up overload with fullbacks advancing.",
+    "formationBefore": "4-3-3",
+    "formationAfter": "3-2-4-1",
+    "lanes": [
+      { "from": "ply_03", "to": "ply_06", "type": "safe", "order": 1, "label": "CB to DM" },
+      { "from": "ply_06", "to": "ply_02", "type": "safe", "order": 2, "label": "DM to Inverted RB" },
+      { "from": "ply_02", "to": "ply_07", "type": "through", "order": 3, "label": "Release RW" },
+      { "from": "ply_06", "to": "ply_11", "type": "switch", "order": 4, "label": "Switch to LW" }
+    ],
+    "moves": [
+      { "slot": "ply_06", "dx": -12, "dy": 0 },
+      { "slot": "ply_02", "dx": 15, "dy": -10 },
+      { "slot": "ply_05", "dx": 15, "dy": 10 }
+    ]
+  },
+  {
+    "id": "adj_invert_fb",
+    "title": "Invert Fullbacks to form 3-2 Rest Defense",
+    "description": "Fullback inverts into midfield channel creating numerical box midfield 4v3.",
+    "formationBefore": "4-3-3",
+    "formationAfter": "3-2-4-1",
+    "lanes": [
+      { "from": "ply_04", "to": "ply_05", "type": "safe", "order": 1, "label": "CB to Inverted LB" },
+      { "from": "ply_05", "to": "ply_10", "type": "through", "order": 2, "label": "Feed AM" },
+      { "from": "ply_10", "to": "ply_09", "type": "through", "order": 3, "label": "Through to ST" }
+    ],
+    "moves": [
+      { "slot": "ply_05", "dx": 18, "dy": -12 },
+      { "slot": "ply_02", "dx": 5, "dy": 0 }
+    ]
+  },
+  {
+    "id": "adj_striker_drop",
+    "title": "Striker False-9 drop to link play",
+    "description": "Striker drops between defensive lines creating third-man runs for wingers.",
+    "formationBefore": "4-3-3",
+    "formationAfter": "4-3-3",
+    "lanes": [
+      { "from": "ply_08", "to": "ply_09", "type": "safe", "order": 1, "label": "CM to Dropping ST" },
+      { "from": "ply_09", "to": "ply_07", "type": "through", "order": 2, "label": "Layoff to RW Run" },
+      { "from": "ply_09", "to": "ply_11", "type": "through", "order": 3, "label": "Layoff to LW Run" }
+    ],
+    "moves": [
+      { "slot": "ply_09", "dx": -14, "dy": 0 },
+      { "slot": "ply_07", "dx": 12, "dy": -5 },
+      { "slot": "ply_11", "dx": 12, "dy": 5 }
+    ]
+  },
+  {
+    "id": "adj_compact_block",
+    "title": "Compact Mid-Block with Guided Pressing",
+    "description": "Show opposition wide into touchline traps rather than allowing central penetration.",
+    "formationBefore": "4-3-3",
+    "formationAfter": "4-4-2",
+    "lanes": [
+      { "from": "ply_07", "to": "ply_02", "type": "safe", "order": 1, "label": "RW to RB Trap" },
+      { "from": "ply_02", "to": "ply_06", "type": "safe", "order": 2, "label": "Intercept to DM" }
+    ],
+    "moves": [
+      { "slot": "ply_07", "dx": -10, "dy": -8 },
+      { "slot": "ply_11", "dx": -10, "dy": 8 },
+      { "slot": "ply_10", "dx": 8, "dy": 0 }
+    ]
+  },
+  {
+    "id": "adj_wide_overload",
+    "title": "Overload to Isolate Far-Side Winger",
+    "description": "Overload ball-side half-space then switch rapidly to isolate 1v1 winger on weak side.",
+    "formationBefore": "4-3-3",
+    "formationAfter": "3-4-3",
+    "lanes": [
+      { "from": "ply_08", "to": "ply_10", "type": "safe", "order": 1, "label": "CM to AM Combo" },
+      { "from": "ply_10", "to": "ply_11", "type": "switch", "order": 2, "label": "Diagonal Switch to LW" }
+    ],
+    "moves": [
+      { "slot": "ply_08", "dx": 8, "dy": -10 },
+      { "slot": "ply_10", "dx": 10, "dy": -8 },
+      { "slot": "ply_11", "dx": 5, "dy": 15 }
+    ]
+  },
+  {
+    "id": "adj_staggered_pivot",
+    "title": "Staggered Double Pivot Progression",
+    "description": "One midfielder drops deep while the other pushes behind the opposition pressing line.",
+    "formationBefore": "4-3-3",
+    "formationAfter": "4-2-3-1",
+    "lanes": [
+      { "from": "ply_03", "to": "ply_06", "type": "safe", "order": 1, "label": "CB to Deep Pivot" },
+      { "from": "ply_06", "to": "ply_08", "type": "through", "order": 2, "label": "Break Line to High Pivot" }
+    ],
+    "moves": [
+      { "slot": "ply_06", "dx": -8, "dy": -6 },
+      { "slot": "ply_08", "dx": 8, "dy": 6 }
+    ]
+  }
+]

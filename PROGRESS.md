@@ -4,7 +4,7 @@
 |---|---|---|---|
 | 0 | Setup and scaffold | done | Scaffolded repository, backend (FastAPI), frontend (Next.js 14 + Tailwind + Framer Motion), and verified all checks |
 | 1 | Relate foundation | done | Embedded Relate (relate-db 1.2.0) integrated: relate_client.py, queries.py, schema.py, persistent store data/graph.rl, verified write/restart/read, multi-hop Cypher |
-| 2 | Knowledge graph seed | todo | |
+| 2 | Knowledge graph seed | done | Seeded demo team (Apex FC, 15 players expandable to 40), tactical taxonomy (14 sym, 5 pat, 6 adj, 7 pri, 11 drill), 10 reports, 4 fragments, pitch coords; verified idempotency, live check |
 | 3 | Graph reasoning queries | todo | |
 | 4 | Teams, access and roles | todo | |
 | 5 | Backend API | todo | |
@@ -39,11 +39,33 @@
   - Created: `backend/app/relate_client.py`, `backend/app/schema.py`, `backend/app/queries.py`, `backend/tests/verify_relate.py`, `backend/tests/test_relate_foundation.py`, `docs/relate-notes.md`, `data/graph.rl`
   - Updated: `backend/requirements.txt`, `backend/app/main.py`, `backend/tests/test_health.py`, `PROGRESS.md`
 
+## Phase 2: Knowledge Graph Seed Report
+
+- **Implemented:**
+  - Seed taxonomy and domain data in `backend/seed/data/`: `teams.json` (Apex FC, `DEMO2026`), `players.json` (15 players: 11 starters, 4 bench; expandable to 40), `members.json` (Owner, Coach, Captain, Vice-captain, Players), `symptoms.json` (14 tactical/positioning/defensive symptoms), `patterns.json` (5 team patterns), `adjustments.json` (6 tactical adjustments with passing lanes and movements), `principles.json` (7 principles), `drills.json` (11 drills with setups, coaching points, durations), `reports.json` (10 reports including 2 spare), `fragments.json` (4 action fragments with status and feedback), and `formations.json` (pitch coordinates for 4-3-3, 4-2-3-1, 3-2-4-1, 4-4-2).
+  - Idempotent seed script `backend/seed/seed_graph.py`: Seeds all 73 nodes and 133 relationships using Cypher `MERGE`. Running multiple times produces identical node/relationship counts without duplicates.
+  - Queries in `backend/app/queries.py`: Added idempotent MERGE queries and multi-hop pattern detection query verifying build-up connectivity pattern with $\ge 3$ distinct players and $\ge 2$ symptoms.
+  - Test suite `backend/tests/test_seed.py`: 8 comprehensive tests covering seed idempotency, exact entity count matching JSON files, roster expansion past 15, pattern detection, live report activation dynamic evidence update, full 7-hop path traversal, and role consistency.
+
+- **Verification Results:**
+  - Seed idempotency: Run 1 (73 nodes, 133 rels), Run 2 (73 nodes, 133 rels) -> 0 duplicates.
+  - Full pytest test suite: 17 passed, 0 failed in 1.89s (`test_health.py`, `test_relate_foundation.py`, `test_seed.py`).
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Passed successfully (4 static pages generated).
+  - Live check: Activating spare report `rep_09_spare` dynamically updated `distinct_players` count from 3 to 4.
+
+- **Files Created / Changed:**
+  - Created: `backend/seed/seed_graph.py`, `backend/seed/data/*.json` (11 JSON data files), `backend/tests/test_seed.py`
+  - Updated: `backend/app/queries.py`, `data/graph.rl`, `PROGRESS.md`
+
 ## Decisions
 
 - **Relate Mode:** Embedded local in-process library mode via `relate-db` with single-file/WAL persistent storage at `data/graph.rl`.
 - **Query Architecture:** Zero raw Cypher strings outside of `backend/app/queries.py`; only `backend/app/relate_client.py` imports or invokes Relate.
 - **Process Model:** Single Uvicorn worker process (`--workers 1`) to preserve single-process MVCC integrity on the persistent `.rl` file.
+- **Seed Idempotency:** All seed insertions use Cypher `MERGE` on unique IDs (`id`) with `ON CREATE SET` and `ON MATCH SET` to guarantee deterministic, zero-duplicate seeding.
+- **Dual Relationship Handling:** When alias relationships exist (e.g. `MAPS_TO` and `EXHIBITS`), traversal queries match canonical relationships (`MAPS_TO`, `SUGGESTS`, etc.) or deduplicate with `DISTINCT` to avoid Cartesian duplication.
+- **Roster Flexibility:** The Player model is unbound by fixed sizes, supporting roster growth from 15 up to 40 players.
 
 ## Known issues
 

@@ -1,0 +1,17 @@
+[
+  { "id": "ply_01", "teamId": "team_demo", "memberId": "mem_01", "name": "Samir Khedira", "number": 1, "position": "GK", "status": "starter", "playing": true },
+  { "id": "ply_02", "teamId": "team_demo", "memberId": "mem_02", "name": "Tariq Davies", "number": 2, "position": "RB", "status": "starter", "playing": true },
+  { "id": "ply_03", "teamId": "team_demo", "memberId": "mem_03", "name": "Lucas Silva", "number": 3, "position": "CB", "status": "starter", "playing": true },
+  { "id": "ply_04", "teamId": "team_demo", "memberId": "mem_owner", "name": "David Sterling", "number": 4, "position": "CB", "status": "starter", "playing": true },
+  { "id": "ply_05", "teamId": "team_demo", "memberId": "mem_05", "name": "Mateo Rossi", "number": 5, "position": "LB", "status": "starter", "playing": true },
+  { "id": "ply_06", "teamId": "team_demo", "memberId": "mem_06", "name": "Amir Haddad", "number": 6, "position": "DM", "status": "starter", "playing": true },
+  { "id": "ply_07", "teamId": "team_demo", "memberId": "mem_07", "name": "Kai Lindner", "number": 7, "position": "RW", "status": "starter", "playing": true },
+  { "id": "ply_08", "teamId": "team_demo", "memberId": "mem_capt", "name": "Marcus Vance", "number": 8, "position": "CM", "status": "starter", "playing": true },
+  { "id": "ply_09", "teamId": "team_demo", "memberId": "mem_vc", "name": "Leo Moreno", "number": 9, "position": "ST", "status": "starter", "playing": true },
+  { "id": "ply_10", "teamId": "team_demo", "memberId": "mem_10", "name": "Nico Alvarez", "number": 10, "position": "AM", "status": "starter", "playing": true },
+  { "id": "ply_11", "teamId": "team_demo", "memberId": "mem_11", "name": "Yuki Tanaka", "number": 11, "position": "LW", "status": "starter", "playing": true },
+  { "id": "ply_12", "teamId": "team_demo", "memberId": "mem_12", "name": "Jonas Berg", "number": 12, "position": "GK", "status": "bench", "playing": true },
+  { "id": "ply_13", "teamId": "team_demo", "memberId": "mem_13", "name": "Tomasz Novak", "number": 13, "position": "CB", "status": "bench", "playing": true },
+  { "id": "ply_14", "teamId": "team_demo", "memberId": "mem_14", "name": "Ethan Ward", "number": 14, "position": "CM", "status": "bench", "playing": true },
+  { "id": "ply_15", "teamId": "team_demo", "memberId": "mem_15", "name": "Ben Carter", "number": 15, "position": "ST", "status": "bench", "playing": true }
+]

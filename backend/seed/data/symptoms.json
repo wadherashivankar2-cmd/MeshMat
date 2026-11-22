@@ -1,0 +1,16 @@
+[
+  { "id": "sym_no_outlets", "name": "Lack of passing outlets in build-up", "category": "Tactical" },
+  { "id": "sym_receiving_pressure", "name": "Receiving back-to-goal under heavy pressure", "category": "Tactical" },
+  { "id": "sym_isolated_winger", "name": "Wide player isolation and lack of support", "category": "Positioning" },
+  { "id": "sym_central_congestion", "name": "Central midfield crowding and blocked lanes", "category": "Tactical" },
+  { "id": "sym_space_behind_cb", "name": "Large unmonitored space behind centre-backs", "category": "Defensive" },
+  { "id": "sym_slow_switch", "name": "Slow switch of play allowing defense to shift", "category": "Tactical" },
+  { "id": "sym_disjointed_press", "name": "Disjointed pressing lines bypassed easily", "category": "Defensive" },
+  { "id": "sym_box_vacant", "name": "Penalty box unoccupied during crosses", "category": "Attacking" },
+  { "id": "sym_rushed_finishing", "name": "Rushed final shot under pressure", "category": "Attacking" },
+  { "id": "sym_isolated_striker", "name": "Striker disconnected from midfield support", "category": "Positioning" },
+  { "id": "sym_fullback_overload", "name": "Fullback caught in 2v1 situations out wide", "category": "Defensive" },
+  { "id": "sym_turnover_rest_def", "name": "Turnovers conceded with no rest-defense shape", "category": "Defensive" },
+  { "id": "sym_second_ball_loss", "name": "Second balls lost in defensive transition", "category": "Physical" },
+  { "id": "sym_late_recovery_runs", "name": "Late recovery tracking in transition", "category": "Physical" }
+]

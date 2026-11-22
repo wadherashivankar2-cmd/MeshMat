@@ -1,0 +1,112 @@
+[
+  {
+    "id": "rep_01",
+    "teamId": "team_demo",
+    "playerId": "ply_03",
+    "situation": "Build-up under high press",
+    "comment": "No passing options when pressed by opposition wingers",
+    "symptomId": "sym_no_outlets",
+    "visibility": "Team",
+    "createdAt": "2026-11-21T09:10:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_02",
+    "teamId": "team_demo",
+    "playerId": "ply_08",
+    "situation": "Build-up under high press",
+    "comment": "Receiving with back to goal with opponent tight, cannot turn",
+    "symptomId": "sym_receiving_pressure",
+    "visibility": "Team",
+    "createdAt": "2026-11-21T09:15:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_03",
+    "teamId": "team_demo",
+    "playerId": "ply_07",
+    "situation": "Build-up under high press",
+    "comment": "Stuck on the touchline isolated, ball takes too long to arrive",
+    "symptomId": "sym_isolated_winger",
+    "visibility": "Leaders",
+    "createdAt": "2026-11-21T09:20:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_04",
+    "teamId": "team_demo",
+    "playerId": "ply_04",
+    "situation": "Transition defense",
+    "comment": "Too much space behind when opponent launches direct counter",
+    "symptomId": "sym_space_behind_cb",
+    "visibility": "Team",
+    "createdAt": "2026-11-21T10:00:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_05",
+    "teamId": "team_demo",
+    "playerId": "ply_02",
+    "situation": "Wide defense",
+    "comment": "Opponent winger and fullback overload my flank 2v1",
+    "symptomId": "sym_fullback_overload",
+    "visibility": "Leaders",
+    "createdAt": "2026-11-21T10:15:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_06",
+    "teamId": "team_demo",
+    "playerId": "ply_09",
+    "situation": "Attacking cross phase",
+    "comment": "Crosses come in but nobody is attacking near post or cutback",
+    "symptomId": "sym_box_vacant",
+    "visibility": "Team",
+    "createdAt": "2026-11-21T11:00:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_07",
+    "teamId": "team_demo",
+    "playerId": "ply_10",
+    "situation": "Edge of box attack",
+    "comment": "Rushing shots outside box instead of creating high-quality cutbacks",
+    "symptomId": "sym_rushed_finishing",
+    "visibility": "Team",
+    "createdAt": "2026-11-21T11:20:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_08",
+    "teamId": "team_demo",
+    "playerId": "ply_06",
+    "situation": "Pressing transition",
+    "comment": "Front three press but midfield line is too deep, creating huge gaps",
+    "symptomId": "sym_disjointed_press",
+    "visibility": "Team",
+    "createdAt": "2026-11-21T14:00:00Z",
+    "isSpare": false
+  },
+  {
+    "id": "rep_09_spare",
+    "teamId": "team_demo",
+    "playerId": "ply_11",
+    "situation": "Build-up under high press",
+    "comment": "Far side winger completely isolated during initial build-up phase",
+    "symptomId": "sym_isolated_winger",
+    "visibility": "Team",
+    "createdAt": "2026-11-22T08:00:00Z",
+    "isSpare": true
+  },
+  {
+    "id": "rep_10_spare",
+    "teamId": "team_demo",
+    "playerId": "ply_05",
+    "situation": "Build-up under high press",
+    "comment": "Opponent traps me against touchline with no central midfield outlet",
+    "symptomId": "sym_no_outlets",
+    "visibility": "Leaders",
+    "createdAt": "2026-11-22T08:30:00Z",
+    "isSpare": true
+  }
+]
