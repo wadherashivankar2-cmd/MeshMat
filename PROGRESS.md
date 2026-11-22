@@ -13,7 +13,7 @@
 | 8 | Intelligence: diagnosis and graph explorer | done | Multi-hop pattern diagnosis card, contributor avatars, 7-hop color-coded Graph Explorer, node property inspector, "Why?" evidence audit drawer, and real Cypher transparency drawer |
 | 9 | Interactive pitch | done | Interactive SVG pitch with coastal frame, 29 formations, Now/Fix toggle, spring motion, animated ball along numbered lanes, token instruction cards, lane highlight labels, bench strip, and What Changes panel |
 | 10 | Action Board and Training Ground | done | Action Board in Intelligence with 3-column status workflow, owner chips, tap-to-advance status, tap feedback (Helped/Not yet), graph persistence; Training Ground page with mini SVG pitch drill diagrams, session timeline, and principle filters |
-| 11 | LLM extraction (optional) | todo | |
+| 11 | LLM extraction (optional) | done | Zero-cost abuse-proof LLM extraction layer with multi-key Groq round-robin, 60s cooldown on 429, Gemini waterfall, SQLite prompt hash caching, session/IP/daily quota guardrails, deterministic rule fallback, and mode observability metadata |
 | 12 | Polish, responsiveness, performance | todo | |
 | 13 | README, demo, submission | todo | |
 
@@ -265,6 +265,28 @@
 - **Files Created / Changed:**
   - Created: `frontend/components/intelligence/action-board.tsx`, `frontend/components/training/drill-diagram.tsx`
   - Updated: `frontend/app/intelligence/page.tsx`, `frontend/app/training/page.tsx`, `frontend/lib/api.ts`, `backend/tests/test_api_endpoints.py`, `PROGRESS.md`
+
+## Phase 11: LLM Extraction Report
+
+- **Implemented:**
+  - Built `LLMExtractorService` (`backend/app/services/extractor.py`):
+    - **Multi-Key Load Balancer & Provider Waterfall:** Round-robin rotation across comma-separated `GROQ_API_KEYS` with automatic 60-second cooldown per key on HTTP 429; optional `GEMINI_API_KEY` as secondary waterfall provider; automatic seamless fallback to `DeterministicExtractor` when no keys are configured, quota is exhausted, or providers fail.
+    - **Anti-Exhaustion & Anti-Spam Guardrails:** Clamps input text to 400 characters and `max_tokens: 180` with strict JSON schema validation against the 14-symptom taxonomy; caches normalized prompt SHA-256 hashes in SQLite (`data/access.db` table `llm_cache`) so duplicate or spam queries cost 0 tokens.
+    - **Rate-Limit Caps:** Enforces per-session (`LLM_SESSION_HOURLY_CAP=5`), per-client-IP (`10/hour`), and global daily (`LLM_DAILY_CAP=250`) caps in SQLite (`data/access.db` table `llm_usage`), gracefully falling back to deterministic extraction instead of throwing errors.
+    - **Observability:** Returns `mode` (`llm_groq`, `llm_gemini`, `cache`, or `deterministic`) and human-readable `note` in response metadata.
+  - Added `POST /api/struggles/extract` endpoint in `backend/app/routes/struggles.py` with session and IP extraction.
+  - Integrated natural-language free-text struggle input box and extraction flow into `frontend/app/struggles/page.tsx` with confirmed symptom pills, extraction mode badge, and manual taxonomy fallback.
+  - Extended `frontend/lib/api.ts` with `extractSymptoms` method and `ExtractionResult` interface.
+  - Built comprehensive test suite (`backend/tests/test_llm_extractor.py`) covering key rotation, 429 failover, Gemini waterfall, cache hits, session/IP quota caps, input clamping, deterministic keyword accuracy, and authenticated API endpoint invocation.
+
+- **Verification Results:**
+  - Backend test suite (`pytest backend/tests`): 64 passed in 10.20s (including all 13 extractor tests).
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 pages successfully with 0 errors.
+
+- **Files Created / Changed:**
+  - Created: `backend/app/services/extractor.py`, `backend/tests/test_llm_extractor.py`
+  - Updated: `backend/app/routes/struggles.py`, `backend/app/services/access.py`, `frontend/app/struggles/page.tsx`, `frontend/lib/api.ts`, `PROGRESS.md`
 
 ## Decisions
 

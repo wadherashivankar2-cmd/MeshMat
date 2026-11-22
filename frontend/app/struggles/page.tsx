@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { api, PlayerRosterItem, ReportVisibility, StruggleReportItem, SymptomItem } from "@/lib/api";
+import { api, ExtractionResult, PlayerRosterItem, ReportVisibility, StruggleReportItem, SymptomItem } from "@/lib/api";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,11 @@ export default function StrugglesPage() {
   const [comment, setComment] = useState<string>("");
   const [visibility, setVisibility] = useState<ReportVisibility>("team");
 
+  // Natural Language LLM Extraction state
+  const [naturalText, setNaturalText] = useState<string>("");
+  const [extracting, setExtracting] = useState<boolean>(false);
+  const [extractedResult, setExtractedResult] = useState<ExtractionResult | null>(null);
+
   // Animation state when report joins graph
   const [justSubmittedReport, setJustSubmittedReport] = useState<string | null>(null);
 
@@ -95,6 +100,26 @@ export default function StrugglesPage() {
     const symptoms = taxonomyCategories[cat] || [];
     if (symptoms.length > 0) {
       setSelectedSymptomId(symptoms[0].id);
+    }
+  };
+
+  const handleExtract = async () => {
+    if (!naturalText.trim()) return;
+    setExtracting(true);
+    setError(null);
+    try {
+      const res = await api.extractSymptoms(naturalText.trim());
+      setExtractedResult(res);
+      if (res.extracted_ids.length > 0) {
+        setSelectedSymptomId(res.extracted_ids[0]);
+      }
+      if (!comment.trim()) {
+        setComment(naturalText.slice(0, 150));
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to extract symptoms.");
+    } finally {
+      setExtracting(false);
     }
   };
 
@@ -274,6 +299,95 @@ export default function StrugglesPage() {
                       );
                     })}
                   </div>
+                </div>
+
+                {/* Natural-Language Struggle Input Box (LLM & Rule Extraction) */}
+                <div className="p-3 rounded-xl border border-primary/30 bg-primary-subtle/30 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-primary" />
+                      <span>Natural-Language Description</span>
+                    </label>
+                    <span className="text-[10px] font-mono text-muted">
+                      {naturalText.length}/400
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={naturalText}
+                      onChange={(e) => setNaturalText(e.target.value.slice(0, 400))}
+                      placeholder="e.g. When center-backs have the ball, opponents press high and I have no passing options."
+                      className="flex-1 h-9 px-3 text-xs rounded-lg border border-border bg-surface text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
+                      maxLength={400}
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={handleExtract}
+                      loading={extracting}
+                      disabled={!naturalText.trim()}
+                      className="text-xs h-9 px-3 font-semibold shrink-0 gap-1"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Extract</span>
+                    </Button>
+                  </div>
+
+                  {/* Extraction Mode & Result Chips */}
+                  {extractedResult && (
+                    <div className="pt-1 space-y-1.5 animate-in fade-in-0">
+                      <div className="flex items-center justify-between text-[10px] font-mono">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted">Mode:</span>
+                          <Badge
+                            variant={
+                              extractedResult.mode === "llm_groq"
+                                ? "primary"
+                                : extractedResult.mode === "llm_gemini"
+                                ? "accent"
+                                : extractedResult.mode === "cache"
+                                ? "good"
+                                : "outline"
+                            }
+                            size="sm"
+                            className="font-mono text-[9px] uppercase"
+                          >
+                            {extractedResult.mode}
+                          </Badge>
+                        </div>
+                        <span className="text-muted truncate max-w-[200px]" title={extractedResult.note}>
+                          {extractedResult.note}
+                        </span>
+                      </div>
+
+                      {/* Extracted Symptom Chips for Confirmation */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] text-muted font-mono">Confirmed:</span>
+                        {extractedResult.symptoms.map((sym) => {
+                          const isSelected = selectedSymptomId === sym.id;
+                          return (
+                            <button
+                              key={sym.id}
+                              type="button"
+                              onClick={() => setSelectedSymptomId(sym.id)}
+                              className={cn(
+                                "px-2 py-0.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1",
+                                isSelected
+                                  ? "bg-primary text-slate-950 shadow-xs font-bold"
+                                  : "bg-surface border border-border text-foreground hover:bg-surface-2"
+                              )}
+                            >
+                              {isSelected && <CheckCircle2 className="w-3 h-3" />}
+                              <span>{sym.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. Tap Symptom from Taxonomy */}

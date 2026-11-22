@@ -9,7 +9,7 @@ Per BLUEPRINT.md Section 4 & 4B:
 import secrets
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app import queries
@@ -17,12 +17,17 @@ from app.relate_client import RelateClient, get_relate_client
 from app.routes.deps import get_access_service, get_current_session
 from app.schema import ReportVisibility, SessionData
 from app.services.access import AccessService
+from app.services.extractor import LLMExtractorService, get_extractor_service
 
 
 router = APIRouter(prefix="/api/struggles", tags=["struggles"])
 
 
 # --- Request Payloads ---
+
+class ExtractSymptomsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
 
 class SubmitReportRequest(BaseModel):
     playerId: str
@@ -61,6 +66,29 @@ def get_symptoms_taxonomy(
         "symptoms": rows,
         "total": len(rows),
     }
+
+
+@router.post("/extract")
+def extract_symptoms_from_text(
+    payload: ExtractSymptomsRequest,
+    request: Request,
+    session: SessionData = Depends(get_current_session),
+    extractor: LLMExtractorService = Depends(get_extractor_service),
+):
+    """
+    Extracts up to 3 tactical symptoms from free text struggle report.
+    Uses multi-key Groq -> Gemini -> deterministic waterfall with SQLite caching & guardrails.
+    Returns mode ('llm_groq', 'llm_gemini', 'cache', 'deterministic') in response metadata.
+    """
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    session_id = getattr(session, "token_hash", None) or session.team_id
+
+    result = extractor.extract(
+        text=payload.text,
+        session_id=session_id,
+        ip_address=client_ip,
+    )
+    return result
 
 
 @router.get("")

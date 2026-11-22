@@ -180,9 +180,26 @@ class AccessStore:
                     attempted_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS llm_cache (
+                    prompt_hash TEXT PRIMARY KEY,
+                    extracted_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS llm_usage (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT,
+                    ip_address TEXT,
+                    provider TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_join_ip ON join_attempts(ip_address, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_join_code ON join_attempts(code_hash, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_members_team ON members(team_id);
+                CREATE INDEX IF NOT EXISTS idx_llm_usage_session ON llm_usage(session_id, created_at);
+                CREATE INDEX IF NOT EXISTS idx_llm_usage_ip ON llm_usage(ip_address, created_at);
+                CREATE INDEX IF NOT EXISTS idx_llm_usage_daily ON llm_usage(created_at);
             """)
 
     def _ensure_demo_team(self) -> None:

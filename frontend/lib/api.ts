@@ -229,6 +229,14 @@ export interface TrainingSessionResult {
   timeline: SessionTimelineItem[];
 }
 
+export interface ExtractionResult {
+  status: string;
+  mode: "llm_groq" | "llm_gemini" | "cache" | "deterministic";
+  symptoms: SymptomItem[];
+  extracted_ids: string[];
+  note: string;
+}
+
 class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -381,6 +389,13 @@ export const api = {
     return request<{ status: string; reportId: string }>("/api/struggles", {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  },
+
+  async extractSymptoms(text: string): Promise<ExtractionResult> {
+    return request<ExtractionResult>("/api/struggles/extract", {
+      method: "POST",
+      body: JSON.stringify({ text }),
     });
   },
 
