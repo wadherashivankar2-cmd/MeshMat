@@ -1,4 +1,6 @@
 export type PlayerRole = "owner" | "coach" | "captain" | "vice_captain" | "player";
+export type PlayerStatus = "starter" | "bench" | "reserve";
+export type ReportVisibility = "private" | "leaders" | "team";
 
 export interface TeamInfo {
   id: string;
@@ -47,6 +49,45 @@ export interface DemoLoginResult {
   token: string;
   is_demo: boolean;
   role: PlayerRole;
+}
+
+export interface PlayerRosterItem {
+  id: string;
+  name: string;
+  number: number;
+  position: string;
+  status: PlayerStatus;
+  playing: boolean;
+  memberId?: string | null;
+  memberName?: string | null;
+  role?: PlayerRole | null;
+  reportCount: number;
+  // tactical attributes for 3D flip card
+  preferredFoot?: "Right" | "Left" | "Both";
+  strengths?: string[];
+  weaknesses?: string[];
+  avatarUrl?: string;
+}
+
+export interface SymptomItem {
+  id: string;
+  name: string;
+  category: string;
+}
+
+export interface StruggleReportItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  playerNumber: number;
+  playerPosition: string;
+  symptomId: string;
+  symptomName: string;
+  category: string;
+  situation: string;
+  comment?: string;
+  visibility: ReportVisibility;
+  createdAt: string;
 }
 
 class ApiError extends Error {
@@ -135,6 +176,72 @@ export const api = {
   async rotateTeamCode(): Promise<{ status: string; team_code: string }> {
     return request<{ status: string; team_code: string }>("/api/auth/rotate-code", {
       method: "POST",
+    });
+  },
+
+  // Squad API
+  async getRoster(): Promise<{ status: string; teamId: string; roster: PlayerRosterItem[]; totalCount: number }> {
+    return request<{ status: string; teamId: string; roster: PlayerRosterItem[]; totalCount: number }>("/api/squad/roster");
+  },
+
+  async addPlayer(player: {
+    name: string;
+    number: number;
+    position: string;
+    status?: PlayerStatus;
+    playing?: boolean;
+  }): Promise<{ status: string; player: PlayerRosterItem }> {
+    return request<{ status: string; player: PlayerRosterItem }>("/api/squad/add", {
+      method: "POST",
+      body: JSON.stringify(player),
+    });
+  },
+
+  async removePlayer(playerId: string): Promise<{ status: string }> {
+    return request<{ status: string }>(`/api/squad/${playerId}`, {
+      method: "DELETE",
+    });
+  },
+
+  // Struggles API
+  async getSymptomsTaxonomy(): Promise<{
+    status: string;
+    categories: Record<string, SymptomItem[]>;
+    symptoms: SymptomItem[];
+    total: number;
+  }> {
+    return request<{
+      status: string;
+      categories: Record<string, SymptomItem[]>;
+      symptoms: SymptomItem[];
+      total: number;
+    }>("/api/struggles/taxonomy");
+  },
+
+  async getStruggles(): Promise<{
+    status: string;
+    teamId: string;
+    reports: StruggleReportItem[];
+    count: number;
+  }> {
+    return request<{
+      status: string;
+      teamId: string;
+      reports: StruggleReportItem[];
+      count: number;
+    }>("/api/struggles");
+  },
+
+  async submitStruggle(data: {
+    playerId: string;
+    symptomId: string;
+    situation: string;
+    comment?: string;
+    visibility: ReportVisibility;
+  }): Promise<{ status: string; reportId: string }> {
+    return request<{ status: string; reportId: string }>("/api/struggles", {
+      method: "POST",
+      body: JSON.stringify(data),
     });
   },
 };

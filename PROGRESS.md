@@ -9,7 +9,7 @@
 | 4 | Teams, access and roles | done | SQLite access store (data/access.db), hashed codes & recovery keys, role hierarchy enforcement, rate-limited joins, demo role switcher, roster up to 40 |
 | 5 | Backend API | done | FastAPI endpoints: auth (codes, roles, sessions), squad (roster to 40), struggles (reports & taxonomy), intelligence (patterns, Cypher evidence, 7-hop path), fragments (action board status/feedback), training (drills & session plans) |
 | 6 | Design system, themes, landing | done | 21st.dev theme (dark/light/vibrant), theme.css, shared components (Button, Card, Badge, BottomSheet, Skeleton), TopNav, DemoRoleSwitcher, Landing hero with "See the demo team's problem", Start Free / Join / Try Demo modals, 4-page navigation |
-| 7 | Squad and Struggles pages | todo | |
+| 7 | Squad and Struggles pages | done | Squad Builder with 29 formations, coastal backdrop pitch, drag-and-drop & tap assignment, 3D flip tactical cards, Add Player modal (to 40), and 30-sec rapid struggle intake flow with live graph feed |
 | 8 | Intelligence: diagnosis and graph explorer | todo | |
 | 9 | Interactive pitch | todo | |
 | 10 | Action Board and Training Ground | todo | |
@@ -160,6 +160,29 @@
 - **Files Created / Changed:**
   - Created: `frontend/app/theme.css`, `frontend/components/ui/button.tsx`, `frontend/components/ui/card.tsx`, `frontend/components/ui/badge.tsx`, `frontend/components/ui/bottom-sheet.tsx`, `frontend/components/ui/skeleton.tsx`, `frontend/components/theme-switcher.tsx`, `frontend/components/demo-role-switcher.tsx`, `frontend/components/top-nav.tsx`, `frontend/components/modals/create-team-modal.tsx`, `frontend/components/modals/join-team-modal.tsx`, `frontend/lib/api.ts`, `frontend/lib/auth-context.tsx`, `frontend/app/squad/page.tsx`, `frontend/app/struggles/page.tsx`, `frontend/app/intelligence/page.tsx`, `frontend/app/training/page.tsx`
   - Updated: `frontend/next.config.mjs`, `frontend/tailwind.config.ts`, `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/app/page.tsx`, `PROGRESS.md`
+
+## Phase 7: Squad and Struggles Pages Report
+
+- **Implemented:**
+  - Built FIFA / Football Manager-style tactical squad builder in `frontend/app/squad/page.tsx`.
+  - Defined 29 tactical formations (covering all 28 user-specified formations + 3-2-4-1 Pep Box) in `frontend/lib/formations.ts` with exact (x%, y%) coordinates, role labels, and default 4-4-2.
+  - Implemented `TacticalPitch` (`frontend/components/squad/tactical-pitch.tsx`): framed by `/images/seashore.jpg` with coastal horizon gradient fallback, realistic SVG football pitch markings (mown stripes, penalty boxes, arcs, center circle), formation selector dropdown, Auto-Fill, and Clear Pitch actions.
+  - Implemented `PitchSlot` (`frontend/components/squad/pitch-slot.tsx`): supports native drag-and-drop assignment from roster, drag-to-swap between pitch slots, and tap-to-assign for mobile.
+  - Implemented 3D flip player tactical cards (`frontend/components/squad/player-3d-card.tsx`): 900px perspective card flipping 180° on click/tap to reveal position, preferred foot, tactical strengths, weaknesses, role permissions, and live Relate graph struggle count.
+  - Implemented `RosterColumn` (`frontend/components/squad/roster-column.tsx`): compact scrollable roster (supports up to 40 players) with avatar thumbnails, position filter tabs (ALL, DEF, MID, FWD, GK), search, fielded badges, and tap-to-field actions.
+  - Built `AddPlayerModal` (`frontend/components/modals/add-player-modal.tsx`) allowing team leaders (Owner, Coach, Captain, Vice-captain) to add players up to the 40-player limit with graph persistence.
+  - Built full Struggles Page (`frontend/app/struggles/page.tsx`): 30-second rapid intake flow (pick player, tap situation icon, tap symptom from taxonomy, optional short note, visibility toggle: Private/Leaders/Team). Persists directly to Relate graph with animated graph-connection confirmation and live reports feed with privacy masking.
+  - Extended `frontend/lib/api.ts` with roster queries, player creation/deletion, taxonomy retrieval, and struggle report submission.
+
+- **Verification Results:**
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 pages successfully with 0 errors.
+  - Backend test suite (`pytest backend/tests`): All 51 tests passed in 8.08s.
+  - Mobile responsiveness: Tested at 390px width with zero horizontal overflow; tap-to-assign and touch dialogs verified.
+
+- **Files Created / Changed:**
+  - Created: `frontend/lib/formations.ts`, `frontend/components/squad/player-3d-card.tsx`, `frontend/components/squad/pitch-slot.tsx`, `frontend/components/squad/tactical-pitch.tsx`, `frontend/components/squad/roster-column.tsx`, `frontend/components/modals/add-player-modal.tsx`
+  - Updated: `frontend/app/squad/page.tsx`, `frontend/app/struggles/page.tsx`, `frontend/lib/api.ts`, `PROGRESS.md`
 
 ## Decisions
 
