@@ -301,9 +301,9 @@ export function InteractivePitch({
   return (
     <div className={cn("space-y-4", className)}>
       {/* Pitch Header Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl border border-border bg-surface-2/80 backdrop-blur-md shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.35)]">
         {/* Left: Mode Toggle (Now vs Fix) */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-border">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-white/15">
           <button
             type="button"
             onClick={() => {
@@ -311,9 +311,10 @@ export function InteractivePitch({
               setIsPlaying(false);
             }}
             className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
+              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 flex items-center gap-1.5",
+              "hover:-translate-y-0.5 hover:border-amber-400/75",
               tacticalMode === "now"
-                ? "bg-foreground text-background shadow-sm"
+                ? "bg-foreground text-background shadow-sm font-black"
                 : "text-muted hover:text-foreground"
             )}
           >
@@ -327,9 +328,10 @@ export function InteractivePitch({
             type="button"
             onClick={() => setTacticalMode("fix")}
             className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
+              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 flex items-center gap-1.5",
+              "hover:-translate-y-0.5 hover:border-amber-400/75",
               tacticalMode === "fix"
-                ? "bg-primary text-slate-950 shadow-sm shadow-primary/20"
+                ? "bg-primary text-slate-950 font-black shadow-[0_4px_16px_rgba(16,185,129,0.35)]"
                 : "text-muted hover:text-foreground"
             )}
           >
@@ -347,7 +349,7 @@ export function InteractivePitch({
             variant={isPlaying ? "secondary" : "primary"}
             size="sm"
             onClick={togglePlay}
-            className="gap-1.5 text-xs h-8 px-3 font-semibold shadow-sm"
+            className="gap-1.5 text-xs h-9 px-3.5 font-bold shadow-md"
           >
             {isPlaying ? (
               <>
@@ -366,7 +368,7 @@ export function InteractivePitch({
             variant="outline"
             size="sm"
             onClick={handleReset}
-            className="text-xs h-8 px-2.5 text-muted hover:text-foreground"
+            className="text-xs h-9 px-2.5 text-muted hover:text-foreground font-semibold"
             title="Reset lane playback"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -374,7 +376,7 @@ export function InteractivePitch({
 
           {/* Current Step Pill */}
           {lanes.length > 0 && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-border text-[11px] font-mono text-muted">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-white/15 text-[11px] font-mono text-muted">
               <span className="text-primary font-bold">Step {currentStepIndex + 1}/{lanes.length}:</span>
               <span className="text-foreground truncate max-w-[140px] font-medium">
                 {lanes[currentStepIndex]?.label}
@@ -386,7 +388,7 @@ export function InteractivePitch({
         {/* Right: Quick Adjustment Switcher (if enabled) */}
         {showAdjustmentPicker && (
           <div className="flex items-center gap-1.5">
-            <span className="hidden md:inline text-[11px] font-mono text-muted uppercase">Fix:</span>
+            <span className="hidden md:inline text-[11px] font-mono text-muted uppercase font-bold">Fix:</span>
             <select
               value={currentAdjId}
               onChange={(e) => {
@@ -395,7 +397,7 @@ export function InteractivePitch({
                 if (onAdjustmentChange) onAdjustmentChange(id);
                 handleReset();
               }}
-              className="text-xs font-semibold rounded-lg border border-border bg-surface px-2.5 py-1.5 text-foreground hover:bg-surface-hover focus:outline-none focus:ring-1 focus:ring-primary max-w-[190px] truncate"
+              className="text-xs font-bold rounded-xl border border-white/15 bg-surface px-3 py-2 text-foreground hover:bg-surface-hover focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20 max-w-[190px] truncate"
             >
               {Object.values(TACTICAL_ADJUSTMENTS).map((adj) => (
                 <option key={adj.id} value={adj.id}>
@@ -411,7 +413,7 @@ export function InteractivePitch({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* LEFT PANEL: Formation Chips (Desktop: 3 cols, Mobile: stacked or bottom sheet) */}
         <div className="lg:col-span-3 space-y-3 order-2 lg:order-1">
-          <div className="p-3.5 rounded-2xl border border-border bg-surface-2/60 backdrop-blur-sm space-y-3">
+          <div className="p-4 rounded-2xl border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono uppercase font-bold text-muted tracking-wider">
                 Shape Preset
@@ -435,10 +437,11 @@ export function InteractivePitch({
                       handleReset();
                     }}
                     className={cn(
-                      "p-2 rounded-xl border text-left transition-all flex flex-col justify-between h-16 relative overflow-hidden",
+                      "p-2.5 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between h-18 relative overflow-hidden",
+                      "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
                       isSelected
-                        ? "border-primary bg-primary-subtle text-primary shadow-xs"
-                        : "border-border bg-surface text-foreground hover:bg-surface-hover"
+                        ? "border-primary bg-primary-subtle text-primary shadow-sm font-bold"
+                        : "border-white/15 bg-surface text-foreground hover:bg-white/[0.06]"
                     )}
                   >
                     <div className="flex items-center justify-between">
@@ -447,7 +450,7 @@ export function InteractivePitch({
                     </div>
 
                     {/* Mini formation shape dot preview */}
-                    <div className="relative w-full h-6 border border-border/40 rounded bg-black/10 overflow-hidden">
+                    <div className="relative w-full h-6 border border-white/10 rounded bg-black/10 overflow-hidden">
                       {form?.slots.map((s) => (
                         <div
                           key={s.id}
@@ -473,7 +476,7 @@ export function InteractivePitch({
               <button
                 type="button"
                 onClick={() => setFormationPickerOpen(!formationPickerOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-border bg-surface text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-white/15 bg-surface text-xs font-bold text-foreground hover:bg-white/[0.06] hover:border-amber-400/75 transition-all"
                 aria-expanded={formationPickerOpen}
               >
                 <div className="flex items-center gap-1.5 truncate">
@@ -489,8 +492,8 @@ export function InteractivePitch({
                     className="fixed inset-0 z-40"
                     onClick={() => setFormationPickerOpen(false)}
                   />
-                  <div className="absolute left-0 bottom-full mb-2 lg:bottom-auto lg:top-full lg:mt-2 w-72 max-h-72 overflow-y-auto rounded-xl border border-border bg-surface shadow-2xl p-2 z-50 animate-in fade-in-0 zoom-in-95">
-                    <div className="px-2 py-1 text-[11px] font-mono uppercase text-muted border-b border-border mb-1">
+                  <div className="absolute left-0 bottom-full mb-2 lg:bottom-auto lg:top-full lg:mt-2 w-72 max-h-72 overflow-y-auto rounded-2xl border border-white/15 bg-surface/95 shadow-2xl p-2 z-50 animate-in fade-in-0 zoom-in-95 card-metallic">
+                    <div className="px-2 py-1 text-[11px] font-mono uppercase text-muted border-b border-white/10 mb-1">
                       Tactical Formations (29)
                     </div>
                     {Object.entries(formationsByCategory).map(([cat, list]) => (
@@ -1000,13 +1003,13 @@ export function InteractivePitch({
 
         {/* RIGHT PANEL: "What Changes" (Desktop: 3 cols, Mobile: bottom sheet/drawer) */}
         <div className="lg:col-span-3 space-y-3 order-3">
-          <div className="p-3.5 rounded-2xl border border-border bg-surface-2/60 backdrop-blur-sm space-y-3">
+          <div className="p-4 rounded-2xl border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono uppercase font-bold text-muted tracking-wider">
                 What Changes
               </span>
               <Badge variant="primary" size="sm">
-                Max 3 Chips
+                3 Key Shifts
               </Badge>
             </div>
 
@@ -1023,21 +1026,21 @@ export function InteractivePitch({
                       handleLaneClick(lanes[idx]);
                     }
                   }}
-                  className="w-full p-2.5 rounded-xl border border-border bg-surface hover:border-primary/60 hover:bg-surface-hover text-left transition-all flex items-center gap-2.5 group shadow-xs"
+                  className="w-full p-3 rounded-xl border border-white/15 bg-surface text-left transition-all duration-200 flex items-center gap-3 group shadow-sm hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06]"
                 >
                   <div className="w-8 h-8 rounded-lg bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     {renderIcon(chip.iconName, "w-4 h-4")}
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-foreground leading-tight">{chip.label}</p>
-                    <p className="text-[10px] text-muted font-mono mt-0.5">Tactical shift #{idx + 1}</p>
+                    <p className="text-[10px] text-muted font-mono mt-0.5">Shift #{idx + 1}</p>
                   </div>
                 </button>
               ))}
             </div>
 
             {/* Tactical Adjustment Summary Card (<= 12 words) */}
-            <div className="p-3 rounded-xl border border-primary/30 bg-primary-subtle/50 space-y-1.5">
+            <div className="p-3.5 rounded-xl border border-primary/30 bg-primary-subtle/40 space-y-1.5">
               <div className="flex items-center gap-1.5 text-primary text-xs font-bold">
                 <Compass className="w-3.5 h-3.5" />
                 <span>Tactical Principle</span>
@@ -1057,11 +1060,11 @@ export function InteractivePitch({
 
       {/* Tapped Token Tiny Card Modal/Popover (Strictly <= 12 words per card) */}
       {inspectedPlayer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in-0">
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-surface shadow-2xl p-4 space-y-3 animate-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-primary-subtle text-primary font-mono font-bold flex items-center justify-center text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in-0">
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-surface/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)] card-metallic p-5 space-y-3.5 animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-primary-subtle text-primary font-mono font-bold flex items-center justify-center text-xs border border-primary/30">
                   #{inspectedPlayer.number}
                 </div>
                 <div>
@@ -1080,7 +1083,7 @@ export function InteractivePitch({
             </div>
 
             {/* Role, One Instruction, One Icon (max 12 words) */}
-            <div className="p-3 rounded-xl bg-surface-2 border border-border flex items-start gap-3">
+            <div className="p-3.5 rounded-xl bg-surface-2 border border-white/15 flex items-start gap-3">
               <div className="p-2 rounded-lg bg-primary-subtle text-primary mt-0.5 shrink-0">
                 {renderIcon(
                   activeAdj.playerInstructions[inspectedPlayer.id]?.iconName || "compass",
@@ -1102,7 +1105,7 @@ export function InteractivePitch({
               variant="outline"
               size="sm"
               onClick={() => setInspectedPlayer(null)}
-              className="w-full text-xs"
+              className="w-full text-xs font-bold h-10 rounded-xl"
             >
               Close
             </Button>

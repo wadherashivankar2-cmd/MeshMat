@@ -123,21 +123,21 @@ export default function IntelligencePage() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-              Tactical Intelligence & Graph Diagnosis
+              Team Tactical Intelligence
             </h1>
             <Badge variant="primary" size="md">
               {session?.team?.name || "Apex FC"}
             </Badge>
           </div>
           <p className="text-base sm:text-lg text-muted mt-1.5 max-w-3xl">
-            Relate multi-hop Cypher traversal connects separate player struggles into shared team tactical patterns.
+            Connect separate player struggles into team pattern diagnoses and actionable pitch adjustments.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <Button variant="secondary" size="sm" onClick={fetchIntelligence} className="gap-2 text-xs sm:text-sm font-bold shadow-md">
             <RefreshCw className="w-4 h-4" />
-            <span>Re-run Traversal</span>
+            <span>Refresh Diagnosis</span>
           </Button>
           <Link href="/training">
             <Button variant="primary" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-lg">

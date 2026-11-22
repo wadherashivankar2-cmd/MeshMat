@@ -11,24 +11,24 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", loading = false, disabled, children, ...props }, ref) => {
     const variantStyles = {
       primary:
-        "bg-primary text-slate-950 font-black hover:bg-primary-hover shadow-[0_10px_26px_rgba(16,185,129,0.35)] hover:shadow-[0_16px_36px_-4px_rgba(16,185,129,0.5)] border border-primary/80 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.3)]",
+        "bg-primary text-slate-950 font-black border border-primary/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_20px_rgba(16,185,129,0.3)] hover:border-amber-300/80 hover:shadow-[0_12px_30px_-4px_rgba(16,185,129,0.4)] hover:bg-primary-hover",
       secondary:
-        "bg-surface-2/90 text-foreground hover:bg-surface-hover border border-white/20 shadow-[0_10px_26px_rgba(0,0,0,0.5)] hover:border-emerald-400/60 hover:shadow-[0_14px_32px_-4px_rgba(16,185,129,0.25)] backdrop-blur-xl [box-shadow:inset_0_1px_0_rgba(255,255,255,0.15)]",
+        "bg-surface-2/90 text-foreground border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06]",
       outline:
-        "border border-white/25 bg-surface/70 backdrop-blur-xl text-foreground hover:bg-surface hover:border-primary/70 hover:shadow-[0_10px_28px_rgba(16,185,129,0.25)] [box-shadow:inset_0_1px_0_rgba(255,255,255,0.12)]",
+        "border border-white/15 bg-surface/80 backdrop-blur-xl text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06]",
       ghost:
-        "bg-transparent text-muted hover:text-foreground hover:bg-surface-2/80 active:bg-surface-2",
+        "bg-transparent text-muted hover:text-foreground hover:bg-white/[0.06] hover:border-white/20 border border-transparent active:bg-surface-2",
       danger:
-        "bg-bad/20 text-bad border border-bad/50 hover:bg-bad/30 shadow-[0_8px_20px_rgba(239,68,68,0.25)] active:translate-y-[1px]",
+        "bg-bad/20 text-bad border border-bad/50 hover:bg-bad/30 hover:border-bad shadow-[0_8px_20px_rgba(239,68,68,0.25)] active:translate-y-[1px]",
       accent:
-        "bg-accent text-white font-bold hover:opacity-95 shadow-[0_10px_26px_rgba(59,130,246,0.35)] hover:shadow-[0_16px_36px_-4px_rgba(59,130,246,0.5)] border border-sky-400/50 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.3)]",
+        "bg-accent text-white font-bold hover:opacity-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_26px_rgba(59,130,246,0.35)] hover:border-amber-300/80 hover:shadow-[0_12px_30px_-4px_rgba(59,130,246,0.4)] border border-sky-400/50",
     }[variant];
 
     const sizeStyles = {
       sm: "h-10 px-4 text-xs sm:text-sm rounded-xl min-h-[40px] font-bold",
       md: "h-12 px-5 text-sm sm:text-base rounded-2xl min-h-[48px] font-bold",
       lg: "h-14 px-7 text-base sm:text-lg rounded-2xl min-h-[56px] font-black",
-      icon: "h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl p-0 flex items-center justify-center",
+      icon: "h-11 w-11 min-h-[44px] min-w-[44px] rounded-xl p-0 flex items-center justify-center",
     }[size];
 
     return (
@@ -37,8 +37,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled || loading}
         className={cn(
           "inline-flex items-center justify-center font-medium transition-all duration-200 ease-out select-none cursor-pointer",
-          "hover:-translate-y-1 hover:scale-[1.03] active:translate-y-0 active:scale-100",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+          "hover:-translate-y-0.5 active:translate-y-0",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:ring-offset-2",
           "disabled:pointer-events-none disabled:opacity-50 disabled:transform-none disabled:shadow-none",
           variantStyles,
           sizeStyles,

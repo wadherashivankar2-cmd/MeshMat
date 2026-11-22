@@ -164,18 +164,18 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
   ];
 
   return (
-    <Card withTopBand bandColor="var(--chart-2)" withSheen className="border-accent/30 space-y-2">
-      <CardHeader>
+    <Card className="border-accent/30 p-6 space-y-4">
+      <CardHeader className="p-0 pb-1">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-accent-subtle text-accent border border-accent/20 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-accent-subtle text-accent border border-accent/20 flex items-center justify-center shrink-0">
               <GitFork className="w-4 h-4" />
             </div>
             <div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-accent font-bold">
-                7-HOP CYPHER PATH EXPLORER
+                7-HOP GRAPH PATH EXPLORER
               </span>
-              <CardTitle className="text-lg font-bold text-foreground">
+              <CardTitle className="text-xl font-bold text-foreground">
                 Path: Report &rarr; Symptom &rarr; Pattern &rarr; Drill
               </CardTitle>
             </div>
@@ -186,21 +186,21 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
               variant="outline"
               size="sm"
               onClick={() => setCypherOpen(true)}
-              className="gap-1.5 text-xs h-8"
+              className="gap-1.5 text-xs h-9 font-semibold hover:text-foreground"
             >
-              <Code2 className="w-3.5 h-3.5 text-accent" />
-              <span>Show Full Cypher</span>
+              <Code2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Judge Cypher Inspection</span>
             </Button>
           </div>
         </div>
 
-        <CardDescription className="text-xs text-muted">
+        <CardDescription className="text-xs sm:text-sm text-muted">
           Click any node along the 7-hop path to inspect its graph properties. The actual Cypher traversal query is
           transparent and auditable.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="p-0 space-y-4">
         {/* Interactive 7-Tier Node Pipeline */}
         <div className="rounded-xl border border-border bg-slate-950/70 p-4 overflow-x-auto shadow-inner">
           <div className="min-w-[840px] flex items-start justify-between gap-3 relative py-2">

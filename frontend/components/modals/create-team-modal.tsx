@@ -139,35 +139,35 @@ export function CreateTeamModal({ isOpen, onClose }: CreateTeamModalProps) {
           )}
 
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">Team Name</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">Team Name</label>
             <input
               type="text"
               required
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
               placeholder="e.g. Apex FC, North End United"
-              className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">Your Display Name</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">Your Display Name</label>
             <input
               type="text"
               required
               value={ownerName}
               onChange={(e) => setOwnerName(e.target.value)}
               placeholder="e.g. Coach Alex, Maya Lin"
-              className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">Match Format</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">Match Format</label>
             <select
               value={formatStr}
               onChange={(e) => setFormatStr(e.target.value)}
-              className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             >
               <option value="11v11">11v11 (Full Pitch)</option>
               <option value="9v9">9v9</option>
@@ -177,7 +177,7 @@ export function CreateTeamModal({ isOpen, onClose }: CreateTeamModalProps) {
           </div>
 
           <div className="pt-2">
-            <Button type="submit" variant="primary" loading={loading} className="w-full">
+            <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
               Create Team & Get Code
             </Button>
           </div>

@@ -56,31 +56,31 @@ export function JoinTeamModal({ isOpen, onClose }: JoinTeamModalProps) {
         )}
 
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Team Code</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">Team Code</label>
           <input
             type="text"
             required
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="e.g. FC7K-9PQ2 or DEMO2026"
-            className="w-full h-11 px-3 text-sm font-mono tracking-wider uppercase rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+            className="w-full h-12 px-3.5 text-base font-mono tracking-wider uppercase rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Your Name</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">Your Name</label>
           <input
             type="text"
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="e.g. Leo Silva, Jordan M."
-            className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+            className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>
 
         <div className="pt-2">
-          <Button type="submit" variant="primary" loading={loading} className="w-full">
+          <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
             Join Team
           </Button>
         </div>

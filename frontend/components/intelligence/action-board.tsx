@@ -208,7 +208,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
               {/* Fragment Cards List */}
               <div className="space-y-3 min-h-[160px]">
                 {colFrags.length === 0 ? (
-                  <div className="h-28 rounded-xl border border-dashed border-border/80 flex flex-col items-center justify-center text-center p-3 text-muted text-[11px]">
+                  <div className="h-28 rounded-xl border border-dashed border-white/15 flex flex-col items-center justify-center text-center p-3 text-muted text-[11px]">
                     <span>No tasks in {col.label}</span>
                   </div>
                 ) : (
@@ -220,7 +220,8 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                       <div
                         key={frag.id}
                         className={cn(
-                          "p-3 rounded-xl border border-border bg-surface text-foreground shadow-xs transition-all space-y-2.5 hover:border-primary/50 relative overflow-hidden",
+                          "p-3.5 rounded-xl border border-white/15 bg-surface text-foreground shadow-sm transition-all duration-200 space-y-2.5 relative overflow-hidden",
+                          "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
                           isSaved && "border-primary ring-1 ring-primary/40"
                         )}
                       >

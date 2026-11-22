@@ -48,41 +48,41 @@ export function DiagnosisCard({
   if (insufficientInfo || !diagnosis) {
     return (
       <>
-        <Card withTopBand bandColor="var(--warn)" withSheen className="border-warn/40">
-          <CardHeader>
+        <Card className="border-warn/40 p-6 space-y-4">
+          <CardHeader className="p-0 pb-2">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-warn">
+              <div className="flex items-center gap-2.5 text-warn">
                 <ShieldAlert className="w-5 h-5 shrink-0" />
-                <CardTitle className="text-lg">Insufficient Evidence</CardTitle>
+                <CardTitle className="text-xl font-bold">Awaiting Further Evidence</CardTitle>
               </div>
-              <Badge variant="warn">Threshold Not Met</Badge>
+              <Badge variant="warn">Building Pattern</Badge>
             </div>
-            <CardDescription className="text-xs">
-              {insufficientInfo?.message || "Not enough shared reports to establish a valid pattern (needs &ge;3 distinct players and &ge;2 symptoms)."}
+            <CardDescription className="text-xs sm:text-sm text-muted">
+              {insufficientInfo?.message || "More shared reports needed to establish a verified pattern (needs at least 3 players and 2 symptoms)."}
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="space-y-4">
+          <CardContent className="p-0 space-y-4">
             {/* Candidate sub-threshold patterns */}
             {insufficientInfo?.candidatePatterns && insufficientInfo.candidatePatterns.length > 0 && (
               <div className="space-y-2">
                 <span className="text-xs font-semibold text-foreground block">
                   Emerging Candidate Patterns:
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {insufficientInfo.candidatePatterns.map((c) => (
                     <div
                       key={c.pattern_id}
-                      className="p-3 rounded-xl border border-border bg-surface-2/60 text-xs space-y-1"
+                      className="p-3.5 rounded-xl border border-white/15 bg-surface-2/60 text-xs space-y-1.5 transition-all hover:border-amber-400/60"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground">{c.pattern_name}</span>
-                        <span className="text-[10px] font-mono text-warn">
+                        <span className="font-bold text-foreground">{c.pattern_name}</span>
+                        <span className="text-[11px] font-mono font-bold text-warn">
                           {c.distinct_players}/3 Players
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted">{c.reason}</p>
-                      <div className="pt-1 flex items-center gap-1.5 text-[10px] font-mono text-muted/80">
+                      <p className="text-xs text-muted">{c.reason}</p>
+                      <div className="pt-1 flex items-center gap-2 text-[11px] font-mono text-muted/80">
                         <span>Need +{c.missing_players} players</span>
                         <span>&bull;</span>
                         <span>Need +{c.missing_symptoms} symptoms</span>
@@ -94,15 +94,14 @@ export function DiagnosisCard({
             )}
 
             {/* Zero hallucination guarantee callout */}
-            <div className="p-3 rounded-xl border border-border bg-surface text-xs text-muted">
-              <strong className="text-foreground">Honest Zero-Fabrication Rule:</strong> MeshMat never guesses,
-              hallucinates, or fabricates patterns when evidence is below threshold.
+            <div className="p-3.5 rounded-xl border border-white/10 bg-surface text-xs text-muted">
+              <strong className="text-foreground">Honest Zero-Fabrication Rule:</strong> MeshMat never guesses or fabricates patterns when evidence is below threshold.
             </div>
           </CardContent>
 
-          <CardFooter className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <CardFooter className="p-0 pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
             <Link href="/struggles">
-              <Button variant="primary" size="sm" className="gap-1.5 text-xs">
+              <Button variant="primary" size="sm" className="gap-1.5 text-xs font-bold">
                 <PlusCircle className="w-4 h-4" />
                 <span>Submit More Reports to Unlock Pattern</span>
               </Button>
@@ -113,10 +112,10 @@ export function DiagnosisCard({
                 variant="outline"
                 size="sm"
                 onClick={() => setCypherOpen(true)}
-                className="gap-1.5 text-xs text-muted"
+                className="gap-1.5 text-xs text-muted hover:text-foreground"
               >
-                <Code2 className="w-3.5 h-3.5" />
-                <span>Show Detection Cypher</span>
+                <Code2 className="w-3.5 h-3.5 text-amber-400" />
+                <span>Judge Cypher Inspection</span>
               </Button>
             )}
           </CardFooter>
@@ -145,18 +144,18 @@ export function DiagnosisCard({
 
   return (
     <>
-      <Card withTopBand bandColor="var(--chart-1)" withSheen className="border-primary/30">
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center shrink-0">
-                <Compass className="w-4 h-4" />
+      <Card className="border-primary/40 p-6 space-y-5">
+        <CardHeader className="p-0 pb-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary-subtle text-primary border border-primary/30 flex items-center justify-center shrink-0">
+                <Compass className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-primary font-bold">
-                  DETECTED TEAM PATTERN
+                <span className="text-[11px] font-mono uppercase tracking-wider text-primary font-bold">
+                  TEAM PATTERN DIAGNOSIS
                 </span>
-                <CardTitle className="text-lg sm:text-xl font-bold text-foreground">
+                <CardTitle className="text-xl sm:text-2xl font-black text-foreground">
                   {diagnosis.pattern_name}
                 </CardTitle>
               </div>
@@ -167,34 +166,34 @@ export function DiagnosisCard({
             </div>
           </div>
 
-          <CardDescription className="text-xs text-muted mt-1 leading-relaxed">
+          <CardDescription className="text-xs sm:text-sm text-muted mt-1 leading-relaxed">
             {diagnosis.pattern_description ||
-              "Multi-hop Cypher traversal detected shared build-up connectivity breakdowns across your starting players."}
+              "Shared build-up connectivity breakdowns identified across your starting players."}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="p-0 space-y-4">
           {/* Contributor Avatars & Evidence Banner */}
-          <div className="p-3.5 rounded-xl border border-border bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <span className="text-[10px] font-mono uppercase text-muted block flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-primary" />
-                <span>Contributing Teammates ({diagnosis.distinct_players} Distinct Players)</span>
+          <div className="p-4 rounded-xl border border-white/15 bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-mono uppercase text-muted block flex items-center gap-1.5 font-bold">
+                <Users className="w-4 h-4 text-primary" />
+                <span>Contributing Teammates ({diagnosis.distinct_players} Players)</span>
               </span>
 
               {/* Player Avatars */}
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 {evidence?.reports && evidence.reports.length > 0 ? (
                   evidence.reports.slice(0, 5).map((r) => (
                     <div
                       key={r.report_id}
                       title={`${r.player_name} (${r.player_position}) - ${r.symptom_name}`}
-                      className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface border border-border text-xs shadow-xs"
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface border border-white/15 text-xs shadow-sm hover:border-amber-400/60 transition-colors"
                     >
                       <span className="w-5 h-5 rounded-full bg-primary-subtle text-primary font-mono font-bold text-[10px] flex items-center justify-center">
                         {r.player_number > 0 ? r.player_number : "?"}
                       </span>
-                      <span className="font-medium text-foreground text-[11px]">{r.player_name.split(" ")[0]}</span>
+                      <span className="font-bold text-foreground text-xs">{r.player_name.split(" ")[0]}</span>
                       <span className="text-[10px] font-mono text-muted">{r.player_position}</span>
                     </div>
                   ))
@@ -211,53 +210,53 @@ export function DiagnosisCard({
               variant="outline"
               size="sm"
               onClick={() => setEvidenceOpen(true)}
-              className="gap-1.5 text-xs h-9 self-start sm:self-auto"
+              className="gap-1.5 text-xs h-10 self-start sm:self-auto font-bold"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-primary" />
-              <span>Why? (Evidence)</span>
+              <HelpCircle className="w-4 h-4 text-primary" />
+              <span>Evidence Breakdown</span>
             </Button>
           </div>
 
-          {/* Connected Graph Action Summary (Adjustment, Principle, Drill) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Connected Graph Action Summary (Recommended Tactical Fix, Principle, Drill) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* 1. Tactical Adjustment */}
-            <div className="p-3 rounded-xl border border-border bg-surface-2 text-xs space-y-1">
-              <span className="text-[10px] font-mono uppercase text-muted flex items-center gap-1">
-                <GitFork className="w-3 h-3 text-purple-400" />
-                <span>Tactical Adjustment</span>
+            <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
+              <span className="text-[10px] font-mono uppercase text-purple-400 flex items-center gap-1.5 font-bold">
+                <GitFork className="w-3.5 h-3.5" />
+                <span>Recommended Tactical Fix</span>
               </span>
-              <span className="font-bold text-foreground block truncate">
+              <span className="font-bold text-sm text-foreground block truncate">
                 {diagnosis.adjustment_title || "DM Drops Between CBs"}
               </span>
-              <p className="text-[11px] text-muted line-clamp-2">
+              <p className="text-xs text-muted leading-relaxed line-clamp-2">
                 {diagnosis.adjustment_description || "Pivot drops into 3-man first line to create passing outlets."}
               </p>
             </div>
 
             {/* 2. Tactical Principle */}
-            <div className="p-3 rounded-xl border border-border bg-surface-2 text-xs space-y-1">
-              <span className="text-[10px] font-mono uppercase text-muted flex items-center gap-1">
-                <Target className="w-3 h-3 text-indigo-400" />
+            <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
+              <span className="text-[10px] font-mono uppercase text-indigo-400 flex items-center gap-1.5 font-bold">
+                <Target className="w-3.5 h-3.5" />
                 <span>Tactical Principle</span>
               </span>
-              <span className="font-bold text-foreground block truncate">
+              <span className="font-bold text-sm text-foreground block truncate">
                 {diagnosis.principle_title || "Numerical Superiority in Build-up"}
               </span>
-              <p className="text-[11px] text-muted line-clamp-2">
+              <p className="text-xs text-muted leading-relaxed line-clamp-2">
                 Always maintain +1 player advantage against the opposition first pressing line.
               </p>
             </div>
 
             {/* 3. Practice Drill */}
-            <div className="p-3 rounded-xl border border-border bg-surface-2 text-xs space-y-1">
-              <span className="text-[10px] font-mono uppercase text-muted flex items-center gap-1">
-                <Dumbbell className="w-3 h-3 text-teal-400" />
+            <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
+              <span className="text-[10px] font-mono uppercase text-teal-400 flex items-center gap-1.5 font-bold">
+                <Dumbbell className="w-3.5 h-3.5" />
                 <span>Practice Drill</span>
               </span>
-              <span className="font-bold text-foreground block truncate">
+              <span className="font-bold text-sm text-foreground block truncate">
                 {diagnosis.drill_title || "4v2 Build-up Rondo"}
               </span>
-              <p className="text-[11px] text-muted line-clamp-2">
+              <p className="text-xs text-muted leading-relaxed line-clamp-2">
                 {diagnosis.drill_duration ? `${diagnosis.drill_duration} min session` : "15 min drill"} &bull;{" "}
                 {diagnosis.drill_setup || "15x15m grid with two neutral outlets."}
               </p>
@@ -265,26 +264,21 @@ export function DiagnosisCard({
           </div>
         </CardContent>
 
-        <CardFooter className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCypherOpen(true)}
-              className="gap-1.5 text-xs"
-            >
-              <Code2 className="w-3.5 h-3.5 text-primary" />
-              <span>Show Cypher</span>
-            </Button>
-
-            <span className="text-[11px] font-mono text-muted hidden sm:inline">
-              Cypher 25 &bull; Relate Graph Engine
-            </span>
-          </div>
+        <CardFooter className="p-0 pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCypherOpen(true)}
+            className="gap-1.5 text-xs text-muted hover:text-foreground font-semibold"
+            title="Inspect graph traversal Cypher"
+          >
+            <Code2 className="w-3.5 h-3.5 text-amber-400" />
+            <span>Judge Cypher Inspection</span>
+          </Button>
 
           <Link href="/training">
-            <Button variant="primary" size="sm" className="gap-1.5 text-xs">
-              <span>Go to Training Drills</span>
+            <Button variant="primary" size="sm" className="gap-1.5 text-xs font-bold">
+              <span>View Practice Drills</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>

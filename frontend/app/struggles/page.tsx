@@ -182,12 +182,9 @@ export default function StrugglesPage() {
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
               Tactical Struggles & Intake
             </h1>
-            <Badge variant="warn" size="md">
-              Evidence Ingest
-            </Badge>
           </div>
           <p className="text-base sm:text-lg text-muted mt-1.5 max-w-3xl">
-            Rapid 30-second reporting flow. Submissions map into the Relate graph to diagnose shared team problems.
+            Report tactical challenges experienced on the pitch to help diagnose shared squad patterns.
           </p>
         </div>
 
@@ -206,109 +203,107 @@ export default function StrugglesPage() {
 
       {/* Success Notification Animation */}
       {justSubmittedReport && (
-        <div className="p-4 rounded-xl border border-primary/40 bg-primary-subtle text-foreground text-xs flex items-center justify-between animate-in fade-in-0 slide-in-from-top-2 shadow-lg">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-primary text-slate-950 flex items-center justify-center font-bold">
-              <GitCommit className="w-4 h-4" />
+        <div className="p-4 rounded-2xl border border-primary/40 bg-primary-subtle text-foreground text-sm flex items-center justify-between animate-in fade-in-0 slide-in-from-top-2 shadow-lg">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-primary text-slate-950 flex items-center justify-center font-bold shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold text-primary block">Struggle Connected to Relate Graph!</span>
-              <span className="text-muted text-[11px]">
-                Created (Player)-[:SUBMITTED]-&gt;(Report)-[:MAPS_TO]-&gt;(Symptom) edges in data/graph.rl.
+              <span className="font-bold text-foreground block">Struggle Submitted!</span>
+              <span className="text-muted text-xs">
+                Your report has been recorded and connected to team intelligence.
               </span>
             </div>
           </div>
           <Link href="/intelligence">
-            <Button variant="primary" size="sm" className="gap-1 text-xs shrink-0">
-              <span>Inspect Cypher</span>
-              <ArrowRight className="w-3 h-3" />
+            <Button variant="primary" size="sm" className="gap-1.5 text-xs shrink-0 font-bold">
+              <span>View Diagnosis</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
         </div>
       )}
 
       {error && (
-        <div className="p-3.5 rounded-xl border border-bad/30 bg-bad/10 text-bad text-xs">
+        <div className="p-4 rounded-2xl border border-bad/30 bg-bad/10 text-bad text-xs sm:text-sm">
           {error}
         </div>
       )}
 
-      {/* Grid: Left = 30-Second Fast Report Form, Right = Live Reports Feed */}
+      {/* Grid: Left = 3-Step Effortless Report Form, Right = Live Reports Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT: 30-Second Rapid Struggle Reporting Flow */}
+        {/* LEFT: 3-Step Report Form */}
         <div className="lg:col-span-6">
-          <Card withTopBand bandColor="var(--chart-3)" withSheen>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-warn" />
-                  <span>Report a Struggle</span>
-                </CardTitle>
-                <Badge variant="outline" size="sm">
-                  &lt; 30 Seconds
-                </Badge>
+          <Card className="p-6 space-y-6">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-400/15 text-amber-400 border border-amber-400/30 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-black text-foreground">Report a Struggle</h2>
+                  <p className="text-xs text-muted">Effortless 3-step squad submission</p>
+                </div>
               </div>
-              <CardDescription>
-                Select who struggled, what happened, and which tactical symptom applies.
-              </CardDescription>
-            </CardHeader>
+            </div>
 
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* 1. Pick Player */}
-                <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
-                    1. Who Experienced the Struggle?
-                  </label>
-                  <select
-                    value={selectedPlayerId}
-                    onChange={(e) => setSelectedPlayerId(e.target.value)}
-                    className="w-full h-10 px-3 text-xs rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
-                  >
-                    {roster.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        #{p.number} {p.name} ({p.position})
-                      </option>
-                    ))}
-                  </select>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* STEP 1: PICK PLAYER */}
+              <div className="space-y-2">
+                <label className="block text-sm font-bold text-foreground">
+                  1. Player
+                </label>
+                <select
+                  value={selectedPlayerId}
+                  onChange={(e) => setSelectedPlayerId(e.target.value)}
+                  className="w-full h-12 px-4 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
+                >
+                  {roster.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      #{p.number} {p.name} ({p.position})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* STEP 2: WHAT HAPPENED */}
+              <div className="space-y-3">
+                <label className="block text-sm font-bold text-foreground">
+                  2. What Happened
+                </label>
+
+                {/* 6 Clean Situation Buttons */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {SITUATIONS.map((sit) => {
+                    const active = selectedSituation === sit.label;
+                    return (
+                      <button
+                        key={sit.id}
+                        type="button"
+                        onClick={() => setSelectedSituation(sit.label)}
+                        className={cn(
+                          "p-3 rounded-xl border text-left text-xs transition-all duration-200 flex flex-col justify-between gap-2 min-h-[68px]",
+                          "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
+                          active
+                            ? "bg-primary-subtle text-primary border-primary/60 font-bold shadow-sm"
+                            : "bg-surface-2 text-foreground border-white/15 hover:bg-white/[0.06]"
+                        )}
+                      >
+                        <span className="text-xl">{sit.icon}</span>
+                        <span className="text-xs font-semibold leading-tight">{sit.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* 2. Tap Situation */}
-                <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
-                    2. Match Situation
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                    {SITUATIONS.map((sit) => {
-                      const active = selectedSituation === sit.label;
-                      return (
-                        <button
-                          key={sit.id}
-                          type="button"
-                          onClick={() => setSelectedSituation(sit.label)}
-                          className={cn(
-                            "p-2 rounded-lg border text-left text-xs transition-colors flex items-center gap-1.5",
-                            active
-                              ? "bg-primary-subtle text-primary border-primary/50 font-bold shadow-xs"
-                              : "bg-surface-2 text-muted border-border hover:bg-surface-hover hover:text-foreground"
-                          )}
-                        >
-                          <span className="text-sm shrink-0">{sit.icon}</span>
-                          <span className="truncate text-[11px]">{sit.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Natural-Language Struggle Input Box (LLM & Rule Extraction) */}
-                <div className="p-3 rounded-xl border border-primary/30 bg-primary-subtle/30 space-y-2">
+                {/* Single Natural-Language Box with Sleek Auto-Detect Button */}
+                <div className="p-4 rounded-2xl border border-white/15 bg-surface-2/60 space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-primary" />
-                      <span>Natural-Language Description</span>
-                    </label>
-                    <span className="text-[10px] font-mono text-muted">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Describe in Plain Words (Optional)</span>
+                    </span>
+                    <span className="text-[11px] font-mono text-muted">
                       {naturalText.length}/400
                     </span>
                   </div>
@@ -318,8 +313,8 @@ export default function StrugglesPage() {
                       type="text"
                       value={naturalText}
                       onChange={(e) => setNaturalText(e.target.value.slice(0, 400))}
-                      placeholder="e.g. When center-backs have the ball, opponents press high and I have no passing options."
-                      className="flex-1 h-9 px-3 text-xs rounded-lg border border-border bg-surface text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
+                      placeholder="e.g. Center-backs had no passing options when opponents pressed high."
+                      className="flex-1 h-11 px-3.5 text-sm sm:text-base rounded-xl border border-white/15 bg-surface text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20 placeholder:text-muted/60"
                       maxLength={400}
                     />
                     <Button
@@ -329,305 +324,182 @@ export default function StrugglesPage() {
                       onClick={handleExtract}
                       loading={extracting}
                       disabled={!naturalText.trim()}
-                      className="text-xs h-9 px-3 font-semibold shrink-0 gap-1"
+                      className="h-11 px-4 text-xs font-bold shrink-0 gap-1.5"
                     >
-                      <Sparkles className="w-3 h-3" />
-                      <span>Extract</span>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Auto-Detect</span>
                     </Button>
                   </div>
 
-                  {/* Extraction Mode & Result Chips */}
-                  {extractedResult && (
-                    <div className="pt-1 space-y-1.5 animate-in fade-in-0">
-                      <div className="flex items-center justify-between text-[10px] font-mono">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-muted">Mode:</span>
-                          <Badge
-                            variant={
-                              extractedResult.mode === "llm_groq"
-                                ? "primary"
-                                : extractedResult.mode === "llm_gemini"
-                                ? "accent"
-                                : extractedResult.mode === "cache"
-                                ? "good"
-                                : "outline"
-                            }
-                            size="sm"
-                            className="font-mono text-[9px] uppercase"
-                          >
-                            {extractedResult.mode}
-                          </Badge>
-                        </div>
-                        <span className="text-muted truncate max-w-[200px]" title={extractedResult.note}>
-                          {extractedResult.note}
-                        </span>
-                      </div>
-
-                      {/* Extracted Symptom Chips for Confirmation */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] text-muted font-mono">Confirmed:</span>
-                        {extractedResult.symptoms.map((sym) => {
-                          const isSelected = selectedSymptomId === sym.id;
-                          return (
-                            <button
-                              key={sym.id}
-                              type="button"
-                              onClick={() => setSelectedSymptomId(sym.id)}
-                              className={cn(
-                                "px-2 py-0.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1",
-                                isSelected
-                                  ? "bg-primary text-slate-950 shadow-xs font-bold"
-                                  : "bg-surface border border-border text-foreground hover:bg-surface-2"
-                              )}
-                            >
-                              {isSelected && <CheckCircle2 className="w-3 h-3" />}
-                              <span>{sym.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                  {/* Confirmed Category / Symptom Chip */}
+                  {selectedSymptomId && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <span className="text-xs text-muted">Tactical category:</span>
+                      <Badge variant="primary" size="sm">
+                        {activeCategorySymptoms.find((s) => s.id === selectedSymptomId)?.name ||
+                          extractedResult?.symptoms.find((s) => s.id === selectedSymptomId)?.name ||
+                          "Categorized"}
+                      </Badge>
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* 3. Tap Symptom from Taxonomy */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-semibold text-foreground">
-                      3. Tactical Symptom (Relate Taxonomy)
-                    </label>
-                    {/* Category tabs */}
-                    <div className="flex items-center gap-1">
-                      {Object.keys(taxonomyCategories).map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => handleCategoryChange(cat)}
-                          className={cn(
-                            "px-2 py-0.5 rounded text-[10px] font-mono transition-colors",
-                            selectedCategory === cat
-                              ? "bg-primary text-slate-950 font-bold"
-                              : "bg-surface-2 text-muted hover:text-foreground"
-                          )}
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              {/* STEP 3: VISIBILITY */}
+              <div className="space-y-2">
+                <label className="block text-sm font-bold text-foreground">
+                  3. Visibility
+                </label>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {/* Team */}
+                  <button
+                    type="button"
+                    onClick={() => setVisibility("team")}
+                    className={cn(
+                      "p-3 rounded-xl border text-center transition-all duration-200 flex flex-col items-center gap-1",
+                      "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
+                      visibility === "team"
+                        ? "bg-primary-subtle border-primary text-primary font-bold shadow-sm"
+                        : "bg-surface-2 border-white/15 text-muted hover:bg-white/[0.06] hover:text-foreground"
+                    )}
+                  >
+                    <Eye className="w-4 h-4 text-good" />
+                    <span className="text-xs font-bold">Team</span>
+                    <span className="text-[10px] text-muted">Visible to squad</span>
+                  </button>
 
-                  {/* Symptom chips */}
-                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1 rounded-lg border border-border bg-surface-2/40">
-                    {activeCategorySymptoms.map((sym) => {
-                      const active = selectedSymptomId === sym.id;
-                      return (
-                        <button
-                          key={sym.id}
-                          type="button"
-                          onClick={() => setSelectedSymptomId(sym.id)}
-                          className={cn(
-                            "px-2.5 py-1 rounded-md text-xs transition-all text-left",
-                            active
-                              ? "bg-primary text-slate-950 font-bold shadow-xs scale-102"
-                              : "bg-surface border border-border text-foreground hover:bg-surface-hover"
-                          )}
-                        >
-                          {sym.name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {/* Captains/Coach (Leaders) */}
+                  <button
+                    type="button"
+                    onClick={() => setVisibility("leaders")}
+                    className={cn(
+                      "p-3 rounded-xl border text-center transition-all duration-200 flex flex-col items-center gap-1",
+                      "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
+                      visibility === "leaders"
+                        ? "bg-primary-subtle border-primary text-primary font-bold shadow-sm"
+                        : "bg-surface-2 border-white/15 text-muted hover:bg-white/[0.06] hover:text-foreground"
+                    )}
+                  >
+                    <ShieldAlert className="w-4 h-4 text-warn" />
+                    <span className="text-xs font-bold">Captains/Coach</span>
+                    <span className="text-[10px] text-muted">Staff only</span>
+                  </button>
+
+                  {/* Private */}
+                  <button
+                    type="button"
+                    onClick={() => setVisibility("private")}
+                    className={cn(
+                      "p-3 rounded-xl border text-center transition-all duration-200 flex flex-col items-center gap-1",
+                      "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
+                      visibility === "private"
+                        ? "bg-primary-subtle border-primary text-primary font-bold shadow-sm"
+                        : "bg-surface-2 border-white/15 text-muted hover:bg-white/[0.06] hover:text-foreground"
+                    )}
+                  >
+                    <EyeOff className="w-4 h-4" />
+                    <span className="text-xs font-bold">Private</span>
+                    <span className="text-[10px] text-muted">Author only</span>
+                  </button>
                 </div>
+              </div>
 
-                {/* 4. Optional Comment (Concise) */}
-                <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1">
-                    4. Short Context Note <span className="text-muted font-normal">(Optional, max 12 words)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder="e.g. Opponent winger pinched in, cut off passing angle."
-                    maxLength={150}
-                    className="w-full h-10 px-3 text-xs rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
-                  />
-                </div>
-
-                {/* 5. Visibility Controls */}
-                <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
-                    5. Privacy & Visibility
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {/* Private */}
-                    <button
-                      type="button"
-                      onClick={() => setVisibility("private")}
-                      className={cn(
-                        "p-2 rounded-lg border text-left transition-colors flex flex-col justify-between",
-                        visibility === "private"
-                          ? "bg-surface-2 border-primary text-primary font-bold shadow-xs"
-                          : "bg-surface-2/60 border-border text-muted hover:bg-surface-hover"
-                      )}
-                    >
-                      <div className="flex items-center gap-1 text-[11px]">
-                        <EyeOff className="w-3.5 h-3.5 shrink-0" />
-                        <span>Private</span>
-                      </div>
-                      <span className="text-[9px] text-muted font-normal mt-1 leading-tight">
-                        Author only. Not in patterns.
-                      </span>
-                    </button>
-
-                    {/* Leaders */}
-                    <button
-                      type="button"
-                      onClick={() => setVisibility("leaders")}
-                      className={cn(
-                        "p-2 rounded-lg border text-left transition-colors flex flex-col justify-between",
-                        visibility === "leaders"
-                          ? "bg-surface-2 border-primary text-primary font-bold shadow-xs"
-                          : "bg-surface-2/60 border-border text-muted hover:bg-surface-hover"
-                      )}
-                    >
-                      <div className="flex items-center gap-1 text-[11px]">
-                        <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-warn" />
-                        <span>Leaders</span>
-                      </div>
-                      <span className="text-[9px] text-muted font-normal mt-1 leading-tight">
-                        Counted. Masked for teammates.
-                      </span>
-                    </button>
-
-                    {/* Team */}
-                    <button
-                      type="button"
-                      onClick={() => setVisibility("team")}
-                      className={cn(
-                        "p-2 rounded-lg border text-left transition-colors flex flex-col justify-between",
-                        visibility === "team"
-                          ? "bg-surface-2 border-primary text-primary font-bold shadow-xs"
-                          : "bg-surface-2/60 border-border text-muted hover:bg-surface-hover"
-                      )}
-                    >
-                      <div className="flex items-center gap-1 text-[11px]">
-                        <Eye className="w-3.5 h-3.5 shrink-0 text-good" />
-                        <span>Team</span>
-                      </div>
-                      <span className="text-[9px] text-muted font-normal mt-1 leading-tight">
-                        Counted. Visible to squad.
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Submit Action */}
-                <div className="pt-2">
-                  <Button type="submit" variant="primary" loading={submitting} className="w-full gap-2">
-                    <Send className="w-4 h-4" />
-                    <span>Submit Struggle to Graph</span>
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
+              {/* Bold Submit Button */}
+              <div className="pt-2">
+                <Button type="submit" variant="primary" loading={submitting} className="w-full h-12 text-base font-black gap-2 rounded-xl">
+                  <Send className="w-4 h-4" />
+                  <span>Submit Report</span>
+                </Button>
+              </div>
+            </form>
           </Card>
         </div>
 
-        {/* RIGHT: Live Connected Struggle Reports Feed */}
+        {/* RIGHT: Live Clean Team Reports Feed */}
         <div className="lg:col-span-6 space-y-4">
-          <Card withTopBand bandColor="var(--chart-1)" withSheen>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-primary" />
-                  <span>Live Team Reports ({reports.length})</span>
-                </CardTitle>
-                <Badge variant="outline" size="sm">
-                  Relate Traversal Evidence
-                </Badge>
+          <Card className="p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div>
+                <h2 className="text-xl font-black text-foreground">Team Reports ({reports.length})</h2>
+                <p className="text-xs text-muted">Recent struggles shared by squad members</p>
               </div>
-              <CardDescription>
-                Reports currently feeding Cypher pattern detection for {session?.team?.name || "Apex FC"}.
-              </CardDescription>
-            </CardHeader>
+              <Badge variant="outline" size="sm">
+                Active Feed
+              </Badge>
+            </div>
 
-            <CardContent>
-              {reports.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted border border-dashed border-border rounded-xl">
-                  No struggle reports submitted yet. Use the form on the left to submit the first struggle!
-                </div>
-              ) : (
-                <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
-                  {reports.map((rep) => (
-                    <div
-                      key={rep.id}
-                      className="p-3 rounded-xl border border-border bg-surface-2/70 text-foreground space-y-2 hover:border-primary/40 transition-colors shadow-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        {/* Player Pill */}
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-6 h-6 rounded-full bg-surface border border-border flex items-center justify-center font-mono font-bold text-[10px] text-primary shrink-0">
-                            {rep.playerNumber > 0 ? `#${rep.playerNumber}` : "?"}
-                          </span>
-                          <span className="font-semibold text-xs text-foreground truncate">
-                            {rep.playerName}
-                          </span>
-                          {rep.playerPosition && (
-                            <Badge variant="outline" size="sm">
-                              {rep.playerPosition}
-                            </Badge>
-                          )}
-                        </div>
-
-                        {/* Visibility Pill */}
-                        <div className="shrink-0">
-                          {rep.visibility === "private" && (
-                            <Badge variant="default" size="sm">
-                              Private
-                            </Badge>
-                          )}
-                          {rep.visibility === "leaders" && (
-                            <Badge variant="warn" size="sm">
-                              Leaders Only
-                            </Badge>
-                          )}
-                          {rep.visibility === "team" && (
-                            <Badge variant="good" size="sm">
-                              Team Visible
-                            </Badge>
-                          )}
-                        </div>
+            {reports.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted border border-dashed border-white/15 rounded-xl">
+                No struggle reports submitted yet. Use the form on the left to submit the first struggle!
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                {reports.map((rep) => (
+                  <div
+                    key={rep.id}
+                    className="p-4 rounded-xl border border-white/15 bg-surface-2/70 text-foreground space-y-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      {/* Player Pill */}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-7 h-7 rounded-full bg-surface border border-white/15 flex items-center justify-center font-mono font-bold text-xs text-primary shrink-0">
+                          {rep.playerNumber > 0 ? `#${rep.playerNumber}` : "?"}
+                        </span>
+                        <span className="font-bold text-sm text-foreground truncate">
+                          {rep.playerName}
+                        </span>
+                        {rep.playerPosition && (
+                          <Badge variant="outline" size="sm">
+                            {rep.playerPosition}
+                          </Badge>
+                        )}
                       </div>
 
-                      {/* Symptom & Situation */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="px-2 py-0.5 rounded bg-primary-subtle text-primary border border-primary/20 font-bold font-mono text-[11px]">
-                          {rep.symptomName}
-                        </span>
-                        <span className="text-[11px] text-muted">in</span>
-                        <span className="text-[11px] font-medium text-foreground bg-surface px-1.5 py-0.5 rounded border border-border">
-                          {rep.situation}
-                        </span>
-                      </div>
-
-                      {/* Comment text if any */}
-                      {rep.comment && (
-                        <p className="text-[11px] text-muted/90 italic pl-1 border-l-2 border-primary/40">
-                          "{rep.comment}"
-                        </p>
-                      )}
-
-                      {/* Timestamp */}
-                      <div className="flex items-center justify-between text-[10px] font-mono text-muted/60 pt-1 border-t border-border/40">
-                        <span>Report ID: {rep.id}</span>
-                        <span>{new Date(rep.createdAt).toLocaleDateString()}</span>
+                      {/* Visibility Badge */}
+                      <div className="shrink-0">
+                        {rep.visibility === "private" && (
+                          <Badge variant="default" size="sm">
+                            Private
+                          </Badge>
+                        )}
+                        {rep.visibility === "leaders" && (
+                          <Badge variant="warn" size="sm">
+                            Captains/Coach
+                          </Badge>
+                        )}
+                        {rep.visibility === "team" && (
+                          <Badge variant="good" size="sm">
+                            Team
+                          </Badge>
+                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
+
+                    {/* Situation & Category Badges */}
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="px-2.5 py-1 rounded-lg bg-surface border border-white/15 font-semibold text-foreground">
+                        {rep.situation}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg bg-primary-subtle text-primary border border-primary/30 font-bold font-mono">
+                        {rep.symptomName}
+                      </span>
+                    </div>
+
+                    {/* Concise Note */}
+                    {rep.comment && (
+                      <p className="text-xs text-muted leading-relaxed pl-2 border-l-2 border-primary/40">
+                        &ldquo;{rep.comment}&rdquo;
+                      </p>
+                    )}
+
+                    {/* Date */}
+                    <div className="text-[11px] font-mono text-muted/60 pt-1 border-t border-white/10">
+                      <span>{new Date(rep.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </div>
       </div>

@@ -66,20 +66,20 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         )}
 
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Player Name</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">Player Name</label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Mateo Kovac, Julian Draxler"
-            className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+            className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">Jersey Number</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">Jersey Number</label>
             <input
               type="number"
               min={1}
@@ -87,16 +87,16 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
               required
               value={number}
               onChange={(e) => setNumber(Number(e.target.value))}
-              className="w-full h-11 px-3 text-sm font-mono rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+              className="w-full h-12 px-3.5 text-base font-mono rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">Position</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">Position</label>
             <select
               value={position}
               onChange={(e) => setPosition(e.target.value)}
-              className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             >
               {COMMON_POSITIONS.map((p) => (
                 <option key={p} value={p}>
@@ -108,11 +108,11 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Squad Status</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">Squad Status</label>
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as PlayerStatus)}
-            className="w-full h-11 px-3 text-sm rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+            className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           >
             <option value="starter">Starter</option>
             <option value="bench">Bench</option>
@@ -121,7 +121,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         </div>
 
         <div className="pt-2">
-          <Button type="submit" variant="primary" loading={loading} className="w-full">
+          <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
             Save Player to Graph
           </Button>
         </div>

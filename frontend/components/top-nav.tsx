@@ -67,8 +67,8 @@ export function TopNav() {
                   className={cn(
                     "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 select-none",
                     active
-                      ? "bg-surface-2 text-primary font-black shadow-lg border border-primary/50 [box-shadow:0_6px_20px_rgba(16,185,129,0.22)] -translate-y-0.5"
-                      : "text-muted hover:text-foreground hover:bg-surface-2/80 hover:border-white/15 border border-transparent hover:-translate-y-0.5"
+                      ? "bg-surface-2 text-primary font-black border border-primary/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(16,185,129,0.22)] -translate-y-0.5"
+                      : "text-muted hover:text-foreground hover:bg-white/[0.06] hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] border border-white/10 hover:-translate-y-0.5"
                   )}
                 >
                   <Icon className={cn("w-4 h-4", active ? "text-primary" : "text-muted")} />
