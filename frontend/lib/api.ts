@@ -252,6 +252,14 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers.set("Content-Type", "application/json");
   }
 
+  // Dual auth resilience: attach token from localStorage if available
+  if (typeof window !== "undefined") {
+    const storedToken = localStorage.getItem("meshmat_session_token");
+    if (storedToken && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${storedToken}`);
+    }
+  }
+
   const res = await fetch(endpoint, {
     ...options,
     headers,
@@ -268,6 +276,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     } catch {
       // ignore json parse error
     }
+
+    // If 401 Unauthorized, purge stale token from storage
+    if (res.status === 401 && typeof window !== "undefined") {
+      localStorage.removeItem("meshmat_session_token");
+    }
+
     throw new ApiError(errorDetail, res.status);
   }
 
@@ -280,7 +294,7 @@ export const api = {
   },
 
   async createTeam(teamName: string, ownerDisplayName: string, formatStr = "11v11"): Promise<CreateTeamResult> {
-    return request<CreateTeamResult>("/api/auth/create-team", {
+    const res = await request<CreateTeamResult>("/api/auth/create-team", {
       method: "POST",
       body: JSON.stringify({
         team_name: teamName,
@@ -288,10 +302,14 @@ export const api = {
         format_str: formatStr,
       }),
     });
+    if (res.token && typeof window !== "undefined") {
+      localStorage.setItem("meshmat_session_token", res.token);
+    }
+    return res;
   },
 
   async joinTeam(code: string, displayName: string, claimPlayerId?: string): Promise<JoinTeamResult> {
-    return request<JoinTeamResult>("/api/auth/join", {
+    const res = await request<JoinTeamResult>("/api/auth/join", {
       method: "POST",
       body: JSON.stringify({
         code,
@@ -299,12 +317,20 @@ export const api = {
         claim_player_id: claimPlayerId || null,
       }),
     });
+    if (res.token && typeof window !== "undefined") {
+      localStorage.setItem("meshmat_session_token", res.token);
+    }
+    return res;
   },
 
   async loginDemo(displayName = "Judge / Tester"): Promise<DemoLoginResult> {
-    return request<DemoLoginResult>(`/api/auth/demo?display_name=${encodeURIComponent(displayName)}`, {
+    const res = await request<DemoLoginResult>(`/api/auth/demo?display_name=${encodeURIComponent(displayName)}`, {
       method: "POST",
     });
+    if (res.token && typeof window !== "undefined") {
+      localStorage.setItem("meshmat_session_token", res.token);
+    }
+    return res;
   },
 
   async switchDemoRole(role: PlayerRole): Promise<SessionData> {
@@ -315,6 +341,9 @@ export const api = {
   },
 
   async logout(): Promise<{ status: string }> {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("meshmat_session_token");
+    }
     return request<{ status: string }>("/api/auth/logout", {
       method: "POST",
     });
@@ -337,15 +366,25 @@ export const api = {
     position: string;
     status?: PlayerStatus;
     playing?: boolean;
+    teamId?: string;
   }): Promise<{ status: string; player: PlayerRosterItem }> {
-    return request<{ status: string; player: PlayerRosterItem }>("/api/squad/add", {
+    // Hits either /api/teams/{team_id}/players or /api/squad/players (both supported by backend)
+    const endpoint = player.teamId ? `/api/teams/${player.teamId}/players` : "/api/squad/players";
+    return request<{ status: string; player: PlayerRosterItem }>(endpoint, {
       method: "POST",
-      body: JSON.stringify(player),
+      body: JSON.stringify({
+        name: player.name,
+        number: player.number,
+        position: player.position,
+        status: player.status || "starter",
+        playing: player.playing ?? true,
+      }),
     });
   },
 
-  async removePlayer(playerId: string): Promise<{ status: string }> {
-    return request<{ status: string }>(`/api/squad/${playerId}`, {
+  async removePlayer(playerId: string, teamId?: string): Promise<{ status: string }> {
+    const endpoint = teamId ? `/api/teams/${teamId}/players/${playerId}` : `/api/squad/players/${playerId}`;
+    return request<{ status: string }>(endpoint, {
       method: "DELETE",
     });
   },

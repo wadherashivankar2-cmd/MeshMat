@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface TacticalPitchProps {
+export interface TacticalPitchProps {
   roster: PlayerRosterItem[];
   pitchAssignments: Record<string, PlayerRosterItem>; // slotId -> player
   selectedSlotId: string | null;
@@ -114,9 +114,14 @@ export function TacticalPitch({
           backgroundColor: "#06130b",
         }}
       >
-        {/* Subtle Dark Stadium Vignette so the floodlights, stands, and crowd are unmistakably visible */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/35 to-black/80 pointer-events-none" />
-        <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,rgba(0,0,0,0.12)_25%,rgba(0,0,0,0.75)_100%)] pointer-events-none" />
+        <img
+          src="/images/football_sta.jpg"
+          alt="Stadium floodlights and stands"
+          className="absolute inset-0 w-full h-full object-cover object-center -z-10 pointer-events-none"
+        />
+        {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are unmistakably visible */}
+        <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
+        <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
 
         {/* FLOATING GLASS HUD TOP BAR */}
         <div className="relative z-20 p-3 sm:p-5 flex flex-wrap items-center justify-between gap-3">

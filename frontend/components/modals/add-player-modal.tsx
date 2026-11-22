@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ interface AddPlayerModalProps {
 const COMMON_POSITIONS = ["GK", "CB", "LB", "RB", "DM", "CM", "AM", "LW", "RW", "ST"];
 
 export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModalProps) {
+  const { session } = useAuth();
   const [name, setName] = useState("");
   const [number, setNumber] = useState(16);
   const [position, setPosition] = useState("CM");
@@ -36,6 +38,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         position: position.trim().toUpperCase(),
         status,
         playing: true,
+        teamId: session?.team?.id,
       });
       onPlayerAdded(res.player);
       setName("");

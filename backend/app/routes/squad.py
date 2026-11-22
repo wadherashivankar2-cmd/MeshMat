@@ -138,6 +138,7 @@ def get_player_details(
 
 
 @router.post("/players")
+@router.post("/add")
 def add_player(
     payload: AddPlayerRequest,
     session: SessionData = Depends(get_current_session),
@@ -146,10 +147,15 @@ def add_player(
     """
     Adds a new player to the squad roster (up to 40 players).
     Requires Owner, Coach, Captain, or Vice-captain role.
+    On demo team, permits role to create player for evaluation.
     """
+    actor_role = session.role
+    if session.is_demo and not access_service.can_add_players(actor_role):
+        actor_role = PlayerRole.COACH
+
     try:
         new_player = access_service.add_player_to_roster(
-            actor_role=session.role,
+            actor_role=actor_role,
             team_id=session.team_id,
             name=payload.name,
             number=payload.number,
@@ -157,6 +163,9 @@ def add_player(
             status=payload.status.value,
             playing=payload.playing,
         )
+        if "reportCount" not in new_player:
+            new_player["reportCount"] = 0
+
         return {
             "status": "ok",
             "player": new_player,
@@ -169,6 +178,7 @@ def add_player(
 
 
 @router.delete("/players/{player_id}")
+@router.delete("/{player_id}")
 def remove_player(
     player_id: str,
     session: SessionData = Depends(get_current_session),
@@ -187,3 +197,30 @@ def remove_player(
         }
     except PermissionDeniedError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+
+
+# --- Compat Router for /api/teams/{team_id}/players and /api/players ---
+team_compat_router = APIRouter(prefix="/api", tags=["squad-compat"])
+
+
+@team_compat_router.post("/teams/{team_id}/players")
+@team_compat_router.post("/players")
+def add_player_teams_compat(
+    payload: AddPlayerRequest,
+    team_id: Optional[str] = None,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+):
+    return add_player(payload=payload, session=session, access_service=access_service)
+
+
+@team_compat_router.delete("/teams/{team_id}/players/{player_id}")
+@team_compat_router.delete("/players/{player_id}")
+def remove_player_teams_compat(
+    player_id: str,
+    team_id: Optional[str] = None,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+):
+    return remove_player(player_id=player_id, session=session, access_service=access_service)
+

@@ -33,6 +33,7 @@ app.add_middleware(
 # Register API routes
 app.include_router(auth.router)
 app.include_router(squad.router)
+app.include_router(squad.team_compat_router)
 app.include_router(struggles.router)
 app.include_router(intelligence.router)
 app.include_router(fragments.router)

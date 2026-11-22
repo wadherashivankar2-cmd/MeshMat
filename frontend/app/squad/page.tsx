@@ -9,7 +9,8 @@ import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertCircle, RefreshCw, Sparkles, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, RefreshCw, Sparkles, UserPlus, ArrowRight } from "lucide-react";
 
 export default function SquadPage() {
   const { session } = useAuth();
@@ -105,6 +106,7 @@ export default function SquadPage() {
       position: playerData.position,
       status: playerData.status,
       playing: true,
+      teamId: session?.team?.id,
     });
     setRoster((prev) => [...prev, res.player]);
     handleAssignPlayerToSlot(slotId, res.player);
@@ -165,18 +167,51 @@ export default function SquadPage() {
 
   if (loading) {
     return (
-      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-12 w-80 rounded-2xl" />
-          <Skeleton className="h-12 w-32 rounded-2xl" />
+      <div className="relative min-h-screen">
+        {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
+        <div
+          className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
+          style={{ backgroundImage: "url('/images/football_sta.jpg')" }}
+          aria-hidden="true"
+        >
+          <img
+            src="/images/football_sta.jpg"
+            alt="Stadium backdrop"
+            className="absolute inset-0 w-full h-full object-cover object-center -z-20"
+          />
+          <div className="absolute inset-0 bg-slate-950/45" />
+          <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
         </div>
-        <Skeleton className="min-h-[80vh] w-full rounded-3xl" />
+        <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-12 w-80 rounded-2xl" />
+            <Skeleton className="h-12 w-32 rounded-2xl" />
+          </div>
+          <Skeleton className="min-h-[80vh] w-full rounded-3xl" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="relative min-h-screen">
+      {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
+      <div
+        className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
+        style={{ backgroundImage: "url('/images/football_sta.jpg')" }}
+        aria-hidden="true"
+      >
+        <img
+          src="/images/football_sta.jpg"
+          alt="Stadium backdrop"
+          className="absolute inset-0 w-full h-full object-cover object-center -z-20"
+        />
+        {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are clearly visible */}
+        <div className="absolute inset-0 bg-slate-950/45" />
+        <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
+      </div>
+
+      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Squad Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -218,7 +253,30 @@ export default function SquadPage() {
         </div>
       </div>
 
-      {error && (
+      {/* Stale Session or Auth Notice */}
+      {(!session?.team || error?.includes("401") || error?.toLowerCase().includes("session") || error?.toLowerCase().includes("auth")) ? (
+        <div className="p-5 sm:p-6 rounded-3xl border border-amber-400/50 bg-amber-950/30 text-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl backdrop-blur-xl animate-in fade-in-0 slide-in-from-top-2">
+          <div className="flex items-center gap-3.5">
+            <AlertCircle className="w-6 h-6 text-amber-400 shrink-0" />
+            <div>
+              <div className="text-base font-bold text-amber-300">
+                Team Session Inactive or Expired
+              </div>
+              <p className="text-xs sm:text-sm text-muted mt-0.5">
+                Your browser team session is not active or has expired. Join with your team code or launch the demo team to manage the squad.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link href="/">
+              <Button variant="primary" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-lg">
+                <span>Enter Team / Try Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      ) : error ? (
         <div className="p-4 rounded-2xl border border-bad/30 bg-bad/10 text-bad text-sm flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2.5">
             <AlertCircle className="w-5 h-5 shrink-0" />
@@ -228,7 +286,7 @@ export default function SquadPage() {
             Retry
           </Button>
         </div>
-      )}
+      ) : null}
 
       {/* 85% FULL-VIEWPORT TACTICAL PITCH HERO CANVAS FRAMED BY /images/football_sta.jpg */}
       <TacticalPitch
@@ -254,5 +312,6 @@ export default function SquadPage() {
         }}
       />
     </div>
+  </div>
   );
 }

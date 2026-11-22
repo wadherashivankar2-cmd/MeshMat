@@ -162,10 +162,11 @@ def try_demo(
             display_name=display_name,
             ip_address="127.0.0.1",
         )
+        updated_session = service.switch_demo_role(token, PlayerRole.COACH)
         set_session_cookie(response, token)
         return {
             "status": "ok",
-            "member": member_info.model_dump(),
+            "member": updated_session.member.model_dump(),
             "token": token,
             "is_demo": True,
         }

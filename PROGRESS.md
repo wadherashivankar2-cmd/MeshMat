@@ -166,7 +166,7 @@
 - **Implemented:**
   - Built FIFA / Football Manager-style tactical squad builder in `frontend/app/squad/page.tsx`.
   - Defined 29 tactical formations (covering all 28 user-specified formations + 3-2-4-1 Pep Box) in `frontend/lib/formations.ts` with exact (x%, y%) coordinates, role labels, and default 4-4-2.
-  - Implemented `TacticalPitch` (`frontend/components/squad/tactical-pitch.tsx`): framed by `/images/seashore.jpg` with coastal horizon gradient fallback, realistic SVG football pitch markings (mown stripes, penalty boxes, arcs, center circle), formation selector dropdown, Auto-Fill, and Clear Pitch actions.
+  - Implemented `TacticalPitch` (`frontend/components/squad/tactical-pitch.tsx`): framed by `/images/football_sta.jpg` with full stadium backdrop, realistic SVG football pitch markings (mown stripes, penalty boxes, arcs, center circle), formation selector dropdown, Auto-Fill, and Clear Pitch actions.
   - Implemented `PitchSlot` (`frontend/components/squad/pitch-slot.tsx`): supports native drag-and-drop assignment from roster, drag-to-swap between pitch slots, and tap-to-assign for mobile.
   - Implemented 3D flip player tactical cards (`frontend/components/squad/player-3d-card.tsx`): 900px perspective card flipping 180° on click/tap to reveal position, preferred foot, tactical strengths, weaknesses, role permissions, and live Relate graph struggle count.
   - Implemented `RosterColumn` (`frontend/components/squad/roster-column.tsx`): compact scrollable roster (supports up to 40 players) with avatar thumbnails, position filter tabs (ALL, DEF, MID, FWD, GK), search, fielded badges, and tap-to-field actions.
@@ -208,7 +208,7 @@
 
 - **Implemented:**
   - Created `InteractivePitch` (`frontend/components/pitch/interactive-pitch.tsx`):
-    - Professional interactive SVG pitch framed by `/images/seashore.jpg` with coastal horizon gradient fallback.
+    - Professional interactive SVG pitch framed by `/images/football_sta.jpg` full stadium backdrop.
     - Full markings: halfway line, centre circle & spot, penalty areas, six-yard boxes, spots, penalty arcs, and corner arcs.
     - Alternating mown stripes rendered in `--pitch-a` and `--pitch-b` (with pitch line markings in `--pitch-line`).
     - Top bar: **Now / Fix** toggle and **Play / Pause / Reset** buttons with step indicator ("Step X/N").
