@@ -11,7 +11,7 @@
 | 6 | Design system, themes, landing | done | 21st.dev theme (dark/light/vibrant), theme.css, shared components (Button, Card, Badge, BottomSheet, Skeleton), TopNav, DemoRoleSwitcher, Landing hero with "See the demo team's problem", Start Free / Join / Try Demo modals, 4-page navigation |
 | 7 | Squad and Struggles pages | done | Squad Builder with 29 formations, coastal backdrop pitch, drag-and-drop & tap assignment, 3D flip tactical cards, Add Player modal (to 40), and 30-sec rapid struggle intake flow with live graph feed |
 | 8 | Intelligence: diagnosis and graph explorer | done | Multi-hop pattern diagnosis card, contributor avatars, 7-hop color-coded Graph Explorer, node property inspector, "Why?" evidence audit drawer, and real Cypher transparency drawer |
-| 9 | Interactive pitch | todo | |
+| 9 | Interactive pitch | done | Interactive SVG pitch with coastal frame, 29 formations, Now/Fix toggle, spring motion, animated ball along numbered lanes, token instruction cards, lane highlight labels, bench strip, and What Changes panel |
 | 10 | Action Board and Training Ground | todo | |
 | 11 | LLM extraction (optional) | todo | |
 | 12 | Polish, responsiveness, performance | todo | |
@@ -203,6 +203,39 @@
 - **Files Created / Changed:**
   - Created: `frontend/components/intelligence/cypher-drawer.tsx`, `frontend/components/intelligence/evidence-drawer.tsx`, `frontend/components/intelligence/diagnosis-card.tsx`, `frontend/components/intelligence/graph-explorer.tsx`
   - Updated: `frontend/app/intelligence/page.tsx`, `frontend/lib/api.ts`, `PROGRESS.md`
+
+## Phase 9: Interactive Pitch Report
+
+- **Implemented:**
+  - Created `InteractivePitch` (`frontend/components/pitch/interactive-pitch.tsx`):
+    - Professional interactive SVG pitch framed by `/images/seashore.jpg` with coastal horizon gradient fallback.
+    - Full markings: halfway line, centre circle & spot, penalty areas, six-yard boxes, spots, penalty arcs, and corner arcs.
+    - Alternating mown stripes rendered in `--pitch-a` and `--pitch-b` (with pitch line markings in `--pitch-line`).
+    - Top bar: **Now / Fix** toggle and **Play / Pause / Reset** buttons with step indicator ("Step X/N").
+    - Formation selection: quick chips (`4-4-2` default, `4-3-3`, `4-2-3-1`, `3-5-2`) with live mini shape dot previews + dropdown menu with all 29 tactical formations from `formations.ts`.
+    - Now / Fix toggle shows current vs recommended tactical shape; moved tokens glow with radiant pulse ring.
+    - Play button animates traveling ball smoothly along numbered lanes step by step; each receiving token pulses upon ball arrival.
+    - 3 distinct lane styles rendered in SVG: safe pass (solid emerald with arrowhead), through ball (curved dotted cyan with larger arrowhead), switch of play (long-dashed amber line).
+    - Interactive lanes: tapping a lane highlights it with glow and displays floating 3-word label badge (e.g. "CB to DM", "Release RW", "Switch to LW").
+    - Interactive tokens: tapping any token opens a tiny popover card displaying player name, jersey number, role, one icon, and one tactical instruction strictly under 12 words.
+    - Right panel: "What changes" (max 3 icon chips e.g. "DM drops between CBs", "Fullbacks invert higher", "3v2 first-phase overload") that highlight corresponding moves on tap.
+    - Bench strip underneath the pitch lists Apex FC bench players (Jonas Berg, Tomasz Novak, Ethan Ward, Ben Carter).
+    - Reduced motion: auto-detects `prefers-reduced-motion` and replaces spring transitions with instantaneous state updates.
+    - Mobile responsiveness: optimized for 390px screens where side panels collapse cleanly around the pitch.
+  - Created `frontend/lib/tactical-adjustments.ts` with 6 detailed tactical adjustments (`adj_drop_dm`, `adj_invert_fb`, `adj_striker_drop`, `adj_compact_block`, `adj_wide_overload`, `adj_staggered_pivot`), player instructions, lane styles, and what-changes chips.
+  - Integrated `InteractivePitch` into `IntelligencePage` (`frontend/app/intelligence/page.tsx`), wired directly to the graph-detected adjustment.
+  - Added live `InteractivePitch` interactive demonstration showcase to the landing page (`frontend/app/page.tsx`) for immediate visitor and judge exploration.
+  - Re-ran `/graphify .` updating codebase graph (`521 nodes, 1959 edges, 26 communities`).
+
+- **Verification Results:**
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 8 routes with 0 errors.
+  - Backend test suite (`pytest backend/tests`): 51 passed in 7.42s.
+  - Codebase graph updated via `graphify update .`.
+
+- **Files Created / Changed:**
+  - Created: `frontend/lib/tactical-adjustments.ts`, `frontend/components/pitch/interactive-pitch.tsx`
+  - Updated: `frontend/app/intelligence/page.tsx`, `frontend/app/page.tsx`, `PROGRESS.md`, `.graphify/*`
 
 ## Decisions
 

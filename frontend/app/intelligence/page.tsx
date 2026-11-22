@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import { DiagnosisCard } from "@/components/intelligence/diagnosis-card";
 import { GraphExplorer } from "@/components/intelligence/graph-explorer";
+import { InteractivePitch } from "@/components/pitch/interactive-pitch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -207,6 +208,25 @@ export default function IntelligencePage() {
           patternName={activeDiagnosis.pattern_name}
         />
       )}
+
+      {/* Section 3: Interactive Animated Pitch */}
+      <div className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-bold text-foreground">Interactive Pitch Fix</h2>
+            <Badge variant="primary" size="sm">
+              Animated Tactics
+            </Badge>
+          </div>
+          <span className="text-xs text-muted font-mono">
+            {activeDiagnosis?.adjustment_title || "Tactical Formation Shift"}
+          </span>
+        </div>
+        <InteractivePitch
+          adjustmentId={activeDiagnosis?.adjustment_id}
+          showAdjustmentPicker={true}
+        />
+      </div>
     </div>
   );
 }

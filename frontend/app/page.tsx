@@ -20,6 +20,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { InteractivePitch } from "@/components/pitch/interactive-pitch";
 
 export default function HomePage() {
   const router = useRouter();
@@ -219,6 +220,33 @@ export default function HomePage() {
                 </Button>
               </CardContent>
             </Card>
+          </div>
+        </motion.div>
+
+        {/* Live Interactive Pitch Showcase Demo */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="pt-8 space-y-4"
+        >
+          <div className="text-center space-y-1">
+            <span className="text-xs uppercase font-mono font-semibold text-primary tracking-wider">
+              Interactive Pitch Demo
+            </span>
+            <h2 className="text-2xl font-black tracking-tight text-foreground">
+              Tactical Fixes Brought to Life
+            </h2>
+            <p className="text-xs text-muted max-w-lg mx-auto">
+              Switch between <strong>Now</strong> and <strong>Fix</strong> shapes, tap <strong>Play</strong> to follow numbered passing lanes, and tap any token for 12-word instructions.
+            </p>
+          </div>
+
+          <div className="p-4 sm:p-6 rounded-3xl border border-border bg-surface/50 shadow-2xl backdrop-blur-md">
+            <InteractivePitch
+              adjustmentId="adj_drop_dm"
+              showAdjustmentPicker={true}
+            />
           </div>
         </motion.div>
 
