@@ -67,6 +67,7 @@ export interface PlayerRosterItem {
   strengths?: string[];
   weaknesses?: string[];
   avatarUrl?: string;
+  canAlsoPlay?: string[];
 }
 
 export interface SymptomItem {
@@ -367,6 +368,8 @@ export const api = {
     status?: PlayerStatus;
     playing?: boolean;
     teamId?: string;
+    preferredFoot?: "Right" | "Left" | "Both";
+    canAlsoPlay?: string[];
   }): Promise<{ status: string; player: PlayerRosterItem }> {
     // Hits either /api/teams/{team_id}/players or /api/squad/players (both supported by backend)
     const endpoint = player.teamId ? `/api/teams/${player.teamId}/players` : "/api/squad/players";
@@ -378,7 +381,21 @@ export const api = {
         position: player.position,
         status: player.status || "starter",
         playing: player.playing ?? true,
+        preferredFoot: player.preferredFoot,
+        canAlsoPlay: player.canAlsoPlay,
       }),
+    });
+  },
+
+  async updatePlayer(
+    playerId: string,
+    player: Partial<PlayerRosterItem>,
+    teamId?: string
+  ): Promise<{ status: string; player: PlayerRosterItem }> {
+    const endpoint = teamId ? `/api/teams/${teamId}/players/${playerId}` : `/api/squad/players/${playerId}`;
+    return request<{ status: string; player: PlayerRosterItem }>(endpoint, {
+      method: "PATCH",
+      body: JSON.stringify(player),
     });
   },
 

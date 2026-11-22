@@ -19,6 +19,8 @@ interface AssignSlotModalProps {
     number: number;
     position: string;
     status: PlayerStatus;
+    preferredFoot?: "Right" | "Left" | "Both";
+    canAlsoPlay?: string[];
   }) => Promise<void>;
   onClose: () => void;
 }
@@ -42,6 +44,8 @@ export function AssignSlotModal({
     return Math.floor(Math.random() * 80) + 12;
   });
   const [position, setPosition] = useState(slot?.label || "CM");
+  const [foot, setFoot] = useState<"Right" | "Left" | "Both">("Right");
+  const [canAlsoPlay, setCanAlsoPlay] = useState<string[]>([]);
   const [status, setStatus] = useState<PlayerStatus>("starter");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +54,7 @@ export function AssignSlotModal({
   React.useEffect(() => {
     if (slot) {
       setPosition(slot.label);
+      setCanAlsoPlay([]);
       // Auto-switch to create if no unassigned players available
       if (unassignedPlayers.length === 0) {
         setTab("create");
@@ -60,6 +65,12 @@ export function AssignSlotModal({
   }, [slot, unassignedPlayers.length]);
 
   if (!slot) return null;
+
+  const toggleSecondaryPosition = (p: string) => {
+    setCanAlsoPlay((prev) =>
+      prev.includes(p) ? prev.filter((item) => item !== p) : [...prev, p]
+    );
+  };
 
   const filteredPlayers = unassignedPlayers.filter((p) => {
     const q = search.toLowerCase();
@@ -87,8 +98,11 @@ export function AssignSlotModal({
         number: Number(number),
         position: position.trim().toUpperCase(),
         status,
+        preferredFoot: foot,
+        canAlsoPlay,
       });
       setName("");
+      setCanAlsoPlay([]);
       onClose();
     } catch (err: any) {
       setError(err.message || "Failed to create player.");
@@ -261,10 +275,10 @@ export function AssignSlotModal({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
-                  Jersey Number
+                  Jersey #
                 </label>
                 <input
                   type="number"
@@ -273,7 +287,7 @@ export function AssignSlotModal({
                   required
                   value={number}
                   onChange={(e) => setNumber(Number(e.target.value))}
-                  className="w-full h-12 px-4 text-sm sm:text-base font-mono rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+                  className="w-full h-12 px-3 text-sm sm:text-base font-mono rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
                 />
               </div>
 
@@ -284,14 +298,56 @@ export function AssignSlotModal({
                 <select
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  className="w-full h-12 px-3 text-sm sm:text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
+                  className="w-full h-12 px-2 text-sm sm:text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
                 >
                   {COMMON_POSITIONS.map((p) => (
                     <option key={p} value={p}>
-                      {p} {p === slot.label ? `(Slot Match)` : ""}
+                      {p} {p === slot.label ? `(Slot)` : ""}
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
+                  Foot
+                </label>
+                <select
+                  value={foot}
+                  onChange={(e) => setFoot(e.target.value as any)}
+                  className="w-full h-12 px-2 text-sm sm:text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
+                >
+                  <option value="Right">Right</option>
+                  <option value="Left">Left</option>
+                  <option value="Both">Both</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Optional Secondary "Can Also Play" Position Chips */}
+            <div>
+              <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
+                Can Also Play (Optional Versatility)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {COMMON_POSITIONS.filter((p) => p !== position).map((p) => {
+                  const isSelected = canAlsoPlay.includes(p);
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => toggleSecondaryPosition(p)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all border",
+                        isSelected
+                          ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black"
+                          : "bg-surface-2 text-muted border-white/10 hover:border-white/30"
+                      )}
+                    >
+                      {p}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

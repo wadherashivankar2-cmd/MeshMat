@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { PitchSlot } from "./pitch-slot";
@@ -14,11 +14,10 @@ import {
   ChevronDown,
   Check,
   Users,
-  X,
   UserPlus,
-  Search,
-  GripVertical,
-  ShieldAlert,
+  Shield,
+  Layers,
+  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +33,89 @@ export interface TacticalPitchProps {
   onClearPitch: () => void;
   onCreateAndAssignPlayer: (
     slotId: string,
-    playerData: { name: string; number: number; position: string; status: PlayerStatus }
+    playerData: {
+      name: string;
+      number: number;
+      position: string;
+      status: PlayerStatus;
+      preferredFoot?: "Right" | "Left" | "Both";
+      canAlsoPlay?: string[];
+    }
   ) => Promise<void>;
   onOpenAddPlayerModal: () => void;
+  onUpdatePlayer?: (player: PlayerRosterItem) => void;
+  dynamicFormationName?: string;
+  onFormationChange?: (name: string) => void;
+}
+
+/**
+ * Infer tactical role and label based on pitch (x, y) coordinates:
+ * x: 0 (GK) -> 100 (Opponent Goal)
+ * y: 0 (Left sideline) -> 100 (Right sideline)
+ */
+export function inferTacticalRole(x: number, y: number): { label: string; role: string; zone: "gk" | "def" | "dm" | "mid" | "att" } {
+  if (x < 20) {
+    return { label: "GK", role: "Goalkeeper", zone: "gk" };
+  }
+  // Defensive zone (x: 20-36.9%)
+  if (x >= 20 && x < 37) {
+    if (y < 28) return { label: "LB", role: "Left Back", zone: "def" };
+    if (y > 72) return { label: "RB", role: "Right Back", zone: "def" };
+    if (y <= 50) return { label: "LCB", role: "Left Centre Back", zone: "def" };
+    return { label: "RCB", role: "Right Centre Back", zone: "def" };
+  }
+  // Defensive-mid zone (x: 37-47.9%)
+  if (x >= 37 && x < 48) {
+    if (y < 26) return { label: "LWB", role: "Left Wing-Back", zone: "dm" };
+    if (y > 74) return { label: "RWB", role: "Right Wing-Back", zone: "dm" };
+    if (y < 46) return { label: "LDM", role: "Left Defensive Mid", zone: "dm" };
+    if (y > 54) return { label: "RDM", role: "Right Defensive Mid", zone: "dm" };
+    return { label: "DM", role: "Defensive Anchor", zone: "dm" };
+  }
+  // Midfield zone (x: 48-64.9%)
+  if (x >= 48 && x < 65) {
+    if (y < 26) return { label: "LM", role: "Left Midfielder", zone: "mid" };
+    if (y > 74) return { label: "RM", role: "Right Midfielder", zone: "mid" };
+    if (x > 57) {
+      if (y < 44) return { label: "LAM", role: "Left Attacking Mid", zone: "mid" };
+      if (y > 56) return { label: "RAM", role: "Right Attacking Mid", zone: "mid" };
+      return { label: "AM", role: "Central Attacking Mid", zone: "mid" };
+    }
+    if (y < 46) return { label: "LCM", role: "Left Central Mid", zone: "mid" };
+    if (y > 54) return { label: "RCM", role: "Right Central Mid", zone: "mid" };
+    return { label: "CM", role: "Central Midfielder", zone: "mid" };
+  }
+  // Attacking zone (x >= 65%)
+  if (y < 30) return { label: "LW", role: "Left Winger", zone: "att" };
+  if (y > 70) return { label: "RW", role: "Right Winger", zone: "att" };
+  if (y < 46) return { label: "LF", role: "Left Forward", zone: "att" };
+  if (y > 54) return { label: "RF", role: "Right Forward", zone: "att" };
+  return { label: "ST", role: "Striker", zone: "att" };
+}
+
+/**
+ * Dynamically infer formation string from outfield slots coordinates:
+ */
+export function inferFormationName(slots: FormationSlot[]): string {
+  const outfield = slots.filter((s) => s.x >= 18);
+  if (outfield.length === 0) return "Custom";
+
+  let def = 0;
+  let dm = 0;
+  let mid = 0;
+  let att = 0;
+
+  for (const s of outfield) {
+    if (s.x < 37) def++;
+    else if (s.x < 48) dm++;
+    else if (s.x < 65) mid++;
+    else att++;
+  }
+
+  if (dm > 0) {
+    return `${def}-${dm}-${mid}-${att}`;
+  }
+  return `${def}-${mid}-${att}`;
 }
 
 export function TacticalPitch({
@@ -51,48 +130,161 @@ export function TacticalPitch({
   onClearPitch,
   onCreateAndAssignPlayer,
   onOpenAddPlayerModal,
+  onUpdatePlayer,
+  dynamicFormationName: externalFormationName,
+  onFormationChange,
 }: TacticalPitchProps) {
   const [activeFormationId, setActiveFormationId] = useState<string>(DEFAULT_FORMATION_ID);
   const [formationPickerOpen, setFormationPickerOpen] = useState(false);
-  const [rosterDrawerOpen, setRosterDrawerOpen] = useState(false);
-  const [drawerSearch, setDrawerSearch] = useState("");
+
+  // Placed slots state allowing free-form coordinates
+  const [placedSlots, setPlacedSlots] = useState<FormationSlot[]>(() =>
+    FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }))
+  );
+  const [internalFormationName, setInternalFormationName] = useState<string>(
+    FORMATIONS[DEFAULT_FORMATION_ID].name
+  );
+
+  const displayFormationName = externalFormationName || internalFormationName;
 
   // 3D Card modal state
   const [cardPlayer, setCardPlayer] = useState<{ player: PlayerRosterItem; slotLabel: string } | null>(null);
 
-  // Assign slot modal state (when empty + slot is clicked)
+  // Assign slot modal state
   const [assigningSlot, setAssigningSlot] = useState<FormationSlot | null>(null);
+
+  const pitchRef = useRef<HTMLDivElement>(null);
 
   const activeFormation = FORMATIONS[activeFormationId] || FORMATIONS[DEFAULT_FORMATION_ID];
   const assignedCount = Object.keys(pitchAssignments).length;
   const assignedPlayerIds = new Set(Object.values(pitchAssignments).map((p) => p.id));
   const unassignedPlayers = roster.filter((p) => !assignedPlayerIds.has(p.id));
 
-  // Filter for roster drawer
-  const filteredDrawerPlayers = roster.filter((p) => {
-    const q = drawerSearch.toLowerCase();
-    return p.name.toLowerCase().includes(q) || p.position.toLowerCase().includes(q);
-  });
-
-  // Group formations for the dropdown
+  // Formations dropdown grouping
   const formationsByCategory = Object.values(FORMATIONS).reduce<Record<string, Formation[]>>((acc, f) => {
     if (!acc[f.category]) acc[f.category] = [];
     acc[f.category].push(f);
     return acc;
   }, {});
 
+  // Handle formation preset switch from templates
+  const handleSelectPresetFormation = (presetId: string) => {
+    const preset = FORMATIONS[presetId];
+    if (!preset) return;
+    setActiveFormationId(presetId);
+    setPlacedSlots(preset.slots.map((s) => ({ ...s })));
+    setInternalFormationName(preset.name);
+    if (onFormationChange) onFormationChange(preset.name);
+    setFormationPickerOpen(false);
+  };
+
   const handleSlotClick = (slot: FormationSlot) => {
     const player = pitchAssignments[slot.id];
     if (player) {
       setCardPlayer({ player, slotLabel: slot.label });
     } else {
-      // Empty slot clicked -> immediately open direct assignment modal!
       onSelectSlot(slot.id);
       setAssigningSlot(slot);
     }
   };
 
-  const handleDrawerDragStart = (e: React.DragEvent, player: PlayerRosterItem) => {
+  // Free-form Drag Over & Drop on Pitch Canvas
+  const handlePitchDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handlePitchDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!pitchRef.current) return;
+    const rect = pitchRef.current.getBoundingClientRect();
+    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+    const dropX = Math.max(8, Math.min(92, Math.round(rawX * 10) / 10));
+    const dropY = Math.max(10, Math.min(90, Math.round(rawY * 10) / 10));
+
+    try {
+      const dataStr = e.dataTransfer.getData("application/json");
+      if (!dataStr) return;
+      const data = JSON.parse(dataStr);
+
+      if (data.type === "pitch_slot") {
+        const sourceSlotId = data.sourceSlotId;
+        const roleInfo = inferTacticalRole(dropX, dropY);
+
+        setPlacedSlots((prev) => {
+          const next = prev.map((s) => {
+            if (s.id === sourceSlotId) {
+              return {
+                ...s,
+                x: dropX,
+                y: dropY,
+                label: roleInfo.label,
+                role: roleInfo.role,
+              };
+            }
+            return s;
+          });
+
+          // Infer dynamic formation
+          const inferred = inferFormationName(next);
+          const matchingPreset = Object.values(FORMATIONS).find(
+            (f) => f.id === inferred || f.name.toLowerCase().startsWith(inferred.toLowerCase())
+          );
+          const newName = matchingPreset ? matchingPreset.name : `${inferred} Adaptive`;
+          setInternalFormationName(newName);
+          if (onFormationChange) onFormationChange(newName);
+
+          return next;
+        });
+      } else if (data.type === "roster_player") {
+        const player = data.player;
+        const emptySlot = placedSlots.find((s) => !pitchAssignments[s.id]);
+        if (emptySlot) {
+          const roleInfo = inferTacticalRole(dropX, dropY);
+          setPlacedSlots((prev) => {
+            const next = prev.map((s) => {
+              if (s.id === emptySlot.id) {
+                return {
+                  ...s,
+                  x: dropX,
+                  y: dropY,
+                  label: roleInfo.label,
+                  role: roleInfo.role,
+                };
+              }
+              return s;
+            });
+            const inferred = inferFormationName(next);
+            const matchingPreset = Object.values(FORMATIONS).find(
+              (f) => f.id === inferred || f.name.toLowerCase().startsWith(inferred.toLowerCase())
+            );
+            const newName = matchingPreset ? matchingPreset.name : `${inferred} Adaptive`;
+            setInternalFormationName(newName);
+            if (onFormationChange) onFormationChange(newName);
+            return next;
+          });
+          onAssignPlayerToSlot(emptySlot.id, player);
+        } else {
+          // Find closest slot and assign
+          let closest = placedSlots[0];
+          let minDist = Infinity;
+          for (const s of placedSlots) {
+            const dist = Math.hypot(s.x - dropX, s.y - dropY);
+            if (dist < minDist) {
+              minDist = dist;
+              closest = s;
+            }
+          }
+          onAssignPlayerToSlot(closest.id, player);
+        }
+      }
+    } catch {
+      // Ignore drop errors
+    }
+  };
+
+  const handleBenchDragStart = (e: React.DragEvent, player: PlayerRosterItem) => {
     e.dataTransfer.setData(
       "application/json",
       JSON.stringify({
@@ -103,10 +295,10 @@ export function TacticalPitch({
   };
 
   return (
-    <div className="relative w-full flex flex-col space-y-4">
-      {/* 85% FULL-VIEWPORT STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.jpg */}
+    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden">
+      {/* 85% STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.jpg */}
       <div
-        className="relative w-full min-h-[78vh] sm:min-h-[82vh] rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between"
+        className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between"
         style={{
           backgroundImage: "url('/images/football_sta.jpg')",
           backgroundSize: "cover",
@@ -116,62 +308,61 @@ export function TacticalPitch({
       >
         <img
           src="/images/football_sta.jpg"
-          alt="Stadium floodlights and stands"
+          alt="Stadium backdrop"
           className="absolute inset-0 w-full h-full object-cover object-center -z-10 pointer-events-none"
         />
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are unmistakably visible */}
         <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
 
-        {/* FLOATING GLASS HUD TOP BAR */}
-        <div className="relative z-20 p-3 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          {/* Left Controls: Formation Selector Dropdown */}
+        {/* COMPACT FLOATING GLASS HUD TOP BAR */}
+        <div className="relative z-20 p-2 sm:p-3 flex items-center justify-between gap-2.5">
+          {/* Left: Dynamic Formation Picker Dropdown */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setFormationPickerOpen(!formationPickerOpen)}
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-white/20 bg-slate-950/80 hover:bg-slate-900 text-foreground transition-all duration-200 text-sm font-bold shadow-xl backdrop-blur-xl hover:-translate-y-0.5 hover:border-emerald-400/60"
+              className="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/20 bg-slate-950/85 hover:bg-slate-900 text-foreground transition-all duration-200 text-xs sm:text-sm font-bold shadow-xl backdrop-blur-xl hover:border-emerald-400/70"
               aria-expanded={formationPickerOpen}
+              title="Click to choose preset template or drag tokens freely"
             >
-              <span className="text-emerald-400 font-mono tracking-tight font-black">{activeFormation.name}</span>
-              <Badge variant="primary" size="sm">
-                {activeFormation.category.split(" ")[0]} Def
-              </Badge>
-              <ChevronDown className="w-4 h-4 opacity-70" />
+              <Layers className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-emerald-400 font-mono tracking-tight font-black">
+                {displayFormationName}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
             </button>
 
             {/* Formations Dropdown Menu */}
             {formationPickerOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setFormationPickerOpen(false)} />
-                <div className="absolute left-0 mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl border border-white/20 bg-slate-950/95 shadow-2xl p-2.5 z-50 backdrop-blur-2xl animate-in fade-in-0 zoom-in-95">
-                  <div className="px-3 py-1.5 text-xs font-mono uppercase text-muted border-b border-white/10 mb-2 font-bold tracking-wider">
-                    Tactical Formations (29 Presets)
+                <div className="absolute left-0 mt-2 w-80 max-h-80 overflow-y-auto rounded-2xl border border-white/20 bg-slate-950/95 shadow-2xl p-2.5 z-50 backdrop-blur-2xl animate-in fade-in-0 zoom-in-95">
+                  <div className="px-3 py-1.5 text-xs font-mono uppercase text-muted border-b border-white/10 mb-2 font-bold tracking-wider flex items-center justify-between">
+                    <span>29 Formation Presets</span>
+                    <span className="text-[10px] text-emerald-400 font-normal">Free drag active</span>
                   </div>
                   {Object.entries(formationsByCategory).map(([cat, list]) => (
                     <div key={cat} className="mb-2.5">
-                      <span className="text-xs uppercase font-mono text-emerald-400/80 px-2.5 block font-bold mb-1">
+                      <span className="text-[11px] uppercase font-mono text-emerald-400/90 px-2.5 block font-bold mb-1">
                         {cat}
                       </span>
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {list.map((f) => {
                           const isCurrent = f.id === activeFormationId;
                           return (
                             <button
                               key={f.id}
-                              onClick={() => {
-                                setActiveFormationId(f.id);
-                                setFormationPickerOpen(false);
-                              }}
+                              onClick={() => handleSelectPresetFormation(f.id)}
                               className={cn(
-                                "w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center justify-between transition-all",
+                                "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition-all",
                                 isCurrent
                                   ? "bg-primary text-slate-950 font-black shadow-md"
                                   : "text-foreground hover:bg-white/10"
                               )}
                             >
                               <span>{f.name}</span>
-                              {isCurrent && <Check className="w-4 h-4 text-slate-950" />}
+                              {isCurrent && <Check className="w-3.5 h-3.5 text-slate-950" />}
                             </button>
                           );
                         })}
@@ -183,31 +374,30 @@ export function TacticalPitch({
             )}
           </div>
 
-          {/* Right Controls: XI Counter, Auto-Fill, Clear, & Squad Roster Drawer Trigger */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Fielded XI Counter Badge */}
+          {/* Right HUD: XI Counter, Auto-Fill, Clear, Add Player */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <div
               className={cn(
-                "px-3.5 py-1.5 rounded-xl border font-mono font-bold text-xs sm:text-sm backdrop-blur-xl shadow-lg flex items-center gap-1.5",
+                "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border font-mono font-bold text-xs backdrop-blur-xl shadow-lg flex items-center gap-1.5",
                 assignedCount === 11
-                  ? "bg-emerald-950/80 border-emerald-400/60 text-emerald-300"
-                  : "bg-slate-950/80 border-white/20 text-muted"
+                  ? "bg-emerald-950/85 border-emerald-400/60 text-emerald-300"
+                  : "bg-slate-950/85 border-white/20 text-muted"
               )}
             >
               <span className={assignedCount === 11 ? "text-emerald-400 font-black" : "text-white font-black"}>
                 {assignedCount}/11
               </span>
-              <span>Fielded XI</span>
+              <span className="hidden sm:inline">Fielded XI</span>
             </div>
 
             <Button
               variant="secondary"
               size="sm"
               onClick={onAutoFill}
-              className="gap-1.5 text-xs sm:text-sm font-bold bg-slate-950/80 border-white/20 hover:border-emerald-400 backdrop-blur-xl"
+              className="gap-1.5 text-xs font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl h-8 px-2.5 sm:px-3"
               title="Auto-fill open slots from squad roster"
             >
-              <Sparkles className="w-4 h-4 text-emerald-400" />
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               <span className="hidden md:inline">Auto-Fill</span>
             </Button>
 
@@ -216,46 +406,45 @@ export function TacticalPitch({
               size="sm"
               onClick={onClearPitch}
               disabled={assignedCount === 0}
-              className="text-xs sm:text-sm text-muted hover:text-bad bg-slate-950/60 border border-white/10 hover:border-bad/40 backdrop-blur-xl"
+              className="text-xs text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl h-8 px-2.5"
               title="Clear all assigned players from pitch"
             >
-              <Trash2 className="w-4 h-4 md:mr-1" />
+              <Trash2 className="w-3.5 h-3.5 md:mr-1" />
               <span className="hidden md:inline">Clear</span>
             </Button>
 
-            {/* Collapsible Squad Roster Drawer Button */}
             <Button
-              variant={rosterDrawerOpen ? "primary" : "secondary"}
+              variant="primary"
               size="sm"
-              onClick={() => setRosterDrawerOpen(!rosterDrawerOpen)}
-              className={cn(
-                "gap-2 text-xs sm:text-sm font-bold backdrop-blur-xl transition-all shadow-xl",
-                !rosterDrawerOpen && "bg-slate-950/80 border-white/20 hover:border-emerald-400 text-foreground"
-              )}
+              onClick={onOpenAddPlayerModal}
+              className="gap-1.5 text-xs font-bold shadow-lg h-8 px-2.5 sm:px-3"
             >
-              <Users className="w-4 h-4" />
-              <span>Squad Roster ({roster.length})</span>
+              <UserPlus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Add Player</span>
             </Button>
           </div>
         </div>
 
-        {/* INNER GREEN PITCH CANVAS (Broadcast Landscape 16:10 Orientation) */}
-        <div className="relative z-10 w-full flex-1 flex items-center justify-center p-3 sm:p-6 lg:p-8">
+        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP */}
+        <div className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4">
           <div
-            className="relative w-full max-w-[1520px] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden border-2 border-white/40"
+            ref={pitchRef}
+            onDragOver={handlePitchDragOver}
+            onDrop={handlePitchDrop}
+            className="relative w-full max-w-[1440px] max-h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border-2 border-white/40"
             style={{
-              aspectRatio: "16 / 10",
+              aspectRatio: "16 / 9.8",
               backgroundColor: "var(--pitch-a)",
             }}
           >
-            {/* Pitch SVG markings */}
+            {/* SVG Pitch Markings & Attack Direction Arrow */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
               viewBox="0 0 1000 625"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
-              {/* Alternating Mown Grass Stripes (10 Vertical Turf Bands) */}
+              {/* 10 Vertical Turf Stripes */}
               {[0, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((x, i) => (
                 <rect
                   key={i}
@@ -278,7 +467,7 @@ export function TacticalPitch({
                 strokeWidth="3"
               />
 
-              {/* Halfway Line (Vertical across the center) */}
+              {/* Halfway Line */}
               <line
                 x1="500"
                 y1="30"
@@ -298,7 +487,7 @@ export function TacticalPitch({
               />
               <circle cx="500" cy="312.5" r="4" fill="var(--pitch-line)" />
 
-              {/* LEFT (Home / Goalkeeper) Goal & Penalty Area */}
+              {/* LEFT (GK / Defence) Goal & Penalty Area */}
               <rect
                 x="15"
                 y="262.5"
@@ -307,7 +496,6 @@ export function TacticalPitch({
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
-              {/* Left 18-yard Box */}
               <rect
                 x="35"
                 y="142.5"
@@ -316,7 +504,6 @@ export function TacticalPitch({
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
-              {/* Left 6-yard Box */}
               <rect
                 x="35"
                 y="217.5"
@@ -325,7 +512,6 @@ export function TacticalPitch({
                 stroke="var(--pitch-line)"
                 strokeWidth="2"
               />
-              {/* Left Penalty Spot & Arc */}
               <circle cx="145" cy="312.5" r="3.5" fill="var(--pitch-line)" />
               <path
                 d="M 200 242.5 A 75 75 0 0 1 200 382.5"
@@ -343,7 +529,6 @@ export function TacticalPitch({
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
-              {/* Right 18-yard Box */}
               <rect
                 x="800"
                 y="142.5"
@@ -352,7 +537,6 @@ export function TacticalPitch({
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
-              {/* Right 6-yard Box */}
               <rect
                 x="910"
                 y="217.5"
@@ -361,7 +545,6 @@ export function TacticalPitch({
                 stroke="var(--pitch-line)"
                 strokeWidth="2"
               />
-              {/* Right Penalty Spot & Arc */}
               <circle cx="855" cy="312.5" r="3.5" fill="var(--pitch-line)" />
               <path
                 d="M 800 242.5 A 75 75 0 0 0 800 382.5"
@@ -375,10 +558,70 @@ export function TacticalPitch({
               <path d="M 940 30 A 25 25 0 0 0 965 55" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
               <path d="M 35 570 A 25 25 0 0 1 60 595" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
               <path d="M 940 595 A 25 25 0 0 1 965 570" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+
+              {/* ========================================================= */}
+              {/* BOLD DESIGNER ATTACK-DIRECTION ARROW (Translucent Gradient) */}
+              {/* ========================================================= */}
+              <g className="select-none pointer-events-none">
+                <defs>
+                  <linearGradient id="attackArrowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.05" />
+                    <stop offset="40%" stopColor="#10B981" stopOpacity="0.35" />
+                    <stop offset="85%" stopColor="#34D399" stopOpacity="0.85" />
+                    <stop offset="100%" stopColor="#6EE7B7" stopOpacity="0.95" />
+                  </linearGradient>
+                </defs>
+
+                {/* Sleek translucent touchline designer track */}
+                <rect
+                  x="280"
+                  y="578"
+                  width="440"
+                  height="18"
+                  rx="9"
+                  fill="#022c22"
+                  fillOpacity="0.35"
+                  stroke="rgba(16,185,129,0.35)"
+                  strokeWidth="1"
+                />
+
+                {/* Glowing gradient arrow line */}
+                <line
+                  x1="300"
+                  y1="587"
+                  x2="695"
+                  y2="587"
+                  stroke="url(#attackArrowGrad)"
+                  strokeWidth="3.5"
+                  strokeDasharray="9 5"
+                />
+
+                {/* Sharp arrowhead pointing right toward goal */}
+                <polygon
+                  points="695,581 712,587 695,593"
+                  fill="#6EE7B7"
+                  fillOpacity="0.95"
+                />
+
+                {/* Centered Monospace Label */}
+                <text
+                  x="500"
+                  y="590.5"
+                  textAnchor="middle"
+                  fill="#A7F3D0"
+                  fillOpacity="0.95"
+                  fontSize="9.5"
+                  fontWeight="900"
+                  fontFamily="ui-monospace, monospace"
+                  letterSpacing="0.25em"
+                >
+                  ATTACK DIRECTION →
+                </text>
+              </g>
             </svg>
 
-            {/* 11 FORMATION SLOTS */}
-            {activeFormation.slots.map((slot) => {
+            {/* 11 FORMATION SLOTS (Free-form repositionable) */}
+            {placedSlots.map((slot) => {
               const assigned = pitchAssignments[slot.id];
               const isSelected = selectedSlotId === slot.id;
 
@@ -398,126 +641,107 @@ export function TacticalPitch({
           </div>
         </div>
 
-        {/* Pitch Hint Footer Bar */}
-        <div className="relative z-10 px-4 py-2.5 bg-black/60 backdrop-blur-md border-t border-white/10 flex items-center justify-between text-xs text-white/80">
-          <div className="flex items-center gap-3">
-            <span className="font-bold text-emerald-400">Tactics Hint:</span>
-            <span>Click any empty <strong>+</strong> slot to pick or create a player • Click player for 3D card • Drag between slots to swap</span>
-          </div>
-          <div className="font-mono text-muted hidden sm:block">
-            {activeFormation.name} Broadcast 16:10
-          </div>
-        </div>
-
-        {/* FLOATING COLLAPSIBLE SQUAD ROSTER DRAWER */}
-        {rosterDrawerOpen && (
-          <div className="absolute top-16 right-3 sm:right-6 bottom-14 w-[310px] sm:w-[380px] z-30 rounded-2xl border border-white/20 bg-slate-950/90 backdrop-blur-2xl shadow-2xl p-4 flex flex-col overflow-hidden animate-in slide-in-from-right-4 duration-200">
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-400" />
-                <span className="text-base font-black text-foreground">Squad Roster</span>
-                <Badge variant="primary" size="sm">
-                  {roster.length} Players
-                </Badge>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRosterDrawerOpen(false)}
-                className="p-1 rounded-lg text-muted hover:text-white hover:bg-white/10 transition-colors"
-                aria-label="Close roster drawer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        {/* ========================================================= */}
+        {/* DOCKED VISIBLE BENCH STRIP (Zoomed-in & Always Visible) */}
+        {/* ========================================================= */}
+        <div className="relative z-20 w-full px-3 py-2 bg-slate-950/90 backdrop-blur-2xl border-t border-white/15 flex flex-col gap-1.5 shadow-2xl">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <Users className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-[11px] font-mono font-black uppercase text-foreground tracking-wider">
+                Substitute Bench
+              </span>
+              <span className="px-2 py-0.2 rounded-md text-[10px] font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                {unassignedPlayers.length} Available
+              </span>
             </div>
-
-            {/* Quick Actions & Search inside Drawer */}
-            <div className="py-3 space-y-2.5">
-              <div className="relative">
-                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search player or role..."
-                  value={drawerSearch}
-                  onChange={(e) => setDrawerSearch(e.target.value)}
-                  className="w-full h-10 pl-9 pr-3 text-xs rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary"
-                />
-              </div>
-
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={onOpenAddPlayerModal}
-                className="w-full gap-2 text-xs font-bold h-9"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Add Player to Roster</span>
-              </Button>
+            <div className="text-[10px] font-mono text-muted hidden sm:flex items-center gap-2">
+              <span>Drag player token to pitch to field • Drag on pitch to move freely</span>
             </div>
+          </div>
 
-            {/* Player List */}
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-              {filteredDrawerPlayers.map((player) => {
-                const isFielded = assignedPlayerIds.has(player.id);
-                return (
-                  <div
-                    key={player.id}
-                    draggable
-                    onDragStart={(e) => handleDrawerDragStart(e, player)}
-                    onClick={() => {
-                      // If slot is currently selected, assign this player to it
-                      if (selectedSlotId) {
-                        onAssignPlayerToSlot(selectedSlotId, player);
-                      }
-                    }}
-                    className={cn(
-                      "group flex items-center justify-between p-2.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing select-none",
-                      isFielded
-                        ? "border-emerald-500/30 bg-emerald-950/20 text-emerald-200"
-                        : "border-white/10 bg-surface-2 hover:border-white/25 hover:bg-surface-hover"
-                    )}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <GripVertical className="w-3.5 h-3.5 text-muted opacity-50 group-hover:opacity-100" />
-                      <div className="w-8 h-8 rounded-full border border-white/20 bg-slate-900 flex items-center justify-center font-mono font-bold text-xs text-white">
-                        #{player.number}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-foreground truncate max-w-[140px]">
-                          {player.name}
-                        </div>
-                        <div className="text-[10px] text-muted">
-                          {player.position} • {player.preferredFoot || "Right"}
-                        </div>
-                      </div>
-                    </div>
+          {/* Horizontal Bench Scroll Strip */}
+          <div className="flex items-center gap-2.5 overflow-x-auto overflow-y-hidden py-1 px-1 scrollbar-thin">
+            {unassignedPlayers.length > 0 ? (
+              unassignedPlayers.map((player) => (
+                <div
+                  key={player.id}
+                  draggable
+                  onDragStart={(e) => handleBenchDragStart(e, player)}
+                  onClick={() => setCardPlayer({ player, slotLabel: "Bench" })}
+                  className={cn(
+                    "group flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing select-none shrink-0",
+                    "bg-slate-900/90 hover:bg-slate-800 border-white/15 hover:border-amber-400/80 hover:shadow-[0_0_20px_rgba(251,191,36,0.25)]"
+                  )}
+                  title={`Drag ${player.name} onto pitch or click to inspect`}
+                >
+                  {/* Jersey circle */}
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-xs text-amber-300 shadow-md shrink-0">
+                    #{player.number}
+                  </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {isFielded ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-black bg-emerald-400 text-slate-950 uppercase shadow-xs">
-                          XI
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono text-muted bg-black/40 border border-white/10 uppercase">
-                          Bench
-                        </span>
-                      )}
+                  {/* Name & Primary Pos */}
+                  <div className="flex flex-col min-w-0 max-w-[120px]">
+                    <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                      {player.name}
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
+                        {player.position}
+                      </span>
+                      <span className="text-[9px] font-mono text-muted">
+                        {player.preferredFoot || "R"}
+                      </span>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Secondary pills preview */}
+                  {player.canAlsoPlay && player.canAlsoPlay.length > 0 && (
+                    <div className="hidden md:flex items-center gap-1 shrink-0">
+                      {player.canAlsoPlay.slice(0, 2).map((sec) => (
+                        <span
+                          key={sec}
+                          className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-white/10 text-white/80 border border-white/10"
+                        >
+                          {sec}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              <div className="py-1 px-3 text-xs text-muted font-mono italic">
+                All roster players are currently assigned to the pitch.
+              </div>
+            )}
+
+            {/* Quick Add Player to Bench */}
+            <button
+              type="button"
+              onClick={onOpenAddPlayerModal}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-white/20 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-xs font-bold text-muted hover:text-white transition-all shrink-0"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-amber-400" />
+              <span>Add Sub</span>
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 3D Flip Card Modal when an assigned slot is tapped */}
+      {/* 3D Flip Card Modal with Golden Hover Glow & Inline Edit */}
       {cardPlayer && (
         <Player3DCard
           player={cardPlayer.player}
           slotLabel={cardPlayer.slotLabel}
           isOpen={true}
           onClose={() => setCardPlayer(null)}
+          onUpdatePlayer={(updated) => {
+            if (onUpdatePlayer) {
+              onUpdatePlayer(updated);
+            }
+            setCardPlayer({ player: updated, slotLabel: cardPlayer.slotLabel });
+          }}
           onRemoveFromPitch={() => {
             const slotEntry = Object.entries(pitchAssignments).find(
               ([_, p]) => p.id === cardPlayer.player.id

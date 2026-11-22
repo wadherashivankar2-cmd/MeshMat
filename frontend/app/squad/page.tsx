@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, Sparkles, UserPlus, ArrowRight } from "lucide-react";
+import { AlertCircle, RefreshCw, Sparkles, UserPlus, ArrowRight, Shield } from "lucide-react";
 
 export default function SquadPage() {
   const { session } = useAuth();
@@ -39,7 +39,6 @@ export default function SquadPage() {
       // Match positions intelligently
       const unassigned = [...res.roster];
       for (const slot of defaultSlots) {
-        // Find best match by exact position or compatible role
         const matchIdx = unassigned.findIndex((p) => {
           if (slot.label === "GK" && p.position.includes("GK")) return true;
           if (slot.label === "CB" && p.position === "CB") return true;
@@ -56,7 +55,6 @@ export default function SquadPage() {
           initialMap[slot.id] = unassigned[matchIdx];
           unassigned.splice(matchIdx, 1);
         } else if (unassigned.length > 0) {
-          // Fallback to next available starter
           const starterIdx = unassigned.findIndex((p) => p.status === "starter");
           const idx = starterIdx !== -1 ? starterIdx : 0;
           initialMap[slot.id] = unassigned[idx];
@@ -98,7 +96,14 @@ export default function SquadPage() {
   // Create new player and immediately assign to slot
   const handleCreateAndAssignPlayer = async (
     slotId: string,
-    playerData: { name: string; number: number; position: string; status: PlayerStatus }
+    playerData: {
+      name: string;
+      number: number;
+      position: string;
+      status: PlayerStatus;
+      preferredFoot?: "Right" | "Left" | "Both";
+      canAlsoPlay?: string[];
+    }
   ) => {
     const res = await api.addPlayer({
       name: playerData.name,
@@ -107,9 +112,16 @@ export default function SquadPage() {
       status: playerData.status,
       playing: true,
       teamId: session?.team?.id,
+      preferredFoot: playerData.preferredFoot,
+      canAlsoPlay: playerData.canAlsoPlay,
     });
-    setRoster((prev) => [...prev, res.player]);
-    handleAssignPlayerToSlot(slotId, res.player);
+    const createdPlayer: PlayerRosterItem = {
+      ...res.player,
+      preferredFoot: playerData.preferredFoot || "Right",
+      canAlsoPlay: playerData.canAlsoPlay || [],
+    };
+    setRoster((prev) => [...prev, createdPlayer]);
+    handleAssignPlayerToSlot(slotId, createdPlayer);
   };
 
   // Swap two slots on pitch
@@ -130,7 +142,7 @@ export default function SquadPage() {
     });
   };
 
-  // Remove player from pitch
+  // Remove player from pitch to bench
   const handleRemovePlayerFromSlot = (slotId: string) => {
     setPitchAssignments((prev) => {
       const next = { ...prev };
@@ -165,10 +177,26 @@ export default function SquadPage() {
     setSelectedSlotId(null);
   };
 
+  // Inline update player profile
+  const handleUpdatePlayer = (updatedPlayer: PlayerRosterItem) => {
+    setRoster((prev) =>
+      prev.map((p) => (p.id === updatedPlayer.id ? { ...p, ...updatedPlayer } : p))
+    );
+    setPitchAssignments((prev) => {
+      const next = { ...prev };
+      for (const [slotId, p] of Object.entries(next)) {
+        if (p.id === updatedPlayer.id) {
+          next[slotId] = { ...p, ...updatedPlayer };
+        }
+      }
+      return next;
+    });
+  };
+
   if (loading) {
     return (
-      <div className="relative min-h-screen">
-        {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
+      <div className="relative w-full h-[calc(100vh-68px)] flex flex-col p-3 sm:p-4">
+        {/* Full-bleed stadium backdrop */}
         <div
           className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
           style={{ backgroundImage: "url('/images/football_sta.jpg')" }}
@@ -182,19 +210,17 @@ export default function SquadPage() {
           <div className="absolute inset-0 bg-slate-950/45" />
           <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
         </div>
-        <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-          <div className="flex items-center justify-between">
-            <Skeleton className="h-12 w-80 rounded-2xl" />
-            <Skeleton className="h-12 w-32 rounded-2xl" />
-          </div>
-          <Skeleton className="min-h-[80vh] w-full rounded-3xl" />
+        <div className="w-full flex items-center justify-between py-2">
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-10 w-32 rounded-xl" />
         </div>
+        <Skeleton className="flex-1 w-full rounded-3xl mt-2" />
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative w-full h-[calc(100vh-68px)] lg:overflow-hidden overflow-y-auto flex flex-col p-2 sm:p-3 lg:p-3.5 gap-2">
       {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
       <div
         className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
@@ -211,97 +237,93 @@ export default function SquadPage() {
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
       </div>
 
-      <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Squad Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-              Tactical Squad Builder
+      {/* COMPACT FLOATING TOP HUD STRIP */}
+      <div className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-2xl border border-white/15 bg-slate-950/80 backdrop-blur-xl shadow-lg">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-primary flex items-center justify-center text-slate-950 font-black text-xs shadow-md">
+            M
+          </div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-sm sm:text-base font-black tracking-tight text-white">
+              Tactical Squad Board
             </h1>
-            <Badge variant="primary" size="md">
+            <Badge variant="primary" size="sm">
               {session?.team?.name || "Apex FC"}
             </Badge>
           </div>
-          <p className="text-sm sm:text-base text-muted mt-1.5 max-w-3xl">
-            Broadcast-grade 11-player tactical positioning canvas framed by stadium floodlights. Tap any slot to assign or create teammates.
-          </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex items-center gap-2">
           {canManageRoster && (
             <Button
-              variant="primary"
+              variant="outline"
               size="sm"
               onClick={() => setAddModalOpen(true)}
-              className="gap-2 text-xs sm:text-sm font-bold shadow-lg"
+              className="gap-1.5 text-xs font-bold h-7 px-2.5 border-white/20 hover:border-amber-400"
             >
-              <UserPlus className="w-4 h-4" />
-              <span>Add Player</span>
+              <UserPlus className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Add Player</span>
             </Button>
           )}
 
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
             onClick={fetchRoster}
-            className="gap-2 text-xs sm:text-sm font-bold shadow-md"
+            className="gap-1 text-xs text-muted hover:text-white h-7 px-2"
+            title="Sync graph roster"
           >
-            <RefreshCw className="w-4 h-4" />
-            <span>Sync Graph</span>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Sync</span>
           </Button>
         </div>
       </div>
 
-      {/* Stale Session or Auth Notice */}
+      {/* Auth / Error Warning (if any) */}
       {(!session?.team || error?.includes("401") || error?.toLowerCase().includes("session") || error?.toLowerCase().includes("auth")) ? (
-        <div className="p-5 sm:p-6 rounded-3xl border border-amber-400/50 bg-amber-950/30 text-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl backdrop-blur-xl animate-in fade-in-0 slide-in-from-top-2">
-          <div className="flex items-center gap-3.5">
-            <AlertCircle className="w-6 h-6 text-amber-400 shrink-0" />
-            <div>
-              <div className="text-base font-bold text-amber-300">
-                Team Session Inactive or Expired
-              </div>
-              <p className="text-xs sm:text-sm text-muted mt-0.5">
-                Your browser team session is not active or has expired. Join with your team code or launch the demo team to manage the squad.
-              </p>
+        <div className="shrink-0 p-3 rounded-2xl border border-amber-400/50 bg-amber-950/40 text-foreground flex items-center justify-between gap-3 shadow-lg backdrop-blur-xl">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+            <div className="text-xs text-amber-300 font-medium">
+              Team session inactive. Join with team code or demo to manage squad.
             </div>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            <Link href="/">
-              <Button variant="primary" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-lg">
-                <span>Enter Team / Try Demo</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
+          <Link href="/">
+            <Button variant="primary" size="sm" className="gap-1 text-xs font-bold h-7 px-2.5">
+              <span>Try Demo</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
+          </Link>
         </div>
       ) : error ? (
-        <div className="p-4 rounded-2xl border border-bad/30 bg-bad/10 text-bad text-sm flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-5 h-5 shrink-0" />
+        <div className="shrink-0 p-2.5 rounded-xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between shadow-xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-9 font-bold">
+          <Button variant="outline" size="sm" onClick={fetchRoster} className="text-xs h-7 font-bold">
             Retry
           </Button>
         </div>
       ) : null}
 
-      {/* 85% FULL-VIEWPORT TACTICAL PITCH HERO CANVAS FRAMED BY /images/football_sta.jpg */}
-      <TacticalPitch
-        roster={roster}
-        pitchAssignments={pitchAssignments}
-        selectedSlotId={selectedSlotId}
-        onSelectSlot={setSelectedSlotId}
-        onAssignPlayerToSlot={handleAssignPlayerToSlot}
-        onSwapSlots={handleSwapSlots}
-        onRemovePlayerFromSlot={handleRemovePlayerFromSlot}
-        onAutoFill={handleAutoFill}
-        onClearPitch={handleClearPitch}
-        onCreateAndAssignPlayer={handleCreateAndAssignPlayer}
-        onOpenAddPlayerModal={() => setAddModalOpen(true)}
-      />
+      {/* ZERO-SCROLL TACTICAL PITCH HERO CANVAS FRAMED BY /images/football_sta.jpg WITH DOCKED BENCH STRIP */}
+      <div className="flex-1 min-h-0 w-full">
+        <TacticalPitch
+          roster={roster}
+          pitchAssignments={pitchAssignments}
+          selectedSlotId={selectedSlotId}
+          onSelectSlot={setSelectedSlotId}
+          onAssignPlayerToSlot={handleAssignPlayerToSlot}
+          onSwapSlots={handleSwapSlots}
+          onRemovePlayerFromSlot={handleRemovePlayerFromSlot}
+          onAutoFill={handleAutoFill}
+          onClearPitch={handleClearPitch}
+          onCreateAndAssignPlayer={handleCreateAndAssignPlayer}
+          onOpenAddPlayerModal={() => setAddModalOpen(true)}
+          onUpdatePlayer={handleUpdatePlayer}
+        />
+      </div>
 
       {/* Add Player Modal */}
       <AddPlayerModal
@@ -312,6 +334,5 @@ export default function SquadPage() {
         }}
       />
     </div>
-  </div>
   );
 }
