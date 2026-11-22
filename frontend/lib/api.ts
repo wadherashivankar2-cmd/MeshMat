@@ -411,6 +411,9 @@ export const api = {
     teamId?: string;
     preferredFoot?: "Right" | "Left" | "Both";
     canAlsoPlay?: string[];
+    avatarUrl?: string;
+    strengths?: string[];
+    weaknesses?: string[];
   }): Promise<{ status: string; player: PlayerRosterItem }> {
     // Hits either /api/teams/{team_id}/players or /api/squad/players (both supported by backend)
     const endpoint = player.teamId ? `/api/teams/${player.teamId}/players` : "/api/squad/players";
@@ -424,6 +427,9 @@ export const api = {
         playing: player.playing ?? true,
         preferredFoot: player.preferredFoot,
         canAlsoPlay: player.canAlsoPlay,
+        avatarUrl: player.avatarUrl,
+        strengths: player.strengths,
+        weaknesses: player.weaknesses,
       }),
     });
   },

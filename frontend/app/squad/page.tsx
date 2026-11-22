@@ -310,6 +310,9 @@ export default function SquadPage() {
       status: PlayerStatus;
       preferredFoot?: "Right" | "Left" | "Both";
       canAlsoPlay?: string[];
+      avatarUrl?: string;
+      strengths?: string[];
+      weaknesses?: string[];
     }
   ) => {
     const res = await api.addPlayer({
@@ -321,11 +324,17 @@ export default function SquadPage() {
       teamId: currentTeamId,
       preferredFoot: playerData.preferredFoot,
       canAlsoPlay: playerData.canAlsoPlay,
+      avatarUrl: playerData.avatarUrl,
+      strengths: playerData.strengths,
+      weaknesses: playerData.weaknesses,
     });
     const createdPlayer: PlayerRosterItem = {
       ...res.player,
       preferredFoot: playerData.preferredFoot || "Right",
       canAlsoPlay: playerData.canAlsoPlay || [],
+      avatarUrl: playerData.avatarUrl,
+      strengths: playerData.strengths,
+      weaknesses: playerData.weaknesses,
     };
     setRoster((prev) => [...prev, createdPlayer]);
     handleAssignPlayerToSlot(slotId, createdPlayer);

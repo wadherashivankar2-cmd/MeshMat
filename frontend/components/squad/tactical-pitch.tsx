@@ -18,6 +18,7 @@ import {
   Shield,
   Layers,
   ArrowRight,
+  ArrowDownToLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +41,9 @@ export interface TacticalPitchProps {
       status: PlayerStatus;
       preferredFoot?: "Right" | "Left" | "Both";
       canAlsoPlay?: string[];
+      avatarUrl?: string;
+      strengths?: string[];
+      weaknesses?: string[];
     }
   ) => Promise<void>;
   onOpenAddPlayerModal: () => void;
@@ -156,6 +160,7 @@ export function TacticalPitch({
   const [internalFormationName, setInternalFormationName] = useState<string>(
     externalFormationName || FORMATIONS[DEFAULT_FORMATION_ID].name
   );
+  const [isBenchDragOver, setIsBenchDragOver] = useState(false);
 
   useEffect(() => {
     if (externalFormationId) {
@@ -240,44 +245,44 @@ export function TacticalPitch({
       if (!dataStr) return;
       const data = JSON.parse(dataStr);
 
-      if (data.type === "pitch_slot") {
-        const sourceSlotId = data.sourceSlotId;
-        const roleInfo = inferTacticalRole(dropX, dropY);
+      // Find closest slot
+      let closestSlot: FormationSlot | null = null;
+      let minDistance = Infinity;
+      for (const s of placedSlots) {
+        const dist = Math.hypot(s.x - dropX, s.y - dropY);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestSlot = s;
+        }
+      }
 
-        setPlacedSlots((prev) => {
-          const next = prev.map((s) => {
-            if (s.id === sourceSlotId) {
-              return {
-                ...s,
-                x: dropX,
-                y: dropY,
-                label: roleInfo.label,
-                role: roleInfo.role,
-              };
-            }
-            return s;
-          });
+      // Dropping within 8% of any existing formation slot snaps directly into that slot
+      const isSnapTarget = closestSlot !== null && minDistance <= 8;
 
-          // Infer dynamic formation
-          const inferred = inferFormationName(next);
-          const matchingPreset = Object.values(FORMATIONS).find(
-            (f) => f.id === inferred || f.name.toLowerCase().startsWith(inferred.toLowerCase())
-          );
-          const newName = matchingPreset ? matchingPreset.name : `${inferred} Adaptive`;
-          setInternalFormationName(newName);
-          if (onFormationChange) onFormationChange(newName);
-          if (onSlotsChange) onSlotsChange(next, newName);
-
-          return next;
-        });
-      } else if (data.type === "roster_player") {
+      if (data.type === "roster_player") {
         const player = data.player;
-        const emptySlot = placedSlots.find((s) => !pitchAssignments[s.id]);
-        if (emptySlot) {
+        if (isSnapTarget && closestSlot) {
+          // Snap directly into that slot, replacing its + circle cleanly without duplicates
+          onAssignPlayerToSlot(closestSlot.id, player);
+        } else {
+          // If dropped on open grass, find closest slot (preferring empty slot) and assign
+          const emptySlot = placedSlots.find((s) => !pitchAssignments[s.id]);
+          const destSlot = emptySlot || closestSlot;
+          if (destSlot) {
+            onAssignPlayerToSlot(destSlot.id, player);
+          }
+        }
+      } else if (data.type === "pitch_slot") {
+        const sourceSlotId = data.sourceSlotId;
+        if (isSnapTarget && closestSlot && closestSlot.id !== sourceSlotId) {
+          // Dropped on another slot -> swap the two slots cleanly
+          onSwapSlots(sourceSlotId, closestSlot.id);
+        } else {
+          // Free-form repositioning of slot to open pitch coordinates
           const roleInfo = inferTacticalRole(dropX, dropY);
           setPlacedSlots((prev) => {
             const next = prev.map((s) => {
-              if (s.id === emptySlot.id) {
+              if (s.id === sourceSlotId) {
                 return {
                   ...s,
                   x: dropX,
@@ -298,19 +303,6 @@ export function TacticalPitch({
             if (onSlotsChange) onSlotsChange(next, newName);
             return next;
           });
-          onAssignPlayerToSlot(emptySlot.id, player);
-        } else {
-          // Find closest slot and assign
-          let closest = placedSlots[0];
-          let minDist = Infinity;
-          for (const s of placedSlots) {
-            const dist = Math.hypot(s.x - dropX, s.y - dropY);
-            if (dist < minDist) {
-              minDist = dist;
-              closest = s;
-            }
-          }
-          onAssignPlayerToSlot(closest.id, player);
         }
       }
     } catch {
@@ -599,57 +591,69 @@ export function TacticalPitch({
               <g className="select-none pointer-events-none">
                 <defs>
                   <linearGradient id="attackArrowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.05" />
-                    <stop offset="40%" stopColor="#10B981" stopOpacity="0.35" />
-                    <stop offset="85%" stopColor="#34D399" stopOpacity="0.85" />
-                    <stop offset="100%" stopColor="#6EE7B7" stopOpacity="0.95" />
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.12" />
+                    <stop offset="35%" stopColor="#10B981" stopOpacity="0.6" />
+                    <stop offset="75%" stopColor="#34D399" stopOpacity="0.9" />
+                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.98" />
                   </linearGradient>
+                  <filter id="arrowGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="3.5" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                  </filter>
                 </defs>
 
-                {/* Sleek translucent touchline designer track */}
+                {/* Translucent background track pill */}
                 <rect
-                  x="280"
-                  y="578"
-                  width="440"
-                  height="18"
-                  rx="9"
+                  x="210"
+                  y="566"
+                  width="580"
+                  height="26"
+                  rx="13"
                   fill="#022c22"
-                  fillOpacity="0.35"
-                  stroke="rgba(16,185,129,0.35)"
-                  strokeWidth="1"
+                  fillOpacity="0.75"
+                  stroke="rgba(16,185,129,0.55)"
+                  strokeWidth="1.5"
                 />
 
-                {/* Glowing gradient arrow line */}
+                {/* Triple glowing forward chevrons */}
+                <g fill="none" stroke="url(#attackArrowGrad)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0.9">
+                  <path d="M 235 573 L 246 579 L 235 585" />
+                  <path d="M 252 573 L 263 579 L 252 585" />
+                  <path d="M 269 573 L 280 579 L 269 585" />
+                </g>
+
+                {/* Glowing gradient directional runner line */}
                 <line
-                  x1="300"
-                  y1="587"
-                  x2="695"
-                  y2="587"
+                  x1="295"
+                  y1="579"
+                  x2="745"
+                  y2="579"
                   stroke="url(#attackArrowGrad)"
                   strokeWidth="3.5"
-                  strokeDasharray="9 5"
+                  strokeDasharray="10 5"
+                  filter="url(#arrowGlow)"
                 />
 
-                {/* Sharp arrowhead pointing right toward goal */}
+                {/* Sharp arrowhead pointing right toward opponent goal */}
                 <polygon
-                  points="695,581 712,587 695,593"
-                  fill="#6EE7B7"
-                  fillOpacity="0.95"
+                  points="745,570 770,579 745,588 752,579"
+                  fill="#F59E0B"
+                  filter="url(#arrowGlow)"
                 />
 
-                {/* Centered Monospace Label */}
+                {/* Prominent High-Contrast Monospace Label */}
                 <text
-                  x="500"
-                  y="590.5"
+                  x="515"
+                  y="583.5"
                   textAnchor="middle"
-                  fill="#A7F3D0"
-                  fillOpacity="0.95"
-                  fontSize="9.5"
+                  fill="#F0FDF4"
+                  fontSize="11.5"
                   fontWeight="900"
                   fontFamily="ui-monospace, monospace"
-                  letterSpacing="0.25em"
+                  letterSpacing="0.28em"
+                  style={{ textShadow: "0 2px 10px rgba(0,0,0,0.95)" }}
                 >
-                  ATTACK DIRECTION →
+                  ATTACKING DIRECTION ➔
                 </text>
               </g>
             </svg>
@@ -676,26 +680,67 @@ export function TacticalPitch({
         </div>
 
         {/* ========================================================= */}
-        {/* DOCKED VISIBLE BENCH STRIP (Zoomed-in & Always Visible) */}
+        {/* DOCKED VISIBLE BENCH STRIP (Active Drop Target to Bench) */}
         {/* ========================================================= */}
-        <div className="relative z-20 w-full px-3 py-2 bg-slate-950/90 backdrop-blur-2xl border-t border-white/15 flex flex-col gap-1.5 shadow-2xl">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            if (!isBenchDragOver) setIsBenchDragOver(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsBenchDragOver(false);
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsBenchDragOver(false);
+            try {
+              const dataStr = e.dataTransfer.getData("application/json");
+              if (!dataStr) return;
+              const data = JSON.parse(dataStr);
+              if (data.type === "pitch_slot" && data.sourceSlotId) {
+                onRemovePlayerFromSlot(data.sourceSlotId);
+              }
+            } catch {
+              // ignore
+            }
+          }}
+          className={cn(
+            "relative z-20 w-full min-h-[96px] px-3.5 py-2.5 bg-slate-950/92 backdrop-blur-2xl border-t transition-all flex flex-col justify-between gap-1.5 shadow-2xl",
+            isBenchDragOver
+              ? "border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/50 shadow-[0_-5px_30px_rgba(251,191,36,0.3)]"
+              : "border-white/20"
+          )}
+        >
+          {/* Glowing Drop-to-Bench Highlight Overlay */}
+          {isBenchDragOver && (
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/85 border-2 border-dashed border-amber-400 rounded-xl backdrop-blur-md shadow-[0_0_30px_rgba(251,191,36,0.35)] animate-pulse pointer-events-none">
+              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400/20 text-amber-300 font-mono font-bold text-sm border border-amber-400/50">
+                <ArrowDownToLine className="w-5 h-5 text-amber-400" />
+                <span>Drop here to move to Bench</span>
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <Users className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-[11px] font-mono font-black uppercase text-foreground tracking-wider">
+              <Users className="w-4 h-4 text-amber-400" />
+              <span className="text-xs font-mono font-black uppercase text-foreground tracking-wider">
                 Substitute Bench
               </span>
-              <span className="px-2 py-0.2 rounded-md text-[10px] font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
                 {unassignedPlayers.length} Available
               </span>
             </div>
-            <div className="text-[10px] font-mono text-muted hidden sm:flex items-center gap-2">
-              <span>Drag player token to pitch to field • Drag on pitch to move freely</span>
+            <div className="text-[11px] font-mono text-muted hidden sm:flex items-center gap-2">
+              <span>Drag sub to pitch to field • Drag fielded token here to bench</span>
             </div>
           </div>
 
           {/* Horizontal Bench Scroll Strip */}
-          <div className="flex items-center gap-2.5 overflow-x-auto overflow-y-hidden py-1 px-1 scrollbar-thin">
+          <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden py-1 px-1 scrollbar-thin">
             {unassignedPlayers.length > 0 ? (
               unassignedPlayers.map((player) => (
                 <div
@@ -704,34 +749,44 @@ export function TacticalPitch({
                   onDragStart={(e) => handleBenchDragStart(e, player)}
                   onClick={() => setCardPlayer({ player, slotLabel: "Bench" })}
                   className={cn(
-                    "group flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing select-none shrink-0",
-                    "bg-slate-900/90 hover:bg-slate-800 border-white/15 hover:border-amber-400/80 hover:shadow-[0_0_20px_rgba(251,191,36,0.25)]"
+                    "group flex items-center gap-3 px-3.5 py-2 rounded-2xl border transition-all cursor-grab active:cursor-grabbing select-none shrink-0",
+                    "bg-slate-900/90 hover:bg-slate-800 border-white/20 hover:border-amber-400/80 hover:shadow-[0_0_24px_rgba(251,191,36,0.25)]"
                   )}
                   title={`Drag ${player.name} onto pitch or click to inspect`}
                 >
-                  {/* Jersey circle */}
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-xs text-amber-300 shadow-md shrink-0">
-                    #{player.number}
-                  </div>
+                  {/* Photo or Jersey disc */}
+                  {player.avatarUrl ? (
+                    <div className="w-11 h-11 rounded-full border border-amber-400/80 overflow-hidden shadow-md shrink-0 relative">
+                      <img
+                        src={player.avatarUrl}
+                        alt={player.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-sm text-amber-300 shadow-md shrink-0">
+                      #{player.number}
+                    </div>
+                  )}
 
                   {/* Name & Primary Pos */}
-                  <div className="flex flex-col min-w-0 max-w-[120px]">
-                    <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                  <div className="flex flex-col min-w-0 max-w-[140px]">
+                    <span className="text-[15px] sm:text-[16px] font-black text-white truncate group-hover:text-amber-200">
                       {player.name}
                     </span>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="px-2 py-0.2 rounded text-[10px] sm:text-[11px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
                         {player.position}
                       </span>
-                      <span className="text-[9px] font-mono text-muted">
-                        {player.preferredFoot || "R"}
+                      <span className="text-[10px] sm:text-[11px] font-mono text-muted">
+                        {player.preferredFoot || "Right"}
                       </span>
                     </div>
                   </div>
 
                   {/* Secondary pills preview */}
                   {player.canAlsoPlay && player.canAlsoPlay.length > 0 && (
-                    <div className="hidden md:flex items-center gap-1 shrink-0">
+                    <div className="hidden lg:flex items-center gap-1 shrink-0">
                       {player.canAlsoPlay.slice(0, 2).map((sec) => (
                         <span
                           key={sec}
@@ -745,8 +800,8 @@ export function TacticalPitch({
                 </div>
               ))
             ) : (
-              <div className="py-1 px-3 text-xs text-muted font-mono italic">
-                All roster players are currently assigned to the pitch.
+              <div className="py-2 px-3 text-xs sm:text-sm text-muted font-mono italic">
+                All squad players are currently assigned to the pitch.
               </div>
             )}
 
@@ -754,10 +809,10 @@ export function TacticalPitch({
             <button
               type="button"
               onClick={onOpenAddPlayerModal}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-white/20 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-xs font-bold text-muted hover:text-white transition-all shrink-0"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-bold text-muted hover:text-white transition-all shrink-0 hover:shadow-[0_0_20px_rgba(251,191,36,0.2)]"
             >
-              <UserPlus className="w-3.5 h-3.5 text-amber-400" />
-              <span>Add Sub</span>
+              <UserPlus className="w-4 h-4 text-amber-400" />
+              <span>+ Add Sub</span>
             </button>
           </div>
         </div>

@@ -189,9 +189,13 @@ SET p.name = coalesce($name, p.name),
     p.status = coalesce($status, p.status),
     p.playing = coalesce($playing, p.playing),
     p.preferredFoot = coalesce($preferredFoot, p.preferredFoot),
-    p.canAlsoPlay = coalesce($canAlsoPlay, p.canAlsoPlay)
+    p.canAlsoPlay = coalesce($canAlsoPlay, p.canAlsoPlay),
+    p.avatarUrl = coalesce($avatarUrl, p.avatarUrl),
+    p.strengths = coalesce($strengths, p.strengths),
+    p.weaknesses = coalesce($weaknesses, p.weaknesses)
 RETURN p.id AS id, p.name AS name, p.number AS number, p.position AS position,
-       p.status AS status, p.playing AS playing, p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay
+       p.status AS status, p.playing AS playing, p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay,
+       p.avatarUrl AS avatarUrl, p.strengths AS strengths, p.weaknesses AS weaknesses
 """
 CREATE_STRUGGLE_REPORT = """
 MATCH (p:Player {id: $playerId, teamId: $teamId})
@@ -247,7 +251,8 @@ RETURN p.id AS id, p.name AS name, p.number AS number,
        p.position AS position, p.status AS status,
        p.playing AS playing, p.memberId AS memberId,
        p.preferredFoot AS preferredFoot, p.canAlsoPlay AS canAlsoPlay,
-       p.pitchX AS pitchX, p.pitchY AS pitchY, p.slotId AS slotId, p.slotLabel AS slotLabel
+       p.pitchX AS pitchX, p.pitchY AS pitchY, p.slotId AS slotId, p.slotLabel AS slotLabel,
+       p.avatarUrl AS avatarUrl, p.strengths AS strengths, p.weaknesses AS weaknesses
 ORDER BY p.number ASC
 """
 

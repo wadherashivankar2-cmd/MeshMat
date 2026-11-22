@@ -1,11 +1,23 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { PlayerRosterItem, api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { X, RotateCw, Footprints, Edit3, Check, Save, ArrowLeft, Shield } from "lucide-react";
+import {
+  X,
+  RotateCw,
+  Edit3,
+  Check,
+  Save,
+  ArrowLeft,
+  Shield,
+  Camera,
+  Trash2,
+  Plus,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CURATED_STRENGTHS, CURATED_WEAKNESSES, compressImageToDataUrl } from "../modals/assign-slot-modal";
 
 export interface Player3DCardProps {
   player: PlayerRosterItem;
@@ -37,44 +49,6 @@ export function getDefaultSecondaryPositions(position: string): string[] {
   return ["CM"];
 }
 
-function getPlayerTacticalMeta(player: PlayerRosterItem) {
-  const feet: ("Right" | "Left" | "Both")[] = ["Right", "Left", "Both"];
-  const foot = player.preferredFoot || feet[player.number % 3];
-
-  const posStrengths: Record<string, string[]> = {
-    GK: ["Reflex shot stopping", "Command of area", "Aerial claims"],
-    CB: ["Dominant aerial duels", "Last-ditch tackling", "Distribution from back"],
-    RB: ["Recovery sprint speed", "Overlapping width", "Defensive tracking"],
-    LB: ["1v1 wide defending", "Stamina on touchline", "Accurate low crosses"],
-    DM: ["Field scanning", "Passing lane disruption", "Short link triangles"],
-    CM: ["Press resistance", "Progressive carries", "Tempo control"],
-    AM: ["Key final third pass", "Pocket movements", "Long-range finishing"],
-    RW: ["Explosive acceleration", "Direct dribbling", "Cut-back delivery"],
-    LW: ["Inverted channel runs", "Weak-foot shooting", "High press trigger"],
-    ST: ["Clinical box finishing", "Hold-up link play", "Near-post darting runs"],
-  };
-
-  const posFocus: Record<string, string[]> = {
-    GK: ["Quick distribution under counter-press", "Footwork on back passes"],
-    CB: ["Body orientation vs quick turners", "Covering space in behind"],
-    RB: ["Defensive tuck-in discipline", "Early aerial awareness"],
-    LB: ["Back post blindside tracking", "Second-ball reactions"],
-    DM: ["Receiving under back-to-goal pressure", "Foul prevention in transition"],
-    CM: ["Recovery transition sprint", "Guarding central pockets"],
-    AM: ["Physical defensive duels", "Tracking deep midfield runners"],
-    RW: ["Defensive recovery work rate", "Avoiding wide isolation"],
-    LW: ["Off-ball release timing", "Avoiding traffic in central channel"],
-    ST: ["Pressing coordination with midfield", "Run variation against low blocks"],
-  };
-
-  const key = Object.keys(posStrengths).find((k) => (player.position || "").toUpperCase().includes(k)) || "CM";
-  return {
-    foot,
-    strengths: player.strengths || posStrengths[key] || ["Positional discipline", "Work rate", "Tactical IQ"],
-    focus: player.weaknesses || posFocus[key] || ["Compactness under press", "Transition reaction"],
-  };
-}
-
 export function Player3DCard({
   player,
   slotLabel,
@@ -96,8 +70,16 @@ export function Player3DCard({
       ? player.canAlsoPlay
       : getDefaultSecondaryPositions(player.position)
   );
+  const [editAvatarUrl, setEditAvatarUrl] = useState<string | undefined>(player.avatarUrl);
+  const [editStrengths, setEditStrengths] = useState<string[]>(player.strengths || []);
+  const [editWeaknesses, setEditWeaknesses] = useState<string[]>(player.weaknesses || []);
+  const [customStrength, setCustomStrength] = useState("");
+  const [customWeakness, setCustomWeakness] = useState("");
+
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync state if player prop changes
   useEffect(() => {
@@ -110,6 +92,9 @@ export function Player3DCard({
         ? player.canAlsoPlay
         : getDefaultSecondaryPositions(player.position)
     );
+    setEditAvatarUrl(player.avatarUrl);
+    setEditStrengths(player.strengths || []);
+    setEditWeaknesses(player.weaknesses || []);
     setIsEditing(false);
     setIsFlipped(false);
   }, [player]);
@@ -128,7 +113,6 @@ export function Player3DCard({
 
   if (!isOpen) return null;
 
-  const meta = getPlayerTacticalMeta(player);
   const canAlsoPlayList =
     player.canAlsoPlay && player.canAlsoPlay.length > 0
       ? player.canAlsoPlay
@@ -138,6 +122,43 @@ export function Player3DCard({
     setEditCanAlsoPlay((prev) =>
       prev.includes(pos) ? prev.filter((p) => p !== pos) : [...prev, pos]
     );
+  };
+
+  const toggleStrength = (s: string) => {
+    setEditStrengths((prev) =>
+      prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
+    );
+  };
+
+  const toggleWeakness = (w: string) => {
+    setEditWeaknesses((prev) =>
+      prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w]
+    );
+  };
+
+  const handleAddCustomStrength = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (customStrength.trim() && !editStrengths.includes(customStrength.trim())) {
+      setEditStrengths((prev) => [...prev, customStrength.trim()]);
+      setCustomStrength("");
+    }
+  };
+
+  const handleAddCustomWeakness = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (customWeakness.trim() && !editWeaknesses.includes(customWeakness.trim())) {
+      setEditWeaknesses((prev) => [...prev, customWeakness.trim()]);
+      setCustomWeakness("");
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      compressImageToDataUrl(file, (dataUrl) => {
+        setEditAvatarUrl(dataUrl);
+      });
+    }
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -150,6 +171,9 @@ export function Player3DCard({
       position: editPosition.trim().toUpperCase() || player.position,
       preferredFoot: editFoot,
       canAlsoPlay: editCanAlsoPlay,
+      avatarUrl: editAvatarUrl,
+      strengths: editStrengths,
+      weaknesses: editWeaknesses,
     };
 
     try {
@@ -159,6 +183,9 @@ export function Player3DCard({
         position: updated.position,
         preferredFoot: updated.preferredFoot,
         canAlsoPlay: updated.canAlsoPlay,
+        avatarUrl: updated.avatarUrl,
+        strengths: updated.strengths,
+        weaknesses: updated.weaknesses,
       });
     } catch {
       // Local state update proceeds even if offline or demo
@@ -175,18 +202,22 @@ export function Player3DCard({
     }, 400);
   };
 
+  const hasAnyTraits =
+    (player.strengths && player.strengths.length > 0) ||
+    (player.weaknesses && player.weaknesses.length > 0);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Dimmed backdrop */}
       <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-md transition-opacity"
+        className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* 3D Perspective Card Container with Luxurious Golden Rim Glow on Hover */}
       <div
-        className="relative z-10 w-full max-w-[460px]"
+        className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto"
         style={{ perspective: "1200px" }}
         role="dialog"
         aria-modal="true"
@@ -202,7 +233,7 @@ export function Player3DCard({
           {/* ==================== FRONT FACE ==================== */}
           <div
             className={cn(
-              "w-full rounded-3xl border-2 border-white/20 bg-slate-950/95 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-6 sm:p-7 backdrop-blur-2xl transition-all duration-300",
+              "w-full rounded-3xl border-2 border-white/20 bg-slate-950/95 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-7 backdrop-blur-2xl transition-all duration-300",
               "hover:border-amber-400/80 hover:shadow-[0_0_32px_rgba(251,191,36,0.28)]",
               "[backface-visibility:hidden]"
             )}
@@ -232,35 +263,47 @@ export function Player3DCard({
 
             {!isEditing ? (
               /* ===== NORMAL VIEW MODE ===== */
-              <div className="py-5 space-y-5">
-                {/* Main Hero Row: Big Jersey & Name */}
-                <div className="flex items-center gap-4.5">
-                  {/* Big Golden Metallic Jersey Circle */}
-                  <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] flex items-center justify-center font-mono font-black text-3xl sm:text-4xl text-amber-300 shrink-0 relative overflow-hidden group">
-                    <span className="drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                      {player.number}
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-300 to-amber-500" />
-                  </div>
+              <div className="py-4 space-y-4">
+                {/* Main Hero Row: Big Avatar Photo or Jersey Number */}
+                <div className="flex items-center gap-4">
+                  {player.avatarUrl ? (
+                    <div className="relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] overflow-hidden shrink-0">
+                      <img
+                        src={player.avatarUrl}
+                        alt={player.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-0 left-0 px-2 py-0.5 rounded-tr-lg text-xs font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
+                        #{player.number}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] flex items-center justify-center font-mono font-black text-3xl sm:text-4xl text-amber-300 shrink-0 relative overflow-hidden">
+                      <span className="drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+                        #{player.number}
+                      </span>
+                      <div className="absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-300 to-amber-500" />
+                    </div>
+                  )}
 
                   {/* Name & Primary Role */}
                   <div className="flex-1 min-w-0">
                     <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight truncate">
                       {player.name}
                     </h3>
-                    <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-400 text-slate-950 uppercase shadow-md">
                         {player.position}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-white/90 border border-white/15">
-                        {meta.foot} Foot
+                        {player.preferredFoot || "Right"} Foot
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Minimal "Can Also Play" Pill Row */}
-                <div className="p-3.5 rounded-2xl bg-surface-2/60 border border-white/10 space-y-2">
+                {/* Versatility: Can Also Play */}
+                <div className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-1.5">
                   <div className="text-[11px] font-mono uppercase tracking-wider text-muted font-bold">
                     Can Also Play (Versatility)
                   </div>
@@ -269,7 +312,7 @@ export function Player3DCard({
                       canAlsoPlayList.map((pos) => (
                         <span
                           key={pos}
-                          className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-950/60 border border-emerald-400/40 text-emerald-300 shadow-xs"
+                          className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-950/60 border border-emerald-400/40 text-emerald-300 shadow-xs"
                         >
                           {pos}
                         </span>
@@ -280,6 +323,61 @@ export function Player3DCard({
                   </div>
                 </div>
 
+                {/* Curated Strengths & Weaknesses (Zero Random Defaults) */}
+                {hasAnyTraits ? (
+                  <div className="space-y-2.5">
+                    {player.strengths && player.strengths.length > 0 && (
+                      <div className="p-3 rounded-2xl bg-emerald-950/20 border border-emerald-400/30 space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold block">
+                          Strengths
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {player.strengths.map((str, i) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-0.5 rounded-lg text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-400/40 font-medium"
+                            >
+                              {str}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {player.weaknesses && player.weaknesses.length > 0 && (
+                      <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-400/30 space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase text-amber-400 font-bold block">
+                          Focus Areas / Weaknesses
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {player.weaknesses.map((w, i) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-0.5 rounded-lg text-xs bg-amber-950/80 text-amber-300 border border-amber-400/40 font-medium"
+                            >
+                              {w}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  /* Clean Empty State */
+                  <div className="p-3 rounded-2xl border border-dashed border-white/15 bg-white/5 flex items-center justify-between gap-3">
+                    <span className="text-xs text-muted">No traits selected — click Edit to choose</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsEditing(true)}
+                      className="text-xs h-7 border-amber-400/60 text-amber-300 hover:bg-amber-400/10 font-bold"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 mr-1" />
+                      Edit
+                    </Button>
+                  </div>
+                )}
+
                 {/* Bottom Action Buttons: Edit, Flip, Bench */}
                 <div className="pt-2 flex items-center gap-2.5">
                   <Button
@@ -289,7 +387,7 @@ export function Player3DCard({
                     className="flex-1 gap-1.5 text-xs sm:text-sm font-bold border-white/20 hover:border-amber-400 hover:text-amber-300"
                   >
                     <Edit3 className="w-4 h-4" />
-                    <span>Edit</span>
+                    <span>Edit Profile</span>
                   </Button>
 
                   <Button
@@ -320,8 +418,8 @@ export function Player3DCard({
               </div>
             ) : (
               /* ===== INLINE EDIT FORM MODE ===== */
-              <form onSubmit={handleSaveEdit} className="py-4 space-y-4">
-                <div className="flex items-center justify-between pb-1">
+              <form onSubmit={handleSaveEdit} className="py-3 space-y-3.5">
+                <div className="flex items-center justify-between pb-1 border-b border-white/10">
                   <span className="text-xs font-mono uppercase text-amber-400 font-bold">
                     Edit Player Attributes
                   </span>
@@ -334,21 +432,62 @@ export function Player3DCard({
                   </button>
                 </div>
 
-                {/* Name */}
-                <div>
-                  <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
-                    Full Name
-                  </label>
+                {/* Photo Upload Area */}
+                <div className="flex items-center gap-3">
                   <input
-                    type="text"
-                    required
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    className="w-full h-10 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    className="hidden"
                   />
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className={cn(
+                      "relative w-16 h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all shrink-0 overflow-hidden",
+                      editAvatarUrl
+                        ? "border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                        : "border-white/25 hover:border-amber-400 bg-surface-2 text-muted hover:text-white"
+                    )}
+                    title="Change player photo"
+                  >
+                    {editAvatarUrl ? (
+                      <>
+                        <img src={editAvatarUrl} alt="Preview" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditAvatarUrl(undefined);
+                          }}
+                          className="absolute top-0.5 right-0.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white hover:text-bad"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" />
+                        <span className="text-[9px] font-mono font-bold text-muted">Photo</span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex-1">
+                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
                 </div>
 
-                {/* Jersey & Primary Position & Foot */}
+                {/* Jersey, Position, Foot */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
@@ -361,7 +500,7 @@ export function Player3DCard({
                       required
                       value={editNumber}
                       onChange={(e) => setEditNumber(Number(e.target.value))}
-                      className="w-full h-10 px-3 text-sm font-mono rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                      className="w-full h-10 px-3 text-sm font-mono rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 font-bold"
                     />
                   </div>
 
@@ -372,7 +511,7 @@ export function Player3DCard({
                     <select
                       value={editPosition}
                       onChange={(e) => setEditPosition(e.target.value)}
-                      className="w-full h-10 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                      className="w-full h-10 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 font-bold"
                     >
                       {ALL_POSITIONS.map((p) => (
                         <option key={p} value={p}>
@@ -389,7 +528,7 @@ export function Player3DCard({
                     <select
                       value={editFoot}
                       onChange={(e) => setEditFoot(e.target.value as any)}
-                      className="w-full h-10 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                      className="w-full h-10 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 font-bold"
                     >
                       <option value="Right">Right</option>
                       <option value="Left">Left</option>
@@ -398,10 +537,10 @@ export function Player3DCard({
                   </div>
                 </div>
 
-                {/* "Can Also Play" Multi-select Chips */}
+                {/* Secondary Positions */}
                 <div>
-                  <label className="block text-xs font-mono uppercase text-muted mb-1.5 font-bold">
-                    Can Also Play (Tap to toggle)
+                  <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                    Can Also Play
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {ALL_POSITIONS.filter((p) => p !== editPosition).map((pos) => {
@@ -425,6 +564,100 @@ export function Player3DCard({
                   </div>
                 </div>
 
+                {/* Curated Strengths Tag Picker */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-emerald-400 mb-1 font-bold">
+                    Strengths (Click to select)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CURATED_STRENGTHS.map((s) => {
+                      const isSelected = editStrengths.includes(s);
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => toggleStrength(s)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
+                            isSelected
+                              ? "bg-emerald-500 text-slate-950 font-bold border-emerald-400 shadow-xs"
+                              : "bg-surface-2 text-muted border-white/10 hover:border-emerald-400/50"
+                          )}
+                        >
+                          {s}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {/* Custom strength add */}
+                  <div className="flex items-center gap-1.5 mt-2">
+                    <input
+                      type="text"
+                      placeholder="Add custom strength..."
+                      value={customStrength}
+                      onChange={(e) => setCustomStrength(e.target.value)}
+                      className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-emerald-400 flex-1"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleAddCustomStrength}
+                      className="h-8 px-2.5 text-xs font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-0.5" />
+                      Add
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Curated Weaknesses / Focus Tag Picker */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-amber-400 mb-1 font-bold">
+                    Weaknesses / Focus Areas (Click to select)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CURATED_WEAKNESSES.map((w) => {
+                      const isSelected = editWeaknesses.includes(w);
+                      return (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => toggleWeakness(w)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
+                            isSelected
+                              ? "bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-xs"
+                              : "bg-surface-2 text-muted border-white/10 hover:border-amber-400/50"
+                          )}
+                        >
+                          {w}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {/* Custom weakness add */}
+                  <div className="flex items-center gap-1.5 mt-2">
+                    <input
+                      type="text"
+                      placeholder="Add custom focus area..."
+                      value={customWeakness}
+                      onChange={(e) => setCustomWeakness(e.target.value)}
+                      className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-amber-400 flex-1"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleAddCustomWeakness}
+                      className="h-8 px-2.5 text-xs font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-0.5" />
+                      Add
+                    </Button>
+                  </div>
+                </div>
+
                 {/* Form Buttons */}
                 <div className="pt-2 flex items-center gap-2">
                   <Button
@@ -432,7 +665,7 @@ export function Player3DCard({
                     variant="primary"
                     size="sm"
                     disabled={saving}
-                    className="flex-1 gap-2 text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950"
+                    className="flex-1 gap-2 text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md"
                   >
                     {saveSuccess ? (
                       <>
@@ -463,7 +696,7 @@ export function Player3DCard({
           {/* ==================== BACK FACE (Minimal Tactical Dossier) ==================== */}
           <div
             className={cn(
-              "absolute inset-0 w-full h-full rounded-3xl border-2 border-amber-400/60 bg-slate-950/98 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-6 sm:p-7 backdrop-blur-2xl flex flex-col justify-between transition-all duration-300",
+              "absolute inset-0 w-full h-full rounded-3xl border-2 border-amber-400/60 bg-slate-950/98 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-7 backdrop-blur-2xl flex flex-col justify-between transition-all duration-300",
               "hover:border-amber-400/90 hover:shadow-[0_0_32px_rgba(251,191,36,0.28)]",
               "[backface-visibility:hidden] [transform:rotateY(180deg)]"
             )}
@@ -485,39 +718,63 @@ export function Player3DCard({
                 </button>
               </div>
 
-              {/* Strengths */}
-              <div className="mt-4 space-y-1.5">
-                <span className="text-[11px] font-mono uppercase text-emerald-400 font-bold block">
-                  Tactical Strengths
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {meta.strengths.map((str, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-1 rounded-xl text-xs bg-emerald-950/60 text-emerald-300 border border-emerald-400/30 font-medium"
-                    >
-                      {str}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              {hasAnyTraits ? (
+                <div className="mt-4 space-y-4">
+                  {/* Strengths */}
+                  {player.strengths && player.strengths.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-mono uppercase text-emerald-400 font-bold block">
+                        Tactical Strengths
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {player.strengths.map((str, i) => (
+                          <span
+                            key={i}
+                            className="px-2.5 py-1 rounded-xl text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-400/30 font-medium"
+                          >
+                            {str}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
-              {/* Tactical Focus Areas */}
-              <div className="mt-4 space-y-1.5">
-                <span className="text-[11px] font-mono uppercase text-amber-400 font-bold block">
-                  Tactical Focus Areas
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {meta.focus.map((foc, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-1 rounded-xl text-xs bg-amber-950/60 text-amber-300 border border-amber-400/30 font-medium"
-                    >
-                      {foc}
-                    </span>
-                  ))}
+                  {/* Tactical Focus Areas */}
+                  {player.weaknesses && player.weaknesses.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-mono uppercase text-amber-400 font-bold block">
+                        Focus Areas / Weaknesses
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {player.weaknesses.map((foc, i) => (
+                          <span
+                            key={i}
+                            className="px-2.5 py-1 rounded-xl text-xs bg-amber-950/80 text-amber-300 border border-amber-400/30 font-medium"
+                          >
+                            {foc}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
+              ) : (
+                <div className="mt-8 text-center p-6 rounded-2xl border border-dashed border-white/15 bg-white/5 space-y-3">
+                  <span className="text-xs text-muted block">No traits selected — click Edit to choose</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setIsFlipped(false);
+                      setIsEditing(true);
+                    }}
+                    className="text-xs border-amber-400/60 text-amber-300 hover:bg-amber-400/10 font-bold"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 mr-1" />
+                    Edit Traits
+                  </Button>
+                </div>
+              )}
             </div>
 
             {/* Back Footer Return Button */}

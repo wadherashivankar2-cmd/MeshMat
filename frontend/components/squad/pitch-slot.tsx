@@ -120,10 +120,10 @@ export function PitchSlot({
         {assignedPlayer ? (
           /* ASSIGNED PLAYER TOKEN */
           <div className="flex flex-col items-center">
-            {/* Jersey Disc with Position Ring & Metallic Glow */}
+            {/* Jersey Disc or Photo with Position Ring & Metallic Glow */}
             <div
               className={cn(
-                "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200",
+                "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200 overflow-hidden",
                 "bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 backdrop-blur-md",
                 posColorMap.ring,
                 isSelected
@@ -133,18 +133,33 @@ export function PitchSlot({
                   : "group-hover:ring-2 group-hover:ring-white/50"
               )}
             >
-              {/* Inner metallic highlight edge */}
-              <div className="absolute inset-0 rounded-full border border-white/25 pointer-events-none" />
-
-              {/* Number */}
-              <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
-                {assignedPlayer.number}
-              </span>
+              {assignedPlayer.avatarUrl ? (
+                <>
+                  <img
+                    src={assignedPlayer.avatarUrl}
+                    alt={assignedPlayer.name}
+                    className="w-full h-full object-cover rounded-full select-none pointer-events-none"
+                  />
+                  {/* Jersey number corner pill badge over photo */}
+                  <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
+                    #{assignedPlayer.number}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {/* Inner metallic highlight edge */}
+                  <div className="absolute inset-0 rounded-full border border-white/25 pointer-events-none" />
+                  {/* Number */}
+                  <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
+                    {assignedPlayer.number}
+                  </span>
+                </>
+              )}
 
               {/* Position badge tab */}
               <span
                 className={cn(
-                  "absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-mono font-black uppercase shadow-lg border border-black/40",
+                  "absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-mono font-black uppercase shadow-lg border border-black/40 z-10",
                   posColorMap.badge
                 )}
               >
@@ -155,7 +170,7 @@ export function PitchSlot({
               {assignedPlayer.reportCount > 0 && (
                 <span
                   title={`${assignedPlayer.reportCount} struggle reports in Relate graph`}
-                  className="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-warn text-slate-950 text-[10px] font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse"
+                  className="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-warn text-slate-950 text-[10px] font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse z-10"
                 >
                   !
                 </span>

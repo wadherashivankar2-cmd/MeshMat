@@ -49,6 +49,9 @@ class AddPlayerRequest(BaseModel):
     playing: bool = Field(default=True)
     preferredFoot: Optional[str] = Field(default="Right")
     canAlsoPlay: Optional[List[str]] = Field(default_factory=list)
+    avatarUrl: Optional[str] = None
+    strengths: Optional[List[str]] = Field(default_factory=list)
+    weaknesses: Optional[List[str]] = Field(default_factory=list)
 
 
 class UpdatePlayerRequest(BaseModel):
@@ -59,6 +62,9 @@ class UpdatePlayerRequest(BaseModel):
     playing: Optional[bool] = None
     preferredFoot: Optional[str] = None
     canAlsoPlay: Optional[List[str]] = None
+    avatarUrl: Optional[str] = None
+    strengths: Optional[List[str]] = None
+    weaknesses: Optional[List[str]] = None
 
 
 # --- Shared Helpers ---
@@ -98,6 +104,9 @@ def _get_enriched_roster(team_id: str, access_service: AccessService, relate_cli
             "playing": r.get("playing", True),
             "preferredFoot": r.get("preferredFoot"),
             "canAlsoPlay": r.get("canAlsoPlay") or [],
+            "avatarUrl": r.get("avatarUrl"),
+            "strengths": r.get("strengths") or [],
+            "weaknesses": r.get("weaknesses") or [],
             "pitchX": r.get("pitchX"),
             "pitchY": r.get("pitchY"),
             "slotId": r.get("slotId"),
@@ -367,6 +376,9 @@ def update_player(
         "playing": payload.playing,
         "preferredFoot": payload.preferredFoot,
         "canAlsoPlay": payload.canAlsoPlay,
+        "avatarUrl": payload.avatarUrl,
+        "strengths": payload.strengths,
+        "weaknesses": payload.weaknesses,
     })
     player_data = updated_rows[0] if updated_rows else {
         "id": player_id,

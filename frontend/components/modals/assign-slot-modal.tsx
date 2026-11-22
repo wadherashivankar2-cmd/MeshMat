@@ -1,12 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { UserPlus, Users, Search, Check, Sparkles, AlertCircle } from "lucide-react";
+import {
+  UserPlus,
+  Users,
+  Search,
+  Check,
+  Sparkles,
+  AlertCircle,
+  Camera,
+  X,
+  Plus,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AssignSlotModalProps {
@@ -21,11 +30,70 @@ interface AssignSlotModalProps {
     status: PlayerStatus;
     preferredFoot?: "Right" | "Left" | "Both";
     canAlsoPlay?: string[];
+    avatarUrl?: string;
+    strengths?: string[];
+    weaknesses?: string[];
   }) => Promise<void>;
   onClose: () => void;
 }
 
 const COMMON_POSITIONS = ["GK", "CB", "LB", "RB", "DM", "CM", "AM", "LM", "RM", "LW", "RW", "ST"];
+
+export const CURATED_STRENGTHS = [
+  "1v1 Defending",
+  "Crossing",
+  "Pace",
+  "Passing Range",
+  "Finishing",
+  "Dribbling",
+  "Aerial",
+  "Press Resistance",
+  "Work Rate",
+  "Vision",
+];
+
+export const CURATED_WEAKNESSES = [
+  "Weak Foot",
+  "Aerial Duels",
+  "Tracking Back",
+  "First Touch",
+  "Stamina",
+  "Composure",
+  "Discipline",
+];
+
+// Helper to compress client-side uploaded photo to lightweight JPEG data URL
+export function compressImageToDataUrl(file: File, callback: (dataUrl: string) => void) {
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const maxSize = 200;
+      let width = img.width;
+      let height = img.height;
+      if (width > height) {
+        if (width > maxSize) {
+          height = Math.round((height * maxSize) / width);
+          width = maxSize;
+        }
+      } else {
+        if (height > maxSize) {
+          width = Math.round((width * maxSize) / height);
+          height = maxSize;
+        }
+      }
+      canvas.width = width;
+      canvas.height = height;
+      ctx?.drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      callback(dataUrl);
+    };
+    img.src = event.target?.result as string;
+  };
+  reader.readAsDataURL(file);
+}
 
 export function AssignSlotModal({
   isOpen,
@@ -40,22 +108,30 @@ export function AssignSlotModal({
 
   // Create form state
   const [name, setName] = useState("");
-  const [number, setNumber] = useState<number>(() => {
-    return Math.floor(Math.random() * 80) + 12;
-  });
+  const [number, setNumber] = useState<number>(() => Math.floor(Math.random() * 80) + 12);
   const [position, setPosition] = useState(slot?.label || "CM");
   const [foot, setFoot] = useState<"Right" | "Left" | "Both">("Right");
   const [canAlsoPlay, setCanAlsoPlay] = useState<string[]>([]);
-  const [status, setStatus] = useState<PlayerStatus>("starter");
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
+  const [selectedStrengths, setSelectedStrengths] = useState<string[]>([]);
+  const [selectedWeaknesses, setSelectedWeaknesses] = useState<string[]>([]);
+  const [customStrength, setCustomStrength] = useState("");
+  const [customWeakness, setCustomWeakness] = useState("");
+  const [showTraits, setShowTraits] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync position whenever slot changes
   React.useEffect(() => {
     if (slot) {
       setPosition(slot.label);
       setCanAlsoPlay([]);
-      // Auto-switch to create if no unassigned players available
+      setAvatarUrl(undefined);
+      setSelectedStrengths([]);
+      setSelectedWeaknesses([]);
       if (unassignedPlayers.length === 0) {
         setTab("create");
       } else {
@@ -72,12 +148,48 @@ export function AssignSlotModal({
     );
   };
 
+  const toggleStrength = (s: string) => {
+    setSelectedStrengths((prev) =>
+      prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
+    );
+  };
+
+  const toggleWeakness = (w: string) => {
+    setSelectedWeaknesses((prev) =>
+      prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w]
+    );
+  };
+
+  const handleAddCustomStrength = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (customStrength.trim() && !selectedStrengths.includes(customStrength.trim())) {
+      setSelectedStrengths((prev) => [...prev, customStrength.trim()]);
+      setCustomStrength("");
+    }
+  };
+
+  const handleAddCustomWeakness = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (customWeakness.trim() && !selectedWeaknesses.includes(customWeakness.trim())) {
+      setSelectedWeaknesses((prev) => [...prev, customWeakness.trim()]);
+      setCustomWeakness("");
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      compressImageToDataUrl(file, (dataUrl) => {
+        setAvatarUrl(dataUrl);
+      });
+    }
+  };
+
   const filteredPlayers = unassignedPlayers.filter((p) => {
     const q = search.toLowerCase();
     return p.name.toLowerCase().includes(q) || p.position.toLowerCase().includes(q);
   });
 
-  // Sort best position matches first
   const sortedPlayers = [...filteredPlayers].sort((a, b) => {
     const aMatch = a.position.includes(slot.label) ? 1 : 0;
     const bMatch = b.position.includes(slot.label) ? 1 : 0;
@@ -97,12 +209,18 @@ export function AssignSlotModal({
         name: name.trim(),
         number: Number(number),
         position: position.trim().toUpperCase(),
-        status,
+        status: "starter",
         preferredFoot: foot,
         canAlsoPlay,
+        avatarUrl,
+        strengths: selectedStrengths,
+        weaknesses: selectedWeaknesses,
       });
       setName("");
       setCanAlsoPlay([]);
+      setAvatarUrl(undefined);
+      setSelectedStrengths([]);
+      setSelectedWeaknesses([]);
       onClose();
     } catch (err: any) {
       setError(err.message || "Failed to create player.");
@@ -115,55 +233,37 @@ export function AssignSlotModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={`Assign Position Slot: ${slot.label}`}
-      description={`Select a teammate from your squad or register a new player to lock into the ${slot.label} position on the pitch.`}
+      title={`Assign ${slot.label}`}
+      description="Choose a substitute or register a new teammate."
     >
-      <div className="space-y-5 pt-1">
-        {/* Slot Identity Pill */}
-        <div className="flex items-center justify-between p-3.5 rounded-2xl border border-white/15 bg-surface-2/80 backdrop-blur-md shadow-md">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full border-2 border-primary flex items-center justify-center font-mono font-black text-base text-primary bg-primary-subtle shadow-md">
-              {slot.label}
-            </div>
-            <div>
-              <div className="text-base font-bold text-foreground">Position Slot #{slot.id}</div>
-              <div className="text-xs text-muted">
-                Pitch Coordinates: ({Math.round(slot.x)}%, {Math.round(slot.y)}%)
-              </div>
-            </div>
-          </div>
-          <Badge variant="primary" size="md">
-            Starting XI
-          </Badge>
-        </div>
-
+      <div className="space-y-4 pt-1">
         {/* Tab Switcher */}
         <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface border border-white/10">
           <button
             type="button"
             onClick={() => setTab("pick")}
             className={cn(
-              "flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-sm font-bold transition-all",
+              "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all",
               tab === "pick"
                 ? "bg-primary text-slate-950 shadow-md"
                 : "text-muted hover:text-foreground hover:bg-surface-2"
             )}
           >
             <Users className="w-4 h-4" />
-            <span>Pick Teammate ({unassignedPlayers.length})</span>
+            <span>Squad Subs ({unassignedPlayers.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setTab("create")}
             className={cn(
-              "flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-sm font-bold transition-all",
+              "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all",
               tab === "create"
                 ? "bg-primary text-slate-950 shadow-md"
                 : "text-muted hover:text-foreground hover:bg-surface-2"
             )}
           >
             <UserPlus className="w-4 h-4" />
-            <span>Create & Assign</span>
+            <span>Create & Field</span>
           </button>
         </div>
 
@@ -175,10 +275,10 @@ export function AssignSlotModal({
                 <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Filter players by name or position..."
+                  placeholder="Filter subs by name or position..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-11 pl-10 pr-4 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+                  className="w-full h-10 pl-10 pr-4 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
             )}
@@ -186,9 +286,9 @@ export function AssignSlotModal({
             {sortedPlayers.length === 0 ? (
               <div className="text-center py-8 px-4 rounded-2xl border border-dashed border-white/15 bg-surface-2/40 space-y-3">
                 <AlertCircle className="w-8 h-8 text-warn mx-auto" />
-                <div className="text-sm font-semibold text-foreground">No available players found</div>
+                <div className="text-sm font-semibold text-foreground">No available subs</div>
                 <p className="text-xs text-muted max-w-sm mx-auto">
-                  All squad players are currently assigned or match the filter. Create a new player to fill this slot.
+                  All squad players are currently fielded. Create a new player to fill this slot.
                 </p>
                 <Button variant="primary" size="sm" onClick={() => setTab("create")} className="gap-2">
                   <UserPlus className="w-4 h-4" />
@@ -215,9 +315,17 @@ export function AssignSlotModal({
                       )}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full border border-white/20 bg-slate-900 flex items-center justify-center font-mono font-bold text-sm text-white group-hover:border-primary">
-                          #{player.number}
-                        </div>
+                        {player.avatarUrl ? (
+                          <img
+                            src={player.avatarUrl}
+                            alt={player.name}
+                            className="w-10 h-10 rounded-full border border-amber-400/70 object-cover"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full border border-white/20 bg-slate-900 flex items-center justify-center font-mono font-bold text-sm text-white group-hover:border-primary">
+                            #{player.number}
+                          </div>
+                        )}
                         <div>
                           <div className="text-sm font-bold text-foreground group-hover:text-primary transition-colors flex items-center gap-2">
                             <span>{player.name}</span>
@@ -228,7 +336,7 @@ export function AssignSlotModal({
                             )}
                           </div>
                           <div className="text-xs text-muted">
-                            Preferred: {player.position} • {player.status}
+                            {player.position} • {player.preferredFoot || "Right"} Foot
                           </div>
                         </div>
                       </div>
@@ -237,10 +345,10 @@ export function AssignSlotModal({
                         type="button"
                         variant={isMatch ? "primary" : "secondary"}
                         size="sm"
-                        className="text-xs gap-1.5 font-bold h-9 pointer-events-none"
+                        className="text-xs gap-1.5 font-bold h-8 pointer-events-none"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>Select</span>
+                        <span>Field</span>
                       </Button>
                     </div>
                   );
@@ -250,7 +358,7 @@ export function AssignSlotModal({
           </div>
         )}
 
-        {/* TAB 2: CREATE & ASSIGN ON THE SPOT */}
+        {/* TAB 2: CLEAN, SPACIOUS CREATE FORM */}
         {tab === "create" && (
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             {error && (
@@ -260,24 +368,67 @@ export function AssignSlotModal({
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
-                Full Name *
-              </label>
+            {/* Photo Avatar Upload & Name Row */}
+            <div className="flex items-center gap-3.5">
               <input
-                type="text"
-                required
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Cole Palmer, Eduardo Camavinga"
-                className="w-full h-12 px-4 text-sm sm:text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary"
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
               />
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className={cn(
+                  "relative w-16 h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all shrink-0 overflow-hidden",
+                  avatarUrl
+                    ? "border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                    : "border-white/25 hover:border-amber-400 bg-surface-2 text-muted hover:text-white"
+                )}
+                title="Upload player photo"
+              >
+                {avatarUrl ? (
+                  <>
+                    <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAvatarUrl(undefined);
+                      }}
+                      className="absolute top-0.5 right-0.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white hover:text-bad"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" />
+                    <span className="text-[9px] font-mono font-bold text-muted">Photo</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex-1">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Bukayo Saka"
+                  className="w-full h-11 px-3.5 text-sm sm:text-base rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            {/* Jersey, Position, Foot */}
+            <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
                   Jersey #
                 </label>
                 <input
@@ -287,18 +438,18 @@ export function AssignSlotModal({
                   required
                   value={number}
                   onChange={(e) => setNumber(Number(e.target.value))}
-                  className="w-full h-12 px-3 text-sm sm:text-base font-mono rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
+                  className="w-full h-11 px-3 text-sm font-mono rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400 font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
                   Position
                 </label>
                 <select
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  className="w-full h-12 px-2 text-sm sm:text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
+                  className="w-full h-11 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400 font-bold"
                 >
                   {COMMON_POSITIONS.map((p) => (
                     <option key={p} value={p}>
@@ -309,13 +460,13 @@ export function AssignSlotModal({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
                   Foot
                 </label>
                 <select
                   value={foot}
                   onChange={(e) => setFoot(e.target.value as any)}
-                  className="w-full h-12 px-2 text-sm sm:text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
+                  className="w-full h-11 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400 font-bold"
                 >
                   <option value="Right">Right</option>
                   <option value="Left">Left</option>
@@ -324,10 +475,10 @@ export function AssignSlotModal({
               </div>
             </div>
 
-            {/* Optional Secondary "Can Also Play" Position Chips */}
+            {/* Secondary Positions */}
             <div>
-              <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5">
-                Can Also Play (Optional Versatility)
+              <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                Can Also Play (Versatility)
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {COMMON_POSITIONS.filter((p) => p !== position).map((p) => {
@@ -351,6 +502,75 @@ export function AssignSlotModal({
               </div>
             </div>
 
+            {/* Optional Collapsible Strengths & Weaknesses */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowTraits(!showTraits)}
+                className="text-xs font-mono font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5"
+              >
+                <span>{showTraits ? "− Hide Player Traits" : "+ Add Strengths & Weaknesses (Optional)"}</span>
+              </button>
+
+              {showTraits && (
+                <div className="mt-2.5 p-3 rounded-2xl border border-white/10 bg-slate-950/60 space-y-3">
+                  {/* Strengths */}
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-emerald-400 font-bold mb-1">
+                      Tactical Strengths
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CURATED_STRENGTHS.map((s) => {
+                        const isPicked = selectedStrengths.includes(s);
+                        return (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => toggleStrength(s)}
+                            className={cn(
+                              "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
+                              isPicked
+                                ? "bg-emerald-500 text-slate-950 font-bold border-emerald-400 shadow-sm"
+                                : "bg-white/5 text-muted border-white/10 hover:border-emerald-400/50"
+                            )}
+                          >
+                            {s}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Weaknesses */}
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-amber-400 font-bold mb-1">
+                      Focus Areas / Weaknesses
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CURATED_WEAKNESSES.map((w) => {
+                        const isPicked = selectedWeaknesses.includes(w);
+                        return (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() => toggleWeakness(w)}
+                            className={cn(
+                              "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all",
+                              isPicked
+                                ? "bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-sm"
+                                : "bg-white/5 text-muted border-white/10 hover:border-amber-400/50"
+                            )}
+                          >
+                            {w}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="pt-2">
               <Button
                 type="submit"
@@ -360,7 +580,7 @@ export function AssignSlotModal({
                 className="w-full gap-2 text-sm sm:text-base font-black shadow-lg"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Create & Drop into {slot.label}</span>
+                <span>Create & Field into {slot.label}</span>
               </Button>
             </div>
           </form>
