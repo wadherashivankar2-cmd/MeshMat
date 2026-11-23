@@ -314,3 +314,131 @@ def run_simulation_step(
     res["executionMs"] = elapsed_ms
     return res
 
+
+class RangnickAdvisorRequest(BaseModel):
+    query: Optional[str] = Field(default="", description="Question or prompt for Coach Rangnick")
+    country: Optional[str] = Field(default="England")
+    playstyle: Optional[str] = Field(default="gegenpressing")
+    formation: Optional[str] = Field(default="4-4-2")
+    opponentShape: Optional[str] = Field(default="5_4_1")
+    scenario: Optional[str] = Field(default=None)
+    ballHolderId: Optional[str] = Field(default=None)
+
+
+@router.post("/teams/{team_id}/simulate/rangnick")
+@router.post("/simulate/rangnick")
+def ask_coach_rangnick(
+    payload: RangnickAdvisorRequest,
+    team_id: Optional[str] = "team_demo",
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+    authorization: Optional[str] = Header(None),
+    x_session_token: Optional[str] = Header(None),
+    meshmat_session: Optional[str] = Cookie(None),
+) -> Dict[str, Any]:
+    """Full-Stature Ralf Rangnick AI Tactical Advisor.
+
+    Generates 3 concise, high-impact Gegenpressing and positional directives
+    personalized to Country/Region, Playstyle, Formation, Captain/Vice-Captain,
+    and Opponent Block.
+    """
+    if not hasattr(access_service, "store"):
+        access_service = get_access_service()
+    if not hasattr(relate_client, "execute"):
+        relate_client = get_relate_client()
+
+    scoped_team_id = _resolve_team_id(
+        team_id, access_service, authorization, x_session_token, meshmat_session
+    )
+
+    try:
+        squad_data = _get_squad_response(scoped_team_id, access_service, relate_client)
+        roster = squad_data.get("roster") or []
+        formation = squad_data.get("formation") or payload.formation or "4-4-2"
+    except Exception:
+        roster = []
+        formation = payload.formation or "4-4-2"
+
+    captain = next((p for p in roster if p.get("leadershipRole") == "captain"), None)
+    vice_captain = next((p for p in roster if p.get("leadershipRole") == "vice_captain"), None)
+    playmaker = next((p for p in roster if p.get("significantFactor") == "Playmaker" or "CM" in str(p.get("position", "")).upper()), None)
+    striker = next((p for p in roster if "ST" in str(p.get("position", "")).upper() or p.get("significantFactor") == "Clinical Finisher"), None)
+
+    cap_name = captain.get("name", "David Sterling") if captain else "David Sterling"
+    vc_name = vice_captain.get("name", "Tariq Davies") if vice_captain else "Tariq Davies"
+    pm_name = playmaker.get("name", "Marcus Vance") if playmaker else "Marcus Vance"
+    pm_num = playmaker.get("number", 8) if playmaker else 8
+    st_name = striker.get("name", "Leo Moreno") if striker else "Leo Moreno"
+
+    country = (payload.country or "England").strip()
+    opp_shape = (payload.opponentShape or "5_4_1").replace("-", "_")
+    playstyle = payload.playstyle or "gegenpressing"
+    query_lower = (payload.query or "").lower()
+
+    # Determine optimal tactical counter
+    if "low block" in query_lower or "park" in query_lower or opp_shape == "5_4_1":
+        target_shape = "5_4_1"
+        target_playstyle = "possession"
+        headline = f"Ralf Rangnick: Breaching the 5-4-1 Low Block ({country} Tactical Blueprint)"
+        directives = [
+            f"1. Pin Both Wingbacks: Advance fullbacks high while {cap_name} anchors the rest-defense pivot to stretch the defensive five wide.",
+            f"2. Zone 14 Half-Space Infiltration: Position #{pm_num} ({pm_name}) inside the vacated pocket between their midfield bank and central CBs.",
+            f"3. Rapid Sub-4s Switch: Move the ball across two zones in under 4 seconds to isolate our far-side winger 1v1 before their block can slide."
+        ]
+        recommended_holder = pm_name
+    elif "press" in query_lower or opp_shape == "4_3_3":
+        target_shape = "4_3_3"
+        target_playstyle = "tiki_taka"
+        headline = f"Ralf Rangnick: Neutralizing High Press with Third-Man Triangles ({country} Setup)"
+        directives = [
+            f"1. Dropping Pivot Overload: Have our holding midfielder step between the CBs with {cap_name} to generate a 3v2 build-up superiority.",
+            f"2. Bait the Touchline Trap: Entice their front three toward the sideline, then hit the crisp first-touch bounce pass into #{pm_num}.",
+            f"3. 8-Second Rule: When possession is contested, find the forward diagonal into {st_name} within 8 seconds of line-breakage."
+        ]
+        recommended_holder = pm_name
+    elif "counter" in query_lower or "transition" in query_lower:
+        target_shape = "4_4_2"
+        target_playstyle = "gegenpressing"
+        headline = f"Ralf Rangnick: 6-Second Gegenpressing & Counter-Prevention ({country} System)"
+        directives = [
+            f"1. Immediate 6-Second Swarm: Upon losing possession, the closest 3 players must hound the ball carrier before he turns head-up.",
+            f"2. Cut Backwards Exit Lanes: {vc_name} steps up aggressively to choke off their reset outlet while the rest-defense line squeezes.",
+            f"3. Direct Vertical Strike: The instant the turnover occurs, play directly into the stride of #{pm_num} or {st_name} in under 10 seconds."
+        ]
+        recommended_holder = pm_name
+    else:
+        target_shape = opp_shape
+        target_playstyle = playstyle
+        headline = f"Ralf Rangnick: Tactical Masterclass for {country} ({formation} vs {target_shape.replace('_', '-')})"
+        directives = [
+            f"1. Synchronized Positional Superiority: Maintain strict 3-man passing diamonds with {cap_name} and {vc_name} to ensure constant ball progression.",
+            f"2. Relentless Central Domination: Instruct #{pm_num} ({pm_name}) to execute diagonal line-breaking balls into half-spaces.",
+            f"3. Aggressive Counter-Press Triggers: Press vigorously on poor first touches or backward passes; convert turnovers into goal threats within 10s."
+        ]
+        recommended_holder = pm_name
+
+    full_response = "\n\n".join(directives)
+
+    return {
+        "status": "ok",
+        "coach": "Ralf Rangnick",
+        "title": "Head of Global Tactical Intelligence & Gegenpressing",
+        "headline": headline,
+        "directives": directives,
+        "fullResponse": full_response,
+        "tacticalParameters": {
+            "playstyle": target_playstyle,
+            "opponentShape": target_shape,
+            "recommendedBallHolder": recommended_holder,
+            "ballHolderNumber": pm_num,
+        },
+        "context": {
+            "country": country,
+            "formation": formation,
+            "captain": cap_name,
+            "viceCaptain": vc_name,
+            "opponentShape": target_shape,
+        }
+    }
+
+

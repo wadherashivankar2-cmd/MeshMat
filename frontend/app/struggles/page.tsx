@@ -194,10 +194,10 @@ export default function StrugglesPage() {
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <Link href="/intelligence">
+          <Link href="/simulate?tab=rangnick">
             <Button variant="secondary" size="sm" className="gap-2 text-xs sm:text-sm font-bold shadow-md">
               <Compass className="w-4 h-4 text-primary" />
-              <span>View Diagnosis</span>
+              <span>Coach Rangnick</span>
             </Button>
           </Link>
           <Button variant="outline" size="sm" onClick={fetchData} className="gap-1.5 text-xs sm:text-sm font-bold shadow-sm">
@@ -220,9 +220,9 @@ export default function StrugglesPage() {
               </span>
             </div>
           </div>
-          <Link href="/intelligence">
+          <Link href="/simulate?tab=rangnick">
             <Button variant="primary" size="sm" className="gap-1.5 text-xs shrink-0 font-bold">
-              <span>View Diagnosis</span>
+              <span>View Coach Advice</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>

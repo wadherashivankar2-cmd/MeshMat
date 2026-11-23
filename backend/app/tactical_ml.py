@@ -661,6 +661,59 @@ DEFAULT_OPPONENTS_CONFIG = {
 }
 
 
+def apply_player_repulsion(
+    user_players: List[Dict[str, Any]],
+    opp_players: List[Dict[str, Any]],
+    min_dist: float = 6.5,
+    iterations: int = 6,
+) -> None:
+    """Enforces a strict minimum separation repulsion pass (min_dist >= 6.5) across all 22 players.
+
+    Prevents player bunching, collision, and stacking inside the penalty box or midfield.
+    """
+    all_players = (user_players or []) + (opp_players or [])
+    n = len(all_players)
+    if n < 2:
+        return
+
+    for _ in range(iterations):
+        changed = False
+        for i in range(n):
+            p1 = all_players[i]
+            x1 = float(p1.get("x", 50.0))
+            y1 = float(p1.get("y", 50.0))
+            for j in range(i + 1, n):
+                p2 = all_players[j]
+                x2 = float(p2.get("x", 50.0))
+                y2 = float(p2.get("y", 50.0))
+
+                dx = x2 - x1
+                dy = y2 - y1
+                dist = math.hypot(dx, dy)
+
+                if dist < min_dist:
+                    changed = True
+                    if dist < 1e-4:
+                        dx, dy = 1.0, 0.5
+                        dist = math.hypot(dx, dy)
+                    overlap = min_dist - dist
+                    half_overlap = overlap * 0.5
+                    ux = dx / dist
+                    uy = dy / dist
+
+                    x1 -= ux * half_overlap
+                    y1 -= uy * half_overlap
+                    x2 += ux * half_overlap
+                    y2 += uy * half_overlap
+
+                    p1["x"] = round(float(np.clip(x1, 2.0, 98.0)), 1)
+                    p1["y"] = round(float(np.clip(y1, 4.0, 96.0)), 1)
+                    p2["x"] = round(float(np.clip(x2, 2.0, 98.0)), 1)
+                    p2["y"] = round(float(np.clip(y2, 4.0, 96.0)), 1)
+        if not changed:
+            break
+
+
 def build_simulation_steps(
     user_players: List[Dict[str, Any]],
     mode: str = "open_play",
@@ -1009,8 +1062,9 @@ def build_simulation_steps(
                     opp["x"] = max(float(opp.get("x", 70)) - 3.5, 35.0)
                     opp["y"] = float(opp.get("y", 50)) * 0.8 + float(rec.get("y", 50)) * 0.2
 
-    # Clamp all user and opponent coordinates in returned steps to [2.0, 98.0] and [4.0, 96.0]
+    # Enforce minimum separation repulsion pass (min_dist >= 6.5) across all 22 players at every step
     for stp in steps:
+        apply_player_repulsion(stp.get("userPlayers", []), stp.get("opponentPlayers", []), min_dist=6.5)
         for u in stp.get("userPlayers", []):
             try:
                 u["x"] = round(float(np.clip(float(u.get("x", 50.0)), 2.0, 98.0)), 1)
@@ -1217,6 +1271,9 @@ def project_single_pass_movement(
                 opp["y"] = round(np.clip(oy + lateral_squeeze, 8.0, 92.0), 1)
                 opp["isCompactShift"] = True
                 opp["reactionRole"] = "Drop & Protect Depth" if is_backline else "Compact Squeeze"
+
+    # Enforce minimum separation repulsion pass (min_dist >= 6.5) across all 22 players
+    apply_player_repulsion(u_players, o_players, min_dist=6.5)
 
     return u_players, o_players, ball_pos, presser_idx, cover_idx
 
@@ -1478,6 +1535,9 @@ def compute_interactive_pass_step(
         current_user_players=current_user_players,
         current_opponent_players=current_opponent_players,
     )
+
+    # Enforce minimum separation repulsion pass (min_dist >= 6.5) across all 22 players
+    apply_player_repulsion(u_players, o_players, min_dist=6.5)
 
     to_idx = next((i for i, p in enumerate(u_players) if p.get("id") == safe_to), 0)
 

@@ -19,10 +19,32 @@ import {
 import { motion } from "framer-motion";
 import { InteractivePitch } from "@/components/pitch/interactive-pitch";
 import { TacticalLoader } from "@/components/tactical-loader";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+const COUNTRIES_AND_CONTINENTS = [
+  { id: "India", label: "India", flag: "🇮🇳", iconStars: "Chhetri • Bhutia" },
+  { id: "England", label: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", iconStars: "Kane • Rooney" },
+  { id: "Spain", label: "Spain", flag: "🇪🇸", iconStars: "Rodri • Iniesta" },
+  { id: "Germany", label: "Germany", flag: "🇩🇪", iconStars: "Kimmich • Kroos" },
+  { id: "Brazil", label: "Brazil", flag: "🇧🇷", iconStars: "Vinicius • Ronaldinho" },
+  { id: "Argentina", label: "Argentina", flag: "🇦🇷", iconStars: "Messi • Maradona" },
+  { id: "France", label: "France", flag: "🇫🇷", iconStars: "Mbappé • Zidane" },
+  { id: "Japan / Korea", label: "Japan / Korea", flag: "🇯🇵🇰🇷", iconStars: "Son • Park Ji-sung" },
+  { id: "USA / Mexico", label: "USA / Mexico", flag: "🇺🇸🇲🇽", iconStars: "Pulisic • Dempsey" },
+  { id: "Nigeria / Morocco", label: "Nigeria / Morocco", flag: "🇳🇬🇲🇦", iconStars: "Hakimi • Okocha" },
+];
 
 export default function HomePage() {
   const router = useRouter();
   const { session, loginDemo } = useAuth();
+
+  const [selectedRegion, setSelectedRegion] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("meshmat_selected_region") || "England";
+    }
+    return "England";
+  });
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
@@ -30,16 +52,25 @@ export default function HomePage() {
   const [jumpLoading, setJumpLoading] = useState(false);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
 
+  const handleSelectRegion = (region: string) => {
+    setSelectedRegion(region);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("meshmat_selected_region", region);
+    }
+    api.setTeamRegion(region).catch(() => {});
+  };
+
   // 1-Click Fast Flow: "See the demo team's problem" (Result in 10 seconds)
   const handleSeeDemoProblem = async () => {
     setFullscreenLoading(true);
     setJumpLoading(true);
     try {
+      await api.setTeamRegion(selectedRegion).catch(() => {});
       await loginDemo("Demo Judge");
-      router.push("/intelligence");
+      router.push("/simulate");
     } catch {
       // route anyway if demo session exists
-      router.push("/intelligence");
+      router.push("/simulate");
     }
   };
 
@@ -48,6 +79,7 @@ export default function HomePage() {
     setFullscreenLoading(true);
     setDemoLoading(true);
     try {
+      await api.setTeamRegion(selectedRegion).catch(() => {});
       await loginDemo("Demo Explorer");
       router.push("/squad");
     } catch {
@@ -75,10 +107,10 @@ export default function HomePage() {
             <Button
               variant="primary"
               size="md"
-              onClick={() => router.push("/intelligence")}
+              onClick={() => router.push("/simulate")}
               className="gap-2 text-xs sm:text-sm shrink-0 font-bold"
             >
-              <span>Go to Intelligence</span>
+              <span>Go to Simulate</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
           </motion.div>
@@ -103,6 +135,53 @@ export default function HomePage() {
             Connect separate player struggles into team tactical patterns, animated pitch fixes, and training drills.
           </motion.p>
         </div>
+
+        {/* Region / Country Selector on Cold Start */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.13 }}
+          className="max-w-3xl mx-auto p-4 sm:p-5 rounded-3xl bg-surface/85 border border-white/10 shadow-xl backdrop-blur-xl space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              Select Your Country / Continent (Physics & XI Roster)
+            </span>
+            <span className="text-[11px] font-mono text-primary font-bold">
+              {selectedRegion} Selected
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {COUNTRIES_AND_CONTINENTS.map((country) => {
+              const isSelected = selectedRegion === country.id;
+              return (
+                <button
+                  key={country.id}
+                  onClick={() => handleSelectRegion(country.id)}
+                  className={cn(
+                    "p-2 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-1",
+                    isSelected
+                      ? "bg-amber-400/15 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)] ring-1 ring-amber-400/50"
+                      : "bg-surface-2 hover:bg-white/[0.06] border-white/10 text-muted hover:text-foreground"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-base">{country.flag}</span>
+                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />}
+                  </div>
+                  <span className={cn("text-xs font-extrabold truncate", isSelected ? "text-amber-300" : "text-foreground")}>
+                    {country.label}
+                  </span>
+                  <span className="text-[9px] font-mono text-muted truncate">
+                    {country.iconStars}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
 
         {/* Single High-Impact Primary CTA */}
         <motion.div

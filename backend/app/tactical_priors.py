@@ -598,3 +598,328 @@ def enrich_simulation_with_graph(
         "elite_alignment":  alignment,
         "cypher_query":     cypher_trace,
     }
+
+
+# ---------------------------------------------------------------------------
+# Country / Continent Tactical Profiles & Cold-Start Prior Calibration
+# ---------------------------------------------------------------------------
+
+REGIONAL_CALIBRATION_PROFILES: Dict[str, Dict[str, Any]] = {
+    "India": {
+        "id": "india",
+        "name": "India",
+        "flag": "🇮🇳",
+        "tempoPhysics": "high_stamina_transition",
+        "passSpeedMultiplier": 1.05,
+        "pressTriggerDistance": 8.0,
+        "nationalXI": [
+            {"name": "Gurpreet Singh Sandhu", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Rahul Bheke", "number": 2, "position": "RB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Sandesh Jhingan", "number": 4, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Anwar Ali", "number": 3, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Subhasish Bose", "number": 5, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Lalengmawia Ralte (Apuia)", "number": 6, "position": "DM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Anirudh Thapa", "number": 8, "position": "CM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Sahal Abdul Samad", "number": 10, "position": "AM", "significantFactor": "Box-to-Box Engine", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Lallianzuala Chhangte", "number": 7, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Sunil Chhetri", "number": 11, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "captain", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Liston Colaco", "number": 17, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Bhaichung Bhutia", "number": 15, "position": "ST", "significantFactor": "Clinical Finisher", "note": "Indian Football Legend & Tormentor of Defenses"},
+            {"name": "I.M. Vijayan", "number": 14, "position": "AM", "significantFactor": "Playmaker", "note": "Kalo Harin • Magician of First-Touch Acrobatics"},
+        ],
+        "oppositionStars": [
+            {"name": "Erling Haaland", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Bruno Fernandes", "number": 8, "position": "AM", "role": "Polarizing Maestro"},
+            {"name": "Sergio Ramos", "number": 4, "position": "CB", "role": "Elite Antagonist"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+        ]
+    },
+    "England": {
+        "id": "england",
+        "name": "England",
+        "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+        "tempoPhysics": "vertical_direct_power",
+        "passSpeedMultiplier": 1.12,
+        "pressTriggerDistance": 9.5,
+        "nationalXI": [
+            {"name": "Jordan Pickford", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Kyle Walker", "number": 2, "position": "RB", "significantFactor": "Speedster", "leadershipRole": "vice_captain", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "John Stones", "number": 5, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Marc Guéhi", "number": 6, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Luke Shaw", "number": 3, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Declan Rice", "number": 4, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Jude Bellingham", "number": 10, "position": "AM", "significantFactor": "Box-to-Box Engine", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Cole Palmer", "number": 8, "position": "CM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Bukayo Saka", "number": 7, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Harry Kane", "number": 9, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "captain", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Phil Foden", "number": 11, "position": "LW", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Wayne Rooney", "number": 8, "position": "ST", "significantFactor": "Clinical Finisher", "note": "All-Time Direct Power Striker"},
+            {"name": "Steven Gerrard", "number": 4, "position": "CM", "significantFactor": "Box-to-Box Engine", "note": "Long-Range Thunderbolt Specialist"},
+        ],
+        "oppositionStars": [
+            {"name": "Kylian Mbappé", "number": 10, "position": "ST", "role": "European Rival Icon"},
+            {"name": "Lionel Messi", "number": 10, "position": "RW", "role": "World Champion Rival"},
+            {"name": "Richarlison", "number": 9, "position": "ST", "role": "South American Antagonist"},
+            {"name": "Pepe", "number": 3, "position": "CB", "role": "Continental Enforcer"},
+        ]
+    },
+    "Spain": {
+        "id": "spain",
+        "name": "Spain",
+        "flag": "🇪🇸",
+        "tempoPhysics": "tiki_taka_triangles",
+        "passSpeedMultiplier": 0.98,
+        "pressTriggerDistance": 7.0,
+        "nationalXI": [
+            {"name": "David Raya", "number": 1, "position": "GK", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Dani Carvajal", "number": 2, "position": "RB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Robin Le Normand", "number": 3, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Aymeric Laporte", "number": 14, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Marc Cucurella", "number": 24, "position": "LB", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Rodri", "number": 16, "position": "DM", "significantFactor": "Press Resistant", "leadershipRole": "captain", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Pedri", "number": 8, "position": "CM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Dani Olmo", "number": 10, "position": "AM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Lamine Yamal", "number": 19, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Alvaro Morata", "number": 7, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Nico Williams", "number": 11, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Andrés Iniesta", "number": 8, "position": "CM", "significantFactor": "Playmaker", "note": "Eternal Architect of Positional Mastery"},
+            {"name": "Xavi Hernández", "number": 6, "position": "CM", "significantFactor": "Playmaker", "note": "Compass of European Football"},
+        ],
+        "oppositionStars": [
+            {"name": "Erling Haaland", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Jamie Vardy", "number": 9, "position": "ST", "role": "Premier League Provocateur"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+        ]
+    },
+    "Germany": {
+        "id": "germany",
+        "name": "Germany",
+        "flag": "🇩🇪",
+        "tempoPhysics": "gegenpress_spatial_squeeze",
+        "passSpeedMultiplier": 1.10,
+        "pressTriggerDistance": 9.0,
+        "nationalXI": [
+            {"name": "Manuel Neuer", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Joshua Kimmich", "number": 6, "position": "RB", "significantFactor": "Playmaker", "leadershipRole": "captain", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Antonio Rüdiger", "number": 2, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Jonathan Tah", "number": 4, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Maximilian Mittelstädt", "number": 18, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Robert Andrich", "number": 23, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Toni Kroos", "number": 8, "position": "CM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Jamal Musiala", "number": 10, "position": "AM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Leroy Sané", "number": 19, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Kai Havertz", "number": 7, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Florian Wirtz", "number": 17, "position": "LW", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Bastian Schweinsteiger", "number": 31, "position": "CM", "significantFactor": "Box-to-Box Engine", "note": "Der Fußballgott • Midfield Warrior"},
+            {"name": "Miroslav Klose", "number": 11, "position": "ST", "significantFactor": "Clinical Finisher", "note": "World Cup All-Time Scoring King"},
+        ],
+        "oppositionStars": [
+            {"name": "Kylian Mbappé", "number": 10, "position": "ST", "role": "World-Class Star"},
+            {"name": "Sergio Ramos", "number": 4, "position": "CB", "role": "Polarizing Defender"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+        ]
+    },
+    "Brazil": {
+        "id": "brazil",
+        "name": "Brazil",
+        "flag": "🇧🇷",
+        "tempoPhysics": "ginga_dynamic_flair",
+        "passSpeedMultiplier": 1.08,
+        "pressTriggerDistance": 8.5,
+        "nationalXI": [
+            {"name": "Alisson Becker", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Danilo", "number": 2, "position": "RB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Marquinhos", "number": 4, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "captain", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Gabriel Magalhães", "number": 14, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Wendell", "number": 6, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Casemiro", "number": 5, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Bruno Guimarães", "number": 8, "position": "CM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Lucas Paquetá", "number": 10, "position": "AM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Rodrygo", "number": 11, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Endrick", "number": 9, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Vinícius Júnior", "number": 7, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Ronaldinho Gaúcho", "number": 10, "position": "LW", "significantFactor": "Playmaker", "note": "The Magician of Ginga & Pure Joy"},
+            {"name": "Ronaldo Nazário (R9)", "number": 9, "position": "ST", "significantFactor": "Clinical Finisher", "note": "O Fenômeno • Unstoppable Force"},
+        ],
+        "oppositionStars": [
+            {"name": "Erling Haaland", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+            {"name": "Jamie Vardy", "number": 9, "position": "ST", "role": "Touchline Shithouse"},
+        ]
+    },
+    "Argentina": {
+        "id": "argentina",
+        "name": "Argentina",
+        "flag": "🇦🇷",
+        "tempoPhysics": "grinta_controlled_break",
+        "passSpeedMultiplier": 1.04,
+        "pressTriggerDistance": 8.0,
+        "nationalXI": [
+            {"name": "Emiliano Martínez", "number": 23, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "vice_captain", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Nahuel Molina", "number": 4, "position": "RB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Cristian Romero", "number": 13, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Lisandro Martínez", "number": 25, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Nicolás Tagliafico", "number": 3, "position": "LB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Enzo Fernández", "number": 24, "position": "DM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Rodrigo De Paul", "number": 7, "position": "CM", "significantFactor": "Box-to-Box Engine", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Alexis Mac Allister", "number": 20, "position": "CM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Lionel Messi", "number": 10, "position": "RW", "significantFactor": "Playmaker", "leadershipRole": "captain", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Julián Álvarez", "number": 9, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Nicolás González", "number": 15, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Diego Maradona", "number": 10, "position": "AM", "significantFactor": "Playmaker", "note": "D10S • Eternal Legend"},
+            {"name": "Juan Román Riquelme", "number": 8, "position": "AM", "significantFactor": "Playmaker", "note": "Master of The Pausa"},
+        ],
+        "oppositionStars": [
+            {"name": "Kylian Mbappé", "number": 10, "position": "ST", "role": "World-Class Star"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+            {"name": "Bruno Fernandes", "number": 8, "position": "AM", "role": "Polarizing Rival"},
+        ]
+    },
+    "France": {
+        "id": "france",
+        "name": "France",
+        "flag": "🇫🇷",
+        "tempoPhysics": "athletic_transition_power",
+        "passSpeedMultiplier": 1.15,
+        "pressTriggerDistance": 9.0,
+        "nationalXI": [
+            {"name": "Mike Maignan", "number": 16, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Jules Koundé", "number": 5, "position": "RB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "William Saliba", "number": 4, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "vice_captain", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Dayot Upamecano", "number": 15, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Théo Hernandez", "number": 22, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Aurélien Tchouaméni", "number": 8, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Eduardo Camavinga", "number": 6, "position": "CM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Antoine Griezmann", "number": 7, "position": "AM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Ousmane Dembélé", "number": 11, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Kylian Mbappé", "number": 10, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "captain", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Bradley Barcola", "number": 20, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Zinedine Zidane", "number": 10, "position": "AM", "significantFactor": "Playmaker", "note": "Maestro of Grace and World Cup Glory"},
+            {"name": "Thierry Henry", "number": 14, "position": "ST", "significantFactor": "Clinical Finisher", "note": "The King of Precision Finishing"},
+        ],
+        "oppositionStars": [
+            {"name": "Erling Haaland", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+            {"name": "Richarlison", "number": 9, "position": "ST", "role": "Polarizing Winger"},
+        ]
+    },
+    "Japan / Korea": {
+        "id": "japan_korea",
+        "name": "Japan / Korea",
+        "flag": "🇯🇵🇰🇷",
+        "tempoPhysics": "rapid_pressing_synchrony",
+        "passSpeedMultiplier": 1.10,
+        "pressTriggerDistance": 9.2,
+        "nationalXI": [
+            {"name": "Zion Suzuki", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Yukinari Sugawara", "number": 2, "position": "RB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Kim Min-jae", "number": 4, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Takehiro Tomiyasu", "number": 16, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Hiroki Ito", "number": 21, "position": "LB", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Wataru Endo", "number": 6, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Hidemasa Morita", "number": 5, "position": "CM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Lee Kang-in", "number": 18, "position": "AM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Takefusa Kubo", "number": 20, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Son Heung-min", "number": 7, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "captain", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Kaoru Mitoma", "number": 9, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Park Ji-sung", "number": 13, "position": "CM", "significantFactor": "Box-to-Box Engine", "note": "Three-Lungs Park • Relentless Pressing Icon"},
+            {"name": "Keisuke Honda", "number": 4, "position": "AM", "significantFactor": "Playmaker", "note": "Knuckleball Free-Kick Maestro"},
+        ],
+        "oppositionStars": [
+            {"name": "Harry Kane", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+            {"name": "Sergio Ramos", "number": 4, "position": "CB", "role": "Polarizing Stopper"},
+        ]
+    },
+    "USA / Mexico": {
+        "id": "usa_mexico",
+        "name": "USA / Mexico",
+        "flag": "🇺🇸🇲🇽",
+        "tempoPhysics": "high_octane_vertical_break",
+        "passSpeedMultiplier": 1.06,
+        "pressTriggerDistance": 8.5,
+        "nationalXI": [
+            {"name": "Matt Turner", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Sergiño Dest", "number": 2, "position": "RB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Edson Álvarez", "number": 4, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Chris Richards", "number": 3, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Antonee Robinson", "number": 5, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Tyler Adams", "number": 6, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Weston McKennie", "number": 8, "position": "CM", "significantFactor": "Box-to-Box Engine", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Hirving Lozano", "number": 22, "position": "RW", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Christian Pulisic", "number": 10, "position": "LW", "significantFactor": "Speedster", "leadershipRole": "captain", "pitchX": 72.0, "pitchY": 18.0},
+            {"name": "Santiago Giménez", "number": 9, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Yunus Musah", "number": 80, "position": "CM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+        ],
+        "icons": [
+            {"name": "Clint Dempsey", "number": 8, "position": "ST", "significantFactor": "Clinical Finisher", "note": "Captain America • Never Say Die Finisher"},
+            {"name": "Rafael Márquez", "number": 4, "position": "CB", "significantFactor": "Ball-Playing CB", "note": "El Káiser de Michoacán"},
+        ],
+        "oppositionStars": [
+            {"name": "Erling Haaland", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+            {"name": "Jamie Vardy", "number": 9, "position": "ST", "role": "Polarizing Finisher"},
+        ]
+    },
+    "Nigeria / Morocco": {
+        "id": "nigeria_morocco",
+        "name": "Nigeria / Morocco",
+        "flag": "🇳🇬🇲🇦",
+        "tempoPhysics": "explosive_pace_and_pressing",
+        "passSpeedMultiplier": 1.14,
+        "pressTriggerDistance": 9.0,
+        "nationalXI": [
+            {"name": "Yassine Bounou (Bono)", "number": 1, "position": "GK", "significantFactor": "Shot Stopper", "leadershipRole": "none", "pitchX": 10.0, "pitchY": 50.0},
+            {"name": "Achraf Hakimi", "number": 2, "position": "RB", "significantFactor": "Speedster", "leadershipRole": "captain", "pitchX": 28.0, "pitchY": 82.0},
+            {"name": "Nayef Aguerd", "number": 5, "position": "CB", "significantFactor": "Ball-Playing CB", "leadershipRole": "none", "pitchX": 24.0, "pitchY": 62.0},
+            {"name": "Calvin Bassey", "number": 3, "position": "CB", "significantFactor": "Ball Winner", "leadershipRole": "vice_captain", "pitchX": 24.0, "pitchY": 38.0},
+            {"name": "Ola Aina", "number": 21, "position": "LB", "significantFactor": "Speedster", "leadershipRole": "none", "pitchX": 28.0, "pitchY": 18.0},
+            {"name": "Sofyan Amrabat", "number": 4, "position": "DM", "significantFactor": "Ball Winner", "leadershipRole": "none", "pitchX": 42.0, "pitchY": 50.0},
+            {"name": "Alex Iwobi", "number": 17, "position": "CM", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 54.0, "pitchY": 64.0},
+            {"name": "Azzedine Ounahi", "number": 8, "position": "AM", "significantFactor": "Press Resistant", "leadershipRole": "none", "pitchX": 56.0, "pitchY": 36.0},
+            {"name": "Hakim Ziyech", "number": 7, "position": "RW", "significantFactor": "Playmaker", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 82.0},
+            {"name": "Victor Osimhen", "number": 9, "position": "ST", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 82.0, "pitchY": 50.0},
+            {"name": "Ademola Lookman", "number": 11, "position": "LW", "significantFactor": "Clinical Finisher", "leadershipRole": "none", "pitchX": 72.0, "pitchY": 18.0},
+        ],
+        "icons": [
+            {"name": "Jay-Jay Okocha", "number": 10, "position": "AM", "significantFactor": "Playmaker", "note": "So Good They Named Him Twice"},
+            {"name": "Nwankwo Kanu", "number": 4, "position": "ST", "significantFactor": "Clinical Finisher", "note": "Olympic & Premier League Icon"},
+        ],
+        "oppositionStars": [
+            {"name": "Harry Kane", "number": 9, "position": "ST", "role": "World-Class Star"},
+            {"name": "Joey Barton", "number": 7, "position": "CM", "role": "English Football Villain"},
+            {"name": "Sergio Ramos", "number": 4, "position": "CB", "role": "Polarizing Stopper"},
+        ]
+    }
+}
+
+
+def get_regional_profiles() -> List[Dict[str, Any]]:
+    """Returns all 10 supported regional profiles."""
+    return list(REGIONAL_CALIBRATION_PROFILES.values())
+
+
+def get_regional_profile(region_key: str) -> Dict[str, Any]:
+    """Finds profile by name or key."""
+    clean = region_key.strip().lower()
+    for k, v in REGIONAL_CALIBRATION_PROFILES.items():
+        if k.lower() == clean or v.get("id") == clean or clean in k.lower():
+            return v
+    return REGIONAL_CALIBRATION_PROFILES["England"]
+

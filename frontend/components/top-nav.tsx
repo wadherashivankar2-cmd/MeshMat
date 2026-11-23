@@ -8,13 +8,12 @@ import { ThemeSwitcher } from "./theme-switcher";
 import { DemoRoleSwitcher } from "./demo-role-switcher";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Users, AlertTriangle, Compass, Target, Play, LogOut, Menu, X } from "lucide-react";
+import { Users, AlertTriangle, Target, Play, LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/squad", label: "Squad", icon: Users },
   { href: "/struggles", label: "Struggles", icon: AlertTriangle },
-  { href: "/simulate?tab=playbook", label: "Intelligence", icon: Compass },
   { href: "/training", label: "Training", icon: Target },
   { href: "/simulate", label: "Simulate", icon: Play },
 ];

@@ -254,12 +254,69 @@ export interface TrainingSessionResult {
   timeline: SessionTimelineItem[];
 }
 
+export interface UpcomingPracticeSession {
+  id: string;
+  title: string;
+  targetDate: string;
+  theme: string;
+  struggleLink?: string;
+  opponentBlock?: string;
+  keyEmphasisPoints: string[];
+  durationMinutes: number;
+  status: "scheduled" | "completed";
+  recommendedBallCarrier?: string;
+}
+
+export interface CompletedPracticeLog {
+  id: string;
+  title: string;
+  date: string;
+  theme: string;
+  drillsCompleted: string[];
+  whatWasEmphasized: string[];
+  adherenceRating: number;
+  intensityRating: string;
+  coachReflectionNotes: string;
+  attendance?: number;
+}
+
+export interface PracticeSessionsResult {
+  status: string;
+  teamId: string;
+  upcoming: UpcomingPracticeSession[];
+  completed: CompletedPracticeLog[];
+  totalUpcoming: number;
+  totalCompleted: number;
+}
+
 export interface ExtractionResult {
   status: string;
   mode: "llm_groq" | "llm_gemini" | "cache" | "deterministic";
   symptoms: SymptomItem[];
   extracted_ids: string[];
   note: string;
+}
+
+export interface RangnickAdvisorResponse {
+  status: string;
+  coach: string;
+  title: string;
+  headline: string;
+  directives: string[];
+  fullResponse: string;
+  tacticalParameters: {
+    playstyle: string;
+    opponentShape: string;
+    recommendedBallHolder: string;
+    ballHolderNumber?: number;
+  };
+  context: {
+    country: string;
+    formation: string;
+    captain: string;
+    viceCaptain: string;
+    opponentShape: string;
+  };
 }
 
 class ApiError extends Error {
@@ -570,12 +627,66 @@ export const api = {
     return request<TrainingSessionResult>("/api/training/session");
   },
 
+  async getPracticeSessions(): Promise<PracticeSessionsResult> {
+    return request<PracticeSessionsResult>("/api/training/sessions");
+  },
+
+  async logPracticeSession(payload: Partial<CompletedPracticeLog>): Promise<{ status: string; log: CompletedPracticeLog }> {
+    return request<{ status: string; log: CompletedPracticeLog }>("/api/training/sessions/log", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async planPracticeSession(payload: Partial<UpcomingPracticeSession>): Promise<{ status: string; plan: UpcomingPracticeSession }> {
+    return request<{ status: string; plan: UpcomingPracticeSession }>("/api/training/sessions/plan", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async completePracticeSession(sessionId: string): Promise<{ status: string; message: string; log: CompletedPracticeLog }> {
+    return request<{ status: string; message: string; log: CompletedPracticeLog }>(`/api/training/sessions/${sessionId}/complete`, {
+      method: "POST",
+    });
+  },
+
+  async getAvailableRegions(): Promise<{ status: string; regions: any[]; total: number }> {
+    return request<{ status: string; regions: any[]; total: number }>("/api/teams/regions");
+  },
+
+  async setTeamRegion(region: string, teamId?: string): Promise<{ status: string; region: string; profile: any }> {
+    return request<{ status: string; region: string; profile: any }>("/api/teams/region", {
+      method: "POST",
+      body: JSON.stringify({ region, team_id: teamId || "team_demo" }),
+    });
+  },
+
   // Tactical ML Simulation API
   async simulateTactics(teamId: string, req: SimulateRequest): Promise<SimulateResponse> {
     const endpoint = teamId ? `/api/teams/${teamId}/simulate` : "/api/simulate";
     return request<SimulateResponse>(endpoint, {
       method: "POST",
       body: JSON.stringify(req),
+    });
+  },
+
+  async askCoachRangnick(
+    teamId: string,
+    payload: {
+      query?: string;
+      country?: string;
+      playstyle?: string;
+      formation?: string;
+      opponentShape?: string;
+      scenario?: string;
+      ballHolderId?: string;
+    }
+  ): Promise<RangnickAdvisorResponse> {
+    const endpoint = teamId ? `/api/teams/${teamId}/simulate/rangnick` : "/api/simulate/rangnick";
+    return request<RangnickAdvisorResponse>(endpoint, {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
 
