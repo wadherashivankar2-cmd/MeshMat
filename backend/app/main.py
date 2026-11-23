@@ -45,25 +45,11 @@ app.include_router(simulate.router)
 
 @app.get("/health")
 def health_check():
-    client = get_relate_client()
-    if not client.is_connected:
-        client.connect()
-    return {
-        "status": "ok",
-        "app": "MeshMat API",
-        "version": "0.1.0",
-        "graph_connected": client.is_connected,
-    }
+    from app.db.adapters import get_adapter_health
+    return get_adapter_health()
 
 
 @app.get("/api/health")
 def api_health_check():
-    client = get_relate_client()
-    if not client.is_connected:
-        client.connect()
-    return {
-        "status": "ok",
-        "app": "MeshMat API",
-        "version": "0.1.0",
-        "graph_connected": client.is_connected,
-    }
+    from app.db.adapters import get_adapter_health
+    return get_adapter_health()

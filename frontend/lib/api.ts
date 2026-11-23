@@ -664,6 +664,56 @@ export interface SimulateRequest {
   setPieceType?: "direct" | "indirect" | "cross" | "trick";
 }
 
+export interface GraphTraceChemistryItem {
+  carrier_id: string;
+  carrier_name: string;
+  carrier_number: number;
+  carrier_factor?: string;
+  mate_id: string;
+  mate_name: string;
+  mate_number: number;
+  mate_factor?: string;
+  chemistry_score: number;
+  link_type: string;
+}
+
+export interface GraphPassingTriangle {
+  carrier_id: string;
+  carrier_name: string;
+  carrier_number: number;
+  carrier_factor?: string;
+  support_id: string;
+  support_name: string;
+  support_number: number;
+  support_factor?: string;
+  runner_id: string;
+  runner_name: string;
+  runner_number: number;
+  runner_factor?: string;
+  avg_chemistry: number;
+  hop1_score: number;
+  hop2_score: number;
+  hop1_link_type?: string;
+  hop2_link_type?: string;
+  chain_label: string;
+}
+
+export interface GraphTraceData {
+  chemistry_chain?: GraphTraceChemistryItem[];
+  chain_label?: string;
+  best_triangle?: GraphPassingTriangle | null;
+  passing_triangles?: GraphPassingTriangle[];
+  elite_alignment?: {
+    alignment_pct: number;
+    system_name: string;
+    block_name: string;
+    graph_bonus: number;
+    exploits_zone?: string | null;
+    counters_method?: string | null;
+  };
+  cypher_query?: string;
+}
+
 export interface SimulateResponse {
   status: string;
   teamId: string;
@@ -679,6 +729,7 @@ export interface SimulateResponse {
   steps: SimStep[];
   initialPathways?: TacticalPathway[];
   coachingExplanation: string;
+  graphTrace?: GraphTraceData | null;
   cached: boolean;
   executionMs: number;
 }

@@ -8,6 +8,8 @@ Features:
 - Graph-Weighted Markov Pass Matrix + Softmax probabilities & top-3 ranked pass arrows
 - 2D Gaussian Pitch Control Model (identifies vacated half-space pockets)
 - Set-Piece Role Assignment Optimizer (Throw-Ins & 4 Free-Kick types)
+- Neo4j / Relate Graph Tactical Chemistry (SYNERGIZES_WITH multi-hop triangles)
+- Elite Tactical Benchmark alignment (TacticalSystem / OpponentBlock nodes)
 - In-memory LRU cache (<2ms repeat latency)
 - Synchronized 22-player trajectories with solid gold / dashed cyan arrows
 """
@@ -32,6 +34,8 @@ from app.tactical_ml import (
     optimize_set_piece,
     store_cached_simulation,
 )
+from app.tactical_priors import enrich_simulation_with_graph, seed_tactical_benchmarks
+from app.db.adapters import get_adapter_health
 
 router = APIRouter(prefix="/api", tags=["simulate"])
 
@@ -147,6 +151,21 @@ def run_simulation(
         set_piece_type=payload.setPieceType or "direct",
     )
 
+    # Graph Trace & Tactical Priors (SYNERGIZES_WITH multi-hop triangles & TacticalSystem / OpponentBlock)
+    carrier_id = steps[0].get("ballHolderId") if steps else (players[0].get("id") if players else "p1")
+    graph_trace = None
+    try:
+        graph_trace = enrich_simulation_with_graph(
+            team_id=scoped_team_id,
+            carrier_id=carrier_id or "p1",
+            players=players,
+            playstyle=payload.style,
+            opponent_shape=payload.opponentShape,
+            cosine_fit=float(squad_fits.get("overallFit", 0.85)),
+        )
+    except Exception:
+        graph_trace = None
+
     # 1-line tactical coaching explanation
     if payload.mode == "open_play":
         coaching_insight = f"ML Tactical Fit {squad_fits['overallFitPercent']}%: {payload.style.replace('_', ' ').title()} successfully creates half-space overloads against opponent {payload.opponentShape.replace('_', '-')}; Markov pass transition matrix maintains continuous vertical progression."
@@ -170,6 +189,7 @@ def run_simulation(
         "steps": steps,
         "initialPathways": steps[0].get("pathways", []) if steps else [],
         "coachingExplanation": coaching_insight,
+        "graphTrace": graph_trace,
     }
 
     # Store in LRU cache

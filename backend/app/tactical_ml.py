@@ -1172,6 +1172,15 @@ def compute_tactical_pathways(
             risk_score += 2.5
         if factor == "Playmaker" or is_cap:
             risk_score += 1.0
+        # Graph synergy prior boost: Playmaker, Speedster, or Clinical Finisher synergy
+        carrier_factor = str(carrier.get("significantFactor") or "")
+        if (carrier_factor, factor) in [
+            ("Playmaker", "Speedster"),
+            ("Playmaker", "Clinical Finisher"),
+            ("Playmaker", "Press Resistant"),
+            ("Ball Winner", "Playmaker"),
+        ]:
+            risk_score += 1.5
         risky_scored.append((t, risk_score, dx, dist))
 
         # 4. Super Risky score (killer ball behind backline, rapid flank switch)
@@ -1180,6 +1189,8 @@ def compute_tactical_pathways(
             super_score += 3.0
         if factor == "Speedster" or factor == "Clinical Finisher":
             super_score += 2.5
+        if (carrier_factor, factor) in [("Playmaker", "Speedster"), ("Playmaker", "Clinical Finisher")]:
+            super_score += 2.0
         super_risky_scored.append((t, super_score, dx, dist))
 
     # Sort each tier candidates descending

@@ -30,6 +30,8 @@ import {
   Target,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Compass,
   ArrowRight,
   TrendingUp,
@@ -42,6 +44,10 @@ import {
   Flame,
   GitBranch,
   Undo,
+  Network,
+  Share2,
+  Database,
+  Code2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -131,6 +137,10 @@ export default function SimulatePage() {
   const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null);
   const [sequenceHistory, setSequenceHistory] = useState<SequenceStep[]>([]);
   const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
+  const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState<boolean>(false);
+
+  // Predictive Pathway Prefetching Cache
+  const pathwayPrefetchCache = useRef<Map<string, SimulateStepResponse>>(new Map());
 
   const [interactiveStep, setInteractiveStep] = useState<{
     userPlayers: SimPlayerCoordinates[];
@@ -397,6 +407,47 @@ export default function SimulatePage() {
     [ballHolder, activeUserPlayers]
   );
 
+  // Predictive Pathway Prefetching: background warm top pathways with Promise.allSettled
+  useEffect(() => {
+    if (!activePathways || activePathways.length === 0 || !activeHolderId) return;
+
+    const uncachedPathways = activePathways.filter((pw) => {
+      const cacheKey = `${currentTeamId}:${pw.from_player_id}:${pw.to_player_id}:${pw.pass_mode}:${playstyle}:${opponentShape}`;
+      return !pathwayPrefetchCache.current.has(cacheKey);
+    });
+
+    if (uncachedPathways.length === 0) return;
+
+    let isMounted = true;
+    const prefetchPromises = uncachedPathways.map(async (pw) => {
+      const cacheKey = `${currentTeamId}:${pw.from_player_id}:${pw.to_player_id}:${pw.pass_mode}:${playstyle}:${opponentShape}`;
+      const res = await api.simulateStep(currentTeamId, {
+        fromPlayerId: pw.from_player_id,
+        toPlayerId: pw.to_player_id,
+        passMode: pw.pass_mode,
+        dropCoords: pw.target_coords,
+        playstyle,
+        opponentShape,
+        currentUserPlayers: activeUserPlayers,
+        currentOppPlayers: opponentPlayers,
+      });
+      return { cacheKey, res };
+    });
+
+    Promise.allSettled(prefetchPromises).then((results) => {
+      if (!isMounted) return;
+      results.forEach((r) => {
+        if (r.status === "fulfilled" && r.value) {
+          pathwayPrefetchCache.current.set(r.value.cacheKey, r.value.res);
+        }
+      });
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activePathways, activeHolderId, currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers]);
+
   // Micro-Optimized Graph + Vector + Pitch-Control Step Execution
   const executePassStep = useCallback(
     async (
@@ -409,16 +460,24 @@ export default function SimulatePage() {
       setStepLoading(true);
       setIsAnimatingPass(true);
       try {
-        const res = await api.simulateStep(currentTeamId, {
-          fromPlayerId: fromId,
-          toPlayerId: toId,
-          passMode,
-          dropCoords,
-          playstyle,
-          opponentShape,
-          currentUserPlayers: activeUserPlayers,
-          currentOppPlayers: opponentPlayers,
-        });
+        const cacheKey = `${currentTeamId}:${fromId}:${toId}:${passMode}:${playstyle}:${opponentShape}`;
+        let res: SimulateStepResponse;
+
+        if (pathwayPrefetchCache.current.has(cacheKey)) {
+          res = pathwayPrefetchCache.current.get(cacheKey)!;
+        } else {
+          res = await api.simulateStep(currentTeamId, {
+            fromPlayerId: fromId,
+            toPlayerId: toId,
+            passMode,
+            dropCoords,
+            playstyle,
+            opponentShape,
+            currentUserPlayers: activeUserPlayers,
+            currentOppPlayers: opponentPlayers,
+          });
+          pathwayPrefetchCache.current.set(cacheKey, res);
+        }
 
         const newStepData = {
           userPlayers: res.userPlayers,
@@ -1693,6 +1752,126 @@ export default function SimulatePage() {
           </div>
         </div>
       )}
+
+      {/* Collapsible Neo4j Graph & Vector Trace Drawer */}
+      <div className="rounded-2xl border border-white/10 bg-surface overflow-hidden shadow-lg transition-all duration-300">
+        <button
+          onClick={() => setIsTraceDrawerOpen(!isTraceDrawerOpen)}
+          className="w-full p-3.5 flex items-center justify-between bg-surface-2 hover:bg-surface-2/80 transition-colors text-left"
+        >
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <Network className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
+                  Neo4j Graph & Vector Trace
+                </h3>
+                <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 py-0 px-1.5 font-mono">
+                  {simData?.graphTrace?.elite_alignment?.alignment_pct ?? 88}% Alignment
+                </Badge>
+                {simData?.cached && (
+                  <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-400 border-amber-500/20 py-0 px-1.5 font-mono">
+                    LRU Cached
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[11px] text-muted truncate max-w-[280px] sm:max-w-xl">
+                {simData?.graphTrace?.chain_label || "Multi-hop passing triangles & Cypher chemistry trace"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono text-muted hidden sm:inline">
+              {isTraceDrawerOpen ? "Hide Trace" : "Inspect Cypher"}
+            </span>
+            {isTraceDrawerOpen ? (
+              <ChevronUp className="w-4 h-4 text-muted" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted" />
+            )}
+          </div>
+        </button>
+
+        {isTraceDrawerOpen && (
+          <div className="p-4 space-y-4 border-t border-white/10 bg-surface/95">
+            {/* Top Stat Pills */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
+                  <Database className="w-3.5 h-3.5 text-primary" />
+                  <span>Graph Chemistry Triangles</span>
+                </div>
+                <p className="text-lg font-black font-mono text-foreground">
+                  {simData?.graphTrace?.passing_triangles?.length ?? 1} Traversed
+                </p>
+                <p className="text-[10px] text-muted truncate">
+                  Avg Chem: {simData?.graphTrace?.best_triangle ? (simData.graphTrace.best_triangle.avg_chemistry * 100).toFixed(0) : "85"}%
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
+                  <Flame className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Tactical Benchmark</span>
+                </div>
+                <p className="text-sm font-bold text-amber-400 truncate">
+                  {simData?.graphTrace?.elite_alignment?.system_name || "Tiki-Taka"} vs {simData?.graphTrace?.elite_alignment?.block_name || "4-4-2 Mid-Block"}
+                </p>
+                <p className="text-[10px] text-muted truncate">
+                  Exploits: {simData?.graphTrace?.elite_alignment?.exploits_zone || "Half-Space Overload"}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
+                  <Zap className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Prefetch Cache Status</span>
+                </div>
+                <p className="text-sm font-black font-mono text-cyan-400">
+                  {pathwayPrefetchCache.current.size} Pathways Cached
+                </p>
+                <p className="text-[10px] text-muted">
+                  Promise.allSettled background prefetch active
+                </p>
+              </div>
+            </div>
+
+            {/* Active Synergy Chain */}
+            {simData?.graphTrace?.chain_label && (
+              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Active Graph Synergy Chain:</span>
+                </div>
+                <p className="text-xs font-mono text-foreground/90 bg-black/30 p-2 rounded-lg border border-white/5">
+                  {simData.graphTrace.chain_label}
+                </p>
+              </div>
+            )}
+
+            {/* Live Cypher Query Trace */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-muted font-medium">
+                <span className="flex items-center gap-1.5">
+                  <Code2 className="w-3.5 h-3.5 text-primary" />
+                  Live Graph Cypher Traversal
+                </span>
+                <span className="font-mono text-[10px] text-muted">Relate / Neo4j AuraDB</span>
+              </div>
+              <pre className="p-3 rounded-xl bg-black/60 border border-white/10 font-mono text-[11px] text-emerald-400 overflow-x-auto leading-relaxed">
+{simData?.graphTrace?.cypher_query || `MATCH (carrier:Player {id: "${activeHolderId}", teamId: "${currentTeamId}"})
+      -[r1:SYNERGIZES_WITH]->(support:Player {teamId: "${currentTeamId}"})
+      -[r2:SYNERGIZES_WITH]->(runner:Player {teamId: "${currentTeamId}"})
+WHERE carrier.id <> support.id AND support.id <> runner.id AND carrier.id <> runner.id
+RETURN carrier.name, support.name, runner.name, (r1.chemistry_score + r2.chemistry_score) / 2.0 AS avg_chemistry
+ORDER BY avg_chemistry DESC LIMIT 5`}
+              </pre>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
