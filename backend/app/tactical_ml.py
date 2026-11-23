@@ -965,6 +965,189 @@ def build_simulation_steps(
     return steps
 
 
+# --- Interactive Step Model (Pass vs. Through-Ball Engine) ---
+
+def compute_interactive_pass_step(
+    from_player_id: str,
+    to_player_id: str,
+    pass_mode: str,  # "pass" | "through_ball"
+    drop_coords: Optional[Dict[str, float]],
+    playstyle: str,
+    opponent_formation: str,
+    current_user_players: List[Dict[str, Any]],
+    current_opponent_players: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Computes dynamic ball trajectory, synchronized 11-teammate off-ball runs,
+
+    and 11-opponent pressing/cover-shadow defensive reactions for user-driven passes.
+    """
+    start_time = time.perf_counter()
+
+    # Clone players to avoid mutating input references
+    u_players = [dict(p) for p in current_user_players]
+    if not current_opponent_players:
+        opp_template = DEFAULT_OPPONENTS_CONFIG.get(opponent_formation, DEFAULT_OPPONENTS_CONFIG["4_4_2"])
+        o_players = [dict(opp) for opp in opp_template]
+    else:
+        o_players = [dict(opp) for opp in current_opponent_players]
+
+    # Find passer & receiver
+    from_idx = next((i for i, p in enumerate(u_players) if p.get("id") == from_player_id), 0)
+    to_idx = next((i for i, p in enumerate(u_players) if p.get("id") == to_player_id), 1 if len(u_players) > 1 else 0)
+
+    p_from = u_players[from_idx]
+    p_to = u_players[to_idx]
+
+    from_x = float(p_from.get("x", 30))
+    from_y = float(p_from.get("y", 50))
+    to_x = float(p_to.get("x", 50))
+    to_y = float(p_to.get("y", 50))
+
+    # 1. Determine Ball Landing Coordinates
+    if pass_mode == "through_ball":
+        if drop_coords and "x" in drop_coords and "y" in drop_coords:
+            target_x = float(np.clip(drop_coords["x"], 10.0, 94.0))
+            target_y = float(np.clip(drop_coords["y"], 6.0, 94.0))
+        else:
+            # Calculate leading pocket into vacant attacking space
+            dx_lead = 12.0 if to_x < 75.0 else 7.0
+            target_x = float(np.clip(to_x + dx_lead, 10.0, 94.0))
+            flank_bias = 3.0 if to_y < 50 else -3.0
+            target_y = float(np.clip(to_y + flank_bias, 8.0, 92.0))
+        # Receiver sprints onto leading ball
+        p_to["x"] = round(target_x, 1)
+        p_to["y"] = round(target_y, 1)
+    else:
+        # Crisp pass directly to receiver's feet
+        target_x = to_x
+        target_y = to_y
+
+    ball_pos = {"x": round(target_x, 1), "y": round(target_y, 1)}
+
+    # 2. Synchronized 11-Teammate Off-Ball Runs
+    # Find closest midfielder to drop into triangle support
+    mid_candidates = [
+        (i, u) for i, u in enumerate(u_players)
+        if i not in (from_idx, to_idx) and "M" in str(u.get("position", "")).upper()
+    ]
+    closest_mid_idx = None
+    if mid_candidates:
+        closest_mid_idx = min(
+            mid_candidates,
+            key=lambda item: (float(item[1].get("x", 50)) - target_x) ** 2 + (float(item[1].get("y", 50)) - target_y) ** 2
+        )[0]
+
+    for i, u in enumerate(u_players):
+        if i == to_idx:
+            continue
+        curr_x = float(u.get("x", 50))
+        curr_y = float(u.get("y", 50))
+        pos_upper = str(u.get("position", "")).upper()
+
+        if i == closest_mid_idx:
+            # Drops into triangle support angle
+            u["x"] = round(np.clip(target_x - 7.0, 10.0, 88.0), 1)
+            u["y"] = round(np.clip(target_y + (8.0 if target_y < 50 else -8.0), 10.0, 90.0), 1)
+        elif any(w in pos_upper for w in ["LW", "RW", "LB", "RB", "LWB", "RWB"]):
+            # Stretches pitch width
+            width_shift = 6.0 if curr_y > 50 else -6.0
+            advance = 6.0 if pass_mode == "through_ball" else 4.0
+            u["x"] = round(np.clip(curr_x + advance, 8.0, 92.0), 1)
+            u["y"] = round(np.clip(curr_y + width_shift, 6.0, 94.0), 1)
+        elif any(s in pos_upper for s in ["ST", "CF"]):
+            # Striker pins opponent center backs
+            u["x"] = round(np.clip(max(curr_x + 5.0, target_x + 8.0), 15.0, 93.0), 1)
+            u["y"] = round(np.clip(curr_y + (np.random.rand() * 4 - 2), 25.0, 75.0), 1)
+        elif i == from_idx:
+            # Passer recycles backwards for 1-touch return
+            u["x"] = round(np.clip(curr_x - 2.0, 8.0, 85.0), 1)
+        else:
+            # General team forward shift
+            u["x"] = round(np.clip(curr_x + (5.0 if pass_mode == "through_ball" else 3.5), 8.0, 90.0), 1)
+
+    # 3. Synchronized 11-Opponent Defensive Reactions
+    # Rank opponents by distance to ball target
+    opp_dists = []
+    for idx, opp in enumerate(o_players):
+        ox = float(opp.get("x", 60))
+        oy = float(opp.get("y", 50))
+        dist_sq = (ox - target_x) ** 2 + (oy - target_y) ** 2
+        opp_dists.append((idx, math.sqrt(dist_sq)))
+
+    opp_dists.sort(key=lambda item: item[1])
+    presser_idx = opp_dists[0][0]
+    cover_idx = opp_dists[1][0] if len(opp_dists) > 1 else opp_dists[0][0]
+
+    press_intensity = 1.2 if playstyle == "gegenpressing" or opponent_formation == "4_3_3" else 0.85
+
+    for idx, opp in enumerate(o_players):
+        ox = float(opp.get("x", 60))
+        oy = float(opp.get("y", 50))
+
+        if idx == presser_idx:
+            # 1. Nearest Defender: Closes down aggressively
+            closing_dist = 8.5 * press_intensity
+            dx_press = target_x - ox
+            dy_press = target_y - oy
+            mag = max(math.sqrt(dx_press * dx_press + dy_press * dy_press), 1e-4)
+            opp["x"] = round(np.clip(ox + (dx_press / mag) * closing_dist, 20.0, 95.0), 1)
+            opp["y"] = round(np.clip(oy + (dy_press / mag) * closing_dist, 6.0, 94.0), 1)
+            opp["isPressing"] = True
+            opp["reactionRole"] = "Pressing Trigger"
+        elif idx == cover_idx:
+            # 2. Second Defender: Steps into cover shadow behind presser
+            shadow_x = (ox + target_x) / 2.0 + 4.0
+            shadow_y = (oy + target_y) / 2.0
+            opp["x"] = round(np.clip(shadow_x, 22.0, 95.0), 1)
+            opp["y"] = round(np.clip(shadow_y, 8.0, 92.0), 1)
+            opp["isCoverShadow"] = True
+            opp["reactionRole"] = "Cover Shadow"
+        else:
+            # 3. Far-Side / Rest of Block: Compact lateral shift & drop deep
+            drop_x = 4.0 if pass_mode == "through_ball" else 2.5
+            shift_y = (target_y - oy) * 0.22
+            opp["x"] = round(np.clip(ox + drop_x, 25.0, 95.0), 1)
+            opp["y"] = round(np.clip(oy + shift_y, 8.0, 92.0), 1)
+            opp["isCompactShift"] = True
+            opp["reactionRole"] = "Compact Shift"
+
+    # 4. Next Top-3 Markov + Cosine Pass Arrows from new ball carrier
+    _, next_options = compute_markov_pass_matrix(
+        players=u_players,
+        ball_holder_idx=to_idx,
+        playstyle=playstyle,
+        opponents=o_players,
+    )
+
+    # 5. Graph + ML Tactical Breakdown
+    presser_name = o_players[presser_idx].get("name", "Defender")
+    presser_num = o_players[presser_idx].get("number", 4)
+    cover_name = o_players[cover_idx].get("name", "Cover")
+
+    if pass_mode == "through_ball":
+        breakdown = f"⚡ Through-ball penetration: {p_from.get('name')} leads {p_to.get('name')} into vacated space; {presser_name} (#{presser_num}) scrambles to press while {cover_name} drops to protect Zone 14."
+    else:
+        breakdown = f"🎯 Crisp pass to feet: {p_from.get('name')} connects with {p_to.get('name')} ({p_to.get('position')}); {presser_name} triggers tight pressure as defensive block compresses."
+
+    elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
+    return {
+        "status": "ok",
+        "fromPlayerId": from_player_id,
+        "toPlayerId": to_player_id,
+        "passMode": pass_mode,
+        "ballPos": ball_pos,
+        "ballHolderId": to_player_id,
+        "userPlayers": u_players,
+        "opponentPlayers": o_players,
+        "passingOptions": next_options,
+        "insight": breakdown,
+        "presserId": o_players[presser_idx].get("id"),
+        "coverId": o_players[cover_idx].get("id"),
+        "executionMs": elapsed_ms,
+    }
+
+
 # --- In-Memory LRU Cache for Simulation Results ---
 
 _SIMULATION_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}

@@ -11,9 +11,10 @@ import { Copy, Check, ShieldAlert, ArrowRight } from "lucide-react";
 interface CreateTeamModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onStartLoading?: () => void;
 }
 
-export function CreateTeamModal({ isOpen, onClose }: CreateTeamModalProps) {
+export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamModalProps) {
   const router = useRouter();
   const { createTeam } = useAuth();
 
@@ -58,6 +59,7 @@ export function CreateTeamModal({ isOpen, onClose }: CreateTeamModalProps) {
   };
 
   const handleFinish = () => {
+    onStartLoading?.();
     onClose();
     setCreatedInfo(null);
     setTeamName("");

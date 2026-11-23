@@ -24,6 +24,7 @@ from app.schema import SessionData
 from app.services.access import AccessService
 from app.tactical_ml import (
     build_simulation_steps,
+    compute_interactive_pass_step,
     compute_pitch_control_pockets,
     compute_squad_tactical_fits,
     get_cached_simulation,
@@ -178,3 +179,85 @@ def run_simulation(
         "cached": False,
         "executionMs": elapsed_ms,
     }
+
+
+class SimulateStepRequest(BaseModel):
+    from_player_id: Optional[str] = None
+    fromPlayerId: Optional[str] = None
+    to_player_id: Optional[str] = None
+    toPlayerId: Optional[str] = None
+    pass_mode: Optional[str] = "pass"
+    passMode: Optional[str] = None
+    drop_coords: Optional[Dict[str, float]] = None
+    dropCoords: Optional[Dict[str, float]] = None
+    playstyle: Optional[str] = "tiki_taka"
+    opponent_formation: Optional[str] = None
+    opponentShape: Optional[str] = None
+    current_user_players: Optional[List[Dict[str, Any]]] = None
+    currentUserPlayers: Optional[List[Dict[str, Any]]] = None
+    current_opp_players: Optional[List[Dict[str, Any]]] = None
+    currentOppPlayers: Optional[List[Dict[str, Any]]] = None
+
+
+@router.post("/teams/{team_id}/simulate/step")
+@router.post("/simulate/step")
+def run_simulation_step(
+    payload: SimulateStepRequest,
+    team_id: Optional[str] = "team_demo",
+    access_service: AccessService = Depends(get_access_service),
+    relate_client: RelateClient = Depends(get_relate_client),
+    authorization: Optional[str] = Header(None),
+    x_session_token: Optional[str] = Header(None),
+    meshmat_session: Optional[str] = Cookie(None),
+) -> Dict[str, Any]:
+    """Micro-optimized Graph + Vector + Pitch-Control reaction step endpoint (<5ms).
+
+    Computes:
+    - Direct curve to feet vs leading through-ball trajectory into Gaussian pocket
+    - Synchronized 11-teammate off-ball runs (triangle drop, width stretch, CB pin)
+    - Synchronized 11-opponent reactions (Pressing Trigger, Cover Shadow, Compact Shift)
+    - Next top-3 Markov + Cosine pass arrows and 1-line tactical breakdown
+    """
+    start_time = time.perf_counter()
+
+    if not hasattr(access_service, "store"):
+        access_service = get_access_service()
+    if not hasattr(relate_client, "execute"):
+        relate_client = get_relate_client()
+
+    scoped_team_id = _resolve_team_id(
+        team_id, access_service, authorization, x_session_token, meshmat_session
+    )
+
+    from_id = payload.from_player_id or payload.fromPlayerId or ""
+    to_id = payload.to_player_id or payload.toPlayerId or ""
+    pass_mode = payload.pass_mode or payload.passMode or "pass"
+    drop_coords = payload.drop_coords or payload.dropCoords
+    playstyle = payload.playstyle or "tiki_taka"
+    opp_shape = payload.opponent_formation or payload.opponentShape or "4_4_2"
+    user_players = payload.current_user_players or payload.currentUserPlayers
+    opp_players = payload.current_opp_players or payload.currentOppPlayers
+
+    # If players not provided, fetch from Relate graph or fallback
+    if not user_players:
+        try:
+            squad_data = _get_squad_response(scoped_team_id, access_service, relate_client)
+            user_players = squad_data.get("roster") or []
+        except Exception:
+            user_players = []
+
+    res = compute_interactive_pass_step(
+        from_player_id=from_id,
+        to_player_id=to_id,
+        pass_mode=pass_mode,
+        drop_coords=drop_coords,
+        playstyle=playstyle,
+        opponent_formation=opp_shape,
+        current_user_players=user_players,
+        current_opp_players=opp_players,
+    )
+
+    elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+    res["executionMs"] = elapsed_ms
+    return res
+

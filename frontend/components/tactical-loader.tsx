@@ -5,6 +5,9 @@ import { Sparkles, Loader2, Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const COACHING_TIPS = [
+  "TIP: Break a 5-4-1 low block by switching play across two zones in under 4 seconds before the weak-side wingback can shift.",
+  "TIP: Always give your ball-carrier two triangle angles—one short bounce option and one vertical line-breaking lane.",
+  "TIP: Press on the opponent's weak-foot touchline trap when their fullback receives with his back to goal.",
   "TIP: Against a 5-4-1 low block, circulate across two lanes within 4 seconds to isolate the weak-side fullback.",
   "TIP: On throw-ins, always offer a back-shoulder bounce angle to escape touchline pressing.",
   "TIP: Place an opposite-footed runner beside the free-kick taker to freeze the goalkeeper's initial step.",
@@ -19,7 +22,7 @@ interface TacticalLoaderProps {
   isLoading: boolean;
   delayMs?: number;
   label?: string;
-  mode?: "overlay" | "inline" | "card";
+  mode?: "overlay" | "inline" | "card" | "fullscreen";
   className?: string;
 }
 
@@ -33,16 +36,20 @@ export const TacticalLoader = memo(function TacticalLoader({
   const [show, setShow] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
 
-  // 150ms debounce so instantaneous cached actions do not flash
+  // Immediate display for fullscreen or 0ms delay; 150ms debounce for others
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (isLoading) {
-      timer = setTimeout(() => setShow(true), delayMs);
+      if (delayMs === 0 || mode === "fullscreen") {
+        setShow(true);
+      } else {
+        timer = setTimeout(() => setShow(true), delayMs);
+      }
     } else {
       setShow(false);
     }
     return () => clearTimeout(timer);
-  }, [isLoading, delayMs]);
+  }, [isLoading, delayMs, mode]);
 
   // Rotate coaching tip every 2.5s
   useEffect(() => {
@@ -91,6 +98,53 @@ export const TacticalLoader = memo(function TacticalLoader({
           <p className="text-xs font-mono font-medium text-emerald-400 leading-relaxed transition-all duration-300">
             {currentTip}
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "fullscreen") {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={cn(
+          "fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/92 backdrop-blur-2xl px-6 select-none animate-in fade-in duration-200",
+          className
+        )}
+      >
+        {/* Stadium Ambient Glow */}
+        <div className="absolute inset-0 bg-radial-gradient from-emerald-500/10 via-transparent to-transparent pointer-events-none" />
+
+        <div className="relative z-10 max-w-4xl w-full flex flex-col items-center text-center space-y-8">
+          {/* Animated Emerald/Gold Tactical Pitch Pulse */}
+          <div className="relative flex items-center justify-center w-28 h-28">
+            <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping opacity-60" />
+            <div className="absolute -inset-3 rounded-full border border-amber-400/30 animate-pulse" />
+            <div className="w-24 h-24 rounded-full border-2 border-emerald-400/40 border-t-amber-400 animate-spin" />
+            <div className="absolute w-14 h-14 rounded-full bg-emerald-950/80 border border-emerald-500/50 flex items-center justify-center shadow-[0_0_25px_rgba(16,185,129,0.5)]">
+              <Sparkles className="w-7 h-7 text-amber-400 animate-pulse" />
+            </div>
+          </div>
+
+          {/* Sub-label */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-semibold tracking-wide uppercase">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            <span>Building Relate Knowledge Graph & Tactical Vectors...</span>
+          </div>
+
+          {/* Huge bold readable Coaching Tip */}
+          <div className="min-h-[140px] flex items-center justify-center px-4">
+            <p className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight leading-snug max-w-3xl drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] transition-all duration-300">
+              {currentTip}
+            </p>
+          </div>
+
+          {/* Progress / Status Hint */}
+          <div className="flex items-center gap-3 text-xs sm:text-sm text-slate-400 font-mono">
+            <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+            <span>Synthesizing 14D Cosine Matrices & Pitch Control...</span>
+          </div>
         </div>
       </div>
     );

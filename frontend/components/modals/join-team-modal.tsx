@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 interface JoinTeamModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onStartLoading?: () => void;
 }
 
-export function JoinTeamModal({ isOpen, onClose }: JoinTeamModalProps) {
+export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModalProps) {
   const router = useRouter();
   const { joinTeam } = useAuth();
 
@@ -29,6 +30,7 @@ export function JoinTeamModal({ isOpen, onClose }: JoinTeamModalProps) {
     setError(null);
     setLoading(true);
     try {
+      onStartLoading?.();
       await joinTeam(code.trim(), displayName.trim());
       onClose();
       setCode("");

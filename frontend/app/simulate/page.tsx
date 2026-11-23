@@ -11,6 +11,8 @@ import {
   SimStep,
   SimPlayerCoordinates,
   SetPieceRoleDetail,
+  SimulateStepRequest,
+  SimulateStepResponse,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { Button } from "@/components/ui/button";
@@ -93,16 +95,33 @@ export default function SimulatePage() {
 
   // Simulation State
   const [loading, setLoading] = useState<boolean>(false);
+  const [stepLoading, setStepLoading] = useState<boolean>(false);
   const [simData, setSimData] = useState<SimulateResponse | null>(null);
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
 
-  // Manual interactive pass override on double-click
+  // Manual interactive pass & drag-and-drop state
+  const [passTypeMode, setPassTypeMode] = useState<"auto" | "feet" | "through">("auto");
+  const [isDraggingBall, setIsDraggingBall] = useState<boolean>(false);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
+  const [throughTargetId, setThroughTargetId] = useState<string | null>(null);
+  const [interactiveStep, setInteractiveStep] = useState<{
+    userPlayers: SimPlayerCoordinates[];
+    opponentPlayers: any[];
+    ballPos: { x: number; y: number };
+    ballHolderId: string;
+    passingOptions: any[];
+    insight: string;
+  } | null>(null);
+
   const [manualHolderId, setManualHolderId] = useState<string | null>(null);
   const [manualBallPos, setManualBallPos] = useState<{ x: number; y: number } | null>(null);
   const [manualOptions, setManualOptions] = useState<any[] | null>(null);
   const [manualInsight, setManualInsight] = useState<string | null>(null);
+
+  const pitchRef = useRef<HTMLDivElement>(null);
 
   // Auto-Hydrate squad if visited directly
   useEffect(() => {
@@ -174,10 +193,15 @@ export default function SimulatePage() {
   }, [isPlaying, steps.length, speed]);
 
   const clearManualPass = useCallback(() => {
+    setInteractiveStep(null);
     setManualHolderId(null);
     setManualBallPos(null);
     setManualOptions(null);
     setManualInsight(null);
+    setIsDraggingBall(false);
+    setDragPos(null);
+    setHoveredTargetId(null);
+    setThroughTargetId(null);
   }, []);
 
   const handleNextStep = useCallback(() => {
@@ -252,29 +276,30 @@ export default function SimulatePage() {
     fetchSimulation("free_kick", playstyle, opponentShape, throwInZone, fk);
   };
 
-  // Ball & Player coordinates for current step
-  const activeUserPlayers = currentStep?.userPlayers || [];
-  const opponentPlayers = currentStep?.opponentPlayers || [];
-  const rawPassingOptions = currentStep?.passingOptions || [];
+  // Ball & Player coordinates for current step (or interactive step override)
+  const activeUserPlayers = interactiveStep?.userPlayers || currentStep?.userPlayers || [];
+  const opponentPlayers = interactiveStep?.opponentPlayers || currentStep?.opponentPlayers || [];
+  const rawPassingOptions = interactiveStep?.passingOptions || currentStep?.passingOptions || [];
 
-  // Double-clicking any teammate on the pitch passes ball immediately & recalculates ML options
-  const handlePassToPlayer = useCallback(
+  const activeHolderId =
+    interactiveStep?.ballHolderId || manualHolderId || currentStep?.ballHolderId || activeUserPlayers[0]?.id;
+  const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
+
+  // Fallback local Markov pass calculator
+  const handleLocalPassToPlayer = useCallback(
     (targetId: string) => {
-      const activeHolderId = manualHolderId || currentStep?.ballHolderId;
-      if (targetId === activeHolderId) return;
-
+      if (!ballHolder || targetId === ballHolder.id) return;
       const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
       if (!targetPlayer) return;
 
       setManualHolderId(targetId);
-      setManualBallPos({ x: targetPlayer.x, y: targetPlayer.y });
+      setManualBallPos({ x: targetPlayer.x + 1.8, y: targetPlayer.y + 2.0 });
 
-      // Calculate dynamic Markov pass transitions from this player to all other 10 teammates
       const teammates = activeUserPlayers.filter((u) => u.id !== targetId);
       const scored = teammates.map((receiver) => {
         const dx = receiver.x - targetPlayer.x;
         const dy = receiver.y - targetPlayer.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        const dist = Math.hypot(dx, dy);
 
         let logit = 2.0;
         if (dist >= 14 && dist <= 36) logit += 1.4;
@@ -325,14 +350,161 @@ export default function SimulatePage() {
         `⚡ Interactive Pass: Ball transferred to ${targetPlayer.name} (#${targetPlayer.number}, ${targetPlayer.position}) — Recalculated 14D Markov passing lanes.`
       );
     },
-    [manualHolderId, currentStep, activeUserPlayers]
+    [ballHolder, activeUserPlayers]
   );
 
-  const ballPos = manualBallPos || currentStep?.ballPos || { x: 50, y: 50 };
+  // Micro-Optimized Graph + Vector + Pitch-Control Step Execution
+  const executePassStep = useCallback(
+    async (
+      fromId: string,
+      toId: string,
+      passMode: "pass" | "through_ball",
+      dropCoords?: { x: number; y: number }
+    ) => {
+      setStepLoading(true);
+      try {
+        const res = await api.simulateStep(currentTeamId, {
+          fromPlayerId: fromId,
+          toPlayerId: toId,
+          passMode,
+          dropCoords,
+          playstyle,
+          opponentShape,
+          currentUserPlayers: activeUserPlayers,
+          currentOppPlayers: opponentPlayers,
+        });
+
+        setInteractiveStep({
+          userPlayers: res.userPlayers,
+          opponentPlayers: res.opponentPlayers,
+          ballPos: res.ballPos,
+          ballHolderId: res.toPlayerId,
+          passingOptions: res.passingOptions,
+          insight: res.insight,
+        });
+        setManualHolderId(res.toPlayerId);
+        setManualBallPos({ x: res.ballPos.x, y: res.ballPos.y });
+        setManualOptions(res.passingOptions);
+        setManualInsight(res.insight);
+      } catch (err) {
+        console.warn("Step API execution error, falling back locally", err);
+        handleLocalPassToPlayer(toId);
+      } finally {
+        setStepLoading(false);
+      }
+    },
+    [currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers, handleLocalPassToPlayer]
+  );
+
+  // Double-click/double-tap teammate pass execution
+  const handleTeammateDoubleClick = useCallback(
+    (targetId: string) => {
+      if (!ballHolder || targetId === ballHolder.id) return;
+      const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
+      if (!targetPlayer) return;
+
+      let chosenMode: "pass" | "through_ball" = "pass";
+      if (passTypeMode === "through") {
+        chosenMode = "through_ball";
+      } else if (passTypeMode === "auto") {
+        if (targetPlayer.x - ballHolder.x > 8.0) {
+          chosenMode = "through_ball";
+        } else {
+          chosenMode = "pass";
+        }
+      } else {
+        chosenMode = "pass";
+      }
+
+      executePassStep(ballHolder.id, targetId, chosenMode);
+    },
+    [ballHolder, activeUserPlayers, passTypeMode, executePassStep]
+  );
+
+  // Drag-and-Drop Ball Coordinates & Magnet Snapping
+  const updateDragCoordinates = useCallback(
+    (clientX: number, clientY: number) => {
+      if (!pitchRef.current) return;
+      const rect = pitchRef.current.getBoundingClientRect();
+      const px = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 4), 96);
+      const py = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
+      setDragPos({ x: px, y: py });
+
+      if (!ballHolder) return;
+      const teammates = activeUserPlayers.filter((p) => p.id !== ballHolder.id);
+
+      // Check magnet snap to teammate (within 7.5% radius)
+      let closestTeammate: SimPlayerCoordinates | null = null;
+      let minDist = 7.5;
+
+      for (const t of teammates) {
+        const d = Math.hypot(t.x - px, t.y - py);
+        if (d < minDist) {
+          minDist = d;
+          closestTeammate = t;
+        }
+      }
+
+      if (closestTeammate) {
+        setHoveredTargetId(closestTeammate.id);
+        setThroughTargetId(null);
+      } else {
+        setHoveredTargetId(null);
+        // Find leading runner in space ahead of pass line
+        const forwardTeammates = teammates.filter((t) => px > ballHolder.x - 4);
+        if (forwardTeammates.length > 0) {
+          const bestRunner = forwardTeammates.reduce((best, cur) => {
+            const dCur = Math.hypot(cur.x - px, cur.y - py);
+            const dBest = Math.hypot(best.x - px, best.y - py);
+            return dCur < dBest ? cur : best;
+          }, forwardTeammates[0]);
+          setThroughTargetId(bestRunner.id);
+        } else if (teammates.length > 0) {
+          setThroughTargetId(teammates[0].id);
+        }
+      }
+    },
+    [ballHolder, activeUserPlayers]
+  );
+
+  const handleBallPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingBall(true);
+    updateDragCoordinates(e.clientX, e.clientY);
+  };
+
+  const handlePitchPointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingBall) return;
+    updateDragCoordinates(e.clientX, e.clientY);
+  };
+
+  const handlePitchPointerUp = (e: React.PointerEvent) => {
+    if (!isDraggingBall) return;
+    setIsDraggingBall(false);
+
+    if (hoveredTargetId && ballHolder) {
+      executePassStep(ballHolder.id, hoveredTargetId, "pass");
+    } else if (throughTargetId && dragPos && ballHolder) {
+      executePassStep(ballHolder.id, throughTargetId, "through_ball", dragPos);
+    }
+
+    setHoveredTargetId(null);
+    setThroughTargetId(null);
+    setDragPos(null);
+  };
+
+  // Ball position: anchored beside ball carrier feet when not dragging
+  const ballPos =
+    isDraggingBall && dragPos
+      ? dragPos
+      : manualBallPos ||
+        (ballHolder
+          ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
+          : currentStep?.ballPos || { x: 50, y: 50 });
+
   const userPlayers = activeUserPlayers;
   const passingOptions = manualOptions || rawPassingOptions;
-  const activeHolderId = manualHolderId || currentStep?.ballHolderId;
-  const ballHolder = userPlayers.find((p) => p.id === activeHolderId);
 
   // Set-piece assignments summary
   const setPieceAssignments = simData?.setPieceAssignments;
@@ -543,7 +715,13 @@ export default function SimulatePage() {
       {/* Main Pitch & Tactical Visualization Area */}
       <div className="relative rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-2xl">
         {/* Animated Green Pitch Canvas */}
-        <div className="relative w-full aspect-[16/9] min-h-[460px] sm:min-h-[580px] bg-[#1a472a] select-none overflow-hidden">
+        <div
+          ref={pitchRef}
+          onPointerMove={handlePitchPointerMove}
+          onPointerUp={handlePitchPointerUp}
+          onPointerCancel={handlePitchPointerUp}
+          className="relative w-full aspect-[16/9] min-h-[460px] sm:min-h-[580px] bg-[#1a472a] select-none overflow-hidden touch-none"
+        >
           {/* Turf Mowing Stripes */}
           <div
             className="absolute inset-0 opacity-20 pointer-events-none"
@@ -637,28 +815,86 @@ export default function SimulatePage() {
                   </g>
                 );
               })}
+
+            {/* Live Aiming Line & Target Crosshair while dragging ball */}
+            {isDraggingBall && ballHolder && dragPos && (
+              <g>
+                <line
+                  x1={ballHolder.x}
+                  y1={ballHolder.y}
+                  x2={dragPos.x}
+                  y2={dragPos.y}
+                  stroke="#fbbf24"
+                  strokeWidth="1.2"
+                  strokeDasharray={hoveredTargetId ? undefined : "2,1.5"}
+                  markerEnd="url(#arrow-gold)"
+                  filter="url(#gold-glow)"
+                />
+                <circle
+                  cx={dragPos.x}
+                  cy={dragPos.y}
+                  r="3.2"
+                  fill="rgba(251,191,36,0.3)"
+                  stroke="#fbbf24"
+                  strokeWidth="0.8"
+                  className="animate-pulse"
+                />
+                <text
+                  x={dragPos.x}
+                  y={dragPos.y - 4.5}
+                  fill="#fbbf24"
+                  fontSize="2.4"
+                  fontWeight="bold"
+                  textAnchor="middle"
+                  className="font-mono select-none drop-shadow"
+                >
+                  {hoveredTargetId ? "🎯 Crisp Pass to Feet" : "⚡ Through Ball into Space"}
+                </text>
+              </g>
+            )}
           </svg>
 
-          {/* Ball Indicator with GPU translate3d */}
-          <div
-            className="absolute z-30 pointer-events-none transition-all duration-500 ease-out"
-            style={{
-              left: `${ballPos.x}%`,
-              top: `${ballPos.y}%`,
-              transform: "translate3d(-50%, -50%, 0)",
-            }}
-          >
-            <div className="relative">
-              <div className="w-4 h-4 rounded-full bg-white border border-slate-950 shadow-[0_4px_12px_rgba(0,0,0,0.6)] flex items-center justify-center animate-bounce">
-                <div className="w-1.5 h-1.5 rounded-full bg-slate-900" />
+          {/* Interactive Draggable Football Token (Anchored at ball carrier feet) */}
+          {ballHolder && (
+            <div
+              className={cn(
+                "absolute z-40 select-none cursor-grab active:cursor-grabbing transition-transform duration-200 ease-out",
+                isDraggingBall ? "scale-125 z-50 pointer-events-none" : "hover:scale-115"
+              )}
+              style={{
+                left: `${ballPos.x}%`,
+                top: `${ballPos.y}%`,
+                transform: "translate3d(-50%, -50%, 0)",
+                touchAction: "none",
+              }}
+              onPointerDown={handleBallPointerDown}
+              title="Drag ball to teammate for pass, or into open space for through-ball"
+            >
+              <div className="relative flex items-center justify-center">
+                {/* Golden Pulse Ring */}
+                <div className="absolute -inset-2 rounded-full border border-amber-400 animate-ping opacity-75 pointer-events-none" />
+                <div className="absolute -inset-1 rounded-full border border-amber-300/60 pointer-events-none" />
+
+                {/* Football Sphere (w-6 h-6) */}
+                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-white via-slate-100 to-slate-300 border-2 border-slate-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] flex items-center justify-center relative overflow-hidden">
+                  <div className="w-2 h-2 bg-slate-900 rotate-45 rounded-[2px]" />
+                  <div className="absolute top-0.5 right-0.5 w-1 h-1 bg-slate-900 rounded-full opacity-60" />
+                  <div className="absolute bottom-0.5 left-0.5 w-1 h-1 bg-slate-900 rounded-full opacity-60" />
+                </div>
+
+                {/* Drag Grip Indicator */}
+                <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[8px] font-black border border-white shadow">
+                  ⚡
+                </div>
               </div>
-              <div className="w-3.5 h-1 rounded-full bg-black/40 blur-[1px] mx-auto mt-0.5" />
             </div>
-          </div>
+          )}
 
           {/* 11 User Players (GPU-Accelerated translate3d) */}
           {userPlayers.map((p) => {
             const hasBall = p.id === activeHolderId;
+            const isHoveredTarget = p.id === hoveredTargetId;
+            const isThroughTarget = p.id === throughTargetId;
             const isCaptain = p.leadershipRole === "captain";
             const isViceCaptain = p.leadershipRole === "vice_captain";
 
@@ -673,14 +909,22 @@ export default function SimulatePage() {
                 }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
-                  handlePassToPlayer(p.id);
+                  handleTeammateDoubleClick(p.id);
                 }}
                 title={`Double-click to pass ball to ${p.name}`}
               >
                 <div className="relative flex flex-col items-center">
                   {/* Ball possession pulse aura */}
                   {hasBall && (
-                    <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75" />
+                    <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
+                  )}
+
+                  {/* Drag Target Highlight */}
+                  {isHoveredTarget && (
+                    <div className="absolute -inset-3 rounded-full border-2 border-amber-400 animate-pulse ring-4 ring-amber-400/40 pointer-events-none" />
+                  )}
+                  {isThroughTarget && isDraggingBall && (
+                    <div className="absolute -inset-3 rounded-full border-2 border-cyan-400 animate-pulse ring-4 ring-cyan-400/40 pointer-events-none" />
                   )}
 
                   {/* Token */}
@@ -689,6 +933,10 @@ export default function SimulatePage() {
                       "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-[11px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110",
                       hasBall
                         ? "bg-amber-400 border-white shadow-[0_0_16px_rgba(251,191,36,0.8)] scale-110"
+                        : isHoveredTarget
+                        ? "bg-amber-300 border-white shadow-[0_0_16px_rgba(251,191,36,0.9)] scale-115"
+                        : isThroughTarget && isDraggingBall
+                        ? "bg-cyan-300 border-white shadow-[0_0_16px_rgba(34,211,238,0.9)] scale-115"
                         : "bg-emerald-400 border-white/90 shadow-[0_4px_12px_rgba(16,185,129,0.5)]"
                     )}
                   >
@@ -712,9 +960,9 @@ export default function SimulatePage() {
                     )}
                   </div>
 
-                  {/* Name Tag */}
+                  {/* Name Tag / Target Tag */}
                   <div className="mt-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[10px] font-bold text-white whitespace-nowrap shadow select-none">
-                    {p.name.split(" ").pop()}
+                    {isHoveredTarget ? "RECEIVE" : isThroughTarget && isDraggingBall ? "SPRINT" : p.name.split(" ").pop()}
                   </div>
                 </div>
               </div>
@@ -733,11 +981,38 @@ export default function SimulatePage() {
               }}
             >
               <div className="relative flex flex-col items-center">
-                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-rose-500/90 border-2 border-white/70 flex items-center justify-center font-bold text-[10px] sm:text-[11px] text-white shadow-[0_4px_12px_rgba(244,63,94,0.4)]">
+                {/* Pressing Trigger Crimson Ping */}
+                {(opp.isPressing || opp.reactionRole === "Pressing Trigger") && (
+                  <div className="absolute -inset-2 rounded-full border-2 border-rose-500 animate-ping opacity-80" />
+                )}
+
+                <div
+                  className={cn(
+                    "w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 flex items-center justify-center font-bold text-[10px] sm:text-[11px] text-white shadow-md transition-all duration-300",
+                    opp.isPressing || opp.reactionRole === "Pressing Trigger"
+                      ? "bg-rose-600 border-rose-300 ring-2 ring-rose-500 shadow-[0_0_16px_rgba(244,63,94,0.8)] scale-110"
+                      : opp.isCoverShadow || opp.reactionRole === "Cover Shadow"
+                      ? "bg-amber-600/90 border-amber-300 ring-1 ring-amber-400"
+                      : "bg-rose-500/90 border-white/70 shadow-[0_4px_12px_rgba(244,63,94,0.4)]"
+                  )}
+                >
                   <span>{opp.number}</span>
                 </div>
-                <div className="mt-1 px-1 py-0.2 rounded bg-slate-950/75 text-[9px] font-medium text-rose-200 whitespace-nowrap select-none">
-                  {opp.name}
+                <div
+                  className={cn(
+                    "mt-0.5 px-1 py-0.2 rounded text-[8px] sm:text-[9px] font-bold uppercase tracking-wider whitespace-nowrap select-none",
+                    opp.isPressing || opp.reactionRole === "Pressing Trigger"
+                      ? "bg-rose-600 text-white shadow"
+                      : opp.isCoverShadow || opp.reactionRole === "Cover Shadow"
+                      ? "bg-amber-500 text-slate-950 font-black shadow"
+                      : "bg-slate-950/75 text-rose-200"
+                  )}
+                >
+                  {opp.isPressing || opp.reactionRole === "Pressing Trigger"
+                    ? "PRESS"
+                    : opp.isCoverShadow || opp.reactionRole === "Cover Shadow"
+                    ? "COVER"
+                    : opp.name}
                 </div>
               </div>
             </div>
@@ -870,6 +1145,51 @@ export default function SimulatePage() {
             <RotateCcw className="w-3.5 h-3.5 mr-1" />
             Reset
           </Button>
+        </div>
+
+        {/* Pass Type Pill Toggle */}
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <span className="text-[11px] font-mono text-muted uppercase tracking-wider flex items-center gap-1">
+            <Zap className="w-3.5 h-3.5 text-amber-400" /> Pass Type:
+          </span>
+          <div className="flex items-center p-0.5 rounded-xl bg-surface-2 border border-white/10 shadow-inner">
+            <button
+              onClick={() => setPassTypeMode("auto")}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-200",
+                passTypeMode === "auto"
+                  ? "bg-amber-400 text-slate-950 font-black shadow-sm"
+                  : "text-muted hover:text-foreground"
+              )}
+              title="Auto: Passes to feet or leads into space depending on receiver position"
+            >
+              Auto (ML)
+            </button>
+            <button
+              onClick={() => setPassTypeMode("feet")}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-200",
+                passTypeMode === "feet"
+                  ? "bg-amber-400 text-slate-950 font-black shadow-sm"
+                  : "text-muted hover:text-foreground"
+              )}
+              title="Pass to Feet: Direct crisp pass into receiver's stride"
+            >
+              Pass to Feet
+            </button>
+            <button
+              onClick={() => setPassTypeMode("through")}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-200",
+                passTypeMode === "through"
+                  ? "bg-amber-400 text-slate-950 font-black shadow-sm"
+                  : "text-muted hover:text-foreground"
+              )}
+              title="Through Ball: Leading pass into vacated attacking channel"
+            >
+              Through Ball
+            </button>
+          </div>
         </div>
 
         {/* Speed & Steps Timeline */}

@@ -578,6 +578,14 @@ export const api = {
       body: JSON.stringify(req),
     });
   },
+
+  async simulateStep(teamId: string, req: SimulateStepRequest): Promise<SimulateStepResponse> {
+    const endpoint = teamId ? `/api/teams/${teamId}/simulate/step` : "/api/simulate/step";
+    return request<SimulateStepResponse>(endpoint, {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+  },
 };
 
 export interface SimPlayerCoordinates {
@@ -649,3 +657,36 @@ export interface SimulateResponse {
   cached: boolean;
   executionMs: number;
 }
+
+export interface SimulateStepRequest {
+  fromPlayerId: string;
+  toPlayerId: string;
+  passMode?: "pass" | "through_ball";
+  dropCoords?: { x: number; y: number };
+  playstyle?: string;
+  opponentShape?: string;
+  currentUserPlayers?: SimPlayerCoordinates[];
+  currentOppPlayers?: SimPlayerCoordinates[];
+}
+
+export interface SimulateStepResponse {
+  status: string;
+  fromPlayerId: string;
+  toPlayerId: string;
+  passMode: "pass" | "through_ball";
+  ballPos: { x: number; y: number };
+  ballHolderId: string;
+  userPlayers: SimPlayerCoordinates[];
+  opponentPlayers: (SimPlayerCoordinates & {
+    reactionRole?: string;
+    isPressing?: boolean;
+    isCoverShadow?: boolean;
+    isCompactShift?: boolean;
+  })[];
+  passingOptions: SimPassingOption[];
+  insight: string;
+  presserId?: string;
+  coverId?: string;
+  executionMs: number;
+}
+

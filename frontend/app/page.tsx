@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { InteractivePitch } from "@/components/pitch/interactive-pitch";
+import { TacticalLoader } from "@/components/tactical-loader";
 
 export default function HomePage() {
   const router = useRouter();
@@ -27,9 +28,11 @@ export default function HomePage() {
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [jumpLoading, setJumpLoading] = useState(false);
+  const [fullscreenLoading, setFullscreenLoading] = useState(false);
 
   // 1-Click Fast Flow: "See the demo team's problem" (Result in 10 seconds)
   const handleSeeDemoProblem = async () => {
+    setFullscreenLoading(true);
     setJumpLoading(true);
     try {
       await loginDemo("Demo Judge");
@@ -37,21 +40,18 @@ export default function HomePage() {
     } catch {
       // route anyway if demo session exists
       router.push("/intelligence");
-    } finally {
-      setJumpLoading(false);
     }
   };
 
   // Try demo button
   const handleTryDemo = async () => {
+    setFullscreenLoading(true);
     setDemoLoading(true);
     try {
       await loginDemo("Demo Explorer");
       router.push("/squad");
     } catch {
       router.push("/squad");
-    } finally {
-      setDemoLoading(false);
     }
   };
 
@@ -239,8 +239,23 @@ export default function HomePage() {
       </footer>
 
       {/* Modals */}
-      <CreateTeamModal isOpen={createModalOpen} onClose={() => setCreateModalOpen(false)} />
-      <JoinTeamModal isOpen={joinModalOpen} onClose={() => setJoinModalOpen(false)} />
+      <CreateTeamModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onStartLoading={() => setFullscreenLoading(true)}
+      />
+      <JoinTeamModal
+        isOpen={joinModalOpen}
+        onClose={() => setJoinModalOpen(false)}
+        onStartLoading={() => setFullscreenLoading(true)}
+      />
+
+      {/* Full-Screen Glass Stadium TIP Loader */}
+      <TacticalLoader
+        isLoading={fullscreenLoading}
+        mode="fullscreen"
+        delayMs={0}
+      />
     </main>
   );
 }
