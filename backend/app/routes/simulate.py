@@ -27,6 +27,7 @@ from app.tactical_ml import (
     compute_interactive_pass_step,
     compute_pitch_control_pockets,
     compute_squad_tactical_fits,
+    compute_tactical_pathways,
     get_cached_simulation,
     optimize_set_piece,
     store_cached_simulation,
@@ -167,6 +168,7 @@ def run_simulation(
         "playerFits": squad_fits["playerFits"],
         "setPieceAssignments": set_piece_assignments,
         "steps": steps,
+        "initialPathways": steps[0].get("pathways", []) if steps else [],
         "coachingExplanation": coaching_insight,
     }
 

@@ -611,6 +611,29 @@ export interface SimPassingOption {
   reason: string;
 }
 
+export type PathwayRiskLevel = "defensive" | "fair" | "risky" | "super_risky";
+
+export interface TacticalPathway {
+  id: string;
+  risk_level: PathwayRiskLevel;
+  label: string;
+  from_player_id: string;
+  to_player_id: string;
+  target_player?: SimPlayerCoordinates;
+  pass_mode: "pass" | "through_ball";
+  target_coords: { x: number; y: number };
+  success_prob: number;
+  cosine_fit: number;
+  tactical_reason: string;
+  teammate_movements: SimPlayerCoordinates[];
+  opponent_shifts: (SimPlayerCoordinates & {
+    reactionRole?: string;
+    isPressing?: boolean;
+    isCoverShadow?: boolean;
+    isCompactShift?: boolean;
+  })[];
+}
+
 export interface SimStep {
   step: number;
   phase: string;
@@ -619,6 +642,7 @@ export interface SimStep {
   ballPos: { x: number; y: number };
   ballHolderId: string;
   passingOptions: SimPassingOption[];
+  pathways?: TacticalPathway[];
   insight: string;
   pitchControl?: any;
 }
@@ -653,6 +677,7 @@ export interface SimulateResponse {
   playerFits: Record<string, { fitScore: number; fitPercent: number; vector14D: number[] }>;
   setPieceAssignments?: Record<string, SetPieceRoleDetail>;
   steps: SimStep[];
+  initialPathways?: TacticalPathway[];
   coachingExplanation: string;
   cached: boolean;
   executionMs: number;
@@ -684,6 +709,7 @@ export interface SimulateStepResponse {
     isCompactShift?: boolean;
   })[];
   passingOptions: SimPassingOption[];
+  pathways?: TacticalPathway[];
   insight: string;
   presserId?: string;
   coverId?: string;

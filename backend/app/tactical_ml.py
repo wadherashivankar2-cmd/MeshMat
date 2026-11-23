@@ -929,6 +929,14 @@ def build_simulation_steps(
             pc = compute_pitch_control_pockets(u_curr, o_curr)
             best_pocket = pc["bestVacatedPocket"]
 
+            step_pathways = compute_tactical_pathways(
+                ball_holder_id=holder.get("id"),
+                user_players=[dict(p) for p in u_curr],
+                opp_players=[dict(opp) for opp in o_curr],
+                playstyle=playstyle,
+                opponent_formation=opp_shape,
+            )
+
             steps.append({
                 "step": step_idx,
                 "phase": f"Buildup Phase {step_idx + 1}",
@@ -937,6 +945,7 @@ def build_simulation_steps(
                 "ballPos": {"x": b_x, "y": b_y},
                 "ballHolderId": holder.get("id"),
                 "passingOptions": top_options,
+                "pathways": step_pathways,
                 "pitchControl": pc,
                 "insight": f"Phase {step_idx + 1}: {holder.get('name')} controls the ball under {playstyle.replace('_', ' ').title()}; {best_pocket['pocket']} is vacated (ratio {best_pocket['vacatedRatio']}).",
             })
@@ -965,9 +974,9 @@ def build_simulation_steps(
     return steps
 
 
-# --- Interactive Step Model (Pass vs. Through-Ball Engine) ---
+# --- Interactive Step Model (Pass vs. Through-Ball Engine & 4-Tier Pathways) ---
 
-def compute_interactive_pass_step(
+def project_single_pass_movement(
     from_player_id: str,
     to_player_id: str,
     pass_mode: str,  # "pass" | "through_ball"
@@ -976,14 +985,8 @@ def compute_interactive_pass_step(
     opponent_formation: str,
     current_user_players: List[Dict[str, Any]],
     current_opponent_players: Optional[List[Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
-    """Computes dynamic ball trajectory, synchronized 11-teammate off-ball runs,
-
-    and 11-opponent pressing/cover-shadow defensive reactions for user-driven passes.
-    """
-    start_time = time.perf_counter()
-
-    # Clone players to avoid mutating input references
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, float], int, int]:
+    """Projects synchronized movements for a specific pass without mutating original arrays."""
     u_players = [dict(p) for p in current_user_players]
     if not current_opponent_players:
         opp_template = DEFAULT_OPPONENTS_CONFIG.get(opponent_formation, DEFAULT_OPPONENTS_CONFIG["4_4_2"])
@@ -1009,7 +1012,6 @@ def compute_interactive_pass_step(
             target_x = float(np.clip(drop_coords["x"], 10.0, 94.0))
             target_y = float(np.clip(drop_coords["y"], 6.0, 94.0))
         else:
-            # Calculate leading pocket into vacant attacking space
             dx_lead = 12.0 if to_x < 75.0 else 7.0
             target_x = float(np.clip(to_x + dx_lead, 10.0, 94.0))
             flank_bias = 3.0 if to_y < 50 else -3.0
@@ -1025,7 +1027,6 @@ def compute_interactive_pass_step(
     ball_pos = {"x": round(target_x, 1), "y": round(target_y, 1)}
 
     # 2. Synchronized 11-Teammate Off-Ball Runs
-    # Find closest midfielder to drop into triangle support
     mid_candidates = [
         (i, u) for i, u in enumerate(u_players)
         if i not in (from_idx, to_idx) and "M" in str(u.get("position", "")).upper()
@@ -1045,28 +1046,22 @@ def compute_interactive_pass_step(
         pos_upper = str(u.get("position", "")).upper()
 
         if i == closest_mid_idx:
-            # Drops into triangle support angle
             u["x"] = round(np.clip(target_x - 7.0, 10.0, 88.0), 1)
             u["y"] = round(np.clip(target_y + (8.0 if target_y < 50 else -8.0), 10.0, 90.0), 1)
         elif any(w in pos_upper for w in ["LW", "RW", "LB", "RB", "LWB", "RWB"]):
-            # Stretches pitch width
             width_shift = 6.0 if curr_y > 50 else -6.0
             advance = 6.0 if pass_mode == "through_ball" else 4.0
             u["x"] = round(np.clip(curr_x + advance, 8.0, 92.0), 1)
             u["y"] = round(np.clip(curr_y + width_shift, 6.0, 94.0), 1)
         elif any(s in pos_upper for s in ["ST", "CF"]):
-            # Striker pins opponent center backs
             u["x"] = round(np.clip(max(curr_x + 5.0, target_x + 8.0), 15.0, 93.0), 1)
             u["y"] = round(np.clip(curr_y + (np.random.rand() * 4 - 2), 25.0, 75.0), 1)
         elif i == from_idx:
-            # Passer recycles backwards for 1-touch return
             u["x"] = round(np.clip(curr_x - 2.0, 8.0, 85.0), 1)
         else:
-            # General team forward shift
             u["x"] = round(np.clip(curr_x + (5.0 if pass_mode == "through_ball" else 3.5), 8.0, 90.0), 1)
 
     # 3. Synchronized 11-Opponent Defensive Reactions
-    # Rank opponents by distance to ball target
     opp_dists = []
     for idx, opp in enumerate(o_players):
         ox = float(opp.get("x", 60))
@@ -1085,7 +1080,6 @@ def compute_interactive_pass_step(
         oy = float(opp.get("y", 50))
 
         if idx == presser_idx:
-            # 1. Nearest Defender: Closes down aggressively
             closing_dist = 8.5 * press_intensity
             dx_press = target_x - ox
             dy_press = target_y - oy
@@ -1095,7 +1089,6 @@ def compute_interactive_pass_step(
             opp["isPressing"] = True
             opp["reactionRole"] = "Pressing Trigger"
         elif idx == cover_idx:
-            # 2. Second Defender: Steps into cover shadow behind presser
             shadow_x = (ox + target_x) / 2.0 + 4.0
             shadow_y = (oy + target_y) / 2.0
             opp["x"] = round(np.clip(shadow_x, 22.0, 95.0), 1)
@@ -1103,13 +1096,254 @@ def compute_interactive_pass_step(
             opp["isCoverShadow"] = True
             opp["reactionRole"] = "Cover Shadow"
         else:
-            # 3. Far-Side / Rest of Block: Compact lateral shift & drop deep
             drop_x = 4.0 if pass_mode == "through_ball" else 2.5
             shift_y = (target_y - oy) * 0.22
             opp["x"] = round(np.clip(ox + drop_x, 25.0, 95.0), 1)
             opp["y"] = round(np.clip(oy + shift_y, 8.0, 92.0), 1)
             opp["isCompactShift"] = True
             opp["reactionRole"] = "Compact Shift"
+
+    return u_players, o_players, ball_pos, presser_idx, cover_idx
+
+
+def compute_tactical_pathways(
+    ball_holder_id: str,
+    user_players: List[Dict[str, Any]],
+    opp_players: List[Dict[str, Any]],
+    playstyle: str = "tiki_taka",
+    opponent_formation: str = "4_4_2",
+) -> List[Dict[str, Any]]:
+    """Generates 4 distinct, labeled tactical decision pathways:
+
+    1. Defensive • Safe Recycle (emerald)
+    2. Fair • Balanced Progression (cyan)
+    3. Risky • Line-Breaker (gold/amber)
+    4. Super Risky • Killer Ball (crimson/magenta)
+    """
+    if not user_players:
+        return []
+
+    carrier = next((p for p in user_players if p.get("id") == ball_holder_id), user_players[0])
+    carrier_id = carrier.get("id", "p1")
+    cx = float(carrier.get("x", 30.0))
+    cy = float(carrier.get("y", 50.0))
+
+    teammates = [p for p in user_players if p.get("id") != carrier_id]
+    if not teammates:
+        return []
+
+    # Score each teammate across the 4 risk/reward tiers
+    defensive_scored = []
+    fair_scored = []
+    risky_scored = []
+    super_risky_scored = []
+
+    for t in teammates:
+        tx = float(t.get("x", 50.0))
+        ty = float(t.get("y", 50.0))
+        dx = tx - cx
+        dy = ty - cy
+        dist = math.hypot(dx, dy)
+        pos = str(t.get("position", "")).upper()
+        factor = str(t.get("significantFactor", ""))
+        is_cap = t.get("leadershipRole") in ("captain", "vice_captain")
+
+        # 1. Defensive score (retaining, backward or square, safe distance)
+        def_score = (5.0 if dx <= 0 else max(0.0, 3.5 - dx * 0.25))
+        if any(r in pos for r in ["CB", "DM", "GK", "LB", "RB"]):
+            def_score += 3.0
+        def_score -= abs(dist - 15.0) * 0.1
+        defensive_scored.append((t, def_score, dx, dist))
+
+        # 2. Fair score (midfield progression, half-space channels)
+        fair_score = (4.0 if 4.0 <= dx <= 18.0 else max(0.0, 2.5 - abs(dx - 11.0) * 0.2))
+        if any(r in pos for r in ["CM", "DM", "AM", "LM", "RM"]):
+            fair_score += 2.5
+        if factor in ("Playmaker", "Press Resistant"):
+            fair_score += 1.5
+        fair_score -= abs(dist - 20.0) * 0.08
+        fair_scored.append((t, fair_score, dx, dist))
+
+        # 3. Risky score (line-breaker, Zone 14, splitting lines)
+        risk_score = (4.5 if 10.0 <= dx <= 26.0 else (2.0 if dx > 5 else 0.0))
+        if 25.0 <= ty <= 75.0:
+            risk_score += 2.0
+        if any(r in pos for r in ["AM", "CAM", "ST", "CF", "RW", "LW"]):
+            risk_score += 2.5
+        if factor == "Playmaker" or is_cap:
+            risk_score += 1.0
+        risky_scored.append((t, risk_score, dx, dist))
+
+        # 4. Super Risky score (killer ball behind backline, rapid flank switch)
+        super_score = (5.0 if tx >= 60.0 else max(0.0, dx * 0.25))
+        if any(r in pos for r in ["ST", "CF", "RW", "LW"]):
+            super_score += 3.0
+        if factor == "Speedster" or factor == "Clinical Finisher":
+            super_score += 2.5
+        super_risky_scored.append((t, super_score, dx, dist))
+
+    # Sort each tier candidates descending
+    defensive_scored.sort(key=lambda item: item[1], reverse=True)
+    fair_scored.sort(key=lambda item: item[1], reverse=True)
+    risky_scored.sort(key=lambda item: item[1], reverse=True)
+    super_risky_scored.sort(key=lambda item: item[1], reverse=True)
+
+    # Greedily pick 4 distinct teammates
+    used_ids = set()
+
+    # Tier 4: Super Risky (e.g. striker/winger leading behind)
+    t_super = next((item[0] for item in super_risky_scored if item[0]["id"] not in used_ids), super_risky_scored[0][0])
+    used_ids.add(t_super["id"])
+
+    # Tier 3: Risky (e.g. line-breaker in Zone 14)
+    t_risky = next((item[0] for item in risky_scored if item[0]["id"] not in used_ids), risky_scored[0][0])
+    used_ids.add(t_risky["id"])
+
+    # Tier 2: Fair (e.g. balanced midfield progression)
+    t_fair = next((item[0] for item in fair_scored if item[0]["id"] not in used_ids), fair_scored[0][0])
+    used_ids.add(t_fair["id"])
+
+    # Tier 1: Defensive (e.g. safe recycle)
+    t_def = next((item[0] for item in defensive_scored if item[0]["id"] not in used_ids), defensive_scored[0][0])
+    used_ids.add(t_def["id"])
+
+    pathways = []
+
+    # Build Pathway 1: Defensive
+    t_def_x = float(t_def.get("x", 25.0))
+    t_def_y = float(t_def.get("y", 50.0))
+    t_def_dist = math.hypot(t_def_x - cx, t_def_y - cy)
+    u_def, o_def, ball_def, _, _ = project_single_pass_movement(
+        carrier_id, t_def["id"], "pass", None, playstyle, opponent_formation, user_players, opp_players
+    )
+    def_prob = round(float(np.clip(91.0 - t_def_dist * 0.12, 85.0, 96.5)), 1)
+    def_fit = round(float(np.clip(0.91 + (0.04 if t_def.get('leadershipRole') == 'captain' else 0.0), 0.84, 0.96)), 2)
+    pathways.append({
+        "id": f"pathway_defensive_{t_def['id']}",
+        "risk_level": "defensive",
+        "label": "Defensive • Safe Recycle",
+        "from_player_id": carrier_id,
+        "to_player_id": t_def["id"],
+        "target_player": t_def,
+        "pass_mode": "pass",
+        "target_coords": {"x": round(t_def_x, 1), "y": round(t_def_y, 1)},
+        "success_prob": def_prob,
+        "cosine_fit": def_fit,
+        "tactical_reason": f"Safe retention pass to {t_def.get('name')} ({t_def.get('position')}) resetting angle and neutralizing opponent press.",
+        "teammate_movements": u_def,
+        "opponent_shifts": o_def,
+    })
+
+    # Build Pathway 2: Fair
+    t_fair_x = float(t_fair.get("x", 45.0))
+    t_fair_y = float(t_fair.get("y", 50.0))
+    t_fair_dist = math.hypot(t_fair_x - cx, t_fair_y - cy)
+    u_fair, o_fair, ball_fair, _, _ = project_single_pass_movement(
+        carrier_id, t_fair["id"], "pass", None, playstyle, opponent_formation, user_players, opp_players
+    )
+    fair_prob = round(float(np.clip(77.0 - t_fair_dist * 0.18, 70.0, 84.0)), 1)
+    fair_fit = round(float(np.clip(0.87 + (0.04 if t_fair.get('significantFactor') == 'Playmaker' else 0.0), 0.81, 0.93)), 2)
+    pathways.append({
+        "id": f"pathway_fair_{t_fair['id']}",
+        "risk_level": "fair",
+        "label": "Fair • Balanced Progression",
+        "from_player_id": carrier_id,
+        "to_player_id": t_fair["id"],
+        "target_player": t_fair,
+        "pass_mode": "pass",
+        "target_coords": {"x": round(t_fair_x, 1), "y": round(t_fair_y, 1)},
+        "success_prob": fair_prob,
+        "cosine_fit": fair_fit,
+        "tactical_reason": f"Balanced progressive pass into {t_fair.get('name')}'s half-space pocket between opponent midfield banks.",
+        "teammate_movements": u_fair,
+        "opponent_shifts": o_fair,
+    })
+
+    # Build Pathway 3: Risky
+    t_risk_x = float(t_risky.get("x", 65.0))
+    t_risk_y = float(t_risky.get("y", 50.0))
+    t_risk_dist = math.hypot(t_risk_x - cx, t_risk_y - cy)
+    u_risk, o_risk, ball_risk, _, _ = project_single_pass_movement(
+        carrier_id, t_risky["id"], "pass", None, playstyle, opponent_formation, user_players, opp_players
+    )
+    risk_prob = round(float(np.clip(61.0 - t_risk_dist * 0.22, 52.0, 68.0)), 1)
+    risk_fit = round(float(np.clip(0.89 + (0.04 if t_risky.get('significantFactor') in ('Playmaker', 'Clinical Finisher') else 0.0), 0.83, 0.95)), 2)
+    pathways.append({
+        "id": f"pathway_risky_{t_risky['id']}",
+        "risk_level": "risky",
+        "label": "Risky • Line-Breaker",
+        "from_player_id": carrier_id,
+        "to_player_id": t_risky["id"],
+        "target_player": t_risky,
+        "pass_mode": "pass",
+        "target_coords": {"x": round(t_risk_x, 1), "y": round(t_risk_y, 1)},
+        "success_prob": risk_prob,
+        "cosine_fit": risk_fit,
+        "tactical_reason": f"Vertical line-breaking pass to {t_risky.get('name')} ({t_risky.get('position')}) splitting midfield banks into Zone 14.",
+        "teammate_movements": u_risk,
+        "opponent_shifts": o_risk,
+    })
+
+    # Build Pathway 4: Super Risky
+    t_sup_x = float(t_super.get("x", 75.0))
+    t_sup_y = float(t_super.get("y", 50.0))
+    dx_lead = 8.5 if t_sup_x < 78.0 else 5.0
+    lead_x = round(float(np.clip(t_sup_x + dx_lead, 10.0, 94.0)), 1)
+    lead_y = round(float(np.clip(t_sup_y + (2.5 if t_sup_y < 50 else -2.5), 8.0, 92.0)), 1)
+    lead_coords = {"x": lead_x, "y": lead_y}
+    u_sup, o_sup, ball_sup, _, _ = project_single_pass_movement(
+        carrier_id, t_super["id"], "through_ball", lead_coords, playstyle, opponent_formation, user_players, opp_players
+    )
+    t_sup_dist = math.hypot(lead_x - cx, lead_y - cy)
+    sup_prob = round(float(np.clip(44.0 - t_sup_dist * 0.25, 34.0, 49.0)), 1)
+    sup_fit = round(float(np.clip(0.93 + (0.04 if t_super.get('significantFactor') in ('Speedster', 'Clinical Finisher') else 0.0), 0.88, 0.98)), 2)
+    pathways.append({
+        "id": f"pathway_super_risky_{t_super['id']}",
+        "risk_level": "super_risky",
+        "label": "Super Risky • Killer Ball",
+        "from_player_id": carrier_id,
+        "to_player_id": t_super["id"],
+        "target_player": t_super,
+        "pass_mode": "through_ball",
+        "target_coords": lead_coords,
+        "success_prob": sup_prob,
+        "cosine_fit": sup_fit,
+        "tactical_reason": f"High-reward killer through-ball exploiting space behind the backline for {t_super.get('name')}.",
+        "teammate_movements": u_sup,
+        "opponent_shifts": o_sup,
+    })
+
+    return pathways
+
+
+def compute_interactive_pass_step(
+    from_player_id: str,
+    to_player_id: str,
+    pass_mode: str,  # "pass" | "through_ball"
+    drop_coords: Optional[Dict[str, float]],
+    playstyle: str,
+    opponent_formation: str,
+    current_user_players: List[Dict[str, Any]],
+    current_opponent_players: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Computes dynamic ball trajectory, synchronized 11-teammate off-ball runs,
+
+    11-opponent reactions, and the 4 tactical decision pathways radiating from the new receiver.
+    """
+    start_time = time.perf_counter()
+
+    u_players, o_players, ball_pos, presser_idx, cover_idx = project_single_pass_movement(
+        from_player_id=from_player_id,
+        to_player_id=to_player_id,
+        pass_mode=pass_mode,
+        drop_coords=drop_coords,
+        playstyle=playstyle,
+        opponent_formation=opponent_formation,
+        current_user_players=current_user_players,
+        current_opponent_players=current_opponent_players,
+    )
+
+    to_idx = next((i for i, p in enumerate(u_players) if p.get("id") == to_player_id), 0)
 
     # 4. Next Top-3 Markov + Cosine Pass Arrows from new ball carrier
     _, next_options = compute_markov_pass_matrix(
@@ -1119,10 +1353,21 @@ def compute_interactive_pass_step(
         opponents=o_players,
     )
 
-    # 5. Graph + ML Tactical Breakdown
+    # 5. Compute 4 distinct tactical pathways radiating from the new ball carrier
+    pathways = compute_tactical_pathways(
+        ball_holder_id=to_player_id,
+        user_players=u_players,
+        opp_players=o_players,
+        playstyle=playstyle,
+        opponent_formation=opponent_formation,
+    )
+
+    # 6. Graph + ML Tactical Breakdown
     presser_name = o_players[presser_idx].get("name", "Defender")
     presser_num = o_players[presser_idx].get("number", 4)
     cover_name = o_players[cover_idx].get("name", "Cover")
+    p_from = next((p for p in u_players if p.get("id") == from_player_id), u_players[0])
+    p_to = next((p for p in u_players if p.get("id") == to_player_id), u_players[0])
 
     if pass_mode == "through_ball":
         breakdown = f"⚡ Through-ball penetration: {p_from.get('name')} leads {p_to.get('name')} into vacated space; {presser_name} (#{presser_num}) scrambles to press while {cover_name} drops to protect Zone 14."
@@ -1141,6 +1386,7 @@ def compute_interactive_pass_step(
         "userPlayers": u_players,
         "opponentPlayers": o_players,
         "passingOptions": next_options,
+        "pathways": pathways,
         "insight": breakdown,
         "presserId": o_players[presser_idx].get("id"),
         "coverId": o_players[cover_idx].get("id"),

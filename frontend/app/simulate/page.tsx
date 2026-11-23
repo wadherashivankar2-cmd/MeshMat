@@ -13,6 +13,8 @@ import {
   SetPieceRoleDetail,
   SimulateStepRequest,
   SimulateStepResponse,
+  TacticalPathway,
+  PathwayRiskLevel,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,8 @@ import {
   Clock,
   Layers,
   Flame,
+  GitBranch,
+  Undo,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +86,22 @@ const FREE_KICK_TYPES: { id: FreeKickType; name: string; desc: string }[] = [
   { id: "trick", name: "Trick Routine", desc: "Dummy over ball & blind-side slipped penetration" },
 ];
 
+// Sequence Step for Decision Timeline
+export interface SequenceStep {
+  stepIndex: number;
+  fromPlayer: SimPlayerCoordinates;
+  toPlayer: SimPlayerCoordinates;
+  passMode: "pass" | "through_ball";
+  pathwayId?: string;
+  riskLevel?: PathwayRiskLevel;
+  userPlayers: SimPlayerCoordinates[];
+  opponentPlayers: any[];
+  ballPos: { x: number; y: number };
+  ballHolderId: string;
+  pathways: TacticalPathway[];
+  insight: string;
+}
+
 export default function SimulatePage() {
   const { session, loginDemo } = useAuth();
   const currentTeamId = session?.team?.id || "team_demo";
@@ -107,12 +127,18 @@ export default function SimulatePage() {
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [throughTargetId, setThroughTargetId] = useState<string | null>(null);
+  const [selectedPasserId, setSelectedPasserId] = useState<string | null>(null);
+  const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null);
+  const [sequenceHistory, setSequenceHistory] = useState<SequenceStep[]>([]);
+  const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
+
   const [interactiveStep, setInteractiveStep] = useState<{
     userPlayers: SimPlayerCoordinates[];
     opponentPlayers: any[];
     ballPos: { x: number; y: number };
     ballHolderId: string;
     passingOptions: any[];
+    pathways?: TacticalPathway[];
     insight: string;
   } | null>(null);
 
@@ -202,6 +228,9 @@ export default function SimulatePage() {
     setDragPos(null);
     setHoveredTargetId(null);
     setThroughTargetId(null);
+    setSelectedPasserId(null);
+    setSelectedPathwayId(null);
+    setSequenceHistory([]);
   }, []);
 
   const handleNextStep = useCallback(() => {
@@ -282,8 +311,23 @@ export default function SimulatePage() {
   const rawPassingOptions = interactiveStep?.passingOptions || currentStep?.passingOptions || [];
 
   const activeHolderId =
-    interactiveStep?.ballHolderId || manualHolderId || currentStep?.ballHolderId || activeUserPlayers[0]?.id;
+    selectedPasserId ||
+    interactiveStep?.ballHolderId ||
+    manualHolderId ||
+    currentStep?.ballHolderId ||
+    activeUserPlayers[0]?.id;
+
   const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
+
+  // 4-Tier Tactical Pathways for active ball carrier
+  const activePathways: TacticalPathway[] = useMemo(() => {
+    return (
+      interactiveStep?.pathways ||
+      currentStep?.pathways ||
+      simData?.initialPathways ||
+      []
+    );
+  }, [interactiveStep?.pathways, currentStep?.pathways, simData?.initialPathways]);
 
   // Fallback local Markov pass calculator
   const handleLocalPassToPlayer = useCallback(
@@ -359,9 +403,11 @@ export default function SimulatePage() {
       fromId: string,
       toId: string,
       passMode: "pass" | "through_ball",
-      dropCoords?: { x: number; y: number }
+      dropCoords?: { x: number; y: number },
+      pathwayContext?: TacticalPathway
     ) => {
       setStepLoading(true);
+      setIsAnimatingPass(true);
       try {
         const res = await api.simulateStep(currentTeamId, {
           fromPlayerId: fromId,
@@ -374,40 +420,82 @@ export default function SimulatePage() {
           currentOppPlayers: opponentPlayers,
         });
 
-        setInteractiveStep({
+        const newStepData = {
           userPlayers: res.userPlayers,
           opponentPlayers: res.opponentPlayers,
           ballPos: res.ballPos,
           ballHolderId: res.toPlayerId,
           passingOptions: res.passingOptions,
+          pathways: res.pathways || [],
           insight: res.insight,
-        });
+        };
+
+        setInteractiveStep(newStepData);
         setManualHolderId(res.toPlayerId);
         setManualBallPos({ x: res.ballPos.x, y: res.ballPos.y });
         setManualOptions(res.passingOptions);
         setManualInsight(res.insight);
+        setSelectedPasserId(null);
+        setSelectedPathwayId(pathwayContext?.id || null);
+
+        // Record step in sequence history
+        const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
+        const pTo = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
+
+        const node: SequenceStep = {
+          stepIndex: sequenceHistory.length + 1,
+          fromPlayer: pFrom,
+          toPlayer: pTo,
+          passMode,
+          pathwayId: pathwayContext?.id,
+          riskLevel: pathwayContext?.risk_level,
+          userPlayers: res.userPlayers,
+          opponentPlayers: res.opponentPlayers,
+          ballPos: res.ballPos,
+          ballHolderId: res.toPlayerId,
+          pathways: res.pathways || [],
+          insight: res.insight,
+        };
+
+        setSequenceHistory((prev) => [...prev, node]);
       } catch (err) {
         console.warn("Step API execution error, falling back locally", err);
         handleLocalPassToPlayer(toId);
       } finally {
         setStepLoading(false);
+        setTimeout(() => {
+          setIsAnimatingPass(false);
+        }, 700);
       }
     },
-    [currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers, handleLocalPassToPlayer]
+    [currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers, sequenceHistory.length, handleLocalPassToPlayer]
   );
 
-  // Double-click/double-tap teammate pass execution
-  const handleTeammateDoubleClick = useCallback(
-    (targetId: string) => {
-      if (!ballHolder || targetId === ballHolder.id) return;
-      const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
+  // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
+  const handlePlayerClick = useCallback(
+    (clickedPlayerId: string) => {
+      // If no passer currently selected:
+      if (!selectedPasserId) {
+        setSelectedPasserId(clickedPlayerId);
+        return;
+      }
+
+      // If user taps the already selected passer, deselect
+      if (selectedPasserId === clickedPlayerId) {
+        setSelectedPasserId(null);
+        return;
+      }
+
+      // Two-Tap completed: Player A -> Player B
+      const targetPlayer = activeUserPlayers.find((u) => u.id === clickedPlayerId);
       if (!targetPlayer) return;
 
+      const passerPlayer = activeUserPlayers.find((u) => u.id === selectedPasserId) || ballHolder;
       let chosenMode: "pass" | "through_ball" = "pass";
       if (passTypeMode === "through") {
         chosenMode = "through_ball";
       } else if (passTypeMode === "auto") {
-        if (targetPlayer.x - ballHolder.x > 8.0) {
+        if (targetPlayer.x - passerPlayer.x > 8.0) {
           chosenMode = "through_ball";
         } else {
           chosenMode = "pass";
@@ -416,10 +504,87 @@ export default function SimulatePage() {
         chosenMode = "pass";
       }
 
-      executePassStep(ballHolder.id, targetId, chosenMode);
+      executePassStep(selectedPasserId, clickedPlayerId, chosenMode);
     },
-    [ballHolder, activeUserPlayers, passTypeMode, executePassStep]
+    [selectedPasserId, activeUserPlayers, ballHolder, passTypeMode, executePassStep]
   );
+
+  // Double-click teammate pass execution
+  const handleTeammateDoubleClick = useCallback(
+    (targetId: string) => {
+      const fromId = selectedPasserId || activeHolderId;
+      if (!fromId || targetId === fromId) return;
+      const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
+      if (!targetPlayer) return;
+
+      const passerPlayer = activeUserPlayers.find((u) => u.id === fromId) || ballHolder;
+      let chosenMode: "pass" | "through_ball" = "pass";
+      if (passTypeMode === "through") {
+        chosenMode = "through_ball";
+      } else if (passTypeMode === "auto") {
+        if (targetPlayer.x - passerPlayer.x > 8.0) {
+          chosenMode = "through_ball";
+        } else {
+          chosenMode = "pass";
+        }
+      } else {
+        chosenMode = "pass";
+      }
+
+      executePassStep(fromId, targetId, chosenMode);
+    },
+    [selectedPasserId, activeHolderId, activeUserPlayers, ballHolder, passTypeMode, executePassStep]
+  );
+
+  // Execute one of the 4 Tactical Pathways
+  const handleSelectPathway = useCallback(
+    (pathway: TacticalPathway) => {
+      executePassStep(
+        pathway.from_player_id,
+        pathway.to_player_id,
+        pathway.pass_mode,
+        pathway.target_coords,
+        pathway
+      );
+    },
+    [executePassStep]
+  );
+
+  // Undo Step in sequence timeline
+  const handleUndoStep = useCallback(() => {
+    if (sequenceHistory.length === 0) return;
+    const newHistory = sequenceHistory.slice(0, -1);
+    setSequenceHistory(newHistory);
+
+    if (newHistory.length > 0) {
+      const prevNode = newHistory[newHistory.length - 1];
+      setInteractiveStep({
+        userPlayers: prevNode.userPlayers,
+        opponentPlayers: prevNode.opponentPlayers,
+        ballPos: prevNode.ballPos,
+        ballHolderId: prevNode.ballHolderId,
+        passingOptions: [],
+        pathways: prevNode.pathways,
+        insight: prevNode.insight,
+      });
+      setManualHolderId(prevNode.ballHolderId);
+      setManualBallPos(prevNode.ballPos);
+      setSelectedPasserId(null);
+      setSelectedPathwayId(prevNode.pathwayId || null);
+    } else {
+      setInteractiveStep(null);
+      setManualHolderId(null);
+      setManualBallPos(null);
+      setSelectedPasserId(null);
+      setSelectedPathwayId(null);
+    }
+  }, [sequenceHistory]);
+
+  // Reset sequence
+  const handleResetSequence = useCallback(() => {
+    setSequenceHistory([]);
+    clearManualPass();
+  }, [clearManualPass]);
 
   // Drag-and-Drop Ball Coordinates & Magnet Snapping
   const updateDragCoordinates = useCallback(
@@ -430,8 +595,8 @@ export default function SimulatePage() {
       const py = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
       setDragPos({ x: px, y: py });
 
-      if (!ballHolder) return;
-      const teammates = activeUserPlayers.filter((p) => p.id !== ballHolder.id);
+      const fromId = selectedPasserId || ballHolder.id;
+      const teammates = activeUserPlayers.filter((p) => p.id !== fromId);
 
       // Check magnet snap to teammate (within 7.5% radius)
       let closestTeammate: SimPlayerCoordinates | null = null;
@@ -451,7 +616,8 @@ export default function SimulatePage() {
       } else {
         setHoveredTargetId(null);
         // Find leading runner in space ahead of pass line
-        const forwardTeammates = teammates.filter((t) => px > ballHolder.x - 4);
+        const passerPlayer = activeUserPlayers.find((p) => p.id === fromId) || ballHolder;
+        const forwardTeammates = teammates.filter((t) => px > passerPlayer.x - 4);
         if (forwardTeammates.length > 0) {
           const bestRunner = forwardTeammates.reduce((best, cur) => {
             const dCur = Math.hypot(cur.x - px, cur.y - py);
@@ -464,7 +630,7 @@ export default function SimulatePage() {
         }
       }
     },
-    [ballHolder, activeUserPlayers]
+    [selectedPasserId, ballHolder, activeUserPlayers]
   );
 
   const handleBallPointerDown = (e: React.PointerEvent) => {
@@ -483,10 +649,12 @@ export default function SimulatePage() {
     if (!isDraggingBall) return;
     setIsDraggingBall(false);
 
+    const fromId = selectedPasserId || ballHolder.id;
+
     if (hoveredTargetId && ballHolder) {
-      executePassStep(ballHolder.id, hoveredTargetId, "pass");
+      executePassStep(fromId, hoveredTargetId, "pass");
     } else if (throughTargetId && dragPos && ballHolder) {
-      executePassStep(ballHolder.id, throughTargetId, "through_ball", dragPos);
+      executePassStep(fromId, throughTargetId, "through_ball", dragPos);
     }
 
     setHoveredTargetId(null);
@@ -494,7 +662,7 @@ export default function SimulatePage() {
     setDragPos(null);
   };
 
-  // Ball position: anchored beside ball carrier feet when not dragging
+  // Ball position: anchored beside active ball carrier feet when not dragging
   const ballPos =
     isDraggingBall && dragPos
       ? dragPos
@@ -731,21 +899,33 @@ export default function SimulatePage() {
             }}
           />
 
-          {/* Sleek Minimal Corner Legend */}
-          <div className="absolute top-3 left-3 z-30 flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] sm:text-[11px] font-mono shadow-lg select-none">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3.5 h-1 bg-amber-400 rounded-full shadow-[0_0_8px_#fbbf24]" />
-              <span className="text-amber-300 font-bold">Solid Gold = Top ML Pass</span>
+          {/* Corner Legend — 4 Pathway Risk Levels */}
+          <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] font-mono shadow-lg select-none max-w-[90%]">
+            <div className="flex items-center gap-1">
+              <div className="w-3 h-1 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]" />
+              <span className="text-emerald-300 font-bold">Defensive</span>
             </div>
-            <span className="text-white/30">•</span>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3.5 h-0.5 border-t-2 border-dashed border-cyan-400" />
-              <span className="text-cyan-300 font-bold">Dashed Cyan = Alt Option</span>
+            <div className="flex items-center gap-1">
+              <div className="w-3 h-1 rounded-full bg-cyan-400 shadow-[0_0_6px_#06b6d4]" />
+              <span className="text-cyan-300 font-bold">Fair</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <div className="w-3 h-1 rounded-full bg-amber-400 shadow-[0_0_6px_#f59e0b]" />
+              <span className="text-amber-300 font-bold">Risky</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <div className="w-3 h-1 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
+              <span className="text-rose-300 font-bold">Super Risky</span>
+            </div>
+            <span className="text-white/20">|</span>
+            <div className="flex items-center gap-1">
+              <div className="w-3.5 h-0.5 border-t-2 border-amber-400" />
+              <span className="text-amber-300">Top Pass</span>
             </div>
           </div>
 
-          {/* Tactical Pitch Pitch Markings SVG */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          {/* Tactical Pitch Markings SVG */}
+          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}>
             <defs>
               {/* Solid Gold Primary Arrowhead */}
               <marker id="arrow-gold" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -755,9 +935,34 @@ export default function SimulatePage() {
               <marker id="arrow-cyan" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
               </marker>
-              {/* Filter glow */}
+              {/* 4-Tier Risk Arrowheads */}
+              <marker id="arrow-defensive" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-fair" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4" />
+              </marker>
+              <marker id="arrow-risky" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e" />
+              </marker>
+              {/* Filter glows */}
               <filter id="gold-glow" x="-20%" y="-20%" width="140%" height="140%">
                 <feDropShadow dx="0" dy="0" stdDeviation="0.6" floodColor="#fbbf24" floodOpacity="0.8" />
+              </filter>
+              <filter id="glow-defensive" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#10b981" floodOpacity="0.9" />
+              </filter>
+              <filter id="glow-fair" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#06b6d4" floodOpacity="0.9" />
+              </filter>
+              <filter id="glow-risky" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f59e0b" floodOpacity="0.9" />
+              </filter>
+              <filter id="glow-super-risky" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f43f5e" floodOpacity="0.9" />
               </filter>
             </defs>
 
@@ -779,8 +984,73 @@ export default function SimulatePage() {
             <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
             <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-            {/* Tactical Pass Arrows from Ball Holder */}
-            {ballHolder &&
+            {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
+            {activePathways.length > 0 && !isDraggingBall &&
+              activePathways.map((pathway) => {
+                const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+                const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
+                if (!from || !target) return null;
+
+                const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string }> = {
+                  defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#10b981" },
+                  fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#06b6d4" },
+                  risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#f59e0b" },
+                  super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#f43f5e" },
+                };
+                const c = colorMap[pathway.risk_level] || colorMap.fair;
+                const isSelected = selectedPathwayId === pathway.id;
+                const mx = (from.x + target.x) / 2;
+                const my = (from.y + target.y) / 2 - 2;
+
+                return (
+                  <g
+                    key={`pathway_${pathway.id}`}
+                    onClick={() => handleSelectPathway(pathway)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {/* Click target area (wider invisible stroke) */}
+                    <line
+                      x1={from.x} y1={from.y}
+                      x2={target.x} y2={target.y}
+                      stroke="transparent"
+                      strokeWidth="4"
+                    />
+                    <line
+                      x1={from.x} y1={from.y}
+                      x2={target.x} y2={target.y}
+                      stroke={c.stroke}
+                      strokeWidth={isSelected ? "1.4" : "1.0"}
+                      strokeDasharray={pathway.pass_mode === "through_ball" ? "2.5,1.5" : undefined}
+                      markerEnd={c.marker}
+                      filter={c.filter}
+                      opacity={isSelected ? 1 : 0.85}
+                    />
+                    {/* Success % badge */}
+                    <rect
+                      x={mx - 4.5} y={my - 2.5}
+                      width="9" height="4"
+                      rx="1" ry="1"
+                      fill="rgba(0,0,0,0.7)"
+                      stroke={c.stroke}
+                      strokeWidth="0.3"
+                    />
+                    <text
+                      x={mx} y={my + 0.5}
+                      fill={c.text}
+                      fontSize="2.2"
+                      fontWeight="bold"
+                      textAnchor="middle"
+                      className="font-mono select-none"
+                    >
+                      {pathway.success_prob}%
+                    </text>
+                  </g>
+                );
+              })
+            }
+
+            {/* Legacy Markov Pass Arrows when no pathway mode active */}
+            {activePathways.length === 0 && ballHolder &&
               passingOptions.map((opt) => {
                 const target = opt.targetPlayer;
                 if (!target) return null;
@@ -897,6 +1167,7 @@ export default function SimulatePage() {
             const isThroughTarget = p.id === throughTargetId;
             const isCaptain = p.leadershipRole === "captain";
             const isViceCaptain = p.leadershipRole === "vice_captain";
+            const isSelectedPasser = p.id === selectedPasserId;
 
             return (
               <div
@@ -907,16 +1178,30 @@ export default function SimulatePage() {
                   top: `${p.y}%`,
                   transform: "translate3d(-50%, -50%, 0)",
                 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handlePlayerClick(p.id);
+                }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   handleTeammateDoubleClick(p.id);
                 }}
-                title={`Double-click to pass ball to ${p.name}`}
+                title={selectedPasserId ? `Pass from #${selectedPasserId} → ${p.name}` : `Tap to select ${p.name} as passer`}
               >
                 <div className="relative flex flex-col items-center">
                   {/* Ball possession pulse aura */}
                   {hasBall && (
                     <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
+                  )}
+
+                  {/* Selected Passer gold ring + pulsing halo */}
+                  {isSelectedPasser && (
+                    <>
+                      <div className="absolute -inset-3 rounded-full border-2 border-amber-400 animate-pulse ring-4 ring-amber-400/50 pointer-events-none" />
+                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[8px] font-black whitespace-nowrap shadow pointer-events-none z-50">
+                        PASSER
+                      </div>
+                    </>
                   )}
 
                   {/* Drag Target Highlight */}
@@ -1076,6 +1361,117 @@ export default function SimulatePage() {
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Replay Sequence</span>
           </Button>
+        </div>
+      )}
+
+      {/* ── Play Sequence Timeline & 4-Tier Pathway Choice Cards ── */}
+      {activePathways.length > 0 && (
+        <div className="space-y-3">
+          {/* Sequence Timeline breadcrumbs */}
+          {sequenceHistory.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface border border-white/10 shadow-sm">
+              <GitBranch className="w-4 h-4 text-primary shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-muted mr-1">Sequence:</span>
+              {sequenceHistory.map((step, idx) => {
+                const riskColors: Record<string, string> = {
+                  defensive: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+                  fair: "bg-cyan-500/20 text-cyan-300 border-cyan-500/40",
+                  risky: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+                  super_risky: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+                };
+                const colorClass = step.riskLevel ? riskColors[step.riskLevel] : "bg-surface-2 text-muted border-white/20";
+                return (
+                  <React.Fragment key={`seq_${idx}`}>
+                    {idx > 0 && <ArrowRight className="w-3 h-3 text-muted shrink-0" />}
+                    <span className={cn("px-2 py-0.5 rounded-lg text-[10px] font-black border whitespace-nowrap", colorClass)}>
+                      Step {idx + 1}: {step.fromPlayer?.name?.split(" ").pop()} → {step.toPlayer?.name?.split(" ").pop()}
+                    </span>
+                  </React.Fragment>
+                );
+              })}
+              <div className="ml-auto flex items-center gap-1.5">
+                <Button variant="ghost" size="sm" onClick={handleUndoStep} className="text-[11px] text-muted hover:text-foreground gap-1 h-7 px-2">
+                  <Undo className="w-3 h-3" /> Undo
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleResetSequence} className="text-[11px] text-muted hover:text-foreground gap-1 h-7 px-2">
+                  <RotateCcw className="w-3 h-3" /> Reset
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* 4 Pathway Choice Cards */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                Choose Your Tactical Pathway
+              </h3>
+              <span className="text-[11px] text-muted font-mono">
+                {ballHolder ? `Ball: ${ballHolder.name} (#${ballHolder.number})` : ""}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {activePathways.map((pathway) => {
+                const riskMeta: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
+                  defensive: { label: "Defensive", color: "text-emerald-300", bg: "bg-emerald-500/10", border: "border-emerald-500/40", icon: <Shield className="w-3.5 h-3.5 text-emerald-400" /> },
+                  fair: { label: "Fair", color: "text-cyan-300", bg: "bg-cyan-500/10", border: "border-cyan-500/40", icon: <TrendingUp className="w-3.5 h-3.5 text-cyan-400" /> },
+                  risky: { label: "Risky", color: "text-amber-300", bg: "bg-amber-500/10", border: "border-amber-500/40", icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> },
+                  super_risky: { label: "Super Risky", color: "text-rose-300", bg: "bg-rose-500/10", border: "border-rose-500/40", icon: <Flame className="w-3.5 h-3.5 text-rose-400" /> },
+                };
+                const meta = riskMeta[pathway.risk_level] || riskMeta.fair;
+                const isSelected = selectedPathwayId === pathway.id;
+                const targetPlayer = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+                return (
+                  <button
+                    key={`card_${pathway.id}`}
+                    onClick={() => handleSelectPathway(pathway)}
+                    disabled={stepLoading || isAnimatingPass}
+                    className={cn(
+                      "p-3 rounded-2xl border text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed space-y-2",
+                      meta.bg,
+                      meta.border,
+                      isSelected ? "ring-2 ring-offset-1 ring-offset-background scale-[1.02] shadow-lg" : "shadow-sm"
+                    )}
+                  >
+                    {/* Header */}
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1.5">
+                        {meta.icon}
+                        <span className={cn("text-[10px] font-black uppercase tracking-wider", meta.color)}>
+                          {meta.label}
+                        </span>
+                      </div>
+                      <span className={cn("text-sm font-black font-mono", meta.color)}>
+                        {pathway.success_prob}%
+                      </span>
+                    </div>
+                    {/* Target */}
+                    <div>
+                      <p className="text-xs font-bold text-foreground truncate">
+                        {pathway.label}
+                      </p>
+                      <p className="text-[11px] text-muted truncate">
+                        → {targetPlayer?.name || pathway.to_player_id}
+                        {pathway.pass_mode === "through_ball" ? " (Through)" : ""}
+                      </p>
+                    </div>
+                    {/* Tactical Reason */}
+                    <p className="text-[10px] text-muted/80 leading-tight line-clamp-2">
+                      {pathway.tactical_reason}
+                    </p>
+                    {/* Execute button */}
+                    <div className={cn("flex items-center justify-between pt-1 border-t", meta.border)}>
+                      <span className="text-[10px] text-muted font-mono">{pathway.cosine_fit}% fit</span>
+                      <span className={cn("text-[10px] font-black flex items-center gap-0.5", meta.color)}>
+                        Execute <ArrowRight className="w-3 h-3" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
