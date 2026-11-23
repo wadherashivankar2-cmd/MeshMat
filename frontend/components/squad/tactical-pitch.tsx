@@ -55,6 +55,8 @@ export interface TacticalPitchProps {
   placedSlots?: FormationSlot[];
   onFormationSelect?: (formationId: string, slots: FormationSlot[]) => void;
   onSlotsChange?: (slots: FormationSlot[], formationName: string) => void;
+  onAssignArmband?: (playerId: string, role: "captain" | "vice_captain") => void;
+  activeArmbandAssignRole?: "captain" | "vice_captain" | null;
 }
 
 /**
@@ -147,6 +149,8 @@ export function TacticalPitch({
   placedSlots: externalPlacedSlots,
   onFormationSelect,
   onSlotsChange,
+  onAssignArmband,
+  activeArmbandAssignRole,
 }: TacticalPitchProps) {
   const [activeFormationId, setActiveFormationId] = useState<string>(
     externalFormationId || DEFAULT_FORMATION_ID
@@ -219,6 +223,10 @@ export function TacticalPitch({
 
   const handleSlotClick = (slot: FormationSlot) => {
     const player = pitchAssignments[slot.id];
+    if (activeArmbandAssignRole && player) {
+      onAssignArmband?.(player.id, activeArmbandAssignRole);
+      return;
+    }
     if (player) {
       setCardPlayer({ player, slotLabel: slot.label });
     } else {
@@ -675,6 +683,7 @@ export function TacticalPitch({
                   onDropPlayer={onAssignPlayerToSlot}
                   onSwapSlots={onSwapSlots}
                   onSlotDragStart={(id) => onSelectSlot(id)}
+                  onAssignArmband={onAssignArmband}
                 />
               );
             })}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
 import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
 
@@ -61,6 +62,60 @@ export default function SquadPage() {
 
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
+
+  // Armband Dock Drag/Assign State
+  const [activeArmbandRole, setActiveArmbandRole] = useState<"captain" | "vice_captain" | null>(null);
+
+  const currentCaptain = useMemo(
+    () => roster.find((p) => p.leadershipRole === "captain"),
+    [roster]
+  );
+  const currentViceCaptain = useMemo(
+    () => roster.find((p) => p.leadershipRole === "vice_captain"),
+    [roster]
+  );
+
+  const handleAssignArmband = useCallback(
+    async (playerId: string, role: "captain" | "vice_captain") => {
+      setActiveArmbandRole(null);
+      const targetPlayer = roster.find((p) => p.id === playerId);
+      if (!targetPlayer) return;
+
+      // Optimistic update across roster
+      setRoster((prev) =>
+        prev.map((p) => {
+          if (p.id === playerId) {
+            return { ...p, leadershipRole: role };
+          }
+          if (p.leadershipRole === role) {
+            return { ...p, leadershipRole: "none" };
+          }
+          return p;
+        })
+      );
+
+      // Optimistic update across pitch assignments
+      setPitchAssignments((prev) => {
+        const next = { ...prev };
+        for (const [sId, p] of Object.entries(next)) {
+          if (p.id === playerId) {
+            next[sId] = { ...p, leadershipRole: role };
+          } else if (p.leadershipRole === role) {
+            next[sId] = { ...p, leadershipRole: "none" };
+          }
+        }
+        return next;
+      });
+
+      // Persist to backend and re-materialize SYNERGIZES_WITH graph aura
+      try {
+        await api.updatePlayer(playerId, { leadershipRole: role });
+      } catch (err) {
+        console.warn("Leadership role graph persist note:", err);
+      }
+    },
+    [roster]
+  );
 
   // Track latest state in ref to avoid stale closures in saving
   const teamIdRef = useRef(currentTeamId);
@@ -566,6 +621,93 @@ export default function SquadPage() {
         </div>
       ) : null}
 
+      {/* TACTILE DRAGGABLE ARMBAND DOCK (Captain C & Vice-Captain VC) */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/85 backdrop-blur-xl shadow-lg">
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+          <span className="text-xs font-black uppercase tracking-wider text-white">
+            Leadership Armband Dock
+          </span>
+          <span className="text-[11px] text-muted hidden md:inline font-medium">
+            Drag C or VC armband onto any fielded player token, or tap to assign
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {/* Captain (Gold C) Draggable Token */}
+          <div
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData("application/json", JSON.stringify({ type: "armband", role: "captain" }));
+              e.dataTransfer.effectAllowed = "copyMove";
+            }}
+            onClick={() => setActiveArmbandRole((prev) => (prev === "captain" ? null : "captain"))}
+            className={cn(
+              "group flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-grab active:cursor-grabbing transition-all select-none shadow-md",
+              "bg-gradient-to-r from-amber-500/20 via-yellow-500/10 to-amber-600/20 border-amber-400/50 hover:border-amber-300 hover:scale-105",
+              activeArmbandRole === "captain" ? "ring-2 ring-amber-400 border-amber-300 bg-amber-400/30 scale-105" : ""
+            )}
+            title="Drag onto fielded player or click then tap player"
+          >
+            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-600 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.8)] border border-amber-200">
+              C
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 leading-tight">
+                Captain
+              </span>
+              <span className="text-[11px] font-bold text-white max-w-[110px] truncate leading-tight">
+                {currentCaptain ? currentCaptain.name : "Unassigned"}
+              </span>
+            </div>
+          </div>
+
+          {/* Vice-Captain (Silver VC) Draggable Token */}
+          <div
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData("application/json", JSON.stringify({ type: "armband", role: "vice_captain" }));
+              e.dataTransfer.effectAllowed = "copyMove";
+            }}
+            onClick={() => setActiveArmbandRole((prev) => (prev === "vice_captain" ? null : "vice_captain"))}
+            className={cn(
+              "group flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-grab active:cursor-grabbing transition-all select-none shadow-md",
+              "bg-gradient-to-r from-slate-300/15 via-slate-400/10 to-slate-200/15 border-slate-300/40 hover:border-white hover:scale-105",
+              activeArmbandRole === "vice_captain" ? "ring-2 ring-slate-200 border-white bg-slate-300/30 scale-105" : ""
+            )}
+            title="Drag onto fielded player or click then tap player"
+          >
+            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-[10px] flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
+              VC
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[9px] font-black uppercase tracking-wider text-slate-300 leading-tight">
+                Vice-Captain
+              </span>
+              <span className="text-[11px] font-bold text-white max-w-[110px] truncate leading-tight">
+                {currentViceCaptain ? currentViceCaptain.name : "Unassigned"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tap-to-Assign Armband Active Banner */}
+      {activeArmbandRole && (
+        <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-200 text-xs font-bold flex items-center justify-between shadow-lg animate-in fade-in-0">
+          <span>
+            👉 Tap any fielded player token on the pitch to assign the{" "}
+            <strong>{activeArmbandRole === "captain" ? "Captain (C)" : "Vice-Captain (VC)"}</strong> armband.
+          </span>
+          <button
+            onClick={() => setActiveArmbandRole(null)}
+            className="text-[10px] uppercase font-black text-amber-300 hover:text-white px-2 py-0.5 rounded bg-slate-950/80 border border-amber-400/40 hover:border-white transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
       {/* ZERO-SCROLL TACTICAL PITCH HERO CANVAS FRAMED BY /images/football_sta.jpg WITH DOCKED BENCH STRIP */}
       <div className="flex-1 min-h-0 w-full">
         <TacticalPitch
@@ -588,6 +730,8 @@ export default function SquadPage() {
           onOpenAddPlayerModal={() => setAddModalOpen(true)}
           onUpdatePlayer={handleUpdatePlayer}
           onDeletePlayer={handleDeletePlayer}
+          onAssignArmband={handleAssignArmband}
+          activeArmbandAssignRole={activeArmbandRole}
         />
       </div>
 

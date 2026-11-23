@@ -1083,17 +1083,39 @@ def project_single_pass_movement(
 
     ball_pos = {"x": round(target_x, 1), "y": round(target_y, 1)}
 
+    # Determine European tactical pass classification
+    dx_progression = target_x - from_x
+    dy_lateral = abs(target_y - from_y)
+    is_backpass = dx_progression < -2.0
+    is_switch = dy_lateral > 28.0 and not is_backpass
+    is_horizontal_or_backpass = is_backpass or (dy_lateral > 22.0 and dx_progression < 6.0)
+    is_line_breaker = (dx_progression >= 6.0) or (pass_mode == "through_ball")
+
     # 2. Synchronized 11-Teammate Off-Ball Runs
-    mid_candidates = [
+    # Identify attacking midfielder & forward candidates for third-man / half-space runs
+    third_man_candidates = [
         (i, u) for i, u in enumerate(u_players)
-        if i not in (from_idx, to_idx) and "M" in str(u.get("position", "")).upper()
+        if i not in (from_idx, to_idx) and any(pos in str(u.get("position", "")).upper() for pos in ["AM", "CM", "LW", "RW", "ST"])
     ]
-    closest_mid_idx = None
-    if mid_candidates:
-        closest_mid_idx = min(
-            mid_candidates,
-            key=lambda item: (float(item[1].get("x", 50)) - target_x) ** 2 + (float(item[1].get("y", 50)) - target_y) ** 2
-        )[0]
+    third_man_candidates.sort(
+        key=lambda item: (float(item[1].get("x", 50)) - target_x) ** 2 + (float(item[1].get("y", 50)) - target_y) ** 2
+    )
+    run_1_idx = third_man_candidates[0][0] if len(third_man_candidates) > 0 else None
+    run_2_idx = third_man_candidates[1][0] if len(third_man_candidates) > 1 else None
+
+    # Identify weak-side winger (player on opposite flank from target_y)
+    weak_side_winger_idx = None
+    winger_candidates = [
+        (i, u) for i, u in enumerate(u_players)
+        if i not in (from_idx, to_idx) and any(pos in str(u.get("position", "")).upper() for pos in ["LW", "RW", "LM", "RM"])
+    ]
+    if winger_candidates:
+        weak_side = [
+            item for item in winger_candidates
+            if (target_y >= 50 and float(item[1].get("y", 50)) < 50) or (target_y < 50 and float(item[1].get("y", 50)) >= 50)
+        ]
+        if weak_side:
+            weak_side_winger_idx = weak_side[0][0]
 
     for i, u in enumerate(u_players):
         if i == to_idx:
@@ -1102,21 +1124,44 @@ def project_single_pass_movement(
         curr_y = float(u.get("y", 50))
         pos_upper = str(u.get("position", "")).upper()
 
-        if i == closest_mid_idx:
-            u["x"] = round(np.clip(target_x - 7.0, 10.0, 88.0), 1)
-            u["y"] = round(np.clip(target_y + (8.0 if target_y < 50 else -8.0), 10.0, 90.0), 1)
-        elif any(w in pos_upper for w in ["LW", "RW", "LB", "RB", "LWB", "RWB"]):
-            width_shift = 6.0 if curr_y > 50 else -6.0
-            advance = 6.0 if pass_mode == "through_ball" else 4.0
-            u["x"] = round(np.clip(curr_x + advance, 8.0, 92.0), 1)
-            u["y"] = round(np.clip(curr_y + width_shift, 6.0, 94.0), 1)
-        elif any(s in pos_upper for s in ["ST", "CF"]):
-            u["x"] = round(np.clip(max(curr_x + 5.0, target_x + 8.0), 15.0, 93.0), 1)
-            u["y"] = round(np.clip(curr_y + (np.random.rand() * 4 - 2), 25.0, 75.0), 1)
-        elif i == from_idx:
-            u["x"] = round(np.clip(curr_x - 2.0, 8.0, 85.0), 1)
+        if is_horizontal_or_backpass:
+            if i == weak_side_winger_idx:
+                # Weak-side winger hugs touchline to stretch pitch width
+                target_touchline_y = 6.0 if curr_y < 50 else 94.0
+                u["x"] = round(np.clip(curr_x + 3.0, 15.0, 88.0), 1)
+                u["y"] = round(target_touchline_y, 1)
+                u["tacticalRun"] = "Touchline Width Stretch"
+            elif i == from_idx:
+                # Passer drops 2-3m for safe recycling outlet
+                u["x"] = round(np.clip(curr_x - 3.0, 8.0, 82.0), 1)
+                u["y"] = round(curr_y, 1)
+            else:
+                # Supporting shift towards ball zone
+                flank_support = (target_y - curr_y) * 0.18
+                u["x"] = round(np.clip(curr_x + 1.0, 8.0, 90.0), 1)
+                u["y"] = round(np.clip(curr_y + flank_support, 8.0, 92.0), 1)
+        elif is_line_breaker:
+            if i == run_1_idx:
+                # Teammate 1: Diagonal half-space surge into vacated channel
+                halfspace_y = 30.0 if target_y <= 50 else 70.0
+                u["x"] = round(np.clip(target_x + 8.5, 20.0, 93.0), 1)
+                u["y"] = round(np.clip(halfspace_y, 15.0, 85.0), 1)
+                u["tacticalRun"] = "Diagonal Half-Space Run"
+            elif i == run_2_idx:
+                # Teammate 2: Third-man blindside run behind defense
+                flank_run_y = target_y + (10.0 if target_y < 50 else -10.0)
+                u["x"] = round(np.clip(target_x + 6.0, 18.0, 92.0), 1)
+                u["y"] = round(np.clip(flank_run_y, 10.0, 90.0), 1)
+                u["tacticalRun"] = "Third-Man Blindside Run"
+            elif any(s in pos_upper for s in ["ST", "CF"]):
+                u["x"] = round(np.clip(max(curr_x + 6.0, target_x + 9.0), 20.0, 94.0), 1)
+                u["y"] = round(np.clip(curr_y, 25.0, 75.0), 1)
+            elif i == from_idx:
+                u["x"] = round(np.clip(curr_x - 1.5, 8.0, 85.0), 1)
+            else:
+                u["x"] = round(np.clip(curr_x + 4.0, 8.0, 90.0), 1)
         else:
-            u["x"] = round(np.clip(curr_x + (5.0 if pass_mode == "through_ball" else 3.5), 8.0, 90.0), 1)
+            u["x"] = round(np.clip(curr_x + 2.5, 8.0, 90.0), 1)
 
     # 3. Synchronized 11-Opponent Defensive Reactions
     opp_dists = []
@@ -1130,14 +1175,15 @@ def project_single_pass_movement(
     presser_idx = opp_dists[0][0]
     cover_idx = opp_dists[1][0] if len(opp_dists) > 1 else opp_dists[0][0]
 
-    press_intensity = 1.2 if playstyle == "gegenpressing" or opponent_formation == "4_3_3" else 0.85
+    press_intensity = 1.25 if playstyle == "gegenpressing" or opponent_formation == "4_3_3" else 0.95
 
     for idx, opp in enumerate(o_players):
         ox = float(opp.get("x", 60))
         oy = float(opp.get("y", 50))
 
         if idx == presser_idx:
-            closing_dist = 8.5 * press_intensity
+            # Nearest defender steps out to PRESS ball carrier
+            closing_dist = 9.0 * press_intensity
             dx_press = target_x - ox
             dy_press = target_y - oy
             mag = max(math.sqrt(dx_press * dx_press + dy_press * dy_press), 1e-4)
@@ -1146,19 +1192,31 @@ def project_single_pass_movement(
             opp["isPressing"] = True
             opp["reactionRole"] = "Pressing Trigger"
         elif idx == cover_idx:
-            shadow_x = (ox + target_x) / 2.0 + 4.0
+            # Second defender tucks into COVER shadow
+            shadow_x = (ox + target_x) / 2.0 + 3.5
             shadow_y = (oy + target_y) / 2.0
             opp["x"] = round(np.clip(shadow_x, 22.0, 95.0), 1)
             opp["y"] = round(np.clip(shadow_y, 8.0, 92.0), 1)
             opp["isCoverShadow"] = True
             opp["reactionRole"] = "Cover Shadow"
         else:
-            drop_x = 4.0 if pass_mode == "through_ball" else 2.5
-            shift_y = (target_y - oy) * 0.22
-            opp["x"] = round(np.clip(ox + drop_x, 25.0, 95.0), 1)
-            opp["y"] = round(np.clip(oy + shift_y, 8.0, 92.0), 1)
-            opp["isCompactShift"] = True
-            opp["reactionRole"] = "Compact Shift"
+            if is_horizontal_or_backpass:
+                # Opponent block slides laterally in compact shift towards the ball side
+                lateral_slide = (target_y - oy) * 0.42
+                drop_or_step = -2.5 if is_backpass else 0.5
+                opp["x"] = round(np.clip(ox + drop_or_step, 24.0, 95.0), 1)
+                opp["y"] = round(np.clip(oy + lateral_slide, 8.0, 92.0), 1)
+                opp["isCompactShift"] = True
+                opp["reactionRole"] = "Compact Lateral Shift"
+            else:
+                # Line-breaking pass: Backline drops 6-10m to protect depth behind them
+                is_backline = ox > 66.0
+                drop_depth = 7.5 if is_backline else 4.0
+                lateral_squeeze = (target_y - oy) * 0.22
+                opp["x"] = round(np.clip(ox + drop_depth, 25.0, 95.0), 1)
+                opp["y"] = round(np.clip(oy + lateral_squeeze, 8.0, 92.0), 1)
+                opp["isCompactShift"] = True
+                opp["reactionRole"] = "Drop & Protect Depth" if is_backline else "Compact Squeeze"
 
     return u_players, o_players, ball_pos, presser_idx, cover_idx
 

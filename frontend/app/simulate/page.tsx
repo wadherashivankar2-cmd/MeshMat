@@ -51,11 +51,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type SimScenarioMode = "open_play" | "throw_in" | "free_kick";
-export type SimPlaystyle = "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
-export type OpponentShape = "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
-export type ThrowInZone = "attacking_third" | "midfield" | "defensive_escape";
-export type FreeKickType = "direct" | "indirect" | "cross" | "trick";
+type SimScenarioMode = "open_play" | "throw_in" | "free_kick";
+type SimPlaystyle = "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
+type OpponentShape = "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
+type ThrowInZone = "attacking_third" | "midfield" | "defensive_escape";
+type FreeKickType = "direct" | "indirect" | "cross" | "trick";
 
 interface PlaystyleOption {
   id: SimPlaystyle;
@@ -92,8 +92,82 @@ const FREE_KICK_TYPES: { id: FreeKickType; name: string; desc: string }[] = [
   { id: "trick", name: "Trick Routine", desc: "Dummy over ball & blind-side slipped penetration" },
 ];
 
+interface OppositionScenario {
+  id: string;
+  title: string;
+  shortTitle: string;
+  opponentShape: OpponentShape;
+  playstyle: SimPlaystyle;
+  targetRole: string;
+  targetFactor: string;
+  setupCue: string;
+  triggerCue: string;
+  keyPassCue: string;
+  badge: string;
+  tagline: string;
+}
+
+const OPPOSITION_SCENARIOS: OppositionScenario[] = [
+  {
+    id: "low_block",
+    title: "Break Park-the-Bus / 5-4-1 Low Block",
+    shortTitle: "5-4-1 Low Block",
+    opponentShape: "5_4_1",
+    playstyle: "possession",
+    targetRole: "CM",
+    targetFactor: "Playmaker",
+    setupCue: "Overload half-spaces to pin the 5-man defensive backline.",
+    triggerCue: "Opponent block shifts centrally to compress Zone 14.",
+    keyPassCue: "Rapid weak-side switch in <4s to isolate the 1v1 winger on far touchline.",
+    badge: "Overload & Switch",
+    tagline: "Overload half-spaces + rapid weak-side switch in <4s to isolate the 1v1 winger (Possession Control vs 5-4-1 Low Block).",
+  },
+  {
+    id: "high_press",
+    title: "Beat High Press (Press Resistance)",
+    shortTitle: "4-3-3 High Press",
+    opponentShape: "4_3_3",
+    playstyle: "tiki_taka",
+    targetRole: "CB",
+    targetFactor: "Ball-Playing CB",
+    setupCue: "Pivot drops between CBs creating a 3v2 build-up overload.",
+    triggerCue: "Opponent front-3 triggers aggressive, high-line press.",
+    keyPassCue: "Third-man bounce pass through pivot to bypass the first pressing line.",
+    badge: "Press Resistance",
+    tagline: "Pivot drop between CBs + third-man bounce pass to bypass the first pressing line (Tiki-Taka vs 4-3-3 High Press).",
+  },
+  {
+    id: "control_tempo",
+    title: "Control Tempo (Possession Dominance)",
+    shortTitle: "4-4-2 Mid-Block",
+    opponentShape: "4_4_2",
+    playstyle: "possession",
+    targetRole: "RB",
+    targetFactor: "Box-to-Box Engine",
+    setupCue: "Inverted fullback steps inside forming a central 3-2 diamond.",
+    triggerCue: "Opponent 4-4-2 midfield line holds flat without vertical depth.",
+    keyPassCue: "Line-breaking diagonal pass into attacking midfielder half-space pocket.",
+    badge: "Numerical Superiority",
+    tagline: "Diamond circulation + inverted fullback numerical superiority in midfield (Possession Control vs 4-4-2 Mid-Block).",
+  },
+  {
+    id: "counter_press",
+    title: "Stop Opposition Counter-Attacks",
+    shortTitle: "Stop Counter-Attack",
+    opponentShape: "4_4_2",
+    playstyle: "gegenpressing",
+    targetRole: "ST",
+    targetFactor: "Clinical Finisher",
+    setupCue: "Rest-defense 2-3 locking structure behind the attacking phase.",
+    triggerCue: "Turnover or clearance in the opposition penalty area.",
+    keyPassCue: "Immediate 6-second counter-press swarm trap to pin and regain ball.",
+    badge: "Gegenpress Trap",
+    tagline: "Rest-defense 2-3 locking structure + immediate 6-second counter-press trap on turnover (Gegenpressing vs Counter-Attack).",
+  },
+];
+
 // Sequence Step for Decision Timeline
-export interface SequenceStep {
+interface SequenceStep {
   stepIndex: number;
   fromPlayer: SimPlayerCoordinates;
   toPlayer: SimPlayerCoordinates;
@@ -118,6 +192,24 @@ export default function SimulatePage() {
   const [opponentShape, setOpponentShape] = useState<OpponentShape>("4_4_2");
   const [throwInZone, setThrowInZone] = useState<ThrowInZone>("midfield");
   const [freeKickType, setFreeKickType] = useState<FreeKickType>("direct");
+
+  // Tactical Intelligence & Match Scenarios State
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>("low_block");
+  const [activeTab, setActiveTab] = useState<"pitch" | "playbook">("pitch");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("tab") === "playbook") {
+        setActiveTab("playbook");
+      }
+    }
+  }, []);
+
+  const currentScenario = useMemo(
+    () => OPPOSITION_SCENARIOS.find((s) => s.id === selectedScenarioId) || OPPOSITION_SCENARIOS[0],
+    [selectedScenarioId]
+  );
 
   // Simulation State
   const [loading, setLoading] = useState<boolean>(false);
@@ -339,15 +431,43 @@ export default function SimulatePage() {
 
   const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
 
+  const handleApplyScenario = useCallback(
+    (sc: OppositionScenario) => {
+      clearManualPass();
+      setSelectedScenarioId(sc.id);
+      setPlaystyle(sc.playstyle);
+      setOpponentShape(sc.opponentShape);
+      setScenarioMode("open_play");
+
+      const candidate =
+        activeUserPlayers.find(
+          (p) =>
+            p.significantFactor === sc.targetFactor ||
+            p.position === sc.targetRole ||
+            p.leadershipRole === "captain"
+        ) || activeUserPlayers[0];
+
+      if (candidate) {
+        setManualHolderId(candidate.id);
+        setManualBallPos({ x: candidate.x + 1.8, y: candidate.y + 2.0 });
+      }
+
+      fetchSimulation("open_play", sc.playstyle, sc.opponentShape, throwInZone, freeKickType);
+    },
+    [clearManualPass, activeUserPlayers, fetchSimulation, throwInZone, freeKickType]
+  );
+
   // 4-Tier Tactical Pathways for active ball carrier
   const activePathways: TacticalPathway[] = useMemo(() => {
-    return (
-      interactiveStep?.pathways ||
-      currentStep?.pathways ||
-      simData?.initialPathways ||
-      []
-    );
-  }, [interactiveStep?.pathways, currentStep?.pathways, simData?.initialPathways]);
+    const list =
+      interactiveStep?.pathways ??
+      (manualOptions && manualOptions.length === 0
+        ? []
+        : currentStep?.pathways || simData?.initialPathways || []);
+    // CRITICAL FIX: Only render pathways that originate from the active ball carrier!
+    // Prevents frozen/stale arrows when possession moves from Player A to Player B
+    return (list || []).filter((pw) => pw.from_player_id === activeHolderId);
+  }, [interactiveStep?.pathways, manualOptions, currentStep?.pathways, simData?.initialPathways, activeHolderId]);
 
   // Fallback local Markov pass calculator
   const handleLocalPassToPlayer = useCallback(
@@ -409,6 +529,79 @@ export default function SimulatePage() {
           arrowType: idx === 0 ? ("solid_gold" as const) : ("dashed_cyan" as const),
         }));
 
+      const freshPathways: TacticalPathway[] = [
+        {
+          id: `local_pw_def_${targetId}`,
+          from_player_id: targetId,
+          to_player_id: scored[0]?.targetPlayerId || targetId,
+          target_player: scored[0]?.targetPlayer,
+          pass_mode: "pass",
+          risk_level: "defensive",
+          target_coords: { x: scored[0]?.targetPlayer?.x || 50, y: scored[0]?.targetPlayer?.y || 50 },
+          success_prob: Math.min(Math.max(Math.round(82 + (scored[0]?.synergy || 70) * 0.15), 80), 96),
+          cosine_fit: 0.88,
+          tactical_reason: "Defensive • Safe Retention",
+          label: `Safe Recycle to ${scored[0]?.targetPlayer?.name || "teammate"}`,
+          teammate_movements: [],
+          opponent_shifts: [],
+        },
+        {
+          id: `local_pw_fair_${targetId}`,
+          from_player_id: targetId,
+          to_player_id: scored[1]?.targetPlayerId || scored[0]?.targetPlayerId || targetId,
+          target_player: scored[1]?.targetPlayer || scored[0]?.targetPlayer,
+          pass_mode: "pass",
+          risk_level: "fair",
+          target_coords: { x: scored[1]?.targetPlayer?.x || 50, y: scored[1]?.targetPlayer?.y || 50 },
+          success_prob: Math.min(Math.max(Math.round(72 + (scored[1]?.synergy || 70) * 0.12), 70), 88),
+          cosine_fit: 0.82,
+          tactical_reason: "Fair • Progressive Circulation",
+          label: `Balanced Progression to ${scored[1]?.targetPlayer?.name || "midfielder"}`,
+          teammate_movements: [],
+          opponent_shifts: [],
+        },
+        {
+          id: `local_pw_risky_${targetId}`,
+          from_player_id: targetId,
+          to_player_id: scored[2]?.targetPlayerId || scored[0]?.targetPlayerId || targetId,
+          target_player: scored[2]?.targetPlayer || scored[0]?.targetPlayer,
+          pass_mode: "pass",
+          risk_level: "risky",
+          target_coords: { x: scored[2]?.targetPlayer?.x || 50, y: scored[2]?.targetPlayer?.y || 50 },
+          success_prob: Math.min(Math.max(Math.round(62 + (scored[2]?.synergy || 65) * 0.1), 58), 79),
+          cosine_fit: 0.74,
+          tactical_reason: "Risky • Line-Breaking Penetration",
+          label: `Line-Breaker to ${scored[2]?.targetPlayer?.name || "forward"}`,
+          teammate_movements: [],
+          opponent_shifts: [],
+        },
+        {
+          id: `local_pw_super_${targetId}`,
+          from_player_id: targetId,
+          to_player_id: scored[scored.length - 1]?.targetPlayerId || targetId,
+          target_player: scored[scored.length - 1]?.targetPlayer,
+          pass_mode: "through_ball",
+          risk_level: "super_risky",
+          target_coords: { x: scored[scored.length - 1]?.targetPlayer?.x || 50, y: scored[scored.length - 1]?.targetPlayer?.y || 50 },
+          success_prob: Math.min(Math.max(Math.round(48 + (scored[scored.length - 1]?.synergy || 60) * 0.08), 45), 66),
+          cosine_fit: 0.65,
+          tactical_reason: "Super Risky • Final Third Through-Ball",
+          label: `Killer Through-Ball to ${scored[scored.length - 1]?.targetPlayer?.name || "runner"}`,
+          teammate_movements: [],
+          opponent_shifts: [],
+        },
+      ];
+
+      setInteractiveStep((prev) => ({
+        userPlayers: prev?.userPlayers || activeUserPlayers,
+        opponentPlayers: prev?.opponentPlayers || [],
+        ballPos: { x: targetPlayer.x + 1.8, y: targetPlayer.y + 2.0 },
+        ballHolderId: targetId,
+        passingOptions: ranked,
+        pathways: freshPathways,
+        insight: `⚡ Interactive Pass: Ball transferred to ${targetPlayer.name} (#${targetPlayer.number}, ${targetPlayer.position}) — Recalculated tactical passing pathways radiating from new ball carrier.`,
+      }));
+
       setManualOptions(ranked);
       setManualInsight(
         `⚡ Interactive Pass: Ball transferred to ${targetPlayer.name} (#${targetPlayer.number}, ${targetPlayer.position}) — Recalculated 14D Markov passing lanes.`
@@ -467,6 +660,30 @@ export default function SimulatePage() {
       dropCoords?: { x: number; y: number },
       pathwayContext?: TacticalPathway
     ) => {
+      if (!toId || fromId === toId) return;
+
+      // 1. CRITICAL FIX: Immediately erase all previous passing arrows and pills from Player A,
+      // and immediately set ball carrier to Player B!
+      const immediateTarget = activeUserPlayers.find((p) => p.id === toId);
+      const immediateTargetPos = immediateTarget
+        ? { x: immediateTarget.x + 1.8, y: immediateTarget.y + 2.0 }
+        : (dropCoords || { x: 50, y: 50 });
+
+      setInteractiveStep((prev) => ({
+        userPlayers: prev?.userPlayers || activeUserPlayers,
+        opponentPlayers: prev?.opponentPlayers || opponentPlayers,
+        ballPos: immediateTargetPos,
+        ballHolderId: toId,
+        passingOptions: [], // IMMEDIATELY ERASED
+        pathways: [],       // IMMEDIATELY ERASED
+        insight: `⚡ Ball transferred to ${immediateTarget?.name || "teammate"} — Recalculating tactical passing pathways...`,
+      }));
+      setManualHolderId(toId);
+      setManualBallPos(immediateTargetPos);
+      setManualOptions([]);
+      setSelectedPasserId(null);
+      setSelectedPathwayId(null);
+
       setStepLoading(true);
       setIsAnimatingPass(true);
       try {
@@ -798,44 +1015,68 @@ export default function SimulatePage() {
           </div>
         </div>
 
-        {/* 3 Scenario Mode Tabs */}
-        <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 self-start lg:self-auto">
+        {/* Mode Selector & Playbook Tab Selector */}
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
           <button
-            onClick={() => handleModeSwitch("open_play")}
+            onClick={() => setActiveTab("playbook")}
             className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200",
-              scenarioMode === "open_play"
-                ? "bg-primary text-slate-950 shadow-md font-black"
-                : "text-muted hover:text-foreground"
+              "flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all duration-200 border",
+              activeTab === "playbook"
+                ? "bg-primary text-slate-950 border-primary shadow-md font-black"
+                : "bg-surface-2 text-muted hover:text-foreground border-white/10"
             )}
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Open Play</span>
+            <Compass className="w-3.5 h-3.5" />
+            <span>Tactical Playbook</span>
           </button>
-          <button
-            onClick={() => handleModeSwitch("throw_in")}
-            className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200",
-              scenarioMode === "throw_in"
-                ? "bg-primary text-slate-950 shadow-md font-black"
-                : "text-muted hover:text-foreground"
-            )}
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Throw-Ins</span>
-          </button>
-          <button
-            onClick={() => handleModeSwitch("free_kick")}
-            className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200",
-              scenarioMode === "free_kick"
-                ? "bg-primary text-slate-950 shadow-md font-black"
-                : "text-muted hover:text-foreground"
-            )}
-          >
-            <Target className="w-3.5 h-3.5" />
-            <span>Free-Kicks</span>
-          </button>
+
+          <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10">
+            <button
+              onClick={() => {
+                setActiveTab("pitch");
+                handleModeSwitch("open_play");
+              }}
+              className={cn(
+                "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200",
+                activeTab === "pitch" && scenarioMode === "open_play"
+                  ? "bg-primary text-slate-950 shadow-md font-black"
+                  : "text-muted hover:text-foreground"
+              )}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>Open Play</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab("pitch");
+                handleModeSwitch("throw_in");
+              }}
+              className={cn(
+                "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200",
+                activeTab === "pitch" && scenarioMode === "throw_in"
+                  ? "bg-primary text-slate-950 shadow-md font-black"
+                  : "text-muted hover:text-foreground"
+              )}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Throw-Ins</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab("pitch");
+                handleModeSwitch("free_kick");
+              }}
+              className={cn(
+                "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200",
+                activeTab === "pitch" && scenarioMode === "free_kick"
+                  ? "bg-primary text-slate-950 shadow-md font-black"
+                  : "text-muted hover:text-foreground"
+              )}
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>Free-Kicks</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -971,15 +1212,129 @@ export default function SimulatePage() {
         </div>
       )}
 
-      {/* Main Pitch & Tactical Visualization Area */}
-      <div className="relative rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-2xl">
+      {/* 4 European Opposition Match Scenarios */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Compass className="w-4 h-4 text-primary" />
+            <span className="text-xs font-black uppercase tracking-wider text-foreground">
+              Tactical Playbook • 4 Elite Opposition Scenarios
+            </span>
+          </div>
+          <span className="text-[11px] text-muted">
+            1-Click: auto-aligns shape, counter-playstyle & ball carrier
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {OPPOSITION_SCENARIOS.map((sc) => {
+            const isSelected = selectedScenarioId === sc.id;
+            return (
+              <button
+                key={sc.id}
+                onClick={() => handleApplyScenario(sc)}
+                className={cn(
+                  "p-3 rounded-2xl text-left transition-all duration-200 border flex flex-col justify-between gap-2 group relative overflow-hidden",
+                  isSelected
+                    ? "bg-primary/10 border-primary shadow-[0_0_20px_rgba(16,185,129,0.2)] ring-1 ring-primary/50"
+                    : "bg-surface hover:bg-surface-2 border-white/10 hover:border-white/20"
+                )}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className={cn(
+                        "text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md border uppercase",
+                        isSelected
+                          ? "bg-primary text-slate-950 border-primary"
+                          : "bg-surface-2 text-muted border-white/10 group-hover:text-foreground"
+                      )}
+                    >
+                      {sc.badge}
+                    </span>
+                    {isSelected && (
+                      <span className="flex h-2 w-2 rounded-full bg-primary animate-ping" />
+                    )}
+                  </div>
+                  <h4 className="text-xs font-extrabold text-foreground group-hover:text-primary transition-colors">
+                    {sc.title}
+                  </h4>
+                  <p className="text-[11px] text-muted leading-snug line-clamp-2">
+                    {sc.tagline}
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-muted font-mono">
+                  <span>vs {sc.opponentShape.replace(/_/g, "-")}</span>
+                  <span className="text-primary font-bold">Counter: {sc.playstyle.replace(/_/g, " ")}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Live European Coaching Cue Strip for Active Scenario */}
+      {currentScenario && (
+        <div className="p-3 rounded-2xl bg-gradient-to-r from-primary/10 via-surface to-surface-2 border border-primary/30 shadow-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-primary/20 border border-primary/40 flex items-center justify-center text-primary font-black shadow-inner">
+              <Zap className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-primary font-bold block">
+                Coach Live Cue • {currentScenario.title}
+              </span>
+              <span className="text-xs font-bold text-foreground">
+                Target: {currentScenario.targetRole} ({currentScenario.targetFactor})
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+            <div className="px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-white/10 flex items-start gap-2">
+              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 shrink-0">
+                Setup
+              </span>
+              <span className="text-[11px] text-foreground font-medium truncate" title={currentScenario.setupCue}>
+                {currentScenario.setupCue}
+              </span>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-white/10 flex items-start gap-2">
+              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
+                Trigger
+              </span>
+              <span className="text-[11px] text-foreground font-medium truncate" title={currentScenario.triggerCue}>
+                {currentScenario.triggerCue}
+              </span>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-white/10 flex items-start gap-2">
+              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">
+                Key Pass
+              </span>
+              <span className="text-[11px] text-foreground font-medium truncate" title={currentScenario.keyPassCue}>
+                {currentScenario.keyPassCue}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Pitch & Tactical Visualization Area with Atmospheric Stretford End Backdrop */}
+      <div
+        className="relative rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-2xl p-2 sm:p-3.5 bg-cover bg-center"
+        style={{ backgroundImage: "url('/images/stretford%20end.jpg')" }}
+      >
+        {/* Subtle moody dark-vignette stadium backdrop overlay */}
+        <div className="absolute inset-0 bg-slate-950/80 pointer-events-none" />
+
         {/* Animated Green Pitch Canvas */}
         <div
           ref={pitchRef}
           onPointerMove={handlePitchPointerMove}
           onPointerUp={handlePitchPointerUp}
           onPointerCancel={handlePitchPointerUp}
-          className="relative w-full aspect-[16/9] min-h-[460px] sm:min-h-[580px] bg-[#1a472a] select-none overflow-hidden touch-none"
+          className="relative w-full aspect-[16/9] min-h-[460px] sm:min-h-[580px] bg-[#1a472a] select-none overflow-hidden touch-none rounded-2xl border border-emerald-500/30 shadow-inner"
         >
           {/* Turf Mowing Stripes */}
           <div
@@ -1018,26 +1373,24 @@ export default function SimulatePage() {
           {/* Tactical Pitch Markings SVG */}
           <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}>
             <defs>
-              {/* Solid Gold Primary Arrowhead */}
-              <marker id="arrow-gold" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+              {/* Razor-sharp Tapered Arrowheads */}
+              <marker id="arrow-gold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#fbbf24" />
               </marker>
-              {/* Dashed Cyan Secondary Arrowhead */}
-              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#22d3ee" />
               </marker>
-              {/* 4-Tier Risk Arrowheads */}
-              <marker id="arrow-defensive" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+              <marker id="arrow-defensive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#10b981" />
               </marker>
-              <marker id="arrow-fair" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4" />
+              <marker id="arrow-fair" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#06b6d4" />
               </marker>
-              <marker id="arrow-risky" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+              <marker id="arrow-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f59e0b" />
               </marker>
-              <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e" />
+              <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f43f5e" />
               </marker>
               {/* Filter glows */}
               <filter id="gold-glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -1076,22 +1429,41 @@ export default function SimulatePage() {
             <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
             {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-            {activePathways.length > 0 && !isDraggingBall &&
-              activePathways.map((pathway) => {
+            {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
+              activePathways.map((pathway, pIdx) => {
                 const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
                 const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
                 if (!from || !target) return null;
 
-                const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string }> = {
-                  defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#10b981" },
-                  fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#06b6d4" },
-                  risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#f59e0b" },
-                  super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#f43f5e" },
+                const dx = target.x - from.x;
+                const dy = target.y - from.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 4.0) return null;
+
+                // Perimeter trim by player token radius along unit vector
+                const startOffset = 2.8;
+                const endOffset = 3.2;
+                const ux = dx / dist;
+                const uy = dy / dist;
+
+                const x1 = from.x + ux * startOffset;
+                const y1 = from.y + uy * startOffset;
+                const x2 = target.x - ux * endOffset;
+                const y2 = target.y - uy * endOffset;
+
+                const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
+                  defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(6,78,59,0.9)" },
+                  fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.9)" },
+                  risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.9)" },
+                  super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.9)" },
                 };
                 const c = colorMap[pathway.risk_level] || colorMap.fair;
                 const isSelected = selectedPathwayId === pathway.id;
-                const mx = (from.x + target.x) / 2;
-                const my = (from.y + target.y) / 2 - 2;
+
+                // Stagger midpoint label to prevent overlapping neighbors
+                const midT = 0.5 + (pIdx % 2 === 0 ? 0.04 : -0.04);
+                const mx = x1 + (x2 - x1) * midT;
+                const my = y1 + (y2 - y1) * midT - 1.2;
 
                 return (
                   <g
@@ -1101,34 +1473,35 @@ export default function SimulatePage() {
                   >
                     {/* Click target area (wider invisible stroke) */}
                     <line
-                      x1={from.x} y1={from.y}
-                      x2={target.x} y2={target.y}
+                      x1={x1} y1={y1}
+                      x2={x2} y2={y2}
                       stroke="transparent"
-                      strokeWidth="4"
+                      strokeWidth="5"
                     />
                     <line
-                      x1={from.x} y1={from.y}
-                      x2={target.x} y2={target.y}
+                      x1={x1} y1={y1}
+                      x2={x2} y2={y2}
                       stroke={c.stroke}
-                      strokeWidth={isSelected ? "1.4" : "1.0"}
-                      strokeDasharray={pathway.pass_mode === "through_ball" ? "2.5,1.5" : undefined}
+                      strokeWidth={isSelected ? "1.3" : "0.85"}
+                      strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
                       markerEnd={c.marker}
                       filter={c.filter}
-                      opacity={isSelected ? 1 : 0.85}
+                      opacity={isSelected ? 1 : 0.88}
                     />
-                    {/* Success % badge */}
+                    {/* Compact Micro-Pill for percentage */}
                     <rect
-                      x={mx - 4.5} y={my - 2.5}
-                      width="9" height="4"
-                      rx="1" ry="1"
-                      fill="rgba(0,0,0,0.7)"
+                      x={mx - 3.2} y={my - 1.4}
+                      width="6.4" height="2.8"
+                      rx="1.4" ry="1.4"
+                      fill={c.bg}
                       stroke={c.stroke}
-                      strokeWidth="0.3"
+                      strokeWidth="0.25"
+                      className="shadow-sm"
                     />
                     <text
-                      x={mx} y={my + 0.5}
+                      x={mx} y={my + 0.6}
                       fill={c.text}
-                      fontSize="2.2"
+                      fontSize="1.8"
                       fontWeight="bold"
                       textAnchor="middle"
                       className="font-mono select-none"
@@ -1141,35 +1514,56 @@ export default function SimulatePage() {
             }
 
             {/* Legacy Markov Pass Arrows when no pathway mode active */}
-            {activePathways.length === 0 && ballHolder &&
-              passingOptions.map((opt) => {
+            {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
+              passingOptions.map((opt, oIdx) => {
                 const target = opt.targetPlayer;
                 if (!target) return null;
+                const dx = target.x - ballHolder.x;
+                const dy = target.y - ballHolder.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 4.0) return null;
+
+                const ux = dx / dist;
+                const uy = dy / dist;
+                const x1 = ballHolder.x + ux * 2.8;
+                const y1 = ballHolder.y + uy * 2.8;
+                const x2 = target.x - ux * 3.2;
+                const y2 = target.y - uy * 3.2;
+
                 const isGold = opt.arrowType === "solid_gold";
+                const strokeColor = isGold ? "#fbbf24" : "#22d3ee";
+                const midT = 0.5 + (oIdx % 2 === 0 ? 0.04 : -0.04);
+                const mx = x1 + (x2 - x1) * midT;
+                const my = y1 + (y2 - y1) * midT - 1.2;
 
                 return (
                   <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
                     <line
-                      x1={ballHolder.x}
-                      y1={ballHolder.y}
-                      x2={target.x}
-                      y2={target.y}
-                      stroke={isGold ? "#fbbf24" : "#22d3ee"}
+                      x1={x1} y1={y1}
+                      x2={x2} y2={y2}
+                      stroke={strokeColor}
                       strokeWidth={isGold ? "0.9" : "0.55"}
                       strokeDasharray={isGold ? undefined : "1.8,1.2"}
                       markerEnd={isGold ? "url(#arrow-gold)" : "url(#arrow-cyan)"}
                       filter={isGold ? "url(#gold-glow)" : undefined}
                       opacity={isGold ? 0.95 : 0.75}
                     />
-                    {/* Probability % Badge on Line */}
+                    {/* Compact Micro-Pill for percentage */}
+                    <rect
+                      x={mx - 3.2} y={my - 1.4}
+                      width="6.4" height="2.8"
+                      rx="1.4" ry="1.4"
+                      fill="rgba(15, 23, 42, 0.9)"
+                      stroke={strokeColor}
+                      strokeWidth="0.25"
+                    />
                     <text
-                      x={(ballHolder.x + target.x) / 2}
-                      y={(ballHolder.y + target.y) / 2 - 1.5}
-                      fill={isGold ? "#fbbf24" : "#22d3ee"}
-                      fontSize="2.2"
+                      x={mx} y={my + 0.6}
+                      fill={strokeColor}
+                      fontSize="1.8"
                       fontWeight="bold"
                       textAnchor="middle"
-                      className="font-mono select-none drop-shadow"
+                      className="font-mono select-none"
                     >
                       {opt.probability}%
                     </text>

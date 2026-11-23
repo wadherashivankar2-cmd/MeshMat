@@ -17,9 +17,24 @@ RETURN t.id AS id
 MERGE_PLAYER = """
 MERGE (p:Player {id: $id})
 ON CREATE SET p.teamId = $teamId, p.memberId = $memberId, p.name = $name,
-              p.number = $number, p.position = $position, p.status = $status, p.playing = $playing
+              p.number = $number, p.position = $position, p.status = $status, p.playing = $playing,
+              p.preferredFoot = $preferredFoot, p.canAlsoPlay = $canAlsoPlay,
+              p.avatarUrl = $avatarUrl, p.strengths = $strengths, p.weaknesses = $weaknesses,
+              p.leadershipRole = $leadershipRole, p.significantFactor = $significantFactor,
+              p.pitchX = $pitchX, p.pitchY = $pitchY, p.slotId = $slotId, p.slotLabel = $slotLabel
 ON MATCH SET p.teamId = $teamId, p.memberId = $memberId, p.name = $name,
-             p.number = $number, p.position = $position, p.status = $status, p.playing = $playing
+             p.number = $number, p.position = $position, p.status = $status, p.playing = $playing,
+             p.preferredFoot = coalesce($preferredFoot, p.preferredFoot),
+             p.canAlsoPlay = coalesce($canAlsoPlay, p.canAlsoPlay),
+             p.avatarUrl = coalesce($avatarUrl, p.avatarUrl),
+             p.strengths = coalesce($strengths, p.strengths),
+             p.weaknesses = coalesce($weaknesses, p.weaknesses),
+             p.leadershipRole = coalesce($leadershipRole, p.leadershipRole),
+             p.significantFactor = coalesce($significantFactor, p.significantFactor),
+             p.pitchX = coalesce($pitchX, p.pitchX),
+             p.pitchY = coalesce($pitchY, p.pitchY),
+             p.slotId = coalesce($slotId, p.slotId),
+             p.slotLabel = coalesce($slotLabel, p.slotLabel)
 RETURN p.id AS id
 """
 

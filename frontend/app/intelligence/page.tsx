@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import {
   api,
@@ -22,7 +23,12 @@ import { Compass, RefreshCw, AlertCircle, ArrowRight, Dumbbell, Users } from "lu
 import { cn } from "@/lib/utils";
 
 export default function IntelligencePage() {
+  const router = useRouter();
   const { session } = useAuth();
+
+  useEffect(() => {
+    router.replace("/simulate?tab=playbook");
+  }, [router]);
 
   const [patterns, setPatterns] = useState<PatternDiagnosisItem[]>([]);
   const [activePatternIndex, setActivePatternIndex] = useState(0);

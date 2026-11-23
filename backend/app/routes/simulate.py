@@ -118,13 +118,13 @@ def run_simulation(
 
     # Fallback or complete roster if empty or incomplete (< 11 players)
     DEFAULT_STARTER_TEMPLATE = [
-        {"id": "p1", "name": "Alisson", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
+        {"id": "p1", "name": "Alisson", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Shot Stopper"},
         {"id": "p2", "name": "Alexander-Arnold", "number": 66, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Playmaker", "strengths": ["Passing Range", "Vision"]},
-        {"id": "p3", "name": "Van Dijk", "number": 4, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Aerial Threat", "strengths": ["Aerial Duels", "Heading"]},
+        {"id": "p3", "name": "Van Dijk", "number": 4, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Ball-Playing CB", "strengths": ["Aerial Duels", "Vision", "Composure"]},
         {"id": "p4", "name": "Konate", "number": 5, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
         {"id": "p5", "name": "Robertson", "number": 26, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Speedster"},
         {"id": "p6", "name": "Mac Allister", "number": 10, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant", "strengths": ["Close Control", "Agility"]},
-        {"id": "p7", "name": "Szoboszlai", "number": 8, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Playmaker", "strengths": ["Long Shots", "Passing Range"]},
+        {"id": "p7", "name": "Szoboszlai", "number": 8, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Box-to-Box Engine", "strengths": ["Work Rate", "Passing Range"]},
         {"id": "p8", "name": "Gravenberch", "number": 38, "position": "DM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant"},
         {"id": "p9", "name": "Salah", "number": 11, "position": "RW", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "strengths": ["Finishing", "Pace"]},
         {"id": "p10", "name": "Nunez", "number": 9, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Sprint", "Pace"]},

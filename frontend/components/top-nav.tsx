@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/squad", label: "Squad", icon: Users },
   { href: "/struggles", label: "Struggles", icon: AlertTriangle },
-  { href: "/intelligence", label: "Intelligence", icon: Compass },
+  { href: "/simulate?tab=playbook", label: "Intelligence", icon: Compass },
   { href: "/training", label: "Training", icon: Target },
   { href: "/simulate", label: "Simulate", icon: Play },
 ];

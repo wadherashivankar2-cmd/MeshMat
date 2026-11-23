@@ -625,40 +625,23 @@ export function Player3DCard({
                   </div>
                 </div>
 
-                {/* Significant Factor & Leadership Role */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-mono uppercase text-amber-400 mb-1 font-bold">
-                      Significant Factor
-                    </label>
-                    <select
-                      value={editSignificantFactor}
-                      onChange={(e) => setEditSignificantFactor(e.target.value)}
-                      className="w-full h-10 px-2 text-xs sm:text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
-                    >
-                      <option value="">None (Standard Role)</option>
-                      {SIGNIFICANT_FACTORS.map((sf) => (
-                        <option key={sf} value={sf}>
-                          ⭐ {sf}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
-                      Leadership Role
-                    </label>
-                    <select
-                      value={editLeadershipRole}
-                      onChange={(e) => setEditLeadershipRole(e.target.value as any)}
-                      className="w-full h-10 px-2 text-xs sm:text-sm font-bold rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
-                    >
-                      <option value="none">None (Squad Player)</option>
-                      <option value="captain">Captain (C)</option>
-                      <option value="vice_captain">Vice-Captain (VC)</option>
-                    </select>
-                  </div>
+                {/* Significant Factor */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-amber-400 mb-1 font-bold">
+                    Significant Factor
+                  </label>
+                  <select
+                    value={editSignificantFactor}
+                    onChange={(e) => setEditSignificantFactor(e.target.value)}
+                    className="w-full h-10 px-2 text-xs sm:text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                  >
+                    <option value="">None (Standard Role)</option>
+                    {SIGNIFICANT_FACTORS.map((sf) => (
+                      <option key={sf} value={sf}>
+                        ⭐ {sf}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Secondary Positions (Clean Compact Dropdown Selector) */}

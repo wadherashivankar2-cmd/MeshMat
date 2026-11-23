@@ -509,40 +509,23 @@ export function AssignSlotModal({
               </div>
             </div>
 
-            {/* Significant Factor (Prominent Highlight Selector) & Leadership Role */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
-                  Significant Factor (Tactical Identity)
-                </label>
-                <select
-                  value={significantFactor}
-                  onChange={(e) => setSignificantFactor(e.target.value)}
-                  className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
-                >
-                  <option value="">None (Standard Role)</option>
-                  {SIGNIFICANT_FACTORS.map((sf) => (
-                    <option key={sf} value={sf}>
-                      ⭐ {sf}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
-                  Leadership Role
-                </label>
-                <select
-                  value={leadershipRole}
-                  onChange={(e) => setLeadershipRole(e.target.value as any)}
-                  className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
-                >
-                  <option value="none">None (Squad Player)</option>
-                  <option value="captain">Captain (C)</option>
-                  <option value="vice_captain">Vice-Captain (VC)</option>
-                </select>
-              </div>
+            {/* Significant Factor (Prominent Highlight Selector) */}
+            <div>
+              <label className="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
+                Significant Factor (Tactical Identity)
+              </label>
+              <select
+                value={significantFactor}
+                onChange={(e) => setSignificantFactor(e.target.value)}
+                className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
+              >
+                <option value="">None (Standard Role)</option>
+                {SIGNIFICANT_FACTORS.map((sf) => (
+                  <option key={sf} value={sf}>
+                    ⭐ {sf}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Secondary Positions (Clean Compact Dropdown Selector) */}

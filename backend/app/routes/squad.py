@@ -401,6 +401,16 @@ def update_player(
         "number": payload.number,
         "position": payload.position,
     }
+
+    # Re-materialize :SYNERGIZES_WITH graph aura when leadership or significantFactor is updated
+    if payload.leadershipRole is not None or payload.significantFactor is not None:
+        try:
+            from app.tactical_priors import compute_and_store_synergy_edges
+            team_roster = _get_enriched_roster(team_id, access_service, relate_client)
+            compute_and_store_synergy_edges(team_id, team_roster, clear_existing=True)
+        except Exception as e:
+            print(f"[!] Synergy graph update note: {e}")
+
     return {
         "status": "ok",
         "player": player_data,

@@ -14,6 +14,7 @@ interface PitchSlotProps {
   onDropPlayer: (slotId: string, player: PlayerRosterItem) => void;
   onSwapSlots: (sourceSlotId: string, targetSlotId: string) => void;
   onSlotDragStart: (slotId: string) => void;
+  onAssignArmband?: (playerId: string, role: "captain" | "vice_captain") => void;
 }
 
 function getPosGroup(label: string): "gk" | "def" | "mid" | "fwd" {
@@ -32,6 +33,7 @@ export const PitchSlot = memo(function PitchSlot({
   onDropPlayer,
   onSwapSlots,
   onSlotDragStart,
+  onAssignArmband,
 }: PitchSlotProps) {
   const [isOver, setIsOver] = useState(false);
   const posGroup = getPosGroup(slot.label);
@@ -74,7 +76,9 @@ export const PitchSlot = memo(function PitchSlot({
       if (!dataStr) return;
       const data = JSON.parse(dataStr);
 
-      if (data.type === "roster_player") {
+      if (data.type === "armband" && assignedPlayer) {
+        onAssignArmband?.(assignedPlayer.id, data.role);
+      } else if (data.type === "roster_player") {
         onDropPlayer(slot.id, data.player);
       } else if (data.type === "pitch_slot" && data.sourceSlotId !== slot.id) {
         onSwapSlots(data.sourceSlotId, slot.id);

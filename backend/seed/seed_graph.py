@@ -116,11 +116,43 @@ def seed_database(client: Optional[RelateClient] = None, db_path: Optional[str] 
             "position": player["position"],
             "status": player["status"],
             "playing": player["playing"],
+            "preferredFoot": player.get("preferredFoot", "Right"),
+            "canAlsoPlay": player.get("canAlsoPlay", []),
+            "avatarUrl": player.get("avatarUrl"),
+            "strengths": player.get("strengths", []),
+            "weaknesses": player.get("weaknesses", []),
+            "leadershipRole": player.get("leadershipRole", "none"),
+            "significantFactor": player.get("significantFactor"),
+            "pitchX": player.get("pitchX"),
+            "pitchY": player.get("pitchY"),
+            "slotId": player.get("slotId"),
+            "slotLabel": player.get("slotLabel"),
         })
         client.execute(queries.MERGE_TEAM_PLAYER_EDGE, {
             "teamId": player["teamId"],
             "playerId": player["id"],
         })
+
+    # 2b. Default Demo Squad Layout
+    starters = [p for p in players_data if p.get("slotId")]
+    if starters:
+        layout_items = [
+            {"slotId": p["slotId"], "playerId": p["id"], "x": p["pitchX"], "y": p["pitchY"], "label": p.get("slotLabel", p["position"])}
+            for p in starters
+        ]
+        client.execute(queries.SAVE_TEAM_SQUAD_LAYOUT, {
+            "teamId": "team_demo",
+            "formation": "4-3-3",
+            "squadLayout": json.dumps(layout_items),
+        })
+
+    # 2c. Materialize :SYNERGIZES_WITH chemistry edges in Relate graph
+    try:
+        from app.tactical_priors import compute_and_store_synergy_edges, seed_tactical_benchmarks
+        compute_and_store_synergy_edges("team_demo", players_data, clear_existing=False)
+        seed_tactical_benchmarks()
+    except Exception as e:
+        print(f"[!] Chemistry materialization note: {e}")
 
     # 3. Symptoms
     symptoms_data = load_json("symptoms.json")

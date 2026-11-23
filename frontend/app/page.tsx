@@ -123,6 +123,31 @@ export default function HomePage() {
           </Button>
         </motion.div>
 
+        {/* Sleek 3-Step Interactive Coach Cue Strip */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.18 }}
+          className="max-w-3xl mx-auto"
+        >
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3 rounded-2xl bg-surface/80 border border-white/10 shadow-lg backdrop-blur-md text-xs sm:text-sm font-semibold text-muted">
+            <div className="flex items-center gap-2 text-foreground font-bold">
+              <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[11px] font-black shrink-0">1</span>
+              <span>Drag C/VC Armbands</span>
+            </div>
+            <ArrowRight className="hidden sm:block w-3.5 h-3.5 text-muted/50 shrink-0" />
+            <div className="flex items-center gap-2 text-foreground font-bold">
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-[11px] font-black shrink-0">2</span>
+              <span>Drag or Double-Tap Ball</span>
+            </div>
+            <ArrowRight className="hidden sm:block w-3.5 h-3.5 text-muted/50 shrink-0" />
+            <div className="flex items-center gap-2 text-foreground font-bold">
+              <span className="w-5 h-5 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center text-[11px] font-black shrink-0">3</span>
+              <span>Pick Tactical Pathway</span>
+            </div>
+          </div>
+        </motion.div>
+
         {/* The 3 Clean Equal-Height Entry Cards */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

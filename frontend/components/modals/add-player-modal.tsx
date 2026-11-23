@@ -128,35 +128,20 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-amber-400 mb-1.5">Significant Factor</label>
-            <select
-              value={significantFactor}
-              onChange={(e) => setSignificantFactor(e.target.value)}
-              className="w-full h-12 px-3 text-sm font-bold rounded-xl border border-amber-400/50 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
-            >
-              <option value="">None (Standard)</option>
-              {SIGNIFICANT_FACTORS.map((sf) => (
-                <option key={sf} value={sf}>
-                  ⭐ {sf}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Leadership Role</label>
-            <select
-              value={leadershipRole}
-              onChange={(e) => setLeadershipRole(e.target.value as any)}
-              className="w-full h-12 px-3 text-sm font-bold rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
-            >
-              <option value="none">None</option>
-              <option value="captain">Captain (C)</option>
-              <option value="vice_captain">Vice-Captain (VC)</option>
-            </select>
-          </div>
+        <div>
+          <label className="block text-xs font-bold text-amber-400 mb-1.5">Significant Factor</label>
+          <select
+            value={significantFactor}
+            onChange={(e) => setSignificantFactor(e.target.value)}
+            className="w-full h-12 px-3 text-sm font-bold rounded-xl border border-amber-400/50 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
+          >
+            <option value="">None (Standard)</option>
+            {SIGNIFICANT_FACTORS.map((sf) => (
+              <option key={sf} value={sf}>
+                ⭐ {sf}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
