@@ -41,10 +41,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="antialiased min-h-screen bg-background text-foreground flex flex-col">
+      <body className="antialiased min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden">
         <AuthProvider>
           <TopNav />
-          <div className="flex-1 w-full">{children}</div>
+          <div className="flex-1 w-full overflow-x-hidden">{children}</div>
         </AuthProvider>
       </body>
     </html>

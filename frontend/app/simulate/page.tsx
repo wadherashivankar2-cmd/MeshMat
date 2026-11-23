@@ -122,6 +122,7 @@ export default function SimulatePage() {
   // Simulation State
   const [loading, setLoading] = useState<boolean>(false);
   const [stepLoading, setStepLoading] = useState<boolean>(false);
+  const [simError, setSimError] = useState<string | null>(null);
   const [simData, setSimData] = useState<SimulateResponse | null>(null);
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -177,10 +178,17 @@ export default function SimulatePage() {
     };
   }, [session, loginDemo]);
 
+  // Invalidate predictive prefetch cache whenever tactical parameters or team change
+  useEffect(() => {
+    pathwayPrefetchCache.current.clear();
+  }, [currentTeamId, scenarioMode, playstyle, opponentShape, throwInZone, freeKickType]);
+
   // Fetch or trigger simulation from ML Engine
   const fetchSimulation = useCallback(
     async (mode = scenarioMode, style = playstyle, opp = opponentShape, zone = throwInZone, fk = freeKickType) => {
       setLoading(true);
+      setSimError(null);
+      pathwayPrefetchCache.current.clear();
       try {
         const req: SimulateRequest = {
           mode,
@@ -193,8 +201,9 @@ export default function SimulatePage() {
         setSimData(res);
         setCurrentStepIdx(0);
         setIsPlaying(false);
-      } catch (err) {
+      } catch (err: any) {
         console.warn("Simulation call failed, falling back to local model", err);
+        setSimError(err?.message || "Tactical simulator service temporarily degraded; using cached match engine.");
       } finally {
         setLoading(false);
       }
@@ -229,6 +238,7 @@ export default function SimulatePage() {
   }, [isPlaying, steps.length, speed]);
 
   const clearManualPass = useCallback(() => {
+    pathwayPrefetchCache.current.clear();
     setInteractiveStep(null);
     setManualHolderId(null);
     setManualBallPos(null);
@@ -533,13 +543,16 @@ export default function SimulatePage() {
   // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
   const handlePlayerClick = useCallback(
     (clickedPlayerId: string) => {
+      // If user is currently dragging ball, ignore player click to avoid conflict
+      if (isDraggingBall) return;
+
       // If no passer currently selected:
       if (!selectedPasserId) {
         setSelectedPasserId(clickedPlayerId);
         return;
       }
 
-      // If user taps the already selected passer, deselect
+      // If user taps the already selected passer, deselect cleanly (never pass to themselves)
       if (selectedPasserId === clickedPlayerId) {
         setSelectedPasserId(null);
         return;
@@ -565,7 +578,7 @@ export default function SimulatePage() {
 
       executePassStep(selectedPasserId, clickedPlayerId, chosenMode);
     },
-    [selectedPasserId, activeUserPlayers, ballHolder, passTypeMode, executePassStep]
+    [isDraggingBall, selectedPasserId, activeUserPlayers, ballHolder, passTypeMode, executePassStep]
   );
 
   // Double-click teammate pass execution
@@ -695,6 +708,7 @@ export default function SimulatePage() {
   const handleBallPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setSelectedPasserId(null);
     setIsDraggingBall(true);
     updateDragCoordinates(e.clientX, e.clientY);
   };
@@ -737,13 +751,31 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-[96%] max-w-[1760px] mx-auto px-2 sm:px-4 py-4 space-y-4">
+    <div className="w-[96%] max-w-[1760px] mx-auto px-2 sm:px-4 py-4 space-y-4 overflow-x-hidden">
       {/* Global Tactical Loader with rotating Football Tips */}
       <TacticalLoader
         isLoading={loading}
         delayMs={150}
         label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with 14D ML Engine...`}
       />
+
+      {/* Inline Graceful Fallback Banner if server returns transient error */}
+      {simError && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-3 backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>{simError}</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchSimulation()}
+            className="text-[11px] h-7 px-2.5 border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* Top Header & Scenario Mode Selector */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-3xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">

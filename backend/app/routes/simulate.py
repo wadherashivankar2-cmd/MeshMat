@@ -116,21 +116,43 @@ def run_simulation(
     except Exception:
         players = []
 
-    # Fallback to demo roster if empty
-    if not players:
-        players = [
-            {"id": "p1", "name": "Alisson", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
-            {"id": "p2", "name": "Alexander-Arnold", "number": 66, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Playmaker", "strengths": ["Passing Range", "Vision"]},
-            {"id": "p3", "name": "Van Dijk", "number": 4, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Aerial Threat", "strengths": ["Aerial Duels", "Heading"]},
-            {"id": "p4", "name": "Konate", "number": 5, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
-            {"id": "p5", "name": "Robertson", "number": 26, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Speedster"},
-            {"id": "p6", "name": "Mac Allister", "number": 10, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant", "strengths": ["Close Control", "Agility"]},
-            {"id": "p7", "name": "Szoboszlai", "number": 8, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Playmaker", "strengths": ["Long Shots", "Passing Range"]},
-            {"id": "p8", "name": "Gravenberch", "number": 38, "position": "DM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant"},
-            {"id": "p9", "name": "Salah", "number": 11, "position": "RW", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "strengths": ["Finishing", "Pace"]},
-            {"id": "p10", "name": "Nunez", "number": 9, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Sprint", "Pace"]},
-            {"id": "p11", "name": "Diaz", "number": 7, "position": "LW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Dribbling", "Acceleration"]},
-        ]
+    # Fallback or complete roster if empty or incomplete (< 11 players)
+    DEFAULT_STARTER_TEMPLATE = [
+        {"id": "p1", "name": "Alisson", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
+        {"id": "p2", "name": "Alexander-Arnold", "number": 66, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Playmaker", "strengths": ["Passing Range", "Vision"]},
+        {"id": "p3", "name": "Van Dijk", "number": 4, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Aerial Threat", "strengths": ["Aerial Duels", "Heading"]},
+        {"id": "p4", "name": "Konate", "number": 5, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
+        {"id": "p5", "name": "Robertson", "number": 26, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Speedster"},
+        {"id": "p6", "name": "Mac Allister", "number": 10, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant", "strengths": ["Close Control", "Agility"]},
+        {"id": "p7", "name": "Szoboszlai", "number": 8, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Playmaker", "strengths": ["Long Shots", "Passing Range"]},
+        {"id": "p8", "name": "Gravenberch", "number": 38, "position": "DM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant"},
+        {"id": "p9", "name": "Salah", "number": 11, "position": "RW", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "strengths": ["Finishing", "Pace"]},
+        {"id": "p10", "name": "Nunez", "number": 9, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Sprint", "Pace"]},
+        {"id": "p11", "name": "Diaz", "number": 7, "position": "LW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Dribbling", "Acceleration"]},
+    ]
+
+    fielded_players = [dict(p) for p in (players or []) if p.get("playing", True)]
+    # If fewer than 11 players fielded, seamlessly fill remaining slots with tactical placeholders
+    # while strictly preserving all real players
+    if len(fielded_players) < 11:
+        existing_positions = {str(p.get("position", "")).upper() for p in fielded_players}
+        for tmpl in DEFAULT_STARTER_TEMPLATE:
+            if len(fielded_players) >= 11:
+                break
+            # Pick template player that fills a missing or complementary role
+            t_pos = str(tmpl.get("position", "")).upper()
+            if t_pos not in existing_positions or len(fielded_players) < 7:
+                clone = dict(tmpl)
+                clone["id"] = f"{clone['id']}_fill"
+                fielded_players.append(clone)
+                existing_positions.add(t_pos)
+
+    # Ensure at least 11 players
+    while len(fielded_players) < 11:
+        idx = len(fielded_players)
+        fielded_players.append(dict(DEFAULT_STARTER_TEMPLATE[idx % len(DEFAULT_STARTER_TEMPLATE)]))
+
+    players = fielded_players
 
     # Model 1: 14D L2-Normalized Cosine Similarity
     squad_fits = compute_squad_tactical_fits(players, payload.style, payload.opponentShape)
@@ -260,13 +282,22 @@ def run_simulation_step(
     user_players = payload.current_user_players or payload.currentUserPlayers
     opp_players = payload.current_opp_players or payload.currentOppPlayers
 
-    # If players not provided, fetch from Relate graph or fallback
-    if not user_players:
+    # If players not provided or fewer than 2, fetch from Relate graph or fallback
+    if not user_players or len(user_players) < 2:
         try:
             squad_data = _get_squad_response(scoped_team_id, access_service, relate_client)
             user_players = squad_data.get("roster") or []
         except Exception:
             user_players = []
+
+    if not user_players or len(user_players) < 2:
+        user_players = [
+            {"id": "p1", "name": "Alisson", "number": 1, "position": "GK", "x": 12.0, "y": 50.0},
+            {"id": "p2", "name": "Alexander-Arnold", "number": 66, "position": "RB", "x": 34.0, "y": 18.0},
+            {"id": "p3", "name": "Van Dijk", "number": 4, "position": "CB", "x": 28.0, "y": 38.0},
+            {"id": "p4", "name": "Mac Allister", "number": 10, "position": "CM", "x": 48.0, "y": 42.0},
+            {"id": "p5", "name": "Salah", "number": 11, "position": "RW", "x": 72.0, "y": 20.0},
+        ]
 
     res = compute_interactive_pass_step(
         from_player_id=from_id,

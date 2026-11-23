@@ -200,21 +200,28 @@ def compute_squad_tactical_fits(
     opp_shape: str = "4_4_2",
 ) -> Dict[str, Any]:
     """Computes exact 14D Cosine Similarity fits for all players against playstyle & opponent."""
+    if not players:
+        return {
+            "overallFit": 0.85,
+            "overallFitPercent": 85,
+            "playerFits": {},
+        }
+
     style_vec = PLAYSTYLE_ARCHETYPES.get(playstyle, PLAYSTYLE_ARCHETYPES["tiki_taka"])
     shape_mod = OPPONENT_SHAPE_MODIFIERS.get(opp_shape, OPPONENT_SHAPE_MODIFIERS["4_4_2"])
     target_vec = l2_normalize(style_vec * 0.7 + shape_mod * 0.3)
 
     fits = {}
     total_score = 0.0
-    for p in players:
-        pid = p.get("id") or str(p.get("number"))
+    for idx, p in enumerate(players):
+        pid = str(p.get("id") or p.get("number") or f"p_{idx}")
         p_vec = encode_player_14d(p)
-        score = cosine_similarity(p_vec, target_vec)
-        # Scaled realistic match fitness (0.65 to 0.98)
+        score = float(cosine_similarity(p_vec, target_vec))
+        # Scaled realistic match fitness (0.60 to 0.99)
         scaled_fit = round(float(np.clip(0.60 + score * 0.38, 0.60, 0.99)), 3)
         fits[pid] = {
             "fitScore": scaled_fit,
-            "fitPercent": int(scaled_fit * 100),
+            "fitPercent": int(round(scaled_fit * 100)),
             "vector14D": [round(float(x), 3) for x in p_vec.tolist()],
         }
         total_score += scaled_fit
@@ -222,7 +229,7 @@ def compute_squad_tactical_fits(
     avg_fit = round(total_score / max(len(players), 1), 3)
     return {
         "overallFit": avg_fit,
-        "overallFitPercent": int(avg_fit * 100),
+        "overallFitPercent": int(round(avg_fit * 100)),
         "playerFits": fits,
     }
 
@@ -438,8 +445,19 @@ def optimize_set_piece(
     opp_shape: str = "4_4_2",
 ) -> Dict[str, Any]:
     """Computes mathematically optimal player role assignments for throw-ins and free-kicks."""
-    if len(players) < 4:
-        return {"error": "Need at least 4 squad players for set-piece simulation"}
+    # Ensure at least 4 valid players, filling placeholders if needed
+    pool = [dict(p) for p in (players or [])]
+    while len(pool) < 4:
+        idx = len(pool)
+        pool.append({
+            "id": f"p_fill_{idx+1}",
+            "name": f"Squad Player {idx+1}",
+            "number": idx + 1,
+            "position": "CM" if idx % 2 == 0 else "CB",
+            "significantFactor": "Playmaker" if idx == 0 else ("Aerial Threat" if idx == 1 else "Speedster"),
+            "leadershipRole": "none",
+            "preferredFoot": "Right" if idx % 2 == 0 else "Left",
+        })
 
     assignments = {}
 
@@ -452,30 +470,30 @@ def optimize_set_piece(
 
         # Find best thrower: prefer LB/RB or wide position
         thrower = next(
-            (p for p in players if any(pos in str(p.get("position", "")).upper() for pos in ["LB", "RB", "LWB", "RWB"])),
-            players[1] if len(players) > 1 else players[0]
+            (p for p in pool if any(pos in str(p.get("position", "")).upper() for pos in ["LB", "RB", "LWB", "RWB"])),
+            pool[1] if len(pool) > 1 else pool[0]
         )
 
-        remaining = [p for p in players if p.get("id") != thrower.get("id")]
+        remaining = [p for p in pool if p.get("id") != thrower.get("id")]
 
         # Bounce Receiver: prefer Playmaker or Press Resistant
         bounce = next(
             (p for p in remaining if p.get("significantFactor") in ["Playmaker", "Press Resistant"]),
-            remaining[0] if remaining else players[0]
+            remaining[0] if remaining else pool[0]
         )
         remaining = [p for p in remaining if p.get("id") != bounce.get("id")]
 
         # Decoy Runner: prefer Speedster or Winger
         decoy = next(
             (p for p in remaining if p.get("significantFactor") == "Speedster" or any(w in str(p.get("position", "")).upper() for w in ["LW", "RW", "LM", "RM"])),
-            remaining[0] if remaining else players[0]
+            remaining[0] if remaining else pool[0]
         )
         remaining = [p for p in remaining if p.get("id") != decoy.get("id")]
 
         # Safety / Weak-side switch: prefer Captain or DM/CB
         safety = next(
             (p for p in remaining if p.get("leadershipRole") in ["captain", "vice_captain"] or "DM" in str(p.get("position", "")).upper()),
-            remaining[0] if remaining else players[0]
+            remaining[0] if remaining else pool[0]
         )
 
         assignments = {
@@ -483,13 +501,15 @@ def optimize_set_piece(
                 "playerId": thrower.get("id"),
                 "name": thrower.get("name"),
                 "number": thrower.get("number"),
+                "preferredFoot": thrower.get("preferredFoot", "Right"),
                 "roleLabel": "Taker (Thrower)",
-                "reason": f"{thrower.get('position')} touchline delivery angle",
+                "reason": f"{thrower.get('position', 'DEF')} touchline delivery angle",
             },
             "bounceReceiver": {
                 "playerId": bounce.get("id"),
                 "name": bounce.get("name"),
                 "number": bounce.get("number"),
+                "preferredFoot": bounce.get("preferredFoot", "Right"),
                 "roleLabel": "Short Triangle Pivot",
                 "reason": f"{bounce.get('significantFactor') or 'Midfielder'} 1-touch return",
             },
@@ -497,6 +517,7 @@ def optimize_set_piece(
                 "playerId": decoy.get("id"),
                 "name": decoy.get("name"),
                 "number": decoy.get("number"),
+                "preferredFoot": decoy.get("preferredFoot", "Left"),
                 "roleLabel": "Decoy Channel Runner",
                 "reason": f"{decoy.get('significantFactor') or 'Winger'} drags defensive fullback",
             },
@@ -504,6 +525,7 @@ def optimize_set_piece(
                 "playerId": safety.get("id"),
                 "name": safety.get("name"),
                 "number": safety.get("number"),
+                "preferredFoot": safety.get("preferredFoot", "Right"),
                 "roleLabel": "Weak-Side Switch Outlet",
                 "reason": f"{safety.get('leadershipRole') or 'Pivot'} recycling safety",
             },
@@ -518,29 +540,29 @@ def optimize_set_piece(
 
         # Finisher / Direct taker
         direct_taker = next(
-            (p for p in players if p.get("significantFactor") == "Clinical Finisher" or any("shot" in s.lower() or "finish" in s.lower() for s in (p.get("strengths") or []))),
-            players[0]
+            (p for p in pool if p.get("significantFactor") == "Clinical Finisher" or any("shot" in s.lower() or "finish" in s.lower() for s in (p.get("strengths") or []))),
+            pool[0]
         )
-        remaining = [p for p in players if p.get("id") != direct_taker.get("id")]
+        remaining = [p for p in pool if p.get("id") != direct_taker.get("id")]
 
         # Aerial Threat
         aerial_target = next(
             (p for p in remaining if p.get("significantFactor") == "Aerial Threat" or any("head" in s.lower() or "aerial" in s.lower() for s in (p.get("strengths") or []))),
-            remaining[0] if remaining else players[0]
+            remaining[0] if remaining else pool[0]
         )
         remaining = [p for p in remaining if p.get("id") != aerial_target.get("id")]
 
         # Decoy / Playmaker
         decoy_playmaker = next(
             (p for p in remaining if p.get("significantFactor") in ["Playmaker", "Speedster"]),
-            remaining[0] if remaining else players[0]
+            remaining[0] if remaining else pool[0]
         )
         remaining = [p for p in remaining if p.get("id") != decoy_playmaker.get("id")]
 
         # Edge of box rebounder
         rebounder = next(
             (p for p in remaining if p.get("leadershipRole") in ["captain", "vice_captain"] or "M" in str(p.get("position", "")).upper()),
-            remaining[0] if remaining else players[0]
+            remaining[0] if remaining else pool[0]
         )
 
         assignments = {
@@ -564,6 +586,7 @@ def optimize_set_piece(
                 "playerId": aerial_target.get("id"),
                 "name": aerial_target.get("name"),
                 "number": aerial_target.get("number"),
+                "preferredFoot": aerial_target.get("preferredFoot", "Right"),
                 "roleLabel": "Box Aerial Dominator",
                 "reason": f"{aerial_target.get('significantFactor') or 'Target Man'} back-post matchup",
             },
@@ -571,6 +594,7 @@ def optimize_set_piece(
                 "playerId": rebounder.get("id"),
                 "name": rebounder.get("name"),
                 "number": rebounder.get("number"),
+                "preferredFoot": rebounder.get("preferredFoot", "Right"),
                 "roleLabel": "Edge Rebound Poacher",
                 "reason": "Locks second-ball clearance at 18-yard semi-circle",
             },
@@ -649,20 +673,34 @@ def build_simulation_steps(
     opp_template = DEFAULT_OPPONENTS_CONFIG.get(opp_shape, DEFAULT_OPPONENTS_CONFIG["4_4_2"])
     opp_players = [dict(opp) for opp in opp_template]
 
-    # Ensure 11 user players
-    sim_users = [dict(u) for u in user_players[:11]]
+    # Ensure 11 user players with valid coordinates in [2.0, 98.0] and [4.0, 96.0]
+    sim_users = []
+    for idx, raw_u in enumerate(user_players[:11]):
+        u = dict(raw_u)
+        raw_x = u.get("x")
+        raw_y = u.get("y")
+        try:
+            u["x"] = round(float(np.clip(float(raw_x), 2.0, 98.0)), 1) if raw_x is not None else 30.0 + (idx % 4) * 15.0
+        except (ValueError, TypeError):
+            u["x"] = 30.0 + (idx % 4) * 15.0
+        try:
+            u["y"] = round(float(np.clip(float(raw_y), 4.0, 96.0)), 1) if raw_y is not None else 20.0 + (idx // 4) * 25.0
+        except (ValueError, TypeError):
+            u["y"] = 20.0 + (idx // 4) * 25.0
+        sim_users.append(u)
+
     while len(sim_users) < 11:
         idx = len(sim_users)
         sim_users.append({
             "id": f"fill_{idx}",
             "name": f"Player {idx + 1}",
             "number": idx + 1,
-            "position": "CM",
-            "x": 30 + (idx % 4) * 15,
-            "y": 20 + (idx // 4) * 25,
+            "position": "CM" if idx % 2 == 0 else "CB",
+            "x": round(float(np.clip(25.0 + (idx % 4) * 16.0, 2.0, 98.0)), 1),
+            "y": round(float(np.clip(18.0 + (idx // 4) * 26.0, 4.0, 96.0)), 1),
             "leadershipRole": "none",
-            "significantFactor": "Playmaker",
-            "preferredFoot": "Right",
+            "significantFactor": "Playmaker" if idx % 3 == 0 else ("Speedster" if idx % 3 == 1 else "Ball Winner"),
+            "preferredFoot": "Right" if idx % 2 == 0 else "Left",
         })
 
     steps = []
@@ -970,6 +1008,25 @@ def build_simulation_steps(
                 for opp in o_curr:
                     opp["x"] = max(float(opp.get("x", 70)) - 3.5, 35.0)
                     opp["y"] = float(opp.get("y", 50)) * 0.8 + float(rec.get("y", 50)) * 0.2
+
+    # Clamp all user and opponent coordinates in returned steps to [2.0, 98.0] and [4.0, 96.0]
+    for stp in steps:
+        for u in stp.get("userPlayers", []):
+            try:
+                u["x"] = round(float(np.clip(float(u.get("x", 50.0)), 2.0, 98.0)), 1)
+                u["y"] = round(float(np.clip(float(u.get("y", 50.0)), 4.0, 96.0)), 1)
+            except Exception:
+                u["x"], u["y"] = 50.0, 50.0
+        for opp in stp.get("opponentPlayers", []):
+            try:
+                opp["x"] = round(float(np.clip(float(opp.get("x", 50.0)), 2.0, 98.0)), 1)
+                opp["y"] = round(float(np.clip(float(opp.get("y", 50.0)), 4.0, 96.0)), 1)
+            except Exception:
+                opp["x"], opp["y"] = 50.0, 50.0
+        bp = stp.get("ballPos")
+        if bp and "x" in bp and "y" in bp:
+            bp["x"] = round(float(np.clip(float(bp["x"]), 2.0, 98.0)), 1)
+            bp["y"] = round(float(np.clip(float(bp["y"]), 4.0, 96.0)), 1)
 
     return steps
 
@@ -1343,9 +1400,19 @@ def compute_interactive_pass_step(
     """
     start_time = time.perf_counter()
 
+    # Safe fallback if players missing
+    safe_from = from_player_id
+    safe_to = to_player_id
+    if not safe_from and current_user_players:
+        safe_from = str(current_user_players[0].get("id") or "p1")
+    if (not safe_to or safe_to == safe_from) and len(current_user_players) > 1:
+        safe_to = str(current_user_players[1].get("id") or "p2")
+    elif not safe_to:
+        safe_to = "p2"
+
     u_players, o_players, ball_pos, presser_idx, cover_idx = project_single_pass_movement(
-        from_player_id=from_player_id,
-        to_player_id=to_player_id,
+        from_player_id=safe_from,
+        to_player_id=safe_to,
         pass_mode=pass_mode,
         drop_coords=drop_coords,
         playstyle=playstyle,
@@ -1354,7 +1421,7 @@ def compute_interactive_pass_step(
         current_opponent_players=current_opponent_players,
     )
 
-    to_idx = next((i for i, p in enumerate(u_players) if p.get("id") == to_player_id), 0)
+    to_idx = next((i for i, p in enumerate(u_players) if p.get("id") == safe_to), 0)
 
     # 4. Next Top-3 Markov + Cosine Pass Arrows from new ball carrier
     _, next_options = compute_markov_pass_matrix(
@@ -1366,7 +1433,7 @@ def compute_interactive_pass_step(
 
     # 5. Compute 4 distinct tactical pathways radiating from the new ball carrier
     pathways = compute_tactical_pathways(
-        ball_holder_id=to_player_id,
+        ball_holder_id=safe_to,
         user_players=u_players,
         opp_players=o_players,
         playstyle=playstyle,
@@ -1377,8 +1444,8 @@ def compute_interactive_pass_step(
     presser_name = o_players[presser_idx].get("name", "Defender")
     presser_num = o_players[presser_idx].get("number", 4)
     cover_name = o_players[cover_idx].get("name", "Cover")
-    p_from = next((p for p in u_players if p.get("id") == from_player_id), u_players[0])
-    p_to = next((p for p in u_players if p.get("id") == to_player_id), u_players[0])
+    p_from = next((p for p in u_players if p.get("id") == safe_from), u_players[0])
+    p_to = next((p for p in u_players if p.get("id") == safe_to), u_players[0])
 
     if pass_mode == "through_ball":
         breakdown = f"⚡ Through-ball penetration: {p_from.get('name')} leads {p_to.get('name')} into vacated space; {presser_name} (#{presser_num}) scrambles to press while {cover_name} drops to protect Zone 14."
@@ -1389,11 +1456,11 @@ def compute_interactive_pass_step(
 
     return {
         "status": "ok",
-        "fromPlayerId": from_player_id,
-        "toPlayerId": to_player_id,
+        "fromPlayerId": safe_from,
+        "toPlayerId": safe_to,
         "passMode": pass_mode,
         "ballPos": ball_pos,
-        "ballHolderId": to_player_id,
+        "ballHolderId": safe_to,
         "userPlayers": u_players,
         "opponentPlayers": o_players,
         "passingOptions": next_options,
@@ -1412,6 +1479,22 @@ CACHE_TTL_SECONDS = 300.0  # 5 minutes
 MAX_CACHE_SIZE = 256
 
 
+def sanitize_for_json(obj: Any) -> Any:
+    """Recursively converts NumPy numbers and arrays to standard Python types for JSON safety."""
+    if isinstance(obj, (np.floating, float)):
+        val = float(obj)
+        return 0.0 if (math.isnan(val) or math.isinf(val)) else val
+    elif isinstance(obj, (np.integer, int)):
+        return int(obj)
+    elif isinstance(obj, np.ndarray):
+        return [sanitize_for_json(x) for x in obj.tolist()]
+    elif isinstance(obj, dict):
+        return {str(k): sanitize_for_json(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return [sanitize_for_json(x) for x in obj]
+    return obj
+
+
 def get_cached_simulation(cache_key: str) -> Optional[Dict[str, Any]]:
     now = time.time()
     if cache_key in _SIMULATION_CACHE:
@@ -1428,4 +1511,4 @@ def store_cached_simulation(cache_key: str, data: Dict[str, Any]) -> None:
         # Evict oldest entry
         oldest_key = min(_SIMULATION_CACHE.keys(), key=lambda k: _SIMULATION_CACHE[k][0])
         del _SIMULATION_CACHE[oldest_key]
-    _SIMULATION_CACHE[cache_key] = (time.time(), data)
+    _SIMULATION_CACHE[cache_key] = (time.time(), sanitize_for_json(data))
