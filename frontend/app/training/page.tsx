@@ -177,7 +177,7 @@ export default function TrainingPage() {
   }
 
   return (
-    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 select-none">
+    <div className="w-[94%] max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 select-none">
       <TacticalLoader
         isLoading={actionLoading}
         label="Syncing Practice Sessions with Relate Knowledge Graph..."
@@ -198,7 +198,7 @@ export default function TrainingPage() {
                 </span>
               </h1>
               <p className="text-xs text-muted">
-                Synchronized tactical drill planning • Key emphasis points • Squad adherence tracking
+                Tactical drill planning and squad adherence.
               </p>
             </div>
           </div>

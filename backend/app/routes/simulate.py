@@ -41,6 +41,12 @@ from app.tactical_ml import (
     optimize_set_piece,
     store_cached_simulation,
 )
+from app.ml_trainer import (
+    get_ml_trainer,
+    build_multimodal_player_embedding,
+    FORMATION_ARCHETYPES,
+    INDIVIDUAL_ACTIONS,
+)
 from app.tactical_priors import enrich_simulation_with_graph, seed_tactical_benchmarks
 from app.db.adapters import get_adapter_health
 
@@ -210,6 +216,20 @@ def run_simulation(
     else:  # free_kick
         coaching_insight = f"Free-Kick Intelligence: {payload.setPieceType.title()} routine deploys an opposite-footed decoy to freeze the goalkeeper while near/far post runners isolate defensive mismatches."
 
+    # Model 5: Multi-Modal Formations & Individual Actions ML Evaluation
+    ml_trainer = get_ml_trainer()
+    formation_analysis = ml_trainer.evaluate_team_formations(
+        players=players,
+        opponent_shape=payload.opponentShape,
+        playstyle=payload.style,
+    )
+    carrier_player = next((p for p in players if p.get("id") == carrier_id), players[0] if players else {})
+    top_actions = ml_trainer.recommend_individual_actions(
+        player=carrier_player,
+        ball_pos=steps[0].get("ballCoords") if steps else {"x": 50.0, "y": 50.0},
+        opponent_shape=payload.opponentShape,
+    )
+
     result = {
         "status": "ok",
         "teamId": scoped_team_id,
@@ -225,6 +245,9 @@ def run_simulation(
         "steps": steps,
         "initialPathways": steps[0].get("pathways", []) if steps else [],
         "centralityAnalysis": centrality_analysis,
+        "formationFitAnalysis": formation_analysis,
+        "topIndividualActions": top_actions,
+        "modelCalibrationStatus": ml_trainer.get_status(),
         "expectedThreatGrid": XT_GRID_12X8.tolist(),
         "coachingExplanation": coaching_insight,
         "graphTrace": graph_trace,
@@ -993,6 +1016,42 @@ def ask_tactical_coach(
 
 
 ask_coach_rangnick = ask_tactical_coach
+
+
+@router.get("/teams/{team_id}/simulate/ml-models")
+@router.get("/simulate/ml-models")
+def get_ml_models_info(team_id: Optional[str] = "team_demo") -> Dict[str, Any]:
+    """Returns architecture, weights metadata, and calibration status of self-fitting ML models."""
+    trainer = get_ml_trainer()
+    return {
+        "status": "ok",
+        "models": trainer.get_status(),
+        "formationsSupported": [f["formation"] for f in FORMATION_ARCHETYPES],
+        "individualActions": [
+            {
+                "id": a["id"],
+                "name": a["name"],
+                "category": a["category"],
+                "microCue": a["microCue"],
+                "baseCompletion": a["baseCompletion"],
+                "baseXtGain": a["baseXtGain"],
+            }
+            for a in INDIVIDUAL_ACTIONS
+        ],
+    }
+
+
+@router.post("/teams/{team_id}/simulate/calibrate")
+@router.post("/simulate/calibrate")
+def calibrate_ml_models(team_id: Optional[str] = "team_demo") -> Dict[str, Any]:
+    """Fast model-fit and weight calibration routine with momentum updates."""
+    trainer = get_ml_trainer()
+    result = trainer.calibrate(epochs=15, learning_rate=0.01)
+    return {
+        "status": "ok",
+        "calibration": result,
+    }
+
 
 
 

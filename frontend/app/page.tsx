@@ -225,7 +225,7 @@ export default function HomePage() {
                 </div>
                 <CardTitle className="text-xl sm:text-2xl font-black">{t.createTeamBtn}</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Create an independent team and receive your owner key.
+                  Independent squad with owner key.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 pt-0">
@@ -247,7 +247,7 @@ export default function HomePage() {
                 </div>
                 <CardTitle className="text-xl sm:text-2xl font-black">{t.joinWithCodeBtn}</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Enter the team code provided by your coach or captain.
+                  Enter code from coach or captain.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 pt-0">
@@ -269,7 +269,7 @@ export default function HomePage() {
                 </div>
                 <CardTitle className="text-xl sm:text-2xl font-black">MeshMat World XI</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Instant access to the seeded World XI with real legends.
+                  Instant access to World XI.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 pt-0">
@@ -293,7 +293,7 @@ export default function HomePage() {
               Tactical Fixes Brought to Life
             </h2>
             <p className="text-xs sm:text-sm text-muted max-w-lg mx-auto">
-              Compare <strong>Now</strong> vs <strong>Fix</strong> formations and animate tactical passing lanes.
+              Compare <strong>Now</strong> vs <strong>Fix</strong> passing lanes.
             </p>
           </div>
 

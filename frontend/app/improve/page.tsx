@@ -132,7 +132,7 @@ export default function ImprovePage() {
   }, [activeCategory]);
 
   return (
-    <div className="w-[94%] max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 select-none">
+    <div className="w-[94%] max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 select-none">
       <TacticalLoader
         isLoading={loading}
         label="Initializing Individual Player Improvement Lab..."
@@ -153,7 +153,7 @@ export default function ImprovePage() {
                 </span>
               </h1>
               <p className="text-xs text-muted">
-                Select any squad player and prescribe targeted 12-attribute tactical drills with real-time pitch animations.
+                Targeted 12-attribute drill protocols with pitch animations.
               </p>
             </div>
           </div>
@@ -200,7 +200,7 @@ export default function ImprovePage() {
         <div className="md:col-span-8 space-y-1.5">
           <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Search className="w-3.5 h-3.5 text-amber-400" />
-            Custom Weakness or Symptom (Instant Semantic Match)
+            Custom Weakness (Instant Match)
           </label>
           <form onSubmit={handleLogWeakness} className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -256,10 +256,10 @@ export default function ImprovePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-xl font-black text-foreground tracking-tight flex items-center gap-2">
-              12 Core Player Weaknesses & Tactical Protocols
+              12 Tactical Attribute Protocols
             </h3>
             <p className="text-xs text-muted">
-              Click any attribute card below to immediately preview its tactical animation and micro coaching cues.
+              Select card to inspect animation and cues.
             </p>
           </div>
 

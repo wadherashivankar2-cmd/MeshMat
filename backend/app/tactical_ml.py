@@ -1888,6 +1888,13 @@ def compute_interactive_pass_step(
 
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
+    # ML Action Recommendations for the new receiver
+    try:
+        from app.ml_trainer import get_ml_trainer
+        top_actions = get_ml_trainer().recommend_individual_actions(p_to, ball_pos, opponent_formation)
+    except Exception:
+        top_actions = []
+
     return {
         "status": "ok",
         "fromPlayerId": safe_from,
@@ -1899,6 +1906,7 @@ def compute_interactive_pass_step(
         "opponentPlayers": o_players,
         "passingOptions": next_options,
         "pathways": pathways,
+        "topIndividualActions": top_actions,
         "xtMetrics": executed_xt,
         "insight": breakdown,
         "presserId": o_players[presser_idx].get("id"),
@@ -1947,3 +1955,14 @@ def store_cached_simulation(cache_key: str, data: Dict[str, Any]) -> None:
         oldest_key = min(_SIMULATION_CACHE.keys(), key=lambda k: _SIMULATION_CACHE[k][0])
         del _SIMULATION_CACHE[oldest_key]
     _SIMULATION_CACHE[cache_key] = (time.time(), sanitize_for_json(data))
+
+
+# Multi-Modal ML Trainer & Embedding Engine Re-Exports
+from app.ml_trainer import (
+    build_multimodal_player_embedding,
+    get_ml_trainer,
+    FORMATION_ARCHETYPES,
+    INDIVIDUAL_ACTIONS,
+    TacticalMLTrainer,
+)
+

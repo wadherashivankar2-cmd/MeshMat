@@ -89,7 +89,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
     heroBadge: "GRAPH-POWERED MATCH INTELLIGENCE",
     heroTitle1: "Connected Football Intelligence &",
     heroTitleHighlight: "Tactical Simulator",
-    heroSubtitle: "Players log struggles. Relate Cypher graph maps team-wide dysfunction into visual pitch fixes, passing lanes, and drill plans.",
+    heroSubtitle: "Graph intelligence mapping struggles into pitch fixes and passing lanes.",
     countryDropdownLabel: "Select Country / Continent",
     languageDropdownLabel: "Select Preferred Language",
     launchDemoBtn: "Launch Demo Team (MeshMat World XI)",

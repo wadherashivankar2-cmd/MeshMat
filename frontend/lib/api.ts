@@ -586,6 +586,22 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
         [0.006, 0.008, 0.011, 0.014, 0.018, 0.024, 0.034, 0.049, 0.076, 0.115, 0.165, 0.210],
         [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
       ],
+      formationFitAnalysis: [
+        { formation: "4-3-3", name: "4-3-3 Attacking Possession", archetype: "tiki_taka", fitScore: 0.94, fitPercent: 94, description: "Wide wingers stretch opponent backline with 3 central pivots.", keyContributors: ["Kevin De Bruyne", "Rodri Cascante", "Phil Foden"], isRecommended: true },
+        { formation: "4-2-3-1", name: "4-2-3-1 Balanced Control", archetype: "balanced_direct", fitScore: 0.89, fitPercent: 89, description: "Double pivot security freeing central No. 10 playmaker.", keyContributors: ["Rodri Cascante", "Bernardo Silva", "Kevin De Bruyne"] },
+        { formation: "3-5-2", name: "3-5-2 Wing-Back Overload", archetype: "counter_attack", fitScore: 0.82, fitPercent: 82, description: "Flank width with twin strikers pinning opposing CBs.", keyContributors: ["Erling Haaland", "Kyle Walker", "Josko Gvardiol"] },
+      ],
+      topIndividualActions: [
+        { actionId: "action_line_break", name: "Line-Breaking Pass", category: "Progressive Passing", microCue: "Punch firmly between defensive lines", score: 0.94, completionProbability: 84, expectedThreatGain: 0.054 },
+        { actionId: "action_third_man", name: "Third-Man Lay-Off", category: "Combination Play", microCue: "One-touch bounce into runner stride", score: 0.89, completionProbability: 91, expectedThreatGain: 0.038 },
+        { actionId: "action_weak_switch", name: "Weak-Side Switch", category: "Pitch Expansion", microCue: "Whip diagonal to isolated flank", score: 0.86, completionProbability: 86, expectedThreatGain: 0.042 },
+      ],
+      modelCalibrationStatus: {
+        isCalibrated: true,
+        lastCalibratedAt: "2026-11-24 UTC",
+        sampleCount: 1440,
+        featuresDimension: 32,
+      },
       coachingExplanation: "MeshMat World XI (DEMO2026) operates with supreme triangular passing circulation and dynamic half-space overloads.",
       cached: true,
       executionMs: 12,
@@ -1292,6 +1308,27 @@ export interface CentralityAnalysisData {
   centralityMetrics?: Record<string, { pageRank: number; betweenness: number; vulnerabilityScore: number }>;
 }
 
+export interface FormationFitItem {
+  formation: string;
+  name: string;
+  archetype: string;
+  fitScore: number;
+  fitPercent: number;
+  description: string;
+  keyContributors: string[];
+  isRecommended?: boolean;
+}
+
+export interface IndividualActionItem {
+  actionId: string;
+  name: string;
+  category: string;
+  microCue: string;
+  score: number;
+  completionProbability: number;
+  expectedThreatGain: number;
+}
+
 export interface SimulateResponse {
   status: string;
   teamId: string;
@@ -1307,6 +1344,9 @@ export interface SimulateResponse {
   steps: SimStep[];
   initialPathways?: TacticalPathway[];
   centralityAnalysis?: CentralityAnalysisData;
+  formationFitAnalysis?: FormationFitItem[];
+  topIndividualActions?: IndividualActionItem[];
+  modelCalibrationStatus?: Record<string, any>;
   expectedThreatGrid?: number[][];
   coachingExplanation: string;
   graphTrace?: GraphTraceData | null;

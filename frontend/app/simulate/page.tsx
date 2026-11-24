@@ -3517,6 +3517,116 @@ export default function SimulatePage() {
         </div>
       )}
 
+      {/* ── Trained Tactical ML Models (Formation Fit & Individual Actions) ── */}
+      {(simData?.formationFitAnalysis || simData?.topIndividualActions) && (
+        <div className="rounded-2xl border border-white/10 bg-surface overflow-hidden shadow-lg p-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
+                <Sparkles className="w-4 h-4 text-primary" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
+                    Trained Tactical ML Models
+                  </h3>
+                  <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-300 border-emerald-500/20 py-0 px-1.5 font-mono">
+                    Multi-Modal Embeddings
+                  </Badge>
+                  {simData?.modelCalibrationStatus?.calibrated && (
+                    <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 py-0 px-1.5 font-mono">
+                      Calibrated ({simData.modelCalibrationStatus.sampleCount || 1200} samples)
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted">
+                  Self-calibrating formation fit & high-value action recommendations.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Formation Fit Ranking */}
+            {simData?.formationFitAnalysis && simData.formationFitAnalysis.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-primary" />
+                    Ranked Formation Fit
+                  </span>
+                  <span className="text-[10px] font-mono text-muted">Tactical Archetype Match</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {simData.formationFitAnalysis.slice(0, 4).map((f) => (
+                    <div
+                      key={f.formation}
+                      className={cn(
+                        "p-2.5 rounded-xl border flex items-center justify-between gap-2",
+                        f.isRecommended
+                          ? "bg-emerald-500/10 border-emerald-400/40 shadow-sm"
+                          : "bg-surface-2 border-white/5"
+                      )}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-black text-xs text-foreground">
+                            {f.formation}
+                          </span>
+                          {f.isRecommended && (
+                            <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/20 text-emerald-300">
+                              FIT
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-muted truncate">{f.archetype}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="font-mono font-black text-xs text-primary">
+                          {f.fitPercent}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Top Recommended Individual Actions */}
+            {simData?.topIndividualActions && simData.topIndividualActions.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-amber-400" />
+                    High-Value Individual Actions
+                  </span>
+                  <span className="text-[10px] font-mono text-muted">Predicted +xT & Completion</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {simData.topIndividualActions.slice(0, 4).map((act) => (
+                    <div
+                      key={act.actionId}
+                      className="p-2.5 rounded-xl border bg-surface-2 border-white/5 flex items-center justify-between gap-2"
+                    >
+                      <div className="overflow-hidden">
+                        <p className="font-bold text-xs text-foreground truncate">{act.name}</p>
+                        <p className="text-[10px] text-muted truncate">{act.microCue}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="font-mono font-black text-xs text-amber-400">
+                          +{act.expectedThreatGain.toFixed(3)} xT
+                        </span>
+                        <p className="text-[10px] font-mono text-muted">{act.completionProbability}% comp</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Collapsible Neo4j Graph & Vector Trace Drawer */}
       <div className="rounded-2xl border border-white/10 bg-surface overflow-hidden shadow-lg transition-all duration-300">
         <button
