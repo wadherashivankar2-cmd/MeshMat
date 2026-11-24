@@ -27,6 +27,7 @@ export interface TranslationDictionary {
   // Navigation
   navSquad: string;
   navStruggles: string;
+  navImprove: string;
   navTraining: string;
   navSimulate: string;
   navLeave: string;
@@ -80,6 +81,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   English: {
     navSquad: "Squad",
     navStruggles: "Struggles",
+    navImprove: "Improve",
     navTraining: "Training",
     navSimulate: "Simulate",
     navLeave: "Leave",
@@ -128,6 +130,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Hindi: {
     navSquad: "टीम दस्ता",
     navStruggles: "समस्याएं",
+    navImprove: "खिलाड़ी सुधार",
     navTraining: "प्रशिक्षण",
     navSimulate: "सिम्युलेटर",
     navLeave: "बाहर निकलें",
@@ -176,6 +179,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Spanish: {
     navSquad: "Plantilla",
     navStruggles: "Dificultades",
+    navImprove: "Mejora",
     navTraining: "Entrenamiento",
     navSimulate: "Simulador",
     navLeave: "Salir",
@@ -224,6 +228,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   German: {
     navSquad: "Kader",
     navStruggles: "Probleme",
+    navImprove: "Verbessern",
     navTraining: "Training",
     navSimulate: "Simulator",
     navLeave: "Verlassen",
@@ -272,6 +277,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   French: {
     navSquad: "Effectif",
     navStruggles: "Difficultés",
+    navImprove: "Améliorer",
     navTraining: "Entraînement",
     navSimulate: "Simulateur",
     navLeave: "Quitter",
@@ -320,6 +326,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Portuguese: {
     navSquad: "Elenco",
     navStruggles: "Dificuldades",
+    navImprove: "Melhorar",
     navTraining: "Treino",
     navSimulate: "Simulador",
     navLeave: "Sair",
@@ -368,6 +375,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Arabic: {
     navSquad: "التشكيلة",
     navStruggles: "التحديات",
+    navImprove: "تحسين",
     navTraining: "التدريب",
     navSimulate: "المحاكي",
     navLeave: "خروج",
@@ -416,6 +424,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Japanese: {
     navSquad: "スカッド",
     navStruggles: "課題ログ",
+    navImprove: "改善",
     navTraining: "トレーニング",
     navSimulate: "シミュレーター",
     navLeave: "退出",
@@ -464,6 +473,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Korean: {
     navSquad: "스쿼드",
     navStruggles: "전술 과제",
+    navImprove: "성장",
     navTraining: "훈련",
     navSimulate: "시뮬레이터",
     navLeave: "나가기",
@@ -512,6 +522,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Bengali: {
     navSquad: "দল (স্কোয়াড)",
     navStruggles: "সমস্যাসমূহ",
+    navImprove: "উন্নতি",
     navTraining: "প্রশিক্ষণ",
     navSimulate: "সিমুলেটর",
     navLeave: "প্রস্থান",
@@ -560,6 +571,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Tamil: {
     navSquad: "அணி (Squad)",
     navStruggles: "சிக்கல்கள்",
+    navImprove: "மேம்பாடு",
     navTraining: "பயிற்சி",
     navSimulate: "சிமுலேட்டர்",
     navLeave: "வெளியேறு",
@@ -608,6 +620,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Telugu: {
     navSquad: "జట్టు (Squad)",
     navStruggles: "సమస్యలు",
+    navImprove: "మెరుగుదల",
     navTraining: "శిక్షణ",
     navSimulate: "సిమ్యులేటర్",
     navLeave: "నిష్క్రమించు",
@@ -656,6 +669,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Marathi: {
     navSquad: "संघ (Squad)",
     navStruggles: "अडचणी",
+    navImprove: "सुधारणा",
     navTraining: "प्रशिक्षण",
     navSimulate: "सिम्युलेटर",
     navLeave: "बाहेर पडा",
@@ -704,6 +718,7 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   Kannada: {
     navSquad: "ತಂಡ (Squad)",
     navStruggles: "ಸವಾಲುಗಳು",
+    navImprove: "ಸುಧಾರಣೆ",
     navTraining: "ತರಬೇತಿ",
     navSimulate: "ಸಿಮ್ಯುಲೇಟರ್",
     navLeave: "ನಿರ್ಗಮಿಸಿ",

@@ -320,6 +320,25 @@ export default function SimulatePage() {
   const [showHubTrap, setShowHubTrap] = useState<boolean>(false);
   const [isExportingPlaycard, setIsExportingPlaycard] = useState<boolean>(false);
 
+  // Multi-Move Play Sequence Recorder State (up to 5 consecutive moves)
+  const [isRecordingPlay, setIsRecordingPlay] = useState<boolean>(false);
+  const [recordedMoves, setRecordedMoves] = useState<
+    Array<{
+      moveIndex: number;
+      fromName: string;
+      toName: string;
+      fromId: string;
+      toId: string;
+      userPlayers: SimPlayerCoordinates[];
+      opponentPlayers: any[];
+      ballPos: { x: number; y: number };
+      ballHolderId: string;
+      insight?: string;
+    }>
+  >([]);
+  const [isReplayingSequence, setIsReplayingSequence] = useState<boolean>(false);
+  const [replayStepIdx, setReplayStepIdx] = useState<number>(-1);
+
   const centralityAnalysis = simData?.centralityAnalysis;
   const expectedThreatGrid = simData?.expectedThreatGrid || DEFAULT_XT_GRID;
 
@@ -1160,6 +1179,40 @@ export default function SimulatePage() {
     simData,
   ]);
 
+  // Replay Multi-Move Sequence Handler (animates ball & players across consecutive recorded moves)
+  const handleReplaySequence = useCallback(async () => {
+    if (recordedMoves.length === 0 || isReplayingSequence) return;
+    setIsReplayingSequence(true);
+
+    for (let i = 0; i < recordedMoves.length; i++) {
+      const move = recordedMoves[i];
+      setReplayStepIdx(i);
+
+      setInteractiveStep({
+        userPlayers: move.userPlayers,
+        opponentPlayers: move.opponentPlayers,
+        ballPos: move.ballPos,
+        ballHolderId: move.ballHolderId,
+        passingOptions: [],
+        pathways: [],
+        insight: `▶ Replaying Move ${move.moveIndex}/${recordedMoves.length}: ${move.fromName} → ${move.toName}`,
+      });
+      setManualHolderId(move.ballHolderId);
+      setManualBallPos(move.ballPos);
+
+      // Smooth pace for human visual tracking
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    }
+
+    setReplayStepIdx(-1);
+    setIsReplayingSequence(false);
+  }, [recordedMoves, isReplayingSequence]);
+
+  const handleClearSequence = useCallback(() => {
+    setRecordedMoves([]);
+    setReplayStepIdx(-1);
+  }, []);
+
   // Fallback local Markov pass calculator
   const handleLocalPassToPlayer = useCallback(
     (targetId: string) => {
@@ -1297,8 +1350,30 @@ export default function SimulatePage() {
       setManualInsight(
         `⚡ Interactive Pass: Ball transferred to ${targetPlayer.name} (#${targetPlayer.number}, ${targetPlayer.position}) — Recalculated 14D Markov passing lanes.`
       );
+
+      // Record in Multi-Move Play Sequence Recorder if active
+      if (isRecordingPlay) {
+        setRecordedMoves((prev) => {
+          if (prev.length >= 5) return prev;
+          return [
+            ...prev,
+            {
+              moveIndex: prev.length + 1,
+              fromName: ballHolder?.name || "Player",
+              toName: targetPlayer.name,
+              fromId: ballHolder?.id || "p0",
+              toId: targetId,
+              userPlayers: activeUserPlayers,
+              opponentPlayers: [],
+              ballPos: { x: targetPlayer.x + 1.8, y: targetPlayer.y + 2.0 },
+              ballHolderId: targetId,
+              insight: `Interactive transfer to ${targetPlayer.name}`,
+            },
+          ];
+        });
+      }
     },
-    [ballHolder, activeUserPlayers]
+    [ballHolder, activeUserPlayers, isRecordingPlay]
   );
 
   // Predictive Pathway Prefetching: background warm top pathways with Promise.allSettled
@@ -1435,6 +1510,28 @@ export default function SimulatePage() {
         };
 
         setSequenceHistory((prev) => [...prev, node]);
+
+        // Record in Multi-Move Play Sequence Recorder if active
+        if (isRecordingPlay) {
+          setRecordedMoves((prev) => {
+            if (prev.length >= 5) return prev;
+            return [
+              ...prev,
+              {
+                moveIndex: prev.length + 1,
+                fromName: pFrom?.name || "Player",
+                toName: pTo?.name || "Player",
+                fromId,
+                toId,
+                userPlayers: res.userPlayers,
+                opponentPlayers: res.opponentPlayers,
+                ballPos: res.ballPos,
+                ballHolderId: res.toPlayerId,
+                insight: res.insight,
+              },
+            ];
+          });
+        }
       } catch (err) {
         console.warn("Step API execution error, falling back locally", err);
         handleLocalPassToPlayer(toId);
@@ -1445,7 +1542,7 @@ export default function SimulatePage() {
         }, 700);
       }
     },
-    [currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers, sequenceHistory.length, handleLocalPassToPlayer]
+    [currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers, sequenceHistory.length, isRecordingPlay, handleLocalPassToPlayer]
   );
 
   // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
@@ -3199,6 +3296,88 @@ export default function SimulatePage() {
               Through Ball
             </button>
           </div>
+        </div>
+
+        {/* Multi-Move Play Sequence Recorder (up to 5 moves) */}
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-sm">
+          {/* Record Play Toggle */}
+          <button
+            onClick={() => {
+              setIsRecordingPlay((prev) => !prev);
+              if (!isRecordingPlay && recordedMoves.length >= 5) {
+                setRecordedMoves([]);
+              }
+            }}
+            className={cn(
+              "px-2.5 py-1 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border shadow-sm select-none",
+              isRecordingPlay
+                ? "bg-rose-500/20 text-rose-300 border-rose-500/50 ring-1 ring-rose-500/50"
+                : "bg-surface-2 text-muted border-white/10 hover:text-foreground"
+            )}
+            title="Record consecutive ball transfers (up to 5 moves)"
+          >
+            <span
+              className={cn(
+                "w-2 h-2 rounded-full",
+                isRecordingPlay ? "bg-rose-500 animate-ping" : "bg-muted"
+              )}
+            />
+            <span>
+              {isRecordingPlay
+                ? `Recording (${recordedMoves.length}/5)`
+                : recordedMoves.length > 0
+                ? `Recorded (${recordedMoves.length}/5)`
+                : "Record Play"}
+            </span>
+          </button>
+
+          {/* Replay Sequence Button */}
+          <button
+            onClick={handleReplaySequence}
+            disabled={recordedMoves.length === 0 || isReplayingSequence}
+            className={cn(
+              "px-2.5 py-1 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border shadow-sm select-none",
+              isReplayingSequence
+                ? "bg-primary text-slate-950 border-primary font-black animate-pulse"
+                : recordedMoves.length > 0
+                ? "bg-primary/20 text-primary border-primary/40 hover:bg-primary/30"
+                : "opacity-40 cursor-not-allowed bg-surface-2 text-muted border-white/10"
+            )}
+            title={recordedMoves.length === 0 ? "Record passes to replay sequence" : "Animate ball and 22 players smoothly across every recorded move"}
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>{isReplayingSequence ? `Replaying (${(replayStepIdx >= 0 ? replayStepIdx + 1 : 1)}/${recordedMoves.length})...` : "▶ Replay Sequence"}</span>
+          </button>
+
+          {/* Sequence Breadcrumbs (Move 1 → Move 2 → Move 3) */}
+          {recordedMoves.length > 0 && (
+            <div className="hidden lg:flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface text-[10px] font-mono text-muted border border-white/5">
+              {recordedMoves.map((m, idx) => (
+                <React.Fragment key={`rec_crumb_${idx}`}>
+                  {idx > 0 && <span>→</span>}
+                  <span
+                    className={cn(
+                      "font-bold",
+                      replayStepIdx === idx ? "text-primary font-black" : "text-foreground"
+                    )}
+                  >
+                    Move {m.moveIndex}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+
+          {/* Clear Moves */}
+          {recordedMoves.length > 0 && !isReplayingSequence && (
+            <button
+              onClick={handleClearSequence}
+              className="px-1.5 py-0.5 text-[10px] text-muted hover:text-rose-400 font-mono transition-colors"
+              title="Clear recorded sequence"
+            >
+              Clear
+            </button>
+          )}
         </div>
 
         {/* Quantitative ML Overlays & 1-Click Playcard Export */}

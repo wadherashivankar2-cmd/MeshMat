@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, memo } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBackendWarmingUp } from "@/lib/api";
 
 export const COACHING_TIPS = [
   "TIP: Switch across two zones to break low blocks.",
@@ -16,6 +17,22 @@ export const COACHING_TIPS = [
   "TIP: Press on touchline traps when fullbacks receive back-to-goal.",
   "TIP: Deliver wide set-pieces between 6-yard box and penalty spot.",
 ];
+
+export function CloudWarmingPill({ className }: { className?: string }) {
+  const isWarmingUp = useBackendWarmingUp();
+  if (!isWarmingUp) return null;
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-semibold shadow-md animate-pulse",
+        className
+      )}
+    >
+      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
+      <span>Cloud Engine Warming Up • Local Tactical Engine Active</span>
+    </div>
+  );
+}
 
 interface TacticalLoaderProps {
   isLoading: boolean;
@@ -35,6 +52,7 @@ export const TacticalLoader = memo(function TacticalLoader({
   const [show, setShow] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const isWarmingUp = useBackendWarmingUp();
 
   // Debounced show trigger
   useEffect(() => {
@@ -102,6 +120,11 @@ export const TacticalLoader = memo(function TacticalLoader({
           className
         )}
       >
+        {isWarmingUp && (
+          <div className="flex justify-center pb-1">
+            <CloudWarmingPill />
+          </div>
+        )}
         <div className="flex items-center justify-between text-xs text-white font-bold px-1">
           <span className="truncate">{currentTip}</span>
           <span className="font-mono text-amber-400 shrink-0 ml-2">{roundedProgress}%</span>
@@ -130,6 +153,13 @@ export const TacticalLoader = memo(function TacticalLoader({
       <div className="absolute inset-0 bg-radial-gradient from-amber-500/10 via-transparent to-transparent pointer-events-none" />
 
       <div className="relative z-10 max-w-3xl w-full flex flex-col items-center text-center space-y-6">
+        {/* Subtle warming pill if cloud backend is waking up */}
+        {isWarmingUp && (
+          <div className="animate-in fade-in duration-300">
+            <CloudWarmingPill />
+          </div>
+        )}
+
         {/* Subtle glowing pill label */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs sm:text-sm font-semibold tracking-wide uppercase">
           <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
@@ -143,7 +173,7 @@ export const TacticalLoader = memo(function TacticalLoader({
           </p>
         </div>
 
-        {/* Huge Horizontal Golden Yellow Progress Bar (h-5 md:h-6 w-full max-w-2xl rounded-full bg-slate-900/90 border border-white/20) */}
+        {/* Huge Horizontal Golden Yellow Progress Bar */}
         <div className="w-full max-w-2xl space-y-2">
           <div className="h-5 md:h-6 w-full rounded-full bg-slate-900/90 border border-white/20 p-1 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]">
             <div

@@ -5,14 +5,41 @@ import { AppStoreProvider } from "@/lib/app-store";
 import { TopNav } from "@/components/top-nav";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://meshmat.vercel.app"),
   title: "MeshMat — Tactical Intelligence & Match Simulator",
   description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
+  manifest: "/manifest.json",
   icons: {
-    icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-    ],
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     shortcut: "/favicon.svg",
     apple: "/favicon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "MeshMat",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://meshmat.vercel.app",
+    siteName: "MeshMat",
+    title: "MeshMat — Tactical Intelligence & Match Simulator",
+    description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
+    images: [
+      {
+        url: "/favicon.svg",
+        width: 1200,
+        height: 630,
+        alt: "MeshMat Tactical Graph Engine",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "MeshMat — Tactical Intelligence & Match Simulator",
+    description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
+    images: ["/favicon.svg"],
   },
 };
 
@@ -20,7 +47,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#0B0D10",
+  themeColor: "#060d18",
 };
 
 export default function RootLayout({

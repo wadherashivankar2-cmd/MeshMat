@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { InteractivePitch } from "@/components/pitch/interactive-pitch";
-import { TacticalLoader } from "@/components/tactical-loader";
+import { TacticalLoader, CloudWarmingPill } from "@/components/tactical-loader";
 import { api } from "@/lib/api";
 
 export default function HomePage() {
@@ -35,6 +35,11 @@ export default function HomePage() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [jumpLoading, setJumpLoading] = useState(false);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
+
+  // Non-blocking wakeup ping for cold-start backends (Render / Railway)
+  useEffect(() => {
+    api.wakeupPing();
+  }, []);
 
   const handleSelectRegion = (newRegion: string) => {
     setRegion(newRegion);
@@ -100,6 +105,10 @@ export default function HomePage() {
 
         {/* Hero Title & Value Proposition */}
         <div className="text-center space-y-4 max-w-4xl mx-auto">
+          <div className="flex justify-center">
+            <CloudWarmingPill />
+          </div>
+
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-mono font-bold">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{t.heroBadge}</span>

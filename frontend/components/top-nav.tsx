@@ -10,7 +10,7 @@ import { DemoRoleSwitcher } from "./demo-role-switcher";
 import { LanguageSelector } from "./language-selector";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Users, AlertTriangle, Target, Play, LogOut, Menu, X } from "lucide-react";
+import { Users, Sparkles, Target, Play, LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function TopNav() {
@@ -21,7 +21,7 @@ export function TopNav() {
 
   const navItems = [
     { href: "/squad", label: t.navSquad, icon: Users },
-    { href: "/struggles", label: t.navStruggles, icon: AlertTriangle },
+    { href: "/improve", label: t.navImprove || "Improve", icon: Sparkles },
     { href: "/training", label: t.navTraining, icon: Target },
     { href: "/simulate", label: t.navSimulate, icon: Play },
   ];
