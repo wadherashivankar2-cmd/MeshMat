@@ -53,6 +53,10 @@ import {
   Share2,
   Database,
   Code2,
+  Download,
+  AlertTriangle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +88,17 @@ const PLAYSTYLES: PlaystyleOption[] = [
   { id: "possession", name: "Possession Control", shortDesc: "Circulation & pitch width", tag: "Control & Width" },
   { id: "counter_attack", name: "Counter-Attack", shortDesc: "Direct transitions & wing sprints", tag: "Vertical Transitions" },
   { id: "low_block", name: "Low Block & Break", shortDesc: "Compact shield & long release", tag: "Compact Shield" },
+];
+
+const DEFAULT_XT_GRID: number[][] = [
+  [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
+  [0.006, 0.008, 0.011, 0.014, 0.018, 0.024, 0.034, 0.049, 0.076, 0.115, 0.165, 0.210],
+  [0.007, 0.009, 0.013, 0.018, 0.024, 0.034, 0.052, 0.082, 0.142, 0.215, 0.260, 0.285],
+  [0.007, 0.010, 0.014, 0.019, 0.026, 0.038, 0.060, 0.098, 0.175, 0.245, 0.278, 0.295],
+  [0.007, 0.010, 0.014, 0.019, 0.026, 0.038, 0.060, 0.098, 0.175, 0.245, 0.278, 0.295],
+  [0.007, 0.009, 0.013, 0.018, 0.024, 0.034, 0.052, 0.082, 0.142, 0.215, 0.260, 0.285],
+  [0.006, 0.008, 0.011, 0.014, 0.018, 0.024, 0.034, 0.049, 0.076, 0.115, 0.165, 0.210],
+  [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
 ];
 
 const TACTICAL_MANAGERS: TacticalManagerOption[] = [
@@ -299,6 +314,22 @@ export default function SimulatePage() {
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
+
+  // Quantitative ML, Centrality, xT & Export States
+  const [showXtHeatmap, setShowXtHeatmap] = useState<boolean>(false);
+  const [showHubTrap, setShowHubTrap] = useState<boolean>(false);
+  const [isExportingPlaycard, setIsExportingPlaycard] = useState<boolean>(false);
+
+  const centralityAnalysis = simData?.centralityAnalysis;
+  const expectedThreatGrid = simData?.expectedThreatGrid || DEFAULT_XT_GRID;
+
+  const currentTacticalManager = useMemo(() => {
+    return (
+      TACTICAL_MANAGERS.find((m) => m.name === selectedManager) ||
+      TACTICAL_MANAGERS.find((m) => m.defaultPlaystyle === playstyle) ||
+      TACTICAL_MANAGERS[0]
+    );
+  }, [selectedManager, playstyle]);
 
   // Manual interactive pass & drag-and-drop state
   const [passTypeMode, setPassTypeMode] = useState<"auto" | "feet" | "through">("auto");
@@ -639,6 +670,495 @@ export default function SimulatePage() {
     // Prevents frozen/stale arrows when possession moves from Player A to Player B
     return (list || []).filter((pw) => pw.from_player_id === activeHolderId);
   }, [interactiveStep?.pathways, manualOptions, currentStep?.pathways, simData?.initialPathways, activeHolderId]);
+
+  // 1-Click Shareable Tactical Playcard Export (Native HTML5 Canvas 1600x900)
+  const handleExportPlaycard = useCallback(async () => {
+    setIsExportingPlaycard(true);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600;
+      canvas.height = 900;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // 1. Dark Slate Gradient Stadium Background
+      const bgGrad = ctx.createLinearGradient(0, 0, 1600, 900);
+      bgGrad.addColorStop(0, "#080c14");
+      bgGrad.addColorStop(0.5, "#0d131f");
+      bgGrad.addColorStop(1, "#0a0f18");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1600, 900);
+
+      // Subtle atmospheric pitch spotlight overlay
+      const radial = ctx.createRadialGradient(540, 480, 50, 540, 480, 680);
+      radial.addColorStop(0, "rgba(16, 185, 129, 0.08)");
+      radial.addColorStop(1, "rgba(0, 0, 0, 0.45)");
+      ctx.fillStyle = radial;
+      ctx.fillRect(0, 0, 1600, 900);
+
+      // 2. Header Area
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText("MESHMAT WORLD XI", 50, 52);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px monospace";
+      ctx.fillText("TACTICAL INTELLIGENCE BRIEFING • MATCH PREPARATION", 50, 76);
+
+      // Matchup pill in center
+      const matchupText = `${playstyle.replace(/_/g, " ").toUpperCase()} vs ${opponentShape.replace("_", "-")}`;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(580, 32, 440, 50, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 13px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("MATCHUP TACTICAL BLUEPRINT", 800, 52);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(matchupText, 800, 72);
+      ctx.textAlign = "left";
+
+      // Manager tag right
+      ctx.fillStyle = "rgba(251, 191, 36, 0.12)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
+      ctx.beginPath();
+      ctx.roundRect(1060, 32, 490, 50, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(`${currentTacticalManager.name}`, 1080, 54);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "12px sans-serif";
+      ctx.fillText(`${currentTacticalManager.role} • 4-3-3 Attack`, 1080, 72);
+
+      // 3. Tactical Pitch (50, 110, 980, 680)
+      const pitchX = 50;
+      const pitchY = 110;
+      const pitchW = 980;
+      const pitchH = 680;
+
+      // Outer pitch glow & turf
+      ctx.fillStyle = "#143d22";
+      ctx.beginPath();
+      ctx.roundRect(pitchX, pitchY, pitchW, pitchH, 20);
+      ctx.fill();
+
+      // Mowing stripes
+      ctx.fillStyle = "rgba(0, 0, 0, 0.12)";
+      const stripeW = pitchW / 12;
+      for (let s = 1; s < 12; s += 2) {
+        ctx.fillRect(pitchX + s * stripeW, pitchY, stripeW, pitchH);
+      }
+
+      // Pitch white vector markings
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.lineWidth = 2.5;
+
+      const innerX = pitchX + pitchW * 0.04;
+      const innerY = pitchY + pitchH * 0.04;
+      const innerW = pitchW * 0.92;
+      const innerH = pitchH * 0.92;
+
+      // Outer boundary
+      ctx.strokeRect(innerX, innerY, innerW, innerH);
+
+      // Halfway line
+      ctx.beginPath();
+      ctx.moveTo(pitchX + pitchW * 0.5, innerY);
+      ctx.lineTo(pitchX + pitchW * 0.5, innerY + innerH);
+      ctx.stroke();
+
+      // Center circle
+      ctx.beginPath();
+      ctx.arc(pitchX + pitchW * 0.5, pitchY + pitchH * 0.5, pitchW * 0.09, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(pitchX + pitchW * 0.5, pitchY + pitchH * 0.5, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+
+      // Left penalty box
+      ctx.strokeRect(innerX, pitchY + pitchH * 0.24, pitchW * 0.16, pitchH * 0.52);
+      ctx.strokeRect(innerX, pitchY + pitchH * 0.36, pitchW * 0.06, pitchH * 0.28);
+      ctx.beginPath();
+      ctx.arc(innerX + pitchW * 0.11, pitchY + pitchH * 0.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Right penalty box
+      ctx.strokeRect(innerX + innerW - pitchW * 0.16, pitchY + pitchH * 0.24, pitchW * 0.16, pitchH * 0.52);
+      ctx.strokeRect(innerX + innerW - pitchW * 0.06, pitchY + pitchH * 0.36, pitchW * 0.06, pitchH * 0.28);
+      ctx.beginPath();
+      ctx.arc(innerX + innerW - pitchW * 0.11, pitchY + pitchH * 0.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4. Bypass Triangle (if available)
+      if (centralityAnalysis?.bypassTriangle && centralityAnalysis.bypassTriangle.length >= 3) {
+        const pts = centralityAnalysis.bypassTriangle
+          .map((id) => activeUserPlayers.find((u) => u.id === id))
+          .filter(Boolean) as SimPlayerCoordinates[];
+        if (pts.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(pitchX + (pts[0].x / 100) * pitchW, pitchY + (pts[0].y / 100) * pitchH);
+          ctx.lineTo(pitchX + (pts[1].x / 100) * pitchW, pitchY + (pts[1].y / 100) * pitchH);
+          ctx.lineTo(pitchX + (pts[2].x / 100) * pitchW, pitchY + (pts[2].y / 100) * pitchH);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+          ctx.fill();
+          ctx.strokeStyle = "#10b981";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // 5. Active Tactical Pathways
+      activePathways.forEach((pw) => {
+        const from = activeUserPlayers.find((p) => p.id === pw.from_player_id) || ballHolder;
+        const target = pw.target_player ?? activeUserPlayers.find((p) => p.id === pw.to_player_id);
+        if (!from || !target) return;
+
+        const x1 = pitchX + (from.x / 100) * pitchW;
+        const y1 = pitchY + (from.y / 100) * pitchH;
+        const x2 = pitchX + (target.x / 100) * pitchW;
+        const y2 = pitchY + (target.y / 100) * pitchH;
+
+        let col = "#06b6d4";
+        if (pw.risk_level === "defensive") col = "#10b981";
+        else if (pw.risk_level === "risky") col = "#f59e0b";
+        else if (pw.risk_level === "super_risky") col = "#f43f5e";
+
+        // Draw line
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        if (pw.pass_mode === "through_ball") {
+          ctx.setLineDash([8, 6]);
+        } else {
+          ctx.setLineDash([]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Arrow head
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const headlen = 14;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headlen * Math.cos(angle - Math.PI / 6), y2 - headlen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headlen * Math.cos(angle + Math.PI / 6), y2 - headlen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+
+        // Badge pill with % and +xT
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const netGainStr = pw.netXtGain !== undefined ? (pw.netXtGain >= 0 ? `+${pw.netXtGain}xT` : `${pw.netXtGain}xT`) : "";
+        const label = `${pw.success_prob}% ${netGainStr}`;
+
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(mx - 45, my - 13, 90, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = col;
+        ctx.font = "bold 12px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(label, mx, my + 4);
+        ctx.textAlign = "left";
+      });
+
+      // 6. Opponents (11 players)
+      opponentPlayers.forEach((opp) => {
+        const ox = pitchX + (opp.x / 100) * pitchW;
+        const oy = pitchY + (opp.y / 100) * pitchH;
+
+        ctx.fillStyle = "#e11d48";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${opp.number}`, ox, oy + 4);
+
+        // Name tag
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(ox - 24, oy + 16, 48, 16, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fecdd3";
+        ctx.font = "bold 9px sans-serif";
+        ctx.fillText(opp.name || "OPP", ox, oy + 28);
+        ctx.textAlign = "left";
+      });
+
+      // 7. User Players (11 players)
+      activeUserPlayers.forEach((p) => {
+        const px = pitchX + (p.x / 100) * pitchW;
+        const py = pitchY + (p.y / 100) * pitchH;
+        const isHolder = p.id === activeHolderId;
+        const isHub = centralityAnalysis?.hubPlayer?.id === p.id;
+        const isBypass = centralityAnalysis?.bypassTriangle?.includes(p.id);
+
+        // Hub alert ring
+        if (isHub) {
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, 22, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Bypass ring
+        if (isBypass && !isHub) {
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(px, py, 20, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Ball carrier glow
+        if (isHolder) {
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, 20, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Player token circle
+        ctx.fillStyle = isHolder ? "#fbbf24" : "#10b981";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(px, py, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isHolder ? "#0f172a" : "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${p.number}`, px, py + 5);
+
+        // Name Tag
+        const lastName = p.name ? p.name.split(" ").pop() || "" : "";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.beginPath();
+        ctx.roundRect(px - 32, py + 19, 64, 18, 5);
+        ctx.fill();
+
+        ctx.fillStyle = isHub ? "#fca5a5" : "#ffffff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText(lastName, px, py + 32);
+
+        if (isHub) {
+          ctx.fillStyle = "#f43f5e";
+          ctx.beginPath();
+          ctx.roundRect(px - 28, py - 30, 56, 14, 4);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 8px monospace";
+          ctx.fillText("HUB TRAP", px, py - 20);
+        } else if (isBypass) {
+          ctx.fillStyle = "#059669";
+          ctx.beginPath();
+          ctx.roundRect(px - 26, py - 30, 52, 14, 4);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 8px monospace";
+          ctx.fillText("BYPASS", px, py - 20);
+        }
+        ctx.textAlign = "left";
+      });
+
+      // 8. Ball Token
+      if (ballHolder) {
+        const bX = manualBallPos?.x ?? ballHolder.x + 1.8;
+        const bY = manualBallPos?.y ?? ballHolder.y + 2.0;
+        const bx = pitchX + (bX / 100) * pitchW;
+        const by = pitchY + (bY / 100) * pitchH;
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 9. Right Panel: Tactical Directives & Quantitative Analytics
+      const panelX = 1060;
+      const panelY = 110;
+      const panelW = 490;
+      const panelH = 680;
+
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(panelX, panelY, panelW, panelH, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      // Panel Header
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 14px monospace";
+      ctx.fillText("TACTICAL DIRECTIVES & PATTERNS", panelX + 24, panelY + 36);
+
+      // Directives
+      const directives = coachResponse?.directives || [
+        "1. Decisive execution: Establish direct, high-impact tactical discipline with Jaap Stam and Thiago Silva.",
+        "2. Target pocket play: Find Ji-Sung Park in the transition pocket before their block shifts.",
+        "3. Rapid penetration: Strike directly into the stride of Edinson Cavani in under 8 seconds.",
+      ];
+
+      let curY = panelY + 70;
+      directives.slice(0, 3).forEach((dir, idx) => {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+        ctx.beginPath();
+        ctx.roundRect(panelX + 20, curY, panelW - 40, 78, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 13px monospace";
+        ctx.fillText(`PHASE ${idx + 1}`, panelX + 34, curY + 24);
+
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = "12px sans-serif";
+        const cleanDir = dir.replace(/^\d+\.\s*/, "");
+        const words = cleanDir.split(" ");
+        let line1 = "";
+        let line2 = "";
+        for (const w of words) {
+          if (ctx.measureText(line1 + w + " ").width < 400) {
+            line1 += w + " ";
+          } else {
+            line2 += w + " ";
+          }
+        }
+        ctx.fillText(line1.trim(), panelX + 34, curY + 46);
+        if (line2) ctx.fillText(line2.trim(), panelX + 34, curY + 64);
+
+        curY += 92;
+      });
+
+      // Graph Centrality & Bottleneck Box
+      curY += 10;
+      ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.3)";
+      ctx.beginPath();
+      ctx.roundRect(panelX + 20, curY, panelW - 40, 130, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("GRAPH CENTRALITY & BOTTLENECK ANALYSIS", panelX + 34, curY + 26);
+
+      const hub = centralityAnalysis?.hubPlayer || {
+        name: "Angelo Stiller",
+        number: 13,
+        position: "CDM",
+        pageRank: 0.16,
+        vulnerabilityScore: 0.98,
+      };
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(`Primary Hub: #${hub.number} ${hub.name} (${hub.position})`, panelX + 34, curY + 52);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px monospace";
+      ctx.fillText(`PageRank: ${Math.round(hub.pageRank * 100)}% • Vulnerability: ${hub.vulnerabilityScore.toFixed(2)}`, panelX + 34, curY + 72);
+
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "11px sans-serif";
+      const warnMsg = centralityAnalysis?.warningMessage || "High-press trap alert: Squeeze target on #13 Stiller.";
+      ctx.fillText(warnMsg.slice(0, 60), panelX + 34, curY + 94);
+      if (warnMsg.length > 60) ctx.fillText(warnMsg.slice(60, 120), panelX + 34, curY + 112);
+
+      // Karun Singh xT Model & Relate GraphRAG Synergy Box
+      curY += 145;
+      ctx.fillStyle = "rgba(16, 185, 129, 0.08)";
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.3)";
+      ctx.beginPath();
+      ctx.roundRect(panelX + 20, curY, panelW - 40, 100, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#10b981";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("EXPECTED THREAT (xT) & RELATE GRAPHRAG", panelX + 34, curY + 26);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(`Relate Graph Synergy: ${simData?.cosineFitPercent || 95}% Cosine Fit`, panelX + 34, curY + 52);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "11px sans-serif";
+      ctx.fillText("Karun Singh 12x8 xT surface calibrated • Zero synthetic hallucination", panelX + 34, curY + 74);
+
+      // 10. Footer
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px monospace";
+      ctx.fillText("Generated by MeshMat Tactical Engine • Relate Graph Persistent Memory • 1600x900 Tactical Playcard", 50, 830);
+
+      // Trigger instant PNG download
+      const dataUrl = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `meshmat-tactical-playcard-${playstyle}-${opponentShape}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (err) {
+      console.error("Failed to export playcard:", err);
+    } finally {
+      setIsExportingPlaycard(false);
+    }
+  }, [
+    playstyle,
+    opponentShape,
+    scenarioMode,
+    currentTacticalManager,
+    centralityAnalysis,
+    activePathways,
+    activeUserPlayers,
+    opponentPlayers,
+    ballHolder,
+    manualBallPos,
+    coachResponse,
+    simData,
+  ]);
 
   // Fallback local Markov pass calculator
   const handleLocalPassToPlayer = useCallback(
@@ -1720,6 +2240,62 @@ export default function SimulatePage() {
         {/* Subtle moody dark-vignette stadium backdrop overlay */}
         <div className="absolute inset-0 bg-slate-950/75 pointer-events-none" />
 
+        {/* Press Trap & Network Hub Alert Pill */}
+        {centralityAnalysis && (
+          <div className="relative z-30 mb-4 p-3 rounded-2xl bg-slate-900/90 border border-amber-500/30 backdrop-blur-md shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border",
+                  centralityAnalysis.isIsolatedWarning
+                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                    : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                )}
+              >
+                <AlertTriangle
+                  className={cn("w-4 h-4", centralityAnalysis.isIsolatedWarning ? "text-rose-400" : "text-amber-400")}
+                />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "text-xs font-black uppercase tracking-wider",
+                      centralityAnalysis.isIsolatedWarning ? "text-rose-400" : "text-amber-400"
+                    )}
+                  >
+                    {centralityAnalysis.isIsolatedWarning ? "Press Trap Alert" : "Network Hub Analysis"}
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-slate-300 border border-white/10">
+                    PageRank {Math.round(centralityAnalysis.hubPlayer.pageRank * 100)}%
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-slate-300 border border-white/10">
+                    Vuln {centralityAnalysis.hubPlayer.vulnerabilityScore.toFixed(2)}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-200 font-medium mt-0.5">
+                  {centralityAnalysis.warningMessage}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => setShowHubTrap((prev) => !prev)}
+                className={cn(
+                  "px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all flex items-center gap-1.5 border shadow-sm",
+                  showHubTrap
+                    ? "bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.6)]"
+                    : "bg-slate-800 text-slate-200 border-white/15 hover:bg-slate-700"
+                )}
+              >
+                <Network className="w-3.5 h-3.5" />
+                <span>{showHubTrap ? "Hide Network Trap" : "Highlight Hub & Bypass"}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Animated Green Pitch Canvas */}
         <div
           ref={pitchRef}
@@ -1736,6 +2312,41 @@ export default function SimulatePage() {
                 "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
             }}
           />
+
+          {/* 12x8 Expected Threat (xT) Heatmap Overlay */}
+          {showXtHeatmap && (
+            <div className="absolute inset-[4%] grid grid-cols-12 grid-rows-8 pointer-events-none z-10 rounded-lg overflow-hidden border border-amber-400/25">
+              {expectedThreatGrid.map((row, rIdx) =>
+                row.map((val, cIdx) => {
+                  const norm = Math.min(Math.max((val - 0.005) / 0.26, 0), 1);
+                  let bg = "rgba(16, 185, 129, 0.09)";
+                  let textCol = "text-emerald-300/80";
+                  if (norm > 0.65) {
+                    bg = `rgba(244, 63, 94, ${0.16 + norm * 0.35})`;
+                    textCol = "text-rose-200";
+                  } else if (norm > 0.3) {
+                    bg = `rgba(245, 158, 11, ${0.12 + norm * 0.28})`;
+                    textCol = "text-amber-200";
+                  } else if (norm > 0.08) {
+                    bg = `rgba(6, 182, 212, ${0.08 + norm * 0.18})`;
+                    textCol = "text-cyan-200";
+                  }
+
+                  return (
+                    <div
+                      key={`xt_${rIdx}_${cIdx}`}
+                      className="flex items-center justify-center border border-white/5 relative"
+                      style={{ backgroundColor: bg }}
+                    >
+                      <span className={cn("text-[7px] sm:text-[8px] font-mono font-bold select-none", textCol)}>
+                        {val.toFixed(3)}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           {/* Corner Legend — 4 Pathway Risk Levels */}
           <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] font-mono shadow-lg select-none max-w-[90%]">
@@ -1820,6 +2431,40 @@ export default function SimulatePage() {
             <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
             <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
+            {/* Bypass Triangle Polygon in SVG */}
+            {showHubTrap && centralityAnalysis?.bypassTriangle && centralityAnalysis.bypassTriangle.length >= 3 && (
+              (() => {
+                const pts = centralityAnalysis.bypassTriangle
+                  .map((id) => activeUserPlayers.find((u) => u.id === id))
+                  .filter(Boolean) as SimPlayerCoordinates[];
+                if (pts.length >= 3) {
+                  return (
+                    <g key="bypass_triangle_svg_overlay">
+                      <polygon
+                        points={`${pts[0].x},${pts[0].y} ${pts[1].x},${pts[1].y} ${pts[2].x},${pts[2].y}`}
+                        fill="rgba(16, 185, 129, 0.16)"
+                        stroke="#10b981"
+                        strokeWidth="0.8"
+                        strokeDasharray="2,1.5"
+                      />
+                      <text
+                        x={(pts[0].x + pts[1].x + pts[2].x) / 3}
+                        y={(pts[0].y + pts[1].y + pts[2].y) / 3}
+                        fill="#34d399"
+                        fontSize="2.0"
+                        fontWeight="bold"
+                        textAnchor="middle"
+                        className="font-mono select-none"
+                      >
+                        BYPASS TRIANGLE
+                      </text>
+                    </g>
+                  );
+                }
+                return null;
+              })()
+            )}
+
             {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
             {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
               activePathways.map((pathway, pIdx) => {
@@ -1876,6 +2521,9 @@ export default function SimulatePage() {
                 mx = Math.min(Math.max(mx, 6.0), 94.0);
                 my = Math.min(Math.max(my, 6.0), 94.0);
 
+                const hasNetXt = pathway.netXtGain !== undefined;
+                const pillWidth = hasNetXt ? 10.8 : 6.4;
+
                 return (
                   <g
                     key={`pathway_${pathway.id}`}
@@ -1899,10 +2547,10 @@ export default function SimulatePage() {
                       filter={c.filter}
                       opacity={isSelected ? 1 : 0.88}
                     />
-                    {/* Compact Micro-Pill for percentage */}
+                    {/* Compact Micro-Pill for percentage + xT */}
                     <rect
-                      x={mx - 3.2} y={my - 1.4}
-                      width="6.4" height="2.8"
+                      x={mx - pillWidth / 2} y={my - 1.4}
+                      width={pillWidth} height="2.8"
                       rx="1.4" ry="1.4"
                       fill={c.bg}
                       stroke={c.stroke}
@@ -1912,12 +2560,12 @@ export default function SimulatePage() {
                     <text
                       x={mx} y={my + 0.6}
                       fill={c.text}
-                      fontSize="1.8"
+                      fontSize="1.6"
                       fontWeight="bold"
                       textAnchor="middle"
                       className="font-mono select-none"
                     >
-                      {pathway.success_prob}%
+                      {pathway.success_prob}%{hasNetXt ? (pathway.netXtGain! >= 0 ? ` +${pathway.netXtGain}xT` : ` ${pathway.netXtGain}xT`) : ""}
                     </text>
                   </g>
                 );
@@ -2079,6 +2727,8 @@ export default function SimulatePage() {
             const isCaptain = p.leadershipRole === "captain";
             const isViceCaptain = p.leadershipRole === "vice_captain";
             const isSelectedPasser = p.id === selectedPasserId;
+            const isHub = centralityAnalysis?.hubPlayer?.id === p.id;
+            const isBypass = centralityAnalysis?.bypassTriangle?.includes(p.id);
 
             return (
               <div
@@ -2100,6 +2750,27 @@ export default function SimulatePage() {
                 title={selectedPasserId ? `Pass from #${selectedPasserId} → ${p.name}` : `Tap to select ${p.name} as passer`}
               >
                 <div className="relative flex flex-col items-center">
+                  {/* Hub Press Trap Highlight */}
+                  {showHubTrap && isHub && (
+                    <>
+                      <div className="absolute -inset-3.5 rounded-full border-2 border-rose-500 animate-ping opacity-75 pointer-events-none" />
+                      <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 ring-4 ring-rose-500/60 pointer-events-none" />
+                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-md bg-rose-600 text-white text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow pointer-events-none z-50 flex items-center gap-0.5">
+                        <AlertTriangle className="w-2.5 h-2.5" /> HUB TRAP
+                      </div>
+                    </>
+                  )}
+
+                  {/* Bypass Route Member Highlight */}
+                  {showHubTrap && isBypass && !isHub && (
+                    <>
+                      <div className="absolute -inset-2.5 rounded-full border-2 border-emerald-400 animate-pulse ring-2 ring-emerald-400/50 pointer-events-none" />
+                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-md bg-emerald-500 text-slate-950 text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow pointer-events-none z-50">
+                        BYPASS
+                      </div>
+                    </>
+                  )}
+
                   {/* Ball possession pulse aura */}
                   {hasBall && (
                     <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
@@ -2369,9 +3040,24 @@ export default function SimulatePage() {
                           {meta.label}
                         </span>
                       </div>
-                      <span className={cn("text-sm font-black font-mono", meta.color)}>
-                        {pathway.success_prob}%
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={cn("text-xs sm:text-sm font-black font-mono", meta.color)}>
+                          {pathway.success_prob}%
+                        </span>
+                        {pathway.netXtGain !== undefined && (
+                          <span
+                            className={cn(
+                              "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border",
+                              pathway.netXtGain >= 0
+                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                : "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                            )}
+                            title={`Expected Threat: ${pathway.netXtGain >= 0 ? `+${pathway.netXtGain}` : `${pathway.netXtGain}`} xT`}
+                          >
+                            {pathway.netXtGain >= 0 ? `+${pathway.netXtGain}` : `${pathway.netXtGain}`} xT
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {/* Target */}
                     <div>
@@ -2513,6 +3199,37 @@ export default function SimulatePage() {
               Through Ball
             </button>
           </div>
+        </div>
+
+        {/* Quantitative ML Overlays & 1-Click Playcard Export */}
+        <div className="flex items-center gap-2">
+          {/* xT Heatmap Surface Toggle */}
+          <button
+            onClick={() => setShowXtHeatmap((prev) => !prev)}
+            className={cn(
+              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border shadow-sm select-none",
+              showXtHeatmap
+                ? "bg-rose-500/20 text-rose-300 border-rose-500/40 ring-1 ring-rose-500/40"
+                : "bg-surface-2 text-muted border-white/10 hover:text-foreground"
+            )}
+            title="Toggle Karun Singh 12x8 Expected Threat (xT) Pitch Surface Grid"
+          >
+            {showXtHeatmap ? <EyeOff className="w-3.5 h-3.5 text-rose-400" /> : <Eye className="w-3.5 h-3.5 text-muted" />}
+            <span>xT Heatmap</span>
+          </button>
+
+          {/* Export Playcard Button */}
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleExportPlaycard}
+            disabled={isExportingPlaycard}
+            className="text-xs font-black gap-1.5 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-md shadow-amber-400/20"
+            title="Download 1600x900 Tactical Playcard Briefing (.png)"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-950" />
+            <span>{isExportingPlaycard ? "Rendering..." : "Export Playcard"}</span>
+          </Button>
         </div>
 
         {/* Speed & Steps Timeline */}

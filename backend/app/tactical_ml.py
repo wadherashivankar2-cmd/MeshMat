@@ -45,6 +45,290 @@ OPPONENT_SHAPE_MODIFIERS = {
 }
 
 
+# --- 12x8 Expected Threat (xT) Grid & Net xT Gain Model ---
+# Modeled after Karun Singh's 12x8 spatial Expected Threat framework.
+# x: 12 zones from own goal (col 0) to opponent goal (col 11).
+# y: 8 zones from left touchline (row 0) to right touchline (row 7).
+# Values rise smoothly from ~0.005 (deep defensive corners) to 0.028 (Zone 14 central attacking third)
+# and peaking at 0.25+ inside the central 6-yard box.
+XT_GRID_12X8: np.ndarray = np.array([
+    # col 0 (own 18yd) -> col 11 (opp 6yd box)
+    [0.005, 0.007, 0.009, 0.012, 0.015, 0.018, 0.024, 0.033, 0.048, 0.068, 0.088, 0.105], # row 0 (wide left)
+    [0.006, 0.008, 0.010, 0.013, 0.017, 0.021, 0.028, 0.040, 0.062, 0.095, 0.138, 0.170], # row 1 (left flank)
+    [0.007, 0.009, 0.012, 0.016, 0.020, 0.026, 0.036, 0.054, 0.088, 0.142, 0.215, 0.245], # row 2 (left half-space)
+    [0.008, 0.010, 0.013, 0.018, 0.023, 0.030, 0.044, 0.070, 0.115, 0.185, 0.265, 0.295], # row 3 (central goal mouth)
+    [0.008, 0.010, 0.013, 0.018, 0.023, 0.030, 0.044, 0.070, 0.115, 0.185, 0.265, 0.295], # row 4 (central goal mouth)
+    [0.007, 0.009, 0.012, 0.016, 0.020, 0.026, 0.036, 0.054, 0.088, 0.142, 0.215, 0.245], # row 5 (right half-space)
+    [0.006, 0.008, 0.010, 0.013, 0.017, 0.021, 0.028, 0.040, 0.062, 0.095, 0.138, 0.170], # row 6 (right flank)
+    [0.005, 0.007, 0.009, 0.012, 0.015, 0.018, 0.024, 0.033, 0.048, 0.068, 0.088, 0.105], # row 7 (wide right)
+], dtype=np.float32)
+
+
+def get_expected_threat_at(x: float, y: float) -> float:
+    """Computes continuous bilinear interpolation of Expected Threat (xT) on [0, 100] coordinates."""
+    clamped_x = max(0.0, min(100.0, float(x)))
+    clamped_y = max(0.0, min(100.0, float(y)))
+
+    # Map pitch percentage (0..100) to grid fractional index:
+    # 12 columns: index in [0, 11]
+    # 8 rows: index in [0, 7]
+    gx = (clamped_x / 100.0) * 11.0
+    gy = (clamped_y / 100.0) * 7.0
+
+    x0 = int(math.floor(gx))
+    x1 = min(x0 + 1, 11)
+    y0 = int(math.floor(gy))
+    y1 = min(y0 + 1, 7)
+
+    wx = gx - x0
+    wy = gy - y0
+
+    v00 = float(XT_GRID_12X8[y0, x0])
+    v01 = float(XT_GRID_12X8[y0, x1])
+    v10 = float(XT_GRID_12X8[y1, x0])
+    v11 = float(XT_GRID_12X8[y1, x1])
+
+    # Bilinear interpolation
+    top = (1.0 - wx) * v00 + wx * v01
+    bot = (1.0 - wx) * v10 + wx * v11
+    val = (1.0 - wy) * top + wy * bot
+
+    return round(val, 4)
+
+
+def compute_net_xt_gain(
+    from_coords: Dict[str, float],
+    to_coords: Dict[str, float],
+    prob_percent: float,
+) -> Dict[str, float]:
+    """Calculates start xT, target xT, net gain, and expected value weighted by completion prob."""
+    xt_start = get_expected_threat_at(from_coords.get("x", 50.0), from_coords.get("y", 50.0))
+    xt_end = get_expected_threat_at(to_coords.get("x", 50.0), to_coords.get("y", 50.0))
+    net_gain = round(xt_end - xt_start, 3)
+    p = max(0.0, min(1.0, prob_percent / 100.0))
+    expected_threat = round(p * net_gain, 4)
+
+    return {
+        "xtStart": xt_start,
+        "xtEnd": xt_end,
+        "netXtGain": net_gain,
+        "expectedThreatValue": expected_threat,
+    }
+
+
+# --- Graph Centrality & Build-Up Bottleneck Detection ---
+
+def compute_centrality_analysis(
+    players: List[Dict[str, Any]],
+    playstyle: str = "tiki_taka",
+    opponent_shape: str = "4_4_2",
+) -> Dict[str, Any]:
+    """Computes PageRank and Brandes Shortest-Path Betweenness Centrality on the 11x11 Markov + Synergy matrix.
+
+    Identifies:
+    - Primary network hub player (build-up bottleneck)
+    - Vulnerability score under opponent press
+    - Press trap warning if high press or mid-block target the hub
+    - 3-player bypass triangle with maximum synergy around the marked hub
+    """
+    n = len(players)
+    if n < 3:
+        return {
+            "hubPlayer": None,
+            "isIsolatedWarning": False,
+            "warningMessage": "",
+            "bypassTriangle": [],
+            "centralityMetrics": {},
+        }
+
+    # 1. Build row-normalized Markov transition + Synergy adjacency matrix A
+    adj = np.zeros((n, n), dtype=np.float32)
+    for i in range(n):
+        pi = players[i]
+        xi = float(pi.get("x", 20.0))
+        yi = float(pi.get("y", 50.0))
+        pos_i = str(pi.get("position", "")).upper()
+        vi = encode_player_14d(pi)
+
+        for j in range(n):
+            if i == j:
+                continue
+            pj = players[j]
+            xj = float(pj.get("x", 30.0))
+            yj = float(pj.get("y", 50.0))
+            vj = encode_player_14d(pj)
+
+            dist = math.hypot(xj - xi, yj - yi)
+            syn = cosine_similarity(vi, vj)
+
+            # Proximity weight: distance penalty
+            w = max(0.05, syn) / max(1.0, (dist / 22.0) ** 1.2)
+
+            # Central midfield/pivot connection boost
+            if "DM" in pos_i or "CM" in pos_i:
+                w *= 1.45
+            if "CB" in pos_i and ("DM" in str(pj.get("position", "")).upper() or "CM" in str(pj.get("position", "")).upper()):
+                w *= 1.35
+
+            adj[i, j] = w
+
+        row_sum = adj[i].sum()
+        if row_sum > 1e-6:
+            adj[i] /= row_sum
+        else:
+            adj[i] = 1.0 / (n - 1)
+            adj[i, i] = 0.0
+
+    # 2. PageRank via Power Iteration (damping d = 0.85)
+    d = 0.85
+    pr = np.full(n, 1.0 / n, dtype=np.float32)
+    teleport = (1.0 - d) / n
+
+    for _ in range(40):
+        pr_next = np.full(n, teleport, dtype=np.float32)
+        for i in range(n):
+            pr_next += d * pr[i] * adj[i]
+        pr = pr_next / pr_next.sum()
+
+    # 3. Brandes' Algorithm for Betweenness Centrality on -log(P_ij) distances
+    betweenness = np.zeros(n, dtype=np.float32)
+    dist_matrix = np.full((n, n), 1e9, dtype=np.float32)
+    for i in range(n):
+        for j in range(n):
+            if i != j and adj[i, j] > 1e-6:
+                dist_matrix[i, j] = -math.log(max(1e-4, float(adj[i, j])))
+
+    for s in range(n):
+        # Dijkstra from s
+        S = []
+        P: Dict[int, List[int]] = {w: [] for w in range(n)}
+        sigma = np.zeros(n, dtype=np.float32)
+        sigma[s] = 1.0
+        d_val = np.full(n, 1e9, dtype=np.float32)
+        d_val[s] = 0.0
+        visited = set()
+
+        while len(visited) < n:
+            min_u = -1
+            min_d = 1e9
+            for u in range(n):
+                if u not in visited and d_val[u] < min_d:
+                    min_d = d_val[u]
+                    min_u = u
+            if min_u == -1 or min_d >= 1e8:
+                break
+            visited.add(min_u)
+            S.append(min_u)
+
+            for v in range(n):
+                if v == min_u or v in visited:
+                    continue
+                weight = dist_matrix[min_u, v]
+                if weight >= 1e8:
+                    continue
+                if d_val[min_u] + weight < d_val[v] - 1e-5:
+                    d_val[v] = d_val[min_u] + weight
+                    sigma[v] = sigma[min_u]
+                    P[v] = [min_u]
+                elif abs(d_val[min_u] + weight - d_val[v]) <= 1e-5:
+                    sigma[v] += sigma[min_u]
+                    P[v].append(min_u)
+
+        delta = np.zeros(n, dtype=np.float32)
+        while S:
+            w = S.pop()
+            for v in P[w]:
+                if sigma[w] > 1e-6:
+                    delta[v] += (sigma[v] / sigma[w]) * (1.0 + delta[w])
+            if w != s:
+                betweenness[w] += delta[w]
+
+    # Normalize betweenness to [0, 1]
+    denom = max(1e-6, (n - 1) * (n - 2))
+    norm_bet = betweenness / denom
+    if norm_bet.max() > 0:
+        norm_bet = norm_bet / norm_bet.max()
+
+    # 4. Composite Hub / Vulnerability Score
+    metrics: Dict[str, Dict[str, Any]] = {}
+    best_hub_idx = 0
+    highest_vuln = -1.0
+
+    for i, p in enumerate(players):
+        pid = str(p.get("id"))
+        p_pr = float(pr[i])
+        p_bet = float(norm_bet[i])
+        pos = str(p.get("position", "")).upper()
+        factor = str(p.get("significantFactor", ""))
+
+        # Central pivots or deep playmakers carry the highest operational bottleneck risk
+        pos_multiplier = 1.35 if any(x in pos for x in ["DM", "CM", "CB"]) else 0.9
+        factor_bonus = 0.15 if factor in ("Deep-Lying Playmaker", "Playmaker", "Press Resistant") else 0.0
+
+        vuln_score = round(float(np.clip((p_pr * 2.8 + p_bet * 0.45 + factor_bonus) * pos_multiplier, 0.05, 0.98)), 3)
+
+        metrics[pid] = {
+            "pageRank": round(p_pr, 4),
+            "betweenness": round(p_bet, 4),
+            "vulnerabilityScore": vuln_score,
+        }
+
+        if vuln_score > highest_vuln:
+            highest_vuln = vuln_score
+            best_hub_idx = i
+
+    hub = players[best_hub_idx]
+    hub_id = str(hub.get("id"))
+    hub_name = hub.get("name", "Deep Pivot")
+    hub_num = hub.get("number", 13)
+    hub_metrics = metrics[hub_id]
+
+    # 5. Press Trap Alert: Trigger if opponent plays 4-3-3 High Press or 4-4-2 Mid-Block and vulnerability >= 0.42
+    is_opp_press = (
+        opponent_shape in ["4_3_3", "4-3-3", "4_4_2", "4-4-2"]
+        or "press" in playstyle.lower()
+    )
+    is_isolated_warning = bool(is_opp_press and highest_vuln >= 0.42)
+
+    progression_pct = int(round(highest_vuln * 65.0))
+    short_hub_name = hub_name.split()[-1]
+    warning_msg = (
+        f"Press Trap Alert: #{hub_num} {short_hub_name} carries {progression_pct}% of build-up progression — use 3rd-man bypass triangle"
+        if is_isolated_warning
+        else f"Network Anchor: #{hub_num} {short_hub_name} orchestrates progression (vulnerability: {highest_vuln})"
+    )
+
+    # 6. Bypass Triangle: Pick 3 highest-synergy teammates around the hub to bypass pressing line
+    teammates = [p for i, p in enumerate(players) if i != best_hub_idx]
+    hub_vec = encode_player_14d(hub)
+
+    # Score each non-hub pair + anchor
+    def teammate_score(p: Dict[str, Any]) -> float:
+        pv = encode_player_14d(p)
+        pos = str(p.get("position", "")).upper()
+        bonus = 0.4 if any(x in pos for x in ["LB", "RB", "CB", "CM", "AM"]) else 0.1
+        return cosine_similarity(hub_vec, pv) + bonus
+
+    sorted_teammates = sorted(teammates, key=teammate_score, reverse=True)
+    bypass_triangle = [hub_id] + [str(p["id"]) for p in sorted_teammates[:2]]
+
+    return {
+        "hubPlayer": {
+            "id": hub_id,
+            "name": hub_name,
+            "number": hub_num,
+            "position": hub.get("position", "DM"),
+            "pageRank": hub_metrics["pageRank"],
+            "betweenness": hub_metrics["betweenness"],
+            "vulnerabilityScore": highest_vuln,
+        },
+        "isIsolatedWarning": is_isolated_warning,
+        "warningMessage": warning_msg,
+        "bypassTriangle": bypass_triangle,
+        "centralityMetrics": metrics,
+    }
+
+
 def l2_normalize(vec: np.ndarray) -> np.ndarray:
     norm = np.linalg.norm(vec)
     if norm < 1e-9:
@@ -1401,6 +1685,9 @@ def compute_tactical_pathways(
     )
     def_prob = round(float(np.clip(91.0 - t_def_dist * 0.12, 85.0, 96.5)), 1)
     def_fit = round(float(np.clip(0.91 + (0.04 if t_def.get('leadershipRole') == 'captain' else 0.0), 0.84, 0.96)), 2)
+    # Calculate xT metrics for Pathway 1
+    def_coords = {"x": round(t_def_x, 1), "y": round(t_def_y, 1)}
+    def_xt = compute_net_xt_gain({"x": cx, "y": cy}, def_coords, def_prob)
     pathways.append({
         "id": f"pathway_defensive_{t_def['id']}",
         "risk_level": "defensive",
@@ -1409,9 +1696,13 @@ def compute_tactical_pathways(
         "to_player_id": t_def["id"],
         "target_player": t_def,
         "pass_mode": "pass",
-        "target_coords": {"x": round(t_def_x, 1), "y": round(t_def_y, 1)},
+        "target_coords": def_coords,
         "success_prob": def_prob,
         "cosine_fit": def_fit,
+        "xtStart": def_xt["xtStart"],
+        "xtEnd": def_xt["xtEnd"],
+        "netXtGain": def_xt["netXtGain"],
+        "expectedThreatValue": def_xt["expectedThreatValue"],
         "tactical_reason": f"Safe retention pass to {t_def.get('name')} ({t_def.get('position')}) resetting angle and neutralizing opponent press.",
         "teammate_movements": u_def,
         "opponent_shifts": o_def,
@@ -1426,6 +1717,8 @@ def compute_tactical_pathways(
     )
     fair_prob = round(float(np.clip(77.0 - t_fair_dist * 0.18, 70.0, 84.0)), 1)
     fair_fit = round(float(np.clip(0.87 + (0.04 if t_fair.get('significantFactor') == 'Playmaker' else 0.0), 0.81, 0.93)), 2)
+    fair_coords = {"x": round(t_fair_x, 1), "y": round(t_fair_y, 1)}
+    fair_xt = compute_net_xt_gain({"x": cx, "y": cy}, fair_coords, fair_prob)
     pathways.append({
         "id": f"pathway_fair_{t_fair['id']}",
         "risk_level": "fair",
@@ -1434,9 +1727,13 @@ def compute_tactical_pathways(
         "to_player_id": t_fair["id"],
         "target_player": t_fair,
         "pass_mode": "pass",
-        "target_coords": {"x": round(t_fair_x, 1), "y": round(t_fair_y, 1)},
+        "target_coords": fair_coords,
         "success_prob": fair_prob,
         "cosine_fit": fair_fit,
+        "xtStart": fair_xt["xtStart"],
+        "xtEnd": fair_xt["xtEnd"],
+        "netXtGain": fair_xt["netXtGain"],
+        "expectedThreatValue": fair_xt["expectedThreatValue"],
         "tactical_reason": f"Balanced progressive pass into {t_fair.get('name')}'s half-space pocket between opponent midfield banks.",
         "teammate_movements": u_fair,
         "opponent_shifts": o_fair,
@@ -1451,6 +1748,8 @@ def compute_tactical_pathways(
     )
     risk_prob = round(float(np.clip(61.0 - t_risk_dist * 0.22, 52.0, 68.0)), 1)
     risk_fit = round(float(np.clip(0.89 + (0.04 if t_risky.get('significantFactor') in ('Playmaker', 'Clinical Finisher') else 0.0), 0.83, 0.95)), 2)
+    risk_coords = {"x": round(t_risk_x, 1), "y": round(t_risk_y, 1)}
+    risk_xt = compute_net_xt_gain({"x": cx, "y": cy}, risk_coords, risk_prob)
     pathways.append({
         "id": f"pathway_risky_{t_risky['id']}",
         "risk_level": "risky",
@@ -1459,9 +1758,13 @@ def compute_tactical_pathways(
         "to_player_id": t_risky["id"],
         "target_player": t_risky,
         "pass_mode": "pass",
-        "target_coords": {"x": round(t_risk_x, 1), "y": round(t_risk_y, 1)},
+        "target_coords": risk_coords,
         "success_prob": risk_prob,
         "cosine_fit": risk_fit,
+        "xtStart": risk_xt["xtStart"],
+        "xtEnd": risk_xt["xtEnd"],
+        "netXtGain": risk_xt["netXtGain"],
+        "expectedThreatValue": risk_xt["expectedThreatValue"],
         "tactical_reason": f"Vertical line-breaking pass to {t_risky.get('name')} ({t_risky.get('position')}) splitting midfield banks into Zone 14.",
         "teammate_movements": u_risk,
         "opponent_shifts": o_risk,
@@ -1480,6 +1783,7 @@ def compute_tactical_pathways(
     t_sup_dist = math.hypot(lead_x - cx, lead_y - cy)
     sup_prob = round(float(np.clip(44.0 - t_sup_dist * 0.25, 34.0, 49.0)), 1)
     sup_fit = round(float(np.clip(0.93 + (0.04 if t_super.get('significantFactor') in ('Speedster', 'Clinical Finisher') else 0.0), 0.88, 0.98)), 2)
+    sup_xt = compute_net_xt_gain({"x": cx, "y": cy}, lead_coords, sup_prob)
     pathways.append({
         "id": f"pathway_super_risky_{t_super['id']}",
         "risk_level": "super_risky",
@@ -1491,6 +1795,10 @@ def compute_tactical_pathways(
         "target_coords": lead_coords,
         "success_prob": sup_prob,
         "cosine_fit": sup_fit,
+        "xtStart": sup_xt["xtStart"],
+        "xtEnd": sup_xt["xtEnd"],
+        "netXtGain": sup_xt["netXtGain"],
+        "expectedThreatValue": sup_xt["expectedThreatValue"],
         "tactical_reason": f"High-reward killer through-ball exploiting space behind the backline for {t_super.get('name')}.",
         "teammate_movements": u_sup,
         "opponent_shifts": o_sup,
@@ -1558,6 +1866,11 @@ def compute_interactive_pass_step(
         opponent_formation=opponent_formation,
     )
 
+    # 5b. Compute Net xT Gain for the executed pass step itself
+    from_pos = {"x": float(p_from.get("x", 20.0)), "y": float(p_from.get("y", 50.0))}
+    to_pos = {"x": float(ball_pos.get("x", 30.0)), "y": float(ball_pos.get("y", 50.0))}
+    executed_xt = compute_net_xt_gain(from_pos, to_pos, 85.0)
+
     # 6. Graph + ML Tactical Breakdown
     presser_name = o_players[presser_idx].get("name", "Defender")
     presser_num = o_players[presser_idx].get("number", 4)
@@ -1565,10 +1878,13 @@ def compute_interactive_pass_step(
     p_from = next((p for p in u_players if p.get("id") == safe_from), u_players[0])
     p_to = next((p for p in u_players if p.get("id") == safe_to), u_players[0])
 
+    xt_sign = "+" if executed_xt["netXtGain"] >= 0 else ""
+    xt_summary = f"[{xt_sign}{executed_xt['netXtGain']} xT]"
+
     if pass_mode == "through_ball":
-        breakdown = f"⚡ Through-ball penetration: {p_from.get('name')} leads {p_to.get('name')} into vacated space; {presser_name} (#{presser_num}) scrambles to press while {cover_name} drops to protect Zone 14."
+        breakdown = f"⚡ Through-ball penetration {xt_summary}: {p_from.get('name')} leads {p_to.get('name')} into vacated space; {presser_name} (#{presser_num}) scrambles to press while {cover_name} drops to protect Zone 14."
     else:
-        breakdown = f"🎯 Crisp pass to feet: {p_from.get('name')} connects with {p_to.get('name')} ({p_to.get('position')}); {presser_name} triggers tight pressure as defensive block compresses."
+        breakdown = f"🎯 Crisp pass to feet {xt_summary}: {p_from.get('name')} connects with {p_to.get('name')} ({p_to.get('position')}); {presser_name} triggers tight pressure as defensive block compresses."
 
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
@@ -1583,6 +1899,7 @@ def compute_interactive_pass_step(
         "opponentPlayers": o_players,
         "passingOptions": next_options,
         "pathways": pathways,
+        "xtMetrics": executed_xt,
         "insight": breakdown,
         "presserId": o_players[presser_idx].get("id"),
         "coverId": o_players[cover_idx].get("id"),

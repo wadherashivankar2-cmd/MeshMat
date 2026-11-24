@@ -746,6 +746,10 @@ export interface TacticalPathway {
   target_coords: { x: number; y: number };
   success_prob: number;
   cosine_fit: number;
+  xtStart?: number;
+  xtEnd?: number;
+  netXtGain?: number;
+  expectedThreatValue?: number;
   tactical_reason: string;
   teammate_movements: SimPlayerCoordinates[];
   opponent_shifts: (SimPlayerCoordinates & {
@@ -836,6 +840,22 @@ export interface GraphTraceData {
   cypher_query?: string;
 }
 
+export interface CentralityAnalysisData {
+  hubPlayer: {
+    id: string;
+    name: string;
+    number: number;
+    position: string;
+    pageRank: number;
+    betweenness: number;
+    vulnerabilityScore: number;
+  };
+  isIsolatedWarning: boolean;
+  warningMessage: string;
+  bypassTriangle: string[];
+  centralityMetrics?: Record<string, { pageRank: number; betweenness: number; vulnerabilityScore: number }>;
+}
+
 export interface SimulateResponse {
   status: string;
   teamId: string;
@@ -850,6 +870,8 @@ export interface SimulateResponse {
   setPieceAssignments?: Record<string, SetPieceRoleDetail>;
   steps: SimStep[];
   initialPathways?: TacticalPathway[];
+  centralityAnalysis?: CentralityAnalysisData;
+  expectedThreatGrid?: number[][];
   coachingExplanation: string;
   graphTrace?: GraphTraceData | null;
   cached: boolean;

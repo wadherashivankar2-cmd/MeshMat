@@ -29,12 +29,15 @@ from app.schema import SessionData
 from app.services.access import AccessService, AccessStore
 from app.utils import get_client_ip
 from app.tactical_ml import (
+    XT_GRID_12X8,
     build_simulation_steps,
+    compute_centrality_analysis,
     compute_interactive_pass_step,
     compute_pitch_control_pockets,
     compute_squad_tactical_fits,
     compute_tactical_pathways,
     get_cached_simulation,
+    get_expected_threat_at,
     optimize_set_piece,
     store_cached_simulation,
 )
@@ -192,6 +195,13 @@ def run_simulation(
     except Exception:
         graph_trace = None
 
+    # Graph Centrality & Build-Up Bottleneck Detection
+    centrality_analysis = compute_centrality_analysis(
+        players=players,
+        playstyle=payload.style,
+        opponent_shape=payload.opponentShape,
+    )
+
     # 1-line tactical coaching explanation
     if payload.mode == "open_play":
         coaching_insight = f"ML Tactical Fit {squad_fits['overallFitPercent']}%: {payload.style.replace('_', ' ').title()} successfully creates half-space overloads against opponent {payload.opponentShape.replace('_', '-')}; Markov pass transition matrix maintains continuous vertical progression."
@@ -214,6 +224,8 @@ def run_simulation(
         "setPieceAssignments": set_piece_assignments,
         "steps": steps,
         "initialPathways": steps[0].get("pathways", []) if steps else [],
+        "centralityAnalysis": centrality_analysis,
+        "expectedThreatGrid": XT_GRID_12X8.tolist(),
         "coachingExplanation": coaching_insight,
         "graphTrace": graph_trace,
     }
