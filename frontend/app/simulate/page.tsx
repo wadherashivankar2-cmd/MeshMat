@@ -267,10 +267,14 @@ export default function SimulatePage() {
     setLanguage: setUserLanguage,
     selectedManager,
     setSelectedManager,
+    activeManagerPlay,
+    setActiveManagerPlay,
     playstyle,
     setPlaystyle,
     t,
   } = useAppStore();
+
+  const [playstyleDropdownOpen, setPlaystyleDropdownOpen] = useState(false);
 
   const [coachQuery, setCoachQuery] = useState("");
   const [coachLoading, setCoachLoading] = useState(false);
@@ -663,6 +667,23 @@ export default function SimulatePage() {
     setOpponentShape(targetOpp);
     setScenarioMode("open_play");
 
+    const mgrInstruction =
+      coachResponse?.directives?.[0] ||
+      (selectedManager === "Pep Guardiola"
+        ? "Positional play: circulate through third-man overloads and exploit the half-space."
+        : selectedManager === "José Mourinho"
+        ? "Compact defensive shield: lure the opponent high, then launch ruthless transition counters."
+        : selectedManager === "Ralf Rangnick"
+        ? "6-second counter-press rule: swarm the ball immediately on turnover and attack directly."
+        : "Direct vertical play: release early purposeful passes into running channels within 8 seconds.");
+
+    setActiveManagerPlay({
+      manager: selectedManager,
+      instruction: mgrInstruction,
+      playstyle: targetStyle,
+      timestamp: Date.now(),
+    });
+
     const candidate =
       activeUserPlayers.find((p) => p.number === targetNum) ||
       activeUserPlayers.find((p) => p.significantFactor === "Playmaker") ||
@@ -676,6 +697,10 @@ export default function SimulatePage() {
 
     setActiveTab("pitch");
     fetchSimulation("open_play", targetStyle, targetOpp, throwInZone, freeKickType);
+
+    // Visibly trigger the animated tactical play simulation on the pitch
+    setIsPlaying(true);
+    setCurrentStepIdx(0);
   };
 
   // 4-Tier Tactical Pathways for active ball carrier
@@ -1756,7 +1781,7 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-[96%] max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6 overflow-x-hidden">
+    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 py-6 space-y-6 overflow-x-hidden">
       {/* Global Tactical Loader with rotating Football Tips */}
       <TacticalLoader
         isLoading={loading}
@@ -1898,22 +1923,51 @@ export default function SimulatePage() {
           </div>
 
           {scenarioMode === "open_play" && (
-            <div className="flex flex-wrap gap-1.5">
-              {PLAYSTYLES.map((ps) => (
-                <button
-                  key={ps.id}
-                  onClick={() => handlePlaystyleSwitch(ps.id)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
-                    playstyle === ps.id
-                      ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
-                      : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
-                  )}
-                  title={ps.shortDesc}
-                >
-                  {ps.name}
-                </button>
-              ))}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setPlaystyleDropdownOpen(!playstyleDropdownOpen)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface border border-white/15 text-foreground text-xs font-bold hover:border-primary/50 transition-all select-none shadow-sm"
+              >
+                <div className="flex items-center gap-2 truncate">
+                  <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0 shadow-[0_0_6px_#10b981]" />
+                  <span className="font-extrabold">{PLAYSTYLES.find((p) => p.id === playstyle)?.name || "Possession Control"}</span>
+                  <span className="text-[11px] text-muted hidden sm:inline font-normal truncate">
+                    — {PLAYSTYLES.find((p) => p.id === playstyle)?.shortDesc}
+                  </span>
+                </div>
+                <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform ml-2 shrink-0", playstyleDropdownOpen && "rotate-180")} />
+              </button>
+
+              {playstyleDropdownOpen && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+                  {PLAYSTYLES.map((ps) => {
+                    const isSelected = playstyle === ps.id;
+                    return (
+                      <button
+                        key={ps.id}
+                        type="button"
+                        onClick={() => {
+                          handlePlaystyleSwitch(ps.id);
+                          setPlaystyleDropdownOpen(false);
+                        }}
+                        className={cn(
+                          "w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors",
+                          isSelected
+                            ? "bg-primary/20 text-primary font-black border border-primary/30"
+                            : "hover:bg-white/[0.06] text-foreground"
+                        )}
+                      >
+                        <div className="flex flex-col">
+                          <span className="font-bold">{ps.name}</span>
+                          <span className="text-[10px] text-muted">{ps.shortDesc}</span>
+                        </div>
+                        <span className="text-[10px] font-mono text-muted">{ps.tag}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -2146,6 +2200,12 @@ export default function SimulatePage() {
                     onClick={() => {
                       setSelectedManager(mgr.name);
                       setPlaystyle(mgr.defaultPlaystyle);
+                      setActiveManagerPlay({
+                        manager: mgr.name,
+                        instruction: mgr.shortDesc,
+                        playstyle: mgr.defaultPlaystyle,
+                        timestamp: Date.now(),
+                      });
                     }}
                     className={cn(
                       "p-3 rounded-2xl border text-left flex items-center gap-3 transition-all duration-200 select-none",
@@ -2337,6 +2397,43 @@ export default function SimulatePage() {
         {/* Subtle moody dark-vignette stadium backdrop overlay */}
         <div className="absolute inset-0 bg-slate-950/75 pointer-events-none" />
 
+        {/* Persistent Active Manager Directive Banner */}
+        {activeManagerPlay && (
+          <div className="relative z-30 mb-4 p-3.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <img
+                src={TACTICAL_MANAGERS.find(m => m.name === activeManagerPlay.manager)?.avatar || "/images/Brian%20Clough.jpg"}
+                alt={activeManagerPlay.manager}
+                className="w-11 h-11 rounded-xl object-cover object-top border border-amber-400/50 shadow-md shrink-0"
+              />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black text-amber-400 uppercase tracking-wider">
+                    {activeManagerPlay.manager}
+                  </span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                    PLAYSTYLE: {activeManagerPlay.playstyle.toUpperCase().replace("_", " ")}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-200 font-medium mt-0.5 line-clamp-1">
+                  {activeManagerPlay.instruction}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                onClick={() => handleRunCoachPlay()}
+                className="text-xs font-black px-4 py-2 h-9 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1.5"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Run This Play</span>
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Press Trap & Network Hub Alert Pill */}
         {centralityAnalysis && (
           <div className="relative z-30 mb-4 p-3 rounded-2xl bg-slate-900/90 border border-amber-500/30 backdrop-blur-md shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
@@ -2399,7 +2496,7 @@ export default function SimulatePage() {
           onPointerMove={handlePitchPointerMove}
           onPointerUp={handlePitchPointerUp}
           onPointerCancel={handlePitchPointerUp}
-          className="relative w-full aspect-[16/9] max-h-[580px] mx-auto bg-[#1a472a] select-none overflow-hidden touch-none rounded-2xl border border-emerald-500/30 shadow-inner"
+          className="relative w-full aspect-[16/10] sm:aspect-[16/9.2] min-h-[540px] sm:min-h-[640px] lg:min-h-[720px] max-h-[850px] mx-auto bg-[#1a472a] select-none overflow-hidden touch-none rounded-3xl border border-emerald-500/40 shadow-2xl"
         >
           {/* Turf Mowing Stripes */}
           <div
@@ -2445,28 +2542,23 @@ export default function SimulatePage() {
             </div>
           )}
 
-          {/* Corner Legend — 4 Pathway Risk Levels */}
-          <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] font-mono shadow-lg select-none max-w-[90%]">
+          {/* Compact Legend / Definition Note at Bottom-Right Corner of the Pitch */}
+          <div className="absolute bottom-3 right-3 z-30 flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] font-mono shadow-xl select-none">
             <div className="flex items-center gap-1">
-              <div className="w-3 h-1 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]" />
               <span className="text-emerald-300 font-bold">Defensive</span>
             </div>
             <div className="flex items-center gap-1">
-              <div className="w-3 h-1 rounded-full bg-cyan-400 shadow-[0_0_6px_#06b6d4]" />
+              <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#06b6d4]" />
               <span className="text-cyan-300 font-bold">Fair</span>
             </div>
             <div className="flex items-center gap-1">
-              <div className="w-3 h-1 rounded-full bg-amber-400 shadow-[0_0_6px_#f59e0b]" />
+              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#f59e0b]" />
               <span className="text-amber-300 font-bold">Risky</span>
             </div>
             <div className="flex items-center gap-1">
-              <div className="w-3 h-1 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
+              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
               <span className="text-rose-300 font-bold">Super Risky</span>
-            </div>
-            <span className="text-white/20">|</span>
-            <div className="flex items-center gap-1">
-              <div className="w-3.5 h-0.5 border-t-2 border-amber-400" />
-              <span className="text-amber-300">Top Pass</span>
             </div>
           </div>
 
@@ -2574,9 +2666,9 @@ export default function SimulatePage() {
                 const dist = Math.hypot(dx, dy);
                 if (dist < 4.0) return null;
 
-                // Perimeter trim by player token radius along unit vector
-                const startOffset = 2.8;
-                const endOffset = 3.2;
+                // Precise perimeter trim by player token radius along unit vector
+                const startOffset = 3.2;
+                const endOffset = 3.6;
                 const ux = dx / dist;
                 const uy = dy / dist;
 
@@ -2586,40 +2678,21 @@ export default function SimulatePage() {
                 const y2 = target.y - uy * endOffset;
 
                 const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
-                  defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(6,78,59,0.9)" },
-                  fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.9)" },
-                  risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.9)" },
-                  super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.9)" },
+                  defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(4,47,35,0.95)" },
+                  fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.95)" },
+                  risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.95)" },
+                  super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.95)" },
                 };
                 const c = colorMap[pathway.risk_level] || colorMap.fair;
                 const isSelected = selectedPathwayId === pathway.id;
 
-                // Perpendicular normal vector for offset (±2.2% normal offset)
-                const nx = -uy;
-                const ny = ux;
-                const sign = (pIdx % 2 === 0 ? 1 : -1);
-                // Stagger along orthogonal offsets to guarantee zero pill overlap
-                const normalOffset = sign * (3.8 + pIdx * 2.5);
-                const midT = 0.35 + pIdx * 0.15;
-
-                let mx = x1 + (x2 - x1) * midT + nx * normalOffset;
-                let my = y1 + (y2 - y1) * midT + ny * normalOffset;
-
-                // Clamp pills away from player token coordinates so 94% / 71% pills NEVER sit on top of player circles
-                const allTokens = [...activeUserPlayers, ...opponentPlayers];
-                for (const pl of allTokens) {
-                  const dPl = Math.hypot(mx - pl.x, my - pl.y);
-                  if (dPl < 5.0) {
-                    const pushAngle = Math.atan2(my - pl.y, mx - pl.x);
-                    mx = pl.x + Math.cos(pushAngle) * 5.4;
-                    my = pl.y + Math.sin(pushAngle) * 5.4;
-                  }
-                }
-                mx = Math.min(Math.max(mx, 6.0), 94.0);
-                my = Math.min(Math.max(my, 6.0), 94.0);
+                // Fixed alignment: badge sits directly on the pass vector, staggered slightly along length to avoid pileups
+                const lineT = 0.44 + (pIdx % 3) * 0.08;
+                const mx = x1 + (x2 - x1) * lineT;
+                const my = y1 + (y2 - y1) * lineT;
 
                 const hasNetXt = pathway.netXtGain !== undefined;
-                const pillWidth = hasNetXt ? 10.8 : 6.4;
+                const pillWidth = hasNetXt ? 9.8 : 6.2;
 
                 return (
                   <g
@@ -2638,24 +2711,24 @@ export default function SimulatePage() {
                       x1={x1} y1={y1}
                       x2={x2} y2={y2}
                       stroke={c.stroke}
-                      strokeWidth={isSelected ? "1.3" : "0.85"}
+                      strokeWidth={isSelected ? "1.4" : "0.9"}
                       strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
                       markerEnd={c.marker}
                       filter={c.filter}
-                      opacity={isSelected ? 1 : 0.88}
+                      opacity={isSelected ? 1 : 0.9}
                     />
-                    {/* Compact Micro-Pill for percentage + xT */}
+                    {/* Compact Micro-Pill centered directly on pass line for zero misalignment */}
                     <rect
                       x={mx - pillWidth / 2} y={my - 1.4}
                       width={pillWidth} height="2.8"
                       rx="1.4" ry="1.4"
                       fill={c.bg}
                       stroke={c.stroke}
-                      strokeWidth="0.25"
+                      strokeWidth="0.3"
                       className="shadow-sm"
                     />
                     <text
-                      x={mx} y={my + 0.6}
+                      x={mx} y={my + 0.55}
                       fill={c.text}
                       fontSize="1.6"
                       fontWeight="bold"

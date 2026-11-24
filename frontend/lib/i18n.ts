@@ -44,6 +44,18 @@ export interface TranslationDictionary {
   createTeamBtn: string;
   joinWithCodeBtn: string;
 
+  // Workflow & Entry Cards
+  stepArmbands?: string;
+  stepManagers?: string;
+  stepPathways?: string;
+  createTeamDesc?: string;
+  joinWithCodeDesc?: string;
+  demoCardTitle?: string;
+  demoCardDesc?: string;
+  exploreSquadBtn?: string;
+  activeManagerTitle?: string;
+  runThisPlayBtn?: string;
+
   // Squad Pitch & Roster
   squadTitle: string;
   squadSubtitle: string;
@@ -96,6 +108,17 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
     seeDemoProblemBtn: "See Demo Team's Problem",
     createTeamBtn: "Create Team",
     joinWithCodeBtn: "Join with Code",
+
+    stepArmbands: "Drag C/VC Armbands",
+    stepManagers: "4 Tactical Managers",
+    stepPathways: "Pick Tactical Pathways",
+    createTeamDesc: "Independent squad with owner key.",
+    joinWithCodeDesc: "Enter code from coach or captain.",
+    demoCardTitle: "MeshMat World XI",
+    demoCardDesc: "Instant access to World XI.",
+    exploreSquadBtn: "Explore Squad",
+    activeManagerTitle: "Active Manager Masterclass",
+    runThisPlayBtn: "Run This Play on Pitch",
 
     squadTitle: "Tactical Pitch & Squad Starting XI",
     squadSubtitle: "Drag players across pitch slots, calibrate leadership armbands, or inspect tactical chemistry.",
@@ -195,6 +218,17 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
     createTeamBtn: "Crear Equipo",
     joinWithCodeBtn: "Unirse con Código",
 
+    stepArmbands: "Asignar brazaletes C/VC",
+    stepManagers: "4 Entrenadores Tácticos",
+    stepPathways: "Elegir Vías Tácticas",
+    createTeamDesc: "Plantilla independiente con clave de propietario.",
+    joinWithCodeDesc: "Introduce el código del entrenador o capitán.",
+    demoCardTitle: "MeshMat World XI",
+    demoCardDesc: "Acceso inmediato al World XI.",
+    exploreSquadBtn: "Explorar Plantilla",
+    activeManagerTitle: "Masterclass del Entrenador Activo",
+    runThisPlayBtn: "Ejecutar jugada en el campo",
+
     squadTitle: "Campo Táctico y Once Inicial",
     squadSubtitle: "Arrastra jugadores, asigna brazaletes de capitán y analiza la química táctica.",
     formation: "Formación",
@@ -244,6 +278,17 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
     createTeamBtn: "Team erstellen",
     joinWithCodeBtn: "Mit Code beitreten",
 
+    stepArmbands: "Kapitänsbinden (C/VC) zuweisen",
+    stepManagers: "4 Taktik-Trainer",
+    stepPathways: "Taktische Passwege wählen",
+    createTeamDesc: "Eigenständiger Kader mit Eigentümer-Schlüssel.",
+    joinWithCodeDesc: "Code von Trainer oder Kapitän eingeben.",
+    demoCardTitle: "MeshMat Weltauswahl (World XI)",
+    demoCardDesc: "Sofortiger Zugang zur Weltauswahl.",
+    exploreSquadBtn: "Kader erkunden",
+    activeManagerTitle: "Aktive Trainer-Masterclass",
+    runThisPlayBtn: "Diesen Spielzug ausführen",
+
     squadTitle: "Taktisches Spielfeld & Startelf",
     squadSubtitle: "Positioniere Spieler auf dem Feld, weise Kapitänsbinden zu und prüfe die Synergien.",
     formation: "Formation",
@@ -292,6 +337,17 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
     seeDemoProblemBtn: "Voir le Problème de l'Équipe Démo",
     createTeamBtn: "Créer une Équipe",
     joinWithCodeBtn: "Rejoindre avec un Code",
+
+    stepArmbands: "Attribuer les brassards C/VC",
+    stepManagers: "4 Entraîneurs Tactiques",
+    stepPathways: "Choisir les Voies Tactiques",
+    createTeamDesc: "Équipe indépendante avec clé propriétaire.",
+    joinWithCodeDesc: "Entrez le code de l'entraîneur ou capitaine.",
+    demoCardTitle: "MeshMat World XI",
+    demoCardDesc: "Accès instantané au World XI.",
+    exploreSquadBtn: "Explorer l'Effectif",
+    activeManagerTitle: "Masterclass de l'Entraîneur Actif",
+    runThisPlayBtn: "Exécuter sur le terrain",
 
     squadTitle: "Terrain Tactique et Onze de Départ",
     squadSubtitle: "Positionnez les joueurs, attribuez les brassards de capitaine et examinez la chimie tactique.",
@@ -772,13 +828,33 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
 export function getTranslations(languageName?: string | null): TranslationDictionary {
   if (!languageName) return TRANSLATIONS.English;
   const directMatch = TRANSLATIONS[languageName];
-  if (directMatch) return directMatch;
+  if (directMatch) return { ...TRANSLATIONS.English, ...directMatch };
+
+  // Explicit fast-mapping for core international languages
+  const normalized = languageName.toLowerCase().trim();
+  if (normalized.includes("german") || normalized.includes("deutsch")) {
+    return { ...TRANSLATIONS.English, ...TRANSLATIONS.German };
+  }
+  if (normalized.includes("spanish") || normalized.includes("español") || normalized.includes("espanol")) {
+    return { ...TRANSLATIONS.English, ...TRANSLATIONS.Spanish };
+  }
+  if (normalized.includes("french") || normalized.includes("français") || normalized.includes("francais")) {
+    return { ...TRANSLATIONS.English, ...TRANSLATIONS.French };
+  }
+  if (normalized.includes("portuguese") || normalized.includes("português")) {
+    return { ...TRANSLATIONS.English, ...(TRANSLATIONS.Portuguese || {}) };
+  }
+  if (normalized.includes("italian") || normalized.includes("italiano")) {
+    return { ...TRANSLATIONS.English, ...(TRANSLATIONS.Italian || {}) };
+  }
+  if (normalized.includes("hindi") || normalized.includes("हिन्दी")) {
+    return { ...TRANSLATIONS.English, ...TRANSLATIONS.Hindi };
+  }
 
   // Search case-insensitively or substring match
-  const normalized = languageName.toLowerCase().trim();
   for (const [key, dict] of Object.entries(TRANSLATIONS)) {
     if (normalized.includes(key.toLowerCase()) || key.toLowerCase().includes(normalized)) {
-      return dict;
+      return { ...TRANSLATIONS.English, ...dict };
     }
   }
 

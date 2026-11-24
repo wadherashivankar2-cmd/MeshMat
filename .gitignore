@@ -36,6 +36,7 @@ ENV/
 
 # Databases & local stores
 data/access.db
+data/access.db*
 *.sqlite
 *.sqlite3
 *.db

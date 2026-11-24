@@ -978,7 +978,7 @@ export function InteractivePitch({
           <div className="w-full mt-3 p-2.5 rounded-xl border border-border bg-surface-2/60 backdrop-blur-sm">
             <div className="flex items-center justify-between mb-1.5 px-1">
               <span className="text-[11px] font-mono uppercase font-bold text-muted">
-                Apex FC Bench (View Only)
+                Squad Bench (View Only)
               </span>
               <span className="text-[10px] font-mono text-muted/80">4 reserves</span>
             </div>

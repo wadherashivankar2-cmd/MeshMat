@@ -333,13 +333,9 @@ export function resolveApiUrl(endpoint: string): string {
   if (endpoint.startsWith("http://") || endpoint.startsWith("https://")) {
     return endpoint;
   }
-  const envUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (envUrl) {
-    const base = envUrl.replace(/\/$/, "");
-    const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-    return `${base}${path}`;
-  }
-  return endpoint;
+  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+  const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  return `${base}${path}`;
 }
 
 // Non-blocking wakeup ping to awaken sleeping free-tier backends (Render / Railway)

@@ -18,10 +18,8 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
-  Globe,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { InteractivePitch } from "@/components/pitch/interactive-pitch";
 import { TacticalLoader, CloudWarmingPill } from "@/components/tactical-loader";
 import { api } from "@/lib/api";
 
@@ -36,7 +34,7 @@ export default function HomePage() {
   const [jumpLoading, setJumpLoading] = useState(false);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
 
-  // Non-blocking wakeup ping for cold-start backends (Render / Railway)
+  // Non-blocking wakeup ping for cold-start backends
   useEffect(() => {
     api.wakeupPing();
   }, []);
@@ -76,8 +74,8 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen flex flex-col justify-between">
-      {/* Hero Section */}
-      <div className="w-[94%] max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 sm:pt-14 sm:pb-20 space-y-10">
+      {/* Hero Section with Wide Container */}
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 pt-8 pb-14 space-y-10">
         {/* Active Session Notice Banner if already logged in */}
         {session?.team && (
           <motion.div
@@ -88,7 +86,10 @@ export default function HomePage() {
             <div className="flex items-center gap-3">
               <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
               <span className="text-sm sm:text-base font-medium">
-                Active in <strong>{session.team.name}</strong> as <Badge variant="primary" size="md">{session.member?.role ?? "Player"}</Badge>
+                Active in <strong>{session.team.name}</strong> as{" "}
+                <Badge variant="primary" size="md">
+                  {session.member?.role ?? "Player"}
+                </Badge>
               </span>
             </div>
             <Button
@@ -135,7 +136,7 @@ export default function HomePage() {
           </motion.p>
         </div>
 
-        {/* Spacious, Non-Overlapping Searchable Dropdowns (Side-by-Side) */}
+        {/* Primary Prominent Country (with flag) & Language Selectors */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -151,7 +152,7 @@ export default function HomePage() {
             />
           </div>
 
-          {/* Preferred Language Selector (58 Languages) */}
+          {/* Preferred Language Selector */}
           <div className="space-y-2">
             <LanguageSelector
               value={language}
@@ -161,7 +162,7 @@ export default function HomePage() {
           </div>
         </motion.div>
 
-        {/* Primary Launch Demo Action (Cleanly Positioned with z-10 Stacking Context) */}
+        {/* Primary Launch Demo Action Button */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -180,43 +181,49 @@ export default function HomePage() {
           </Button>
         </motion.div>
 
-        {/* Sleek 3-Step Tactical Workflow Strip */}
+        {/* Localized 3-Step Tactical Workflow Strip */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.18 }}
-          className="max-w-3xl mx-auto"
+          className="max-w-4xl mx-auto"
         >
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 rounded-2xl bg-surface/80 border border-white/10 shadow-lg backdrop-blur-md text-xs sm:text-sm font-semibold text-muted">
             <div className="flex items-center gap-2 text-foreground font-bold">
-              <span className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">1</span>
-              <span>Drag C/VC Armbands</span>
+              <span className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">
+                1
+              </span>
+              <span>{t.stepArmbands}</span>
             </div>
             <ArrowRight className="hidden sm:block w-4 h-4 text-muted/50 shrink-0" />
             <div className="flex items-center gap-2 text-foreground font-bold">
-              <span className="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">2</span>
-              <span>4 Tactical Managers</span>
+              <span className="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">
+                2
+              </span>
+              <span>{t.stepManagers}</span>
             </div>
             <ArrowRight className="hidden sm:block w-4 h-4 text-muted/50 shrink-0" />
             <div className="flex items-center gap-2 text-foreground font-bold">
-              <span className="w-6 h-6 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">3</span>
-              <span>Pick Tactical Pathways</span>
+              <span className="w-6 h-6 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">
+                3
+              </span>
+              <span>{t.stepPathways}</span>
             </div>
           </div>
         </motion.div>
 
-        {/* 3 Spacious Entry Cards */}
+        {/* 3 Spacious Entry Cards (Balanced Wide Grid) */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
           className="pt-2"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
             {/* Card 1: Start free */}
             <Card
               interactive
-              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl"
+              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl hover:border-primary/50 transition-all"
               onClick={() => setCreateModalOpen(true)}
             >
               <CardHeader className="p-6 pb-4">
@@ -225,7 +232,7 @@ export default function HomePage() {
                 </div>
                 <CardTitle className="text-xl sm:text-2xl font-black">{t.createTeamBtn}</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Independent squad with owner key.
+                  {t.createTeamDesc}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 pt-0">
@@ -238,7 +245,7 @@ export default function HomePage() {
             {/* Card 2: Join with code */}
             <Card
               interactive
-              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl"
+              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl hover:border-accent/50 transition-all"
               onClick={() => setJoinModalOpen(true)}
             >
               <CardHeader className="p-6 pb-4">
@@ -247,7 +254,7 @@ export default function HomePage() {
                 </div>
                 <CardTitle className="text-xl sm:text-2xl font-black">{t.joinWithCodeBtn}</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Enter code from coach or captain.
+                  {t.joinWithCodeDesc}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 pt-0">
@@ -260,60 +267,41 @@ export default function HomePage() {
             {/* Card 3: Try demo */}
             <Card
               interactive
-              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl"
+              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl hover:border-amber-400/50 transition-all"
               onClick={handleTryDemo}
             >
               <CardHeader className="p-6 pb-4">
                 <div className="w-12 h-12 rounded-2xl bg-warn/15 text-warn border border-warn/30 flex items-center justify-center mb-3 shadow-sm">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
-                <CardTitle className="text-xl sm:text-2xl font-black">MeshMat World XI</CardTitle>
+                <CardTitle className="text-xl sm:text-2xl font-black">{t.demoCardTitle}</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Instant access to World XI.
+                  {t.demoCardDesc}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 pt-0">
-                <Button variant="outline" size="md" loading={demoLoading} className="w-full text-xs font-bold h-12 rounded-xl">
-                  Explore Squad
+                <Button
+                  variant="outline"
+                  size="md"
+                  loading={demoLoading}
+                  className="w-full text-xs font-bold h-12 rounded-xl"
+                >
+                  {t.exploreSquadBtn}
                 </Button>
               </CardContent>
             </Card>
-          </div>
-        </motion.div>
-
-        {/* Live Interactive Pitch Showcase */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
-          className="pt-6 space-y-4"
-        >
-          <div className="text-center space-y-1">
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              Tactical Fixes Brought to Life
-            </h2>
-            <p className="text-xs sm:text-sm text-muted max-w-lg mx-auto">
-              Compare <strong>Now</strong> vs <strong>Fix</strong> passing lanes.
-            </p>
-          </div>
-
-          <div className="p-4 sm:p-6 rounded-3xl border border-white/15 bg-surface/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl">
-            <InteractivePitch
-              adjustmentId="adj_drop_dm"
-              showAdjustmentPicker={true}
-            />
           </div>
         </motion.div>
       </div>
 
       {/* Footer */}
       <footer className="border-t border-border/60 py-6 px-4 text-center text-xs text-muted">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-8">
           <span>MeshMat &copy; 2026 — Built on Relate Embedded Graph</span>
           <div className="flex items-center gap-3 text-[11px] font-mono">
             <span>Cypher 25</span>
             <span>&bull;</span>
-            <span>Mobile-First 390px</span>
+            <span>Institutional Sports Intelligence</span>
             <span>&bull;</span>
             <span>Deterministic Graph</span>
           </div>

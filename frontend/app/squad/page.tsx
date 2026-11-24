@@ -5,6 +5,8 @@ import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
+import { useAppStore } from "@/lib/app-store";
+import { getCountrySquad } from "@/lib/country-squads";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,7 @@ function getSavedLayoutFromStorage(tId: string): SavedLayoutStorage | null {
 
 export default function SquadPage() {
   const { session } = useAuth();
+  const { region, setCaptainId, setViceCaptainId } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
@@ -175,13 +178,31 @@ export default function SquadPage() {
     setLoading(true);
     setError(null);
     try {
+      const nationalSquad = getCountrySquad(region);
+
       // Fetch full squad (roster + graph-persisted layout)
       const res = await api.getSquad(targetTeamId);
       const fetchedRoster = res.roster || [];
-      setRoster(fetchedRoster);
 
-      // 1. Priority A: Hydrate immediately from localStorage BEFORE falling back to 4-4-2
-      const localLayout = getSavedLayoutFromStorage(targetTeamId);
+      // For demo team or unseeded squad, ensure the 11 national starters populate the roster immediately
+      let combinedRoster: PlayerRosterItem[] = fetchedRoster;
+      if (targetTeamId === "team_demo" || fetchedRoster.length === 0) {
+        const starters = nationalSquad.players;
+        const bench = fetchedRoster.filter(
+          (p) => !starters.some((s) => s.id === p.id || s.name === p.name)
+        );
+        combinedRoster = [...starters, ...bench];
+      }
+      setRoster(combinedRoster);
+
+      // Sync Captain and Vice-Captain if not assigned
+      const natCap = nationalSquad.players.find((p) => p.leadershipRole === "captain");
+      const natVC = nationalSquad.players.find((p) => p.leadershipRole === "vice_captain");
+      if (natCap) setCaptainId(natCap.id);
+      if (natVC) setViceCaptainId(natVC.id);
+
+      // 1. Priority A: Hydrate immediately from localStorage BEFORE falling back
+      const localLayout = getSavedLayoutFromStorage(`${targetTeamId}_${region}`);
       if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0) {
         const restoredSlots: FormationSlot[] = localLayout.slotAssignments.map((sa) => ({
           id: sa.slotId,
@@ -194,7 +215,7 @@ export default function SquadPage() {
         const restoredAssignments: Record<string, PlayerRosterItem> = {};
         for (const sa of localLayout.slotAssignments) {
           if (sa.playerId) {
-            const p = fetchedRoster.find((ply) => ply.id === sa.playerId);
+            const p = combinedRoster.find((ply) => ply.id === sa.playerId);
             if (p) {
               restoredAssignments[sa.slotId] = p;
             }
@@ -213,66 +234,19 @@ export default function SquadPage() {
         return;
       }
 
-      // 2. Priority B: Hydrate from Relate graph backend if present
-      if (res.slotAssignments && res.slotAssignments.length > 0) {
-        const restoredSlots: FormationSlot[] = res.slotAssignments.map((sa) => ({
-          id: sa.slotId,
-          label: sa.label || "POS",
-          role: inferTacticalRole(sa.x, sa.y).role,
-          x: sa.x,
-          y: sa.y,
-        }));
-
-        const restoredAssignments: Record<string, PlayerRosterItem> = {};
-        for (const sa of res.slotAssignments) {
-          if (sa.playerId) {
-            const p = fetchedRoster.find((ply) => ply.id === sa.playerId);
-            if (p) {
-              restoredAssignments[sa.slotId] = p;
-            }
-          }
-        }
-
-        const restoredFId = res.formation || DEFAULT_FORMATION_ID;
-        const restoredFName = FORMATIONS[restoredFId]?.name || restoredFId;
-
-        setPlacedSlots(restoredSlots);
-        setFormationId(restoredFId);
-        setFormationName(restoredFName);
-        setPitchAssignments(restoredAssignments);
-
-        // Mirror to localStorage
-        persistSquadLayout(targetTeamId, restoredFId, restoredFName, restoredSlots, restoredAssignments);
-        setLoading(false);
-        return;
-      }
-
-      // 3. Priority C: Default 4-4-2 fallback only when no local or backend layout exists
+      // 2. Priority B: Default country-matched auto-filled 11 slots
       const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }));
       const initialMap: Record<string, PlayerRosterItem> = {};
-      const unassigned = [...fetchedRoster];
+      const starters = nationalSquad.players;
 
-      for (const slot of defaultSlots) {
-        const matchIdx = unassigned.findIndex((p) => {
-          if (slot.label === "GK" && p.position.includes("GK")) return true;
-          if (slot.label === "CB" && p.position === "CB") return true;
-          if (slot.label === "LB" && (p.position === "LB" || p.position === "LWB")) return true;
-          if (slot.label === "RB" && (p.position === "RB" || p.position === "RWB")) return true;
-          if (slot.label === "LM" && (p.position === "LM" || p.position === "LW")) return true;
-          if (slot.label === "RM" && (p.position === "RM" || p.position === "RW")) return true;
-          if (slot.label === "CM" && (p.position === "CM" || p.position === "DM" || p.position === "AM")) return true;
-          if (slot.label === "ST" && (p.position === "ST" || p.position === "CF")) return true;
-          return false;
-        });
-
-        if (matchIdx !== -1) {
-          initialMap[slot.id] = unassigned[matchIdx];
-          unassigned.splice(matchIdx, 1);
-        } else if (unassigned.length > 0) {
-          const starterIdx = unassigned.findIndex((p) => p.status === "starter");
-          const idx = starterIdx !== -1 ? starterIdx : 0;
-          initialMap[slot.id] = unassigned[idx];
-          unassigned.splice(idx, 1);
+      for (let i = 0; i < defaultSlots.length; i++) {
+        const slot = defaultSlots[i];
+        const matched =
+          starters.find((p) => p.slotId === slot.id || p.position === slot.label) ||
+          starters[i] ||
+          combinedRoster[i];
+        if (matched) {
+          initialMap[slot.id] = matched;
         }
       }
 
@@ -281,9 +255,9 @@ export default function SquadPage() {
       setFormationName(FORMATIONS[DEFAULT_FORMATION_ID].name);
       setPitchAssignments(initialMap);
 
-      // Persist the initial layout immediately so subsequent navigations preserve it
+      // Persist the country layout immediately
       persistSquadLayout(
-        targetTeamId,
+        `${targetTeamId}_${region}`,
         DEFAULT_FORMATION_ID,
         FORMATIONS[DEFAULT_FORMATION_ID].name,
         defaultSlots,
@@ -298,7 +272,7 @@ export default function SquadPage() {
 
   useEffect(() => {
     fetchSquadData(currentTeamId);
-  }, [currentTeamId]);
+  }, [currentTeamId, region]);
 
   const canManageRoster = session?.member?.role
     ? ["owner", "coach", "captain", "vice_captain"].includes(session.member.role.toLowerCase() as any)
@@ -517,7 +491,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full max-w-[1440px] mx-auto min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col p-3 sm:p-4 lg:p-5 pt-3 gap-3">
+    <div className="relative w-full max-w-[1600px] mx-auto min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col p-3 sm:p-4 lg:p-6 pt-3 gap-3">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
@@ -550,7 +524,7 @@ export default function SquadPage() {
               Tactical Squad Board
             </h1>
             <Badge variant="primary" size="sm">
-              {session?.team?.name || "Apex FC"}
+              {session?.team?.name || `${region} Starting XI`}
             </Badge>
           </div>
         </div>

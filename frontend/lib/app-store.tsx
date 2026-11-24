@@ -4,6 +4,13 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { getTranslations, TranslationDictionary } from "./i18n";
 import { DEFAULT_LANGUAGE, getStoredLanguage, setStoredLanguage } from "./languages";
 
+export interface ActiveManagerPlay {
+  manager: string;
+  instruction: string;
+  playstyle: string;
+  timestamp: number;
+}
+
 export interface AppStoreState {
   // Localization & Region
   language: string;
@@ -29,6 +36,14 @@ export interface AppStoreState {
   setCaptainId: (id: string | null) => void;
   viceCaptainId: string | null;
   setViceCaptainId: (id: string | null) => void;
+
+  // Tactical Sensitivity (Simulation Pressing / Response)
+  tacticalSensitivity: number; // 25 to 100
+  setTacticalSensitivity: (val: number) => void;
+
+  // Persistent Manager Play
+  activeManagerPlay: ActiveManagerPlay | null;
+  setActiveManagerPlay: (play: ActiveManagerPlay | null) => void;
 }
 
 const AppStoreContext = createContext<AppStoreState | undefined>(undefined);
@@ -42,6 +57,8 @@ const STORAGE_KEYS = {
   FORMATION: "meshmat_selected_formation",
   CAPTAIN: "meshmat_captain_id",
   VICE_CAPTAIN: "meshmat_vice_captain_id",
+  TACTICAL_SENSITIVITY: "meshmat_tactical_sensitivity",
+  ACTIVE_MANAGER_PLAY: "meshmat_active_manager_play",
 };
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
@@ -53,6 +70,13 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [formation, setFormationState] = useState<string>("4-3-3");
   const [captainId, setCaptainIdState] = useState<string | null>("ply_04"); // Jaap Stam
   const [viceCaptainId, setViceCaptainIdState] = useState<string | null>("ply_03"); // Thiago Silva
+  const [tacticalSensitivity, setTacticalSensitivityState] = useState<number>(75);
+  const [activeManagerPlay, setActiveManagerPlayState] = useState<ActiveManagerPlay | null>({
+    manager: "Brian Clough",
+    instruction: "Pragmatic transitions: release early into space behind the pressing line.",
+    playstyle: "counter_attack",
+    timestamp: Date.now(),
+  });
 
   // Hydrate from localStorage once on client
   useEffect(() => {
@@ -82,6 +106,24 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedVC = localStorage.getItem(STORAGE_KEYS.VICE_CAPTAIN);
       if (storedVC) setViceCaptainIdState(storedVC);
+
+      const storedSens = localStorage.getItem(STORAGE_KEYS.TACTICAL_SENSITIVITY);
+      if (storedSens) {
+        const parsed = parseInt(storedSens, 10);
+        if (!isNaN(parsed) && parsed >= 20 && parsed <= 100) {
+          setTacticalSensitivityState(parsed);
+        }
+      }
+
+      const storedPlayRun = localStorage.getItem(STORAGE_KEYS.ACTIVE_MANAGER_PLAY);
+      if (storedPlayRun) {
+        try {
+          const parsedPlay = JSON.parse(storedPlayRun);
+          if (parsedPlay && parsedPlay.manager) {
+            setActiveManagerPlayState(parsedPlay);
+          }
+        } catch {}
+      }
     } catch {
       // Ignore localStorage read errors
     }
@@ -163,6 +205,29 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setTacticalSensitivity = useCallback((val: number) => {
+    const clamped = Math.max(25, Math.min(100, Math.round(val)));
+    setTacticalSensitivityState(clamped);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(STORAGE_KEYS.TACTICAL_SENSITIVITY, clamped.toString());
+      } catch {}
+    }
+  }, []);
+
+  const setActiveManagerPlay = useCallback((play: ActiveManagerPlay | null) => {
+    setActiveManagerPlayState(play);
+    if (typeof window !== "undefined") {
+      try {
+        if (play) {
+          localStorage.setItem(STORAGE_KEYS.ACTIVE_MANAGER_PLAY, JSON.stringify(play));
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.ACTIVE_MANAGER_PLAY);
+        }
+      } catch {}
+    }
+  }, []);
+
   const t = getTranslations(language);
 
   return (
@@ -185,6 +250,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         setCaptainId,
         viceCaptainId,
         setViceCaptainId,
+        tacticalSensitivity,
+        setTacticalSensitivity,
+        activeManagerPlay,
+        setActiveManagerPlay,
       }}
     >
       {children}
@@ -195,7 +264,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 export function useAppStore(): AppStoreState {
   const context = useContext(AppStoreContext);
   if (!context) {
-    // Graceful fallback for non-provider SSR or tests
     return {
       language: "English",
       region: "England",
@@ -214,6 +282,10 @@ export function useAppStore(): AppStoreState {
       setCaptainId: () => {},
       viceCaptainId: "ply_03",
       setViceCaptainId: () => {},
+      tacticalSensitivity: 75,
+      setTacticalSensitivity: () => {},
+      activeManagerPlay: null,
+      setActiveManagerPlay: () => {},
     };
   }
   return context;

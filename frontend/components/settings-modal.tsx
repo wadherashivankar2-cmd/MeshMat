@@ -1,0 +1,289 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useAppStore } from "@/lib/app-store";
+import { CountrySelector } from "@/components/country-selector";
+import { LanguageSelector } from "@/components/language-selector";
+import { Theme } from "@/components/theme-switcher";
+import { Button } from "@/components/ui/button";
+import {
+  X,
+  Settings,
+  Globe,
+  MapPin,
+  Palette,
+  Sliders,
+  Info,
+  Github,
+  Linkedin,
+  Twitter,
+  ExternalLink,
+  Moon,
+  Sun,
+  Sparkles,
+  Zap,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
+  const {
+    language,
+    setLanguage,
+    region,
+    setRegion,
+    tacticalSensitivity,
+    setTacticalSensitivity,
+    t,
+  } = useAppStore();
+
+  const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = (localStorage.getItem("meshmat_theme") as Theme) || "dark";
+    if (["dark", "light", "vibrant"].includes(saved)) {
+      setCurrentTheme(saved);
+    }
+  }, [isOpen]);
+
+  const handleThemeChange = (newTheme: Theme) => {
+    setCurrentTheme(newTheme);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("meshmat_theme", newTheme);
+      document.documentElement.setAttribute("data-theme", newTheme);
+      window.dispatchEvent(new Event("meshmat:theme_changed"));
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const getSensitivityLabel = (val: number) => {
+    if (val < 45) return "Conservative Shield";
+    if (val < 70) return "Balanced Positional";
+    if (val < 85) return "High-Intensity Press";
+    return "Ultra Gegenpress";
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md animate-in fade-in duration-200">
+      <div
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-primary-subtle text-primary border border-primary/40 flex items-center justify-center shadow-sm">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-xl font-black tracking-tight text-foreground">
+                Settings & About
+              </h2>
+              <p className="text-xs text-muted">
+                Platform calibration & institutional parameters
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/[0.08] transition-colors"
+            aria-label="Close settings"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Section 1: Territory & Localization */}
+        <div className="space-y-4">
+          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5 text-primary" />
+            <span>Region & Language</span>
+          </h3>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">Selected Country</label>
+              <CountrySelector
+                value={region}
+                onChange={(newReg) => setRegion(newReg)}
+                label=""
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">Interface Language</label>
+              <LanguageSelector
+                value={language}
+                onChange={(newLang) => setLanguage(newLang)}
+                label=""
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Visual Theme Mode */}
+        <div className="space-y-3 pt-2 border-t border-white/10">
+          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+            <Palette className="w-3.5 h-3.5 text-accent" />
+            <span>Theme Tokens</span>
+          </h3>
+
+          <div className="grid grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => handleThemeChange("dark")}
+              className={cn(
+                "p-3 rounded-2xl border text-left flex flex-col gap-2 transition-all duration-200 select-none",
+                currentTheme === "dark"
+                  ? "bg-slate-900 border-primary ring-2 ring-primary/30 shadow-lg text-primary font-bold"
+                  : "bg-surface-2 border-white/10 text-muted hover:text-foreground hover:border-white/20"
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <Moon className="w-4 h-4" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-950 border border-white/20" />
+              </div>
+              <div>
+                <div className="text-xs font-black">Dark</div>
+                <div className="text-[10px] text-muted">Deep Pitch</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleThemeChange("light")}
+              className={cn(
+                "p-3 rounded-2xl border text-left flex flex-col gap-2 transition-all duration-200 select-none",
+                currentTheme === "light"
+                  ? "bg-slate-100 border-emerald-600 ring-2 ring-emerald-600/30 shadow-lg text-emerald-700 font-bold"
+                  : "bg-surface-2 border-white/10 text-muted hover:text-foreground hover:border-white/20"
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <Sun className="w-4 h-4" />
+                <span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-300" />
+              </div>
+              <div>
+                <div className="text-xs font-black">Light</div>
+                <div className="text-[10px] text-muted">Clean Day</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleThemeChange("vibrant")}
+              className={cn(
+                "p-3 rounded-2xl border text-left flex flex-col gap-2 transition-all duration-200 select-none",
+                currentTheme === "vibrant"
+                  ? "bg-[#06291e] border-[#00E599] ring-2 ring-[#00E599]/30 shadow-lg text-[#00E599] font-bold"
+                  : "bg-surface-2 border-white/10 text-muted hover:text-foreground hover:border-white/20"
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <Sparkles className="w-4 h-4" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#00E599] border border-white/30" />
+              </div>
+              <div>
+                <div className="text-xs font-black">Vibrant</div>
+                <div className="text-[10px] text-muted">Neon Emerald</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Section 3: Tactical Simulation Sensitivity */}
+        <div className="space-y-3 pt-2 border-t border-white/10">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+              <Sliders className="w-3.5 h-3.5 text-amber-400" />
+              <span>Tactical Sensitivity</span>
+            </h3>
+            <span className="text-xs font-mono font-black text-amber-400">
+              {tacticalSensitivity}% • {getSensitivityLabel(tacticalSensitivity)}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <input
+              type="range"
+              min="25"
+              max="100"
+              step="5"
+              value={tacticalSensitivity}
+              onChange={(e) => setTacticalSensitivity(Number(e.target.value))}
+              className="w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer accent-primary"
+            />
+            <div className="flex justify-between text-[10px] font-mono text-muted">
+              <span>25% Shield</span>
+              <span>50% Balanced</span>
+              <span>75% High Press</span>
+              <span>100% Ultra Gegenpress</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4: About Platform & Social Links */}
+        <div className="space-y-3 pt-3 border-t border-white/10">
+          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+            <Info className="w-3.5 h-3.5 text-cyan-400" />
+            <span>About MeshMat</span>
+          </h3>
+
+          <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-3 text-xs leading-relaxed text-muted">
+            <p>
+              <strong className="text-foreground">MeshMat</strong> connects individual player reports into collective team patterns using an embedded Relate Cypher graph. It deterministically computes 4-tier tactical pathways, expected threat (xT), and pitch fixes.
+            </p>
+
+            <div className="pt-2 flex flex-wrap gap-2.5">
+              <a
+                href="https://github.com/owner"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-foreground text-xs font-bold transition-colors"
+              >
+                <Github className="w-3.5 h-3.5" />
+                <span>GitHub</span>
+                <ExternalLink className="w-3 h-3 text-muted" />
+              </a>
+
+              <a
+                href="https://www.linkedin.com/in/MeshMat Author-564480321/"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-foreground text-xs font-bold transition-colors"
+              >
+                <Linkedin className="w-3.5 h-3.5 text-[#0A66C2]" />
+                <span>LinkedIn</span>
+                <ExternalLink className="w-3 h-3 text-muted" />
+              </a>
+
+              <a
+                href="https://x.com/profile"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-foreground text-xs font-bold transition-colors"
+              >
+                <span className="font-mono font-bold text-xs">𝕏</span>
+                <span>@profile</span>
+                <ExternalLink className="w-3 h-3 text-muted" />
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Action */}
+        <div className="pt-2 flex justify-end">
+          <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-xs rounded-xl">
+            Done
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

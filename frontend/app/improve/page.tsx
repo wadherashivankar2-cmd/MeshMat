@@ -132,7 +132,7 @@ export default function ImprovePage() {
   }, [activeCategory]);
 
   return (
-    <div className="w-[94%] max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 select-none">
+    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 py-8 space-y-8 select-none">
       <TacticalLoader
         isLoading={loading}
         label="Initializing Individual Player Improvement Lab..."

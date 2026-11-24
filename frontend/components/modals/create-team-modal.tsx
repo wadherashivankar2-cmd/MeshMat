@@ -179,7 +179,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               required
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
-              placeholder="e.g. Apex FC, North End United"
+              placeholder="e.g. Real Madrid, Vanguard FC"
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
@@ -191,7 +191,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               required
               value={ownerName}
               onChange={(e) => setOwnerName(e.target.value)}
-              placeholder="e.g. Coach Alex, Maya Lin"
+              placeholder="e.g. Head Coach, Lead Tactician"
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
