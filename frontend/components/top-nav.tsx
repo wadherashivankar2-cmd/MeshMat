@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import { ThemeSwitcher } from "./theme-switcher";
 import { DemoRoleSwitcher } from "./demo-role-switcher";
 import { LanguageSelector } from "./language-selector";
@@ -12,17 +13,18 @@ import { Button } from "./ui/button";
 import { Users, AlertTriangle, Target, Play, LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/squad", label: "Squad", icon: Users },
-  { href: "/struggles", label: "Struggles", icon: AlertTriangle },
-  { href: "/training", label: "Training", icon: Target },
-  { href: "/simulate", label: "Simulate", icon: Play },
-];
-
 export function TopNav() {
   const pathname = usePathname();
   const { session, logout } = useAuth();
+  const { t } = useAppStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems = [
+    { href: "/squad", label: t.navSquad, icon: Users },
+    { href: "/struggles", label: t.navStruggles, icon: AlertTriangle },
+    { href: "/training", label: t.navTraining, icon: Target },
+    { href: "/simulate", label: t.navSimulate, icon: Play },
+  ];
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl shadow-lg shadow-black/25">
@@ -58,7 +60,7 @@ export function TopNav() {
         {/* Desktop Navigation Tabs */}
         {(session || pathname !== "/") && (
           <nav className="hidden md:flex items-center gap-2">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = pathname.startsWith(item.href);
               const Icon = item.icon;
               return (
@@ -97,7 +99,7 @@ export function TopNav() {
               title="Sign out of current team session"
             >
               <LogOut className="w-3.5 h-3.5 mr-1" />
-              <span className="hidden sm:inline">Leave</span>
+              <span className="hidden sm:inline">{t.navLeave}</span>
             </Button>
           ) : (
             <Link href="/">
@@ -133,7 +135,7 @@ export function TopNav() {
             </div>
           )}
           <div className="grid grid-cols-2 gap-2 pt-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = pathname.startsWith(item.href);
               const Icon = item.icon;
               return (

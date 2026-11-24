@@ -301,10 +301,16 @@ export interface RangnickAdvisorResponse {
   status: string;
   coach: string;
   title: string;
+  avatarUrl?: string;
   headline: string;
   directives: string[];
   fullResponse: string;
   language?: string;
+  quota?: {
+    remaining: number;
+    dailyLimit: number;
+    mode: string;
+  };
   tacticalParameters: {
     playstyle: string;
     opponentShape: string;
@@ -677,6 +683,7 @@ export const api = {
     teamId: string,
     payload: {
       query?: string;
+      coach?: string;
       country?: string;
       language?: string;
       playstyle?: string;
@@ -686,7 +693,7 @@ export const api = {
       ballHolderId?: string;
     }
   ): Promise<RangnickAdvisorResponse> {
-    const endpoint = teamId ? `/api/teams/${teamId}/simulate/rangnick` : "/api/simulate/rangnick";
+    const endpoint = teamId ? `/api/teams/${teamId}/simulate/coach` : "/api/simulate/coach";
     return request<RangnickAdvisorResponse>(endpoint, {
       method: "POST",
       body: JSON.stringify(payload),
@@ -713,6 +720,7 @@ export interface SimPlayerCoordinates {
   significantFactor?: string;
   preferredFoot?: string;
   strengths?: string[];
+  avatarUrl?: string;
 }
 
 export interface SimPassingOption {

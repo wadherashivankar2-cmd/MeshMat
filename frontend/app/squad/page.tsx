@@ -517,7 +517,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col p-2 sm:p-3 lg:p-3.5 pt-2 gap-2">
+    <div className="relative w-full max-w-[1440px] mx-auto min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col p-3 sm:p-4 lg:p-5 pt-3 gap-3">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}

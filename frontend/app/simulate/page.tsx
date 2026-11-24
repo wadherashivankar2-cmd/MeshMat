@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import {
   api,
   PlayerRosterItem,
@@ -68,12 +69,56 @@ interface PlaystyleOption {
   tag: string;
 }
 
+interface TacticalManagerOption {
+  name: string;
+  role: string;
+  shortDesc: string;
+  defaultPlaystyle: SimPlaystyle;
+  avatar: string;
+  tag: string;
+}
+
 const PLAYSTYLES: PlaystyleOption[] = [
   { id: "tiki_taka", name: "Tiki-Taka", shortDesc: "Short triangles & central overloads", tag: "Triangles & Overload" },
   { id: "gegenpressing", name: "Gegenpressing", shortDesc: "High press & vertical break", tag: "High Press & Direct" },
   { id: "possession", name: "Possession Control", shortDesc: "Circulation & pitch width", tag: "Control & Width" },
   { id: "counter_attack", name: "Counter-Attack", shortDesc: "Direct transitions & wing sprints", tag: "Vertical Transitions" },
   { id: "low_block", name: "Low Block & Break", shortDesc: "Compact shield & long release", tag: "Compact Shield" },
+];
+
+const TACTICAL_MANAGERS: TacticalManagerOption[] = [
+  {
+    name: "Brian Clough",
+    role: "Balanced Mode & Pragmatic Simplicity",
+    shortDesc: "Direct, no-nonsense simplicity & decisive purposeful transitions",
+    defaultPlaystyle: "counter_attack",
+    avatar: "/images/Brian%20Clough.jpg",
+    tag: "Balanced & Direct",
+  },
+  {
+    name: "Pep Guardiola",
+    role: "Possession Control & Tiki-Taka",
+    shortDesc: "Positional play, third-man triangles & half-space overloads",
+    defaultPlaystyle: "tiki_taka",
+    avatar: "/images/Pep%20Guardiola.jpg",
+    tag: "Tiki-Taka Triangles",
+  },
+  {
+    name: "José Mourinho",
+    role: "Counter-Attack & Low Block",
+    shortDesc: "Compact mid/low block, vertical transition traps & ruthless space exploitation",
+    defaultPlaystyle: "low_block",
+    avatar: "/images/Jose%20Mourinho.jpg",
+    tag: "Low Block & Break",
+  },
+  {
+    name: "Ralf Rangnick",
+    role: "Gegenpressing Architect",
+    shortDesc: "6-second counter-press rule, vertical ball-hunting & high defensive line",
+    defaultPlaystyle: "gegenpressing",
+    avatar: "/images/Ralf%20Rangnick.jpg",
+    tag: "6s Gegenpress",
+  },
 ];
 
 const OPPONENT_SHAPES: { id: OpponentShape; name: string; desc: string }[] = [
@@ -192,7 +237,6 @@ export default function SimulatePage() {
 
   // Scenario Mode Controls
   const [scenarioMode, setScenarioMode] = useState<SimScenarioMode>("open_play");
-  const [playstyle, setPlaystyle] = useState<SimPlaystyle>("tiki_taka");
   const [opponentShape, setOpponentShape] = useState<OpponentShape>("4_4_2");
   const [throwInZone, setThrowInZone] = useState<ThrowInZone>("midfield");
   const [freeKickType, setFreeKickType] = useState<FreeKickType>("direct");
@@ -201,12 +245,21 @@ export default function SimulatePage() {
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>("low_block");
   const [activeTab, setActiveTab] = useState<"pitch" | "playbook" | "rangnick">("pitch");
 
-  // Ralf Rangnick AI Tactical Advisor State
-  const [rangnickQuery, setRangnickQuery] = useState("");
-  const [rangnickLoading, setRangnickLoading] = useState(false);
-  const [rangnickResponse, setRangnickResponse] = useState<RangnickAdvisorResponse | null>(null);
-  const [userCountry, setUserCountry] = useState<string>("England");
-  const [userLanguage, setUserLanguage] = useState<string>("English");
+  const {
+    region: userCountry,
+    setRegion: setUserCountry,
+    language: userLanguage,
+    setLanguage: setUserLanguage,
+    selectedManager,
+    setSelectedManager,
+    playstyle,
+    setPlaystyle,
+    t,
+  } = useAppStore();
+
+  const [coachQuery, setCoachQuery] = useState("");
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachResponse, setCoachResponse] = useState<RangnickAdvisorResponse | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -311,7 +364,7 @@ export default function SimulatePage() {
       try {
         const req: SimulateRequest = {
           mode,
-          style,
+          style: (style || "possession") as SimPlaystyle,
           opponentShape: opp,
           setPieceZone: zone,
           setPieceType: fk,
@@ -494,86 +547,67 @@ export default function SimulatePage() {
     [clearManualPass, activeUserPlayers, fetchSimulation, throwInZone, freeKickType]
   );
 
-  // Ralf Rangnick Tactical Advisor Interaction
-  const handleAskRangnick = async (overrideQuery?: string) => {
-    const q = overrideQuery ?? rangnickQuery;
-    setRangnickLoading(true);
+  // Tactical Coach AI Interaction (4 Managers)
+  const handleAskCoach = async (overrideQuery?: string) => {
+    const q = overrideQuery ?? coachQuery;
+    setCoachLoading(true);
     try {
       const res = await api.askCoachRangnick(currentTeamId, {
         query: q,
+        coach: selectedManager,
         country: userCountry,
         language: userLanguage,
         playstyle,
-        formation: "4-4-2",
+        formation: "4-3-3",
         opponentShape,
       });
-      setRangnickResponse(res);
+      setCoachResponse(res);
     } catch {
-      // Deterministic fallback matching Coach Rangnick's principles
+      // Deterministic fallback matching selected manager's principles
       const isLowBlock = q.toLowerCase().includes("block") || opponentShape === "5_4_1";
       const isPress = q.toLowerCase().includes("press") || opponentShape === "4_3_3";
 
-      const prefix = userLanguage && userLanguage.toLowerCase() !== "english"
-        ? `Ralf Rangnick [${userLanguage}]`
-        : "Ralf Rangnick";
+      const headline = `${selectedManager}: Masterclass against ${opponentShape.replace('_', '-')} (${userCountry})`;
+      const directives = [
+        `1. Decisive execution: Establish direct, high-impact tactical discipline with Jaap Stam and Thiago Silva.`,
+        `2. Target pocket play: Find Ji-Sung Park in the transition pocket before their block shifts.`,
+        `3. Rapid penetration: Strike directly into the stride of Edinson Cavani in under 8 seconds.`,
+      ];
 
-      const headline = isLowBlock
-        ? `${prefix}: Breaching the 5-4-1 Low Block (${userCountry} Masterclass)`
-        : isPress
-        ? `${prefix}: Neutralizing High Press with Third-Man Triangles (${userCountry})`
-        : `${prefix}: 6-Second Gegenpressing & Rapid Transition (${userCountry})`;
-
-      const directives = isLowBlock
-        ? [
-            "1. Pin Both Wingbacks: Advance fullbacks high while rest-defense pivot anchors structure to stretch their 5-man line wide.",
-            "2. Half-Space Pocket Infiltration: Position #10 (or #8) inside the vacated pocket between their midfield bank and central CBs.",
-            "3. Rapid Sub-4s Switch: Circulate the ball across two vertical zones in under 4 seconds before the opponent block can shuffle across."
-          ]
-        : isPress
-        ? [
-            "1. Dropping Pivot Superiority: Instruct #6 pivot to drop between CBs to form an un-pressable 3v2 build-up triangle.",
-            "2. Bait the Sideline Trap: Lure their pressing front-three wide, then hit the crisp first-touch bounce pass into central midfield.",
-            "3. 8-Second Direct Rule: Once line is broken, deliver forward vertical ball into striker sprint within 8 seconds."
-          ]
-        : [
-            "1. 6-Second Immediate Swarm: Hound the ball carrier with 3 nearest players within 6 seconds of losing possession.",
-            "2. Cut Backwards Exit Routes: Fullback steps forward aggressively to choke off opponent safety resets.",
-            "3. Direct Vertical Strike: Play into the stride of forward runners within 10 seconds of winning the ball."
-          ];
-
-      setRangnickResponse({
+      setCoachResponse({
         status: "ok",
-        coach: "Ralf Rangnick",
-        title: "Head of Global Tactical Intelligence & Gegenpressing",
+        coach: selectedManager,
+        title: "Tactical Masterclass",
         headline,
         directives,
         fullResponse: directives.join("\n\n"),
         language: userLanguage,
+        quota: { remaining: 4, dailyLimit: 5, mode: "deterministic" },
         tacticalParameters: {
           playstyle: isLowBlock ? "possession" : isPress ? "tiki_taka" : "gegenpressing",
           opponentShape: isLowBlock ? "5_4_1" : isPress ? "4_3_3" : "4_4_2",
-          recommendedBallHolder: isLowBlock ? "Nico Alvarez" : "Marcus Vance",
-          ballHolderNumber: isLowBlock ? 10 : isPress ? 6 : 8,
+          recommendedBallHolder: "Ji-Sung Park",
+          ballHolderNumber: 7,
         },
         context: {
           country: userCountry,
           language: userLanguage,
-          formation: "4-4-2",
-          captain: "David Sterling",
-          viceCaptain: "Tariq Davies",
+          formation: "4-3-3",
+          captain: "Jaap Stam",
+          viceCaptain: "Thiago Silva",
           opponentShape,
         }
       });
     } finally {
-      setRangnickLoading(false);
+      setCoachLoading(false);
     }
   };
 
-  const handleRunRangnickPlay = (params?: { playstyle?: string; opponentShape?: string; ballHolderNumber?: number }) => {
+  const handleRunCoachPlay = (params?: { playstyle?: string; opponentShape?: string; ballHolderNumber?: number }) => {
     clearManualPass();
-    const targetStyle = (params?.playstyle || rangnickResponse?.tacticalParameters?.playstyle || "gegenpressing") as SimPlaystyle;
-    const targetOpp = (params?.opponentShape || rangnickResponse?.tacticalParameters?.opponentShape || "5_4_1") as OpponentShape;
-    const targetNum = params?.ballHolderNumber || rangnickResponse?.tacticalParameters?.ballHolderNumber || 8;
+    const targetStyle = (params?.playstyle || coachResponse?.tacticalParameters?.playstyle || "possession") as SimPlaystyle;
+    const targetOpp = (params?.opponentShape || coachResponse?.tacticalParameters?.opponentShape || "5_4_1") as OpponentShape;
+    const targetNum = params?.ballHolderNumber || coachResponse?.tacticalParameters?.ballHolderNumber || 7;
 
     setPlaystyle(targetStyle);
     setOpponentShape(targetOpp);
@@ -1105,7 +1139,7 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-[96%] max-w-[1760px] mx-auto px-2 sm:px-4 py-4 space-y-4 overflow-x-hidden">
+    <div className="w-[96%] max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6 overflow-x-hidden">
       {/* Global Tactical Loader with rotating Football Tips */}
       <TacticalLoader
         isLoading={loading}
@@ -1164,7 +1198,7 @@ export default function SimulatePage() {
             )}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Coach Rangnick</span>
+            <span>4 Tactical Managers</span>
           </button>
 
           <button
@@ -1470,23 +1504,70 @@ export default function SimulatePage() {
         </div>
       )}
 
-      {/* Full-Stature Ralf Rangnick AI Tactical Advisor */}
+      {/* 4 Legendary Tactical Managers + Real LLM Advisor View */}
       {activeTab === "rangnick" && (
         <div className="p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-6 animate-in fade-in duration-200">
-          <div className="flex flex-col lg:flex-row items-stretch gap-6">
-            {/* Huge Commanding Vertical Portrait Frame */}
+          {/* Manager Selector Cards (4 Legends) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-amber-400" />
+                Select Tactical Manager
+              </span>
+              <span className="text-[11px] font-mono font-bold text-amber-400 px-2.5 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30">
+                {coachResponse?.quota?.remaining ?? 5} / 5 Daily Coach Queries Remaining
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {TACTICAL_MANAGERS.map((mgr) => {
+                const isSelected = selectedManager === mgr.name;
+                return (
+                  <button
+                    key={mgr.name}
+                    type="button"
+                    onClick={() => {
+                      setSelectedManager(mgr.name);
+                      setPlaystyle(mgr.defaultPlaystyle);
+                    }}
+                    className={cn(
+                      "p-3 rounded-2xl border text-left flex items-center gap-3 transition-all duration-200 select-none",
+                      isSelected
+                        ? "bg-amber-400/15 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)] ring-2 ring-amber-400/50"
+                        : "bg-surface-2 hover:bg-white/[0.08] border-white/10 text-muted hover:text-foreground"
+                    )}
+                  >
+                    <img
+                      src={mgr.avatar}
+                      alt={mgr.name}
+                      className="w-12 h-12 rounded-xl object-cover object-top border border-white/20 shrink-0 shadow-md"
+                    />
+                    <div className="flex flex-col truncate">
+                      <span className={cn("text-xs font-extrabold truncate", isSelected ? "text-amber-300" : "text-foreground")}>
+                        {mgr.name}
+                      </span>
+                      <span className="text-[10px] text-muted truncate">{mgr.tag}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col lg:flex-row items-stretch gap-6 pt-2">
+            {/* Commanding Manager Portrait Frame */}
             <div className="relative shrink-0 flex justify-center">
               <img
-                src="/images/Ralf%20Rangnick.jpg"
-                alt="Coach Ralf Rangnick"
-                className="min-h-[440px] md:min-h-[520px] w-full md:w-[320px] object-cover object-top rounded-2xl border border-white/15 shadow-2xl"
+                src={TACTICAL_MANAGERS.find(m => m.name === selectedManager)?.avatar || "/images/Brian%20Clough.jpg"}
+                alt={selectedManager}
+                className="min-h-[400px] md:min-h-[480px] w-full md:w-[320px] object-cover object-top rounded-2xl border border-white/15 shadow-2xl"
               />
               <div className="absolute bottom-3 inset-x-3 p-3 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-center">
                 <p className="text-xs font-black uppercase tracking-wider text-amber-400">
-                  Ralf Rangnick
+                  {selectedManager}
                 </p>
                 <p className="text-[10px] text-slate-300 font-mono">
-                  Godfather of Gegenpressing
+                  {TACTICAL_MANAGERS.find(m => m.name === selectedManager)?.role || "Tactical Director"}
                 </p>
               </div>
             </div>
@@ -1498,13 +1579,13 @@ export default function SimulatePage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div>
                     <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
-                      <span>Coach Rangnick • Tactical Intelligence</span>
+                      <span>{selectedManager} • Tactical Masterclass</span>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                        GEGENPRESSING AI
+                        {coachResponse?.quota?.mode === "llm_groq" ? "GROQ LLM LIVE" : "TACTICAL AI"}
                       </span>
                     </h2>
                     <p className="text-xs text-muted">
-                      Personalized to {userCountry} • {playstyle.replace('_', ' ')} • vs {opponentShape.replace('_', '-')}
+                      Personalized to {userCountry} • {playstyle.replace('_', ' ')} • vs {opponentShape.replace('_', '-')} Block
                     </p>
                   </div>
 
@@ -1532,15 +1613,15 @@ export default function SimulatePage() {
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { label: "Break 5-4-1 Low Block", query: "How do we break a compact 5-4-1 low block?" },
-                      { label: "6-Second Counter-Press Rule", query: "How do we trigger the 6-second counter-press after losing possession?" },
-                      { label: "Beat Aggressive High Press", query: "How do we beat a 4-3-3 high press without long clearances?" },
-                      { label: "Control Midfield Tempo & Diamonds", query: "How do we control tempo against a 4-4-2 mid-block?" },
+                      { label: "Break 5-4-1 Low Block", query: "How do we break down a rigid 5-4-1 low block and score?" },
+                      { label: "High-Press Counter-Measures", query: "How do we beat aggressive front-three pressing without panic clearances?" },
+                      { label: "Lethal Vertical Transitions", query: "How do we structure our vertical transitions within 6-8 seconds of winning the ball?" },
+                      { label: "Midfield Circulation & Diamonds", query: "How do we control midfield space and create third-man combinations?" },
                     ].map((btn) => (
                       <button
                         key={btn.label}
-                        onClick={() => handleAskRangnick(btn.query)}
-                        disabled={rangnickLoading}
+                        onClick={() => handleAskCoach(btn.query)}
+                        disabled={coachLoading}
                         className="px-3 py-1.5 rounded-xl bg-surface-2 border border-white/10 hover:border-amber-400/50 hover:text-amber-300 text-xs font-bold transition-all text-muted"
                       >
                         {btn.label}
@@ -1553,57 +1634,57 @@ export default function SimulatePage() {
                 <div className="flex items-center gap-2 pt-1">
                   <input
                     type="text"
-                    value={rangnickQuery}
-                    onChange={(e) => setRangnickQuery(e.target.value)}
+                    value={coachQuery}
+                    onChange={(e) => setCoachQuery(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        handleAskRangnick();
+                        handleAskCoach();
                       }
                     }}
-                    placeholder="Ask Coach Rangnick: e.g. How do we break a low block or counter-press?"
+                    placeholder={`Ask ${selectedManager}: e.g. How do we break a low block or counter-press?`}
                     className="flex-1 px-4 py-2.5 rounded-2xl bg-surface-2 border border-white/10 text-xs sm:text-sm text-foreground focus:outline-none focus:border-amber-400 placeholder:text-muted"
                   />
                   <Button
-                    onClick={() => handleAskRangnick()}
-                    disabled={rangnickLoading}
+                    onClick={() => handleAskCoach()}
+                    disabled={coachLoading}
                     variant="primary"
                     size="sm"
                     className="h-10 px-4 rounded-2xl font-bold bg-amber-400 hover:bg-amber-300 text-slate-950"
                   >
-                    {rangnickLoading ? "Thinking..." : "Ask Coach"}
+                    {coachLoading ? "Thinking..." : "Ask Coach"}
                   </Button>
                 </div>
               </div>
 
-              {/* Rangnick's Directives Briefing Card */}
+              {/* Manager's Directives Briefing Card */}
               <div className="p-5 rounded-2xl bg-slate-950/90 border border-amber-400/30 space-y-4 shadow-xl">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-2 gap-2">
                   <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5 truncate">
                     <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">{rangnickResponse?.headline || `Ralf Rangnick: Tactical Masterclass for ${userCountry}`}</span>
+                    <span className="truncate">{coachResponse?.headline || `${selectedManager}: Tactical Masterclass for ${userCountry}`}</span>
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 font-mono font-bold border border-amber-400/40 flex items-center gap-1">
                       <Globe className="w-3 h-3 text-amber-400" />
-                      <span>{rangnickResponse?.language || userLanguage}</span>
+                      <span>{coachResponse?.language || userLanguage}</span>
                     </span>
                     <span className="text-[10px] text-muted font-mono hidden md:inline">
-                      Directives • Gegenpressing Principles
+                      Directives • Tactical Blueprint
                     </span>
                   </div>
                 </div>
 
-                {/* 3 High-Impact Directives in Large Zoomed-in Typography */}
+                {/* Directives in Large Zoomed-in Typography */}
                 <div className="space-y-3">
-                  {(rangnickResponse?.directives || [
-                    `1. Pin Both Wingbacks: Advance fullbacks high while rest-defense pivot anchors structure to stretch their defensive five wide.`,
-                    `2. Zone 14 Half-Space Infiltration: Position #10 (or #8) inside the vacated pocket between their midfield bank and central CBs.`,
-                    `3. Rapid Sub-4s Switch: Circulate the ball across two vertical channels in under 4 seconds to isolate the weak-side winger 1v1.`
+                  {(coachResponse?.directives || [
+                    `1. Decisive execution: Establish direct, high-impact tactical discipline with Jaap Stam and Thiago Silva.`,
+                    `2. Target pocket play: Find Ji-Sung Park in the transition pocket before their block shifts.`,
+                    `3. Rapid penetration: Strike directly into the stride of Edinson Cavani in under 8 seconds.`
                   ]).map((directive, idx) => (
                     <p
                       key={idx}
-                      className="text-lg md:text-2xl leading-relaxed font-medium text-slate-100 tracking-tight"
+                      className="text-base sm:text-xl md:text-2xl leading-relaxed font-medium text-slate-100 tracking-tight"
                     >
                       {directive}
                     </p>
@@ -1613,10 +1694,10 @@ export default function SimulatePage() {
                 {/* "Run This Play on Pitch" 1-Click Action Button */}
                 <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <span className="text-xs text-slate-400 font-mono">
-                    Ready to execute: Counter {rangnickResponse?.tacticalParameters?.playstyle || playstyle} vs {rangnickResponse?.tacticalParameters?.opponentShape || opponentShape}
+                    Ready to execute: Counter {coachResponse?.tacticalParameters?.playstyle || playstyle} vs {coachResponse?.tacticalParameters?.opponentShape || opponentShape}
                   </span>
                   <Button
-                    onClick={() => handleRunRangnickPlay()}
+                    onClick={() => handleRunCoachPlay()}
                     variant="primary"
                     size="md"
                     className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-lg shadow-amber-400/20 gap-2"
@@ -1775,8 +1856,9 @@ export default function SimulatePage() {
                 const nx = -uy;
                 const ny = ux;
                 const sign = (pIdx % 2 === 0 ? 1 : -1);
-                const normalOffset = sign * 2.2;
-                const midT = 0.5 + (pIdx === 0 ? -0.04 : (pIdx === 1 ? 0.04 : (pIdx === 2 ? -0.07 : 0.07)));
+                // Stagger along orthogonal offsets to guarantee zero pill overlap
+                const normalOffset = sign * (3.8 + pIdx * 2.5);
+                const midT = 0.35 + pIdx * 0.15;
 
                 let mx = x1 + (x2 - x1) * midT + nx * normalOffset;
                 let my = y1 + (y2 - y1) * midT + ny * normalOffset;
@@ -1864,8 +1946,12 @@ export default function SimulatePage() {
                 const nx = -uy;
                 const ny = ux;
                 const sign = (oIdx % 2 === 0 ? 1 : -1);
-                let mx = x1 + (x2 - x1) * 0.5 + nx * (sign * 2.2);
-                let my = y1 + (y2 - y1) * 0.5 + ny * (sign * 2.2);
+                // Stagger along orthogonal offsets and distinct arc intervals to guarantee zero overlap between 72.5% and 54.6% pills
+                const radialSpread = 3.6 + oIdx * 2.8;
+                const normalOffset = sign * radialSpread;
+                const midT = 0.38 + oIdx * 0.16;
+                let mx = x1 + (x2 - x1) * midT + nx * normalOffset;
+                let my = y1 + (y2 - y1) * midT + ny * normalOffset;
                 for (const pl of [...activeUserPlayers, ...opponentPlayers]) {
                   if (Math.hypot(mx - pl.x, my - pl.y) < 5.0) {
                     const pushAngle = Math.atan2(my - pl.y, mx - pl.x);
@@ -2040,7 +2126,7 @@ export default function SimulatePage() {
                   {/* Token */}
                   <div
                     className={cn(
-                      "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-[11px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110",
+                      "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[11px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110 relative overflow-hidden",
                       hasBall
                         ? "bg-amber-400 border-white shadow-[0_0_16px_rgba(251,191,36,0.8)] scale-110"
                         : isHoveredTarget
@@ -2050,12 +2136,28 @@ export default function SimulatePage() {
                         : "bg-emerald-400 border-white/90 shadow-[0_4px_12px_rgba(16,185,129,0.5)]"
                     )}
                   >
-                    <span>{p.number}</span>
+                    {p.avatarUrl ? (
+                      <img
+                        src={p.avatarUrl}
+                        alt={p.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>{p.number}</span>
+                    )}
+
+                    {/* Corner Jersey Number Badge if Photo Exists */}
+                    {p.avatarUrl && (
+                      <span className="absolute bottom-0 right-0 px-1 py-0.2 rounded-tl bg-slate-950/85 text-[8px] font-black font-mono text-amber-300 border-t border-l border-white/20">
+                        {p.number}
+                      </span>
+                    )}
+
                     {/* Captaincy Armband Badges with high-contrast dark ring */}
                     {isCaptain && (
                       <span
                         title="Captain (C)"
-                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-500 text-slate-950 text-[9px] font-black flex items-center justify-center border border-amber-200 ring-2 ring-slate-950 shadow-md z-30"
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-500 text-slate-950 text-[9px] font-black flex items-center justify-center border border-amber-200 ring-2 ring-slate-950 shadow-md z-30"
                       >
                         C
                       </span>
@@ -2063,7 +2165,7 @@ export default function SimulatePage() {
                     {isViceCaptain && (
                       <span
                         title="Vice-Captain (VC)"
-                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-gradient-to-r from-slate-100 via-white to-slate-300 text-slate-950 text-[8px] font-black flex items-center justify-center border border-white ring-2 ring-slate-950 shadow-md z-30"
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-gradient-to-r from-slate-100 via-white to-slate-300 text-slate-950 text-[8px] font-black flex items-center justify-center border border-white ring-2 ring-slate-950 shadow-md z-30"
                       >
                         VC
                       </span>

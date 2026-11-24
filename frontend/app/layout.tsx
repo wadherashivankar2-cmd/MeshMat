@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import { AppStoreProvider } from "@/lib/app-store";
 import { TopNav } from "@/components/top-nav";
 
 export const metadata: Metadata = {
@@ -42,10 +43,12 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden">
-        <AuthProvider>
-          <TopNav />
-          <div className="flex-1 w-full overflow-x-hidden">{children}</div>
-        </AuthProvider>
+        <AppStoreProvider>
+          <AuthProvider>
+            <TopNav />
+            <div className="flex-1 w-full overflow-x-hidden">{children}</div>
+          </AuthProvider>
+        </AppStoreProvider>
       </body>
     </html>
   );

@@ -182,20 +182,22 @@ export function LanguageSelector({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "w-full h-12 px-3.5 rounded-xl border text-left flex items-center justify-between transition-all duration-200",
+          "w-full h-14 px-4 rounded-2xl border text-left flex items-center justify-between transition-all duration-200 select-none",
           isOpen
-            ? "border-amber-400 bg-surface-2 ring-2 ring-amber-400/20"
-            : "border-white/15 bg-surface-2 hover:bg-white/[0.06] text-foreground"
+            ? "border-amber-400 bg-surface-2 ring-2 ring-amber-400/20 shadow-lg"
+            : "border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
         )}
       >
-        <div className="flex items-center gap-2 truncate">
-          <Globe className="w-4 h-4 text-amber-400 shrink-0" />
-          <span className="text-sm font-extrabold text-foreground truncate">
-            {activeOption.nativeName}
-          </span>
-          <span className="text-xs text-muted truncate">
-            ({activeOption.name})
-          </span>
+        <div className="flex items-center gap-3 truncate">
+          <Globe className="w-5 h-5 text-amber-400 shrink-0" />
+          <div className="flex flex-col truncate">
+            <span className="text-sm font-extrabold text-foreground truncate">
+              {activeOption.nativeName}
+            </span>
+            <span className="text-[11px] text-muted truncate">
+              {activeOption.name}
+            </span>
+          </div>
         </div>
         <ChevronDown className={cn("w-4 h-4 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />
       </button>

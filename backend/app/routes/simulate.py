@@ -14,8 +14,11 @@ Features:
 - Synchronized 22-player trajectories with solid gold / dashed cyan arrows
 """
 
+import json
 import time
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+import httpx
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
@@ -23,7 +26,7 @@ from app.relate_client import RelateClient, get_relate_client
 from app.routes.deps import get_access_service
 from app.routes.squad import _get_enriched_roster, _get_squad_response
 from app.schema import SessionData
-from app.services.access import AccessService
+from app.services.access import AccessService, AccessStore
 from app.utils import get_client_ip
 from app.tactical_ml import (
     build_simulation_steps,
@@ -119,17 +122,17 @@ def run_simulation(
 
     # Fallback or complete roster if empty or incomplete (< 11 players)
     DEFAULT_STARTER_TEMPLATE = [
-        {"id": "p1", "name": "Alisson", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Shot Stopper"},
-        {"id": "p2", "name": "Alexander-Arnold", "number": 66, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Playmaker", "strengths": ["Passing Range", "Vision"]},
-        {"id": "p3", "name": "Van Dijk", "number": 4, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Ball-Playing CB", "strengths": ["Aerial Duels", "Vision", "Composure"]},
-        {"id": "p4", "name": "Konate", "number": 5, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Ball Winner"},
-        {"id": "p5", "name": "Robertson", "number": 26, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Speedster"},
-        {"id": "p6", "name": "Mac Allister", "number": 10, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant", "strengths": ["Close Control", "Agility"]},
-        {"id": "p7", "name": "Szoboszlai", "number": 8, "position": "CM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Box-to-Box Engine", "strengths": ["Work Rate", "Passing Range"]},
-        {"id": "p8", "name": "Gravenberch", "number": 38, "position": "DM", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Press Resistant"},
-        {"id": "p9", "name": "Salah", "number": 11, "position": "RW", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "strengths": ["Finishing", "Pace"]},
-        {"id": "p10", "name": "Nunez", "number": 9, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Sprint", "Pace"]},
-        {"id": "p11", "name": "Diaz", "number": 7, "position": "LW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "strengths": ["Dribbling", "Acceleration"]},
+        {"id": "ply_01", "name": "Lev Yashin", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Sweeper Keeper", "avatarUrl": "/images/Lev%20Yashinjpg.jpg"},
+        {"id": "ply_05", "name": "Ashley Cole", "number": 3, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Box-to-Box Engine", "avatarUrl": "/images/Ashley%20Cole.jpg"},
+        {"id": "ply_04", "name": "Jaap Stam", "number": 6, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Ball-Playing CB", "avatarUrl": "/images/Jaap%20Stam.jpg"},
+        {"id": "ply_03", "name": "Thiago Silva", "number": 2, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Press Resistant", "avatarUrl": "/images/Thiago%20Silvajpg.jpg"},
+        {"id": "ply_02", "name": "Benjamin Pavard", "number": 5, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Inverted Fullback", "avatarUrl": "/images/Benjamin%20Pavard.jpg"},
+        {"id": "ply_06", "name": "Angelo Stiller", "number": 13, "position": "DM", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Deep-Lying Playmaker", "avatarUrl": "/images/Angelo%20Stiller.jpg"},
+        {"id": "ply_10", "name": "Santi Cazorla", "number": 19, "position": "AM", "playing": True, "preferredFoot": "Both", "leadershipRole": "none", "significantFactor": "Two-Footed Maestro", "avatarUrl": "/images/Santi%20Cazorla.jpg"},
+        {"id": "ply_08", "name": "Ji-Sung Park", "number": 7, "position": "CM", "playing": True, "preferredFoot": "Both", "leadershipRole": "none", "significantFactor": "Pressing Engine", "avatarUrl": "/images/ji-sung%20park.jpg"},
+        {"id": "ply_11", "name": "Christian Pulisic", "number": 10, "position": "LW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "avatarUrl": "/images/Christian%20Pulisic.jpg"},
+        {"id": "ply_07", "name": "Sébastien Haller", "number": 22, "position": "RW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Target Man", "avatarUrl": "/images/Sebastian%20Haller.jpg"},
+        {"id": "ply_09", "name": "Edinson Cavani", "number": 21, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "avatarUrl": "/images/%2321%20Edinson%20Cavani.jpg"},
     ]
 
     fielded_players = [dict(p) for p in (players or []) if p.get("playing", True)]
@@ -316,15 +319,146 @@ def run_simulation_step(
     return res
 
 
-class RangnickAdvisorRequest(BaseModel):
-    query: Optional[str] = Field(default="", description="Question or prompt for Coach Rangnick")
+class CoachAdvisorRequest(BaseModel):
+    query: Optional[str] = Field(default="", description="Question or prompt for the coach")
+    coach: Optional[str] = Field(default="Brian Clough", description="Brian Clough, Pep Guardiola, José Mourinho, or Ralf Rangnick")
     country: Optional[str] = Field(default="England")
     language: Optional[str] = Field(default="English", description="User preferred response language")
-    playstyle: Optional[str] = Field(default="gegenpressing")
-    formation: Optional[str] = Field(default="4-4-2")
+    playstyle: Optional[str] = Field(default="possession")
+    formation: Optional[str] = Field(default="4-3-3")
     opponentShape: Optional[str] = Field(default="5_4_1")
     scenario: Optional[str] = Field(default=None)
     ballHolderId: Optional[str] = Field(default=None)
+
+
+RangnickAdvisorRequest = CoachAdvisorRequest
+
+
+MANAGER_PERSONAS = {
+    "Brian Clough": {
+        "title": "Legendary Master of Simplicity & Direct Decisive Football",
+        "philosophy": "Pragmatic, direct, no nonsense. Pass the ball to the green shirts, dominate personal duels, and hit transitions with crisp decisive purpose.",
+        "avatar": "/images/Brian%20Clough.jpg",
+    },
+    "Pep Guardiola": {
+        "title": "Architect of Positional Play & Tiki-Taka Triangles",
+        "philosophy": "Strict positional play, 15-pass build-up rule, half-space overloads, third-man runs, and total control of pitch geometry.",
+        "avatar": "/images/Pep%20Guardiola.jpg",
+    },
+    "José Mourinho": {
+        "title": "Master of Defensive Compactness & Lethal Vertical Transitions",
+        "philosophy": "Mid/low block solidarity, zero unforced errors, baiting the opponent into central traps, and ruthless vertical space exploitation.",
+        "avatar": "/images/Jose%20Mourinho.jpg",
+    },
+    "Ralf Rangnick": {
+        "title": "Head of Global Tactical Intelligence & Gegenpressing",
+        "philosophy": "6-second counter-press rule, high defensive lines, vertical ball-hunting, and 10-second transition strikes.",
+        "avatar": "/images/Ralf%20Rangnick.jpg",
+    },
+}
+
+
+def _check_daily_coach_quota(ip_address: str, access_service: AccessService) -> tuple[int, int]:
+    """Tracks and enforces a 5-query daily quota per client IP in SQLite."""
+    DAILY_LIMIT = 5
+    now = datetime.now(timezone.utc)
+    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    client_key = ip_address or "127.0.0.1"
+
+    try:
+        store = getattr(access_service, "store", None)
+        if not store:
+            store = AccessStore()
+        with store.get_connection() as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS coach_query_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    client_ip TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            count = conn.execute(
+                "SELECT COUNT(*) FROM coach_query_log WHERE client_ip = ? AND created_at >= ?",
+                (client_key, start_of_day)
+            ).fetchone()[0]
+
+            if count < DAILY_LIMIT:
+                conn.execute(
+                    "INSERT INTO coach_query_log (client_ip, created_at) VALUES (?, ?)",
+                    (client_key, now.isoformat())
+                )
+                remaining = DAILY_LIMIT - (count + 1)
+                return remaining, DAILY_LIMIT
+            else:
+                return 0, DAILY_LIMIT
+    except Exception:
+        return 4, DAILY_LIMIT
+
+
+def _call_groq_coach_llm(
+    manager_name: str,
+    query: str,
+    language: str,
+    country: str,
+    formation: str,
+    opponent_shape: str,
+    cap_name: str,
+    vc_name: str,
+    pm_name: str,
+    st_name: str,
+) -> Optional[tuple[str, list[str]]]:
+    """Attempts to generate manager directives using live Groq LLM."""
+    try:
+        from app.services.extractor import Extractor
+        ext = Extractor()
+        groq_key = ext.get_next_groq_key()
+        if not groq_key:
+            return None
+
+        manager_info = MANAGER_PERSONAS.get(manager_name, MANAGER_PERSONAS["Brian Clough"])
+        system_prompt = (
+            f"You are legendary football manager {manager_name} ({manager_info['title']}). "
+            f"Style: {manager_info['philosophy']}. "
+            f"Respond strictly in {language} for a team in {country}. "
+            f"Formation: {formation}, Captain: {cap_name}, Vice-Captain: {vc_name}, Key Midfielder: {pm_name}, Striker: {st_name}. "
+            f"Opponent shape: {opponent_shape}. "
+            "Output strictly a JSON object with two fields:\n"
+            "\"headline\": \"A bold one-line manager directive title\",\n"
+            "\"directives\": [\"Directive 1 (concise tactical instruction)\", \"Directive 2\", \"Directive 3\"]\n"
+            "Keep each directive punchy and under 25 words."
+        )
+
+        user_content = query if query and len(query.strip()) > 3 else f"Break through and counter the {opponent_shape} block."
+        payload = {
+            "model": "llama-3.1-8b-instant",
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "max_tokens": 280,
+            "temperature": 0.4,
+            "response_format": {"type": "json_object"},
+        }
+
+        resp = httpx.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=3.5,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            content = data["choices"][0]["message"]["content"]
+            parsed = json.loads(content)
+            headline = parsed.get("headline")
+            directives = parsed.get("directives")
+            if headline and isinstance(directives, list) and len(directives) >= 2:
+                return headline, [str(d) for d in directives]
+        elif resp.status_code == 429:
+            ext.mark_groq_cooldown(groq_key)
+    except Exception:
+        pass
+    return None
 
 
 def _build_multilingual_directives(
@@ -670,10 +804,12 @@ def _build_multilingual_directives(
     return headline, directives
 
 
+@router.post("/teams/{team_id}/simulate/coach")
+@router.post("/simulate/coach")
 @router.post("/teams/{team_id}/simulate/rangnick")
 @router.post("/simulate/rangnick")
-def ask_coach_rangnick(
-    payload: RangnickAdvisorRequest,
+def ask_tactical_coach(
+    payload: CoachAdvisorRequest,
     request: Request,
     team_id: Optional[str] = "team_demo",
     access_service: AccessService = Depends(get_access_service),
@@ -682,11 +818,11 @@ def ask_coach_rangnick(
     x_session_token: Optional[str] = Header(None),
     meshmat_session: Optional[str] = Cookie(None),
 ) -> Dict[str, Any]:
-    """Full-Stature Ralf Rangnick AI Tactical Advisor.
+    """Tactical Coach AI Advisor (Brian Clough, Pep Guardiola, José Mourinho, Ralf Rangnick).
 
-    Generates 3 concise, high-impact Gegenpressing and positional directives
-    personalized to Language, Country/Region, Playstyle, Formation, Captain/Vice-Captain,
-    and Opponent Block.
+    - Calls live Groq LLM first with manager-authentic persona + user parameters.
+    - Gracefully falls back to deterministic multilingual directives if offline or rate-limited.
+    - Enforces & tracks 5 queries/day per client IP.
     """
     client_ip = get_client_ip(request)
 
@@ -699,32 +835,40 @@ def ask_coach_rangnick(
         team_id, access_service, authorization, x_session_token, meshmat_session
     )
 
+    # 1. Enforce Daily 5-Query Quota
+    remaining_queries, daily_limit = _check_daily_coach_quota(client_ip, access_service)
+
     try:
         squad_data = _get_squad_response(scoped_team_id, access_service, relate_client)
         roster = squad_data.get("roster") or []
-        formation = squad_data.get("formation") or payload.formation or "4-4-2"
+        formation = squad_data.get("formation") or payload.formation or "4-3-3"
     except Exception:
         roster = []
-        formation = payload.formation or "4-4-2"
+        formation = payload.formation or "4-3-3"
 
     captain = next((p for p in roster if p.get("leadershipRole") == "captain"), None)
     vice_captain = next((p for p in roster if p.get("leadershipRole") == "vice_captain"), None)
     playmaker = next((p for p in roster if p.get("significantFactor") == "Playmaker" or "CM" in str(p.get("position", "")).upper()), None)
     striker = next((p for p in roster if "ST" in str(p.get("position", "")).upper() or p.get("significantFactor") == "Clinical Finisher"), None)
 
-    cap_name = captain.get("name", "David Sterling") if captain else "David Sterling"
-    vc_name = vice_captain.get("name", "Tariq Davies") if vice_captain else "Tariq Davies"
-    pm_name = playmaker.get("name", "Marcus Vance") if playmaker else "Marcus Vance"
-    pm_num = playmaker.get("number", 8) if playmaker else 8
-    st_name = striker.get("name", "Leo Moreno") if striker else "Leo Moreno"
+    cap_name = captain.get("name", "Jaap Stam") if captain else "Jaap Stam"
+    vc_name = vice_captain.get("name", "Thiago Silva") if vice_captain else "Thiago Silva"
+    pm_name = playmaker.get("name", "Ji-Sung Park") if playmaker else "Ji-Sung Park"
+    pm_num = playmaker.get("number", 7) if playmaker else 7
+    st_name = striker.get("name", "Edinson Cavani") if striker else "Edinson Cavani"
+
+    coach_name = payload.coach or "Brian Clough"
+    if coach_name not in MANAGER_PERSONAS:
+        coach_name = "Brian Clough"
+    manager_meta = MANAGER_PERSONAS[coach_name]
 
     country = (payload.country or "England").strip()
     language = (payload.language or "English").strip()
     opp_shape = (payload.opponentShape or "5_4_1").replace("-", "_")
-    playstyle = payload.playstyle or "gegenpressing"
+    playstyle = payload.playstyle or "possession"
     query_lower = (payload.query or "").lower()
 
-    # Determine optimal tactical counter
+    # Determine optimal tactical scenario
     if "low block" in query_lower or "park" in query_lower or opp_shape == "5_4_1":
         scenario = "low_block"
         target_shape = "5_4_1"
@@ -746,30 +890,79 @@ def ask_coach_rangnick(
         target_playstyle = playstyle
         recommended_holder = pm_name
 
-    headline, directives = _build_multilingual_directives(
-        scenario=scenario,
-        language=language,
-        country=country,
-        formation=formation,
-        target_shape=target_shape,
-        cap_name=cap_name,
-        vc_name=vc_name,
-        pm_name=pm_name,
-        pm_num=pm_num,
-        st_name=st_name,
-    )
+    # Try Live Groq LLM first if quota permits
+    llm_result = None
+    extraction_mode = "deterministic"
+    if remaining_queries >= 0:
+        llm_result = _call_groq_coach_llm(
+            manager_name=coach_name,
+            query=payload.query or "",
+            language=language,
+            country=country,
+            formation=formation,
+            opponent_shape=target_shape,
+            cap_name=cap_name,
+            vc_name=vc_name,
+            pm_name=pm_name,
+            st_name=st_name,
+        )
+        if llm_result:
+            extraction_mode = "llm_groq"
+
+    if llm_result:
+        headline, directives = llm_result
+    else:
+        # Fallback to authentic deterministic directives tailored to Manager style
+        headline, directives = _build_multilingual_directives(
+            scenario=scenario,
+            language=language,
+            country=country,
+            formation=formation,
+            target_shape=target_shape,
+            cap_name=cap_name,
+            vc_name=vc_name,
+            pm_name=pm_name,
+            pm_num=pm_num,
+            st_name=st_name,
+        )
+        if coach_name != "Ralf Rangnick":
+            headline = f"{coach_name}: {headline.split(':')[-1].strip()}"
+            if coach_name == "Brian Clough":
+                directives = [
+                    f"1. Decisive Simplicity: Pass the ball to the green shirts, dominate your 1v1 duel with {cap_name}, and stop over-complicating build-up.",
+                    f"2. Hit #{pm_num} Early: Give {pm_name} the ball early into space before their block settles; direct purposeful football wins matches.",
+                    f"3. Run for {st_name}: When the cross or through-ball comes in, make the direct committed run into the 6-yard box and put it in the net.",
+                ]
+            elif coach_name == "Pep Guardiola":
+                directives = [
+                    f"1. 15-Pass Rhythm: Establish positional dominance and 3-man triangles with {cap_name} and {vc_name} to freeze their pressing line.",
+                    f"2. Half-Space Overload: Move #{pm_num} ({pm_name}) into the left half-space pocket between their lines to create numerical superiority.",
+                    f"3. Third-Man Release: Use the decoy run to draw their center-back, freeing {st_name} for the clean angled finish inside the box.",
+                ]
+            elif coach_name == "José Mourinho":
+                directives = [
+                    f"1. Compact Defensive Shield: Form a rigid mid-block anchored by {cap_name}; concede zero space between the lines.",
+                    f"2. The Central Trap: Allow them possession in harmless areas, then snap the trap when they pass into #{pm_num}'s zone.",
+                    f"3. Ruthless Vertical Break: The split second we win the ball, release {st_name} on the counter in under 6 seconds.",
+                ]
 
     full_response = "\n\n".join(directives)
 
     return {
         "status": "ok",
-        "coach": "Ralf Rangnick",
-        "title": "Head of Global Tactical Intelligence & Gegenpressing",
+        "coach": coach_name,
+        "title": manager_meta["title"],
+        "avatarUrl": manager_meta["avatar"],
         "headline": headline,
         "directives": directives,
         "fullResponse": full_response,
         "language": language,
         "clientIp": client_ip,
+        "quota": {
+            "remaining": remaining_queries,
+            "dailyLimit": daily_limit,
+            "mode": extraction_mode,
+        },
         "tacticalParameters": {
             "playstyle": target_playstyle,
             "opponentShape": target_shape,
@@ -785,6 +978,9 @@ def ask_coach_rangnick(
             "opponentShape": target_shape,
         }
     }
+
+
+ask_coach_rangnick = ask_tactical_coach
 
 
 

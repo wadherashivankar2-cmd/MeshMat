@@ -216,7 +216,7 @@ class AccessStore:
             conn.execute("""
                 INSERT OR IGNORE INTO teams (id, name, code_hash, recovery_key_hash, is_demo, created_at)
                 VALUES (?, ?, ?, ?, 1, ?)
-            """, (DEMO_TEAM_ID, "Apex FC", demo_code_hash, demo_rec_hash, now))
+            """, (DEMO_TEAM_ID, "MeshMat World XI", demo_code_hash, demo_rec_hash, now))
 
             # Load members from seed data if available
             members_file = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../seed/data/members.json"))
