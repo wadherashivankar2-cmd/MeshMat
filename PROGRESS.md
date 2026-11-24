@@ -15,7 +15,7 @@
 | 10 | Action Board and Training Ground | done | Action Board in Intelligence with 3-column status workflow, owner chips, tap-to-advance status, tap feedback (Helped/Not yet), graph persistence; Training Ground page with mini SVG pitch drill diagrams, session timeline, and principle filters |
 | 11 | LLM extraction (optional) | done | Zero-cost abuse-proof LLM extraction layer with multi-key Groq round-robin, 60s cooldown on 429, Gemini waterfall, SQLite prompt hash caching, session/IP/daily quota guardrails, deterministic rule fallback, and mode observability metadata |
 | 12 | Polish, responsiveness, performance | done | Mobile 390px audit, 0 overflow, tap targets >= 44px, cards <= 12 words, dark/light/vibrant themes, pitch stays green, prefers-reduced-motion, pattern detection 0.77ms (<50ms), 7-hop path 5.11ms (<80ms), 16th player live proof check |
-| 13 | README, demo, submission | todo | |
+| 13 | README, demo, submission | done | Final judge-ready README.md satisfying Blueprint Section 15, dual-adapter cloud scalability (Relate + SQLite / Neo4j AuraDB + PostgreSQL), interactive demo capabilities, commit refs 0700b23, c4be54b, dae972a, 3b9f553 |
 
 ## Phase 1: Relate Foundation Report
 
@@ -307,6 +307,24 @@
 - **Files Created / Changed:**
   - Created: `backend/tests/test_performance.py`
   - Updated: `backend/app/queries.py`, `PROGRESS.md`
+
+## Phase 13: README, Demo, Submission Report
+
+- **Implemented:**
+  - Final judge-ready `README.md` satisfying `BLUEPRINT.md` Section 15, optimized for Neo4j Hackathon judges (deadline: Dec 11).
+  - Comprehensive Architecture Overview with Mermaid diagram illustrating how **Neo4j / Relate GraphRAG** (`:SYNERGIZES_WITH` chemistry edges, `:VULNERABLE_TO` / `:COUNTERS` tactical taxonomy nodes, 1–3 hop passing triangle traversal, and 7-hop root-cause struggle analysis) combines with **14D $L_2$-Normalized Cosine Similarity**, **Graph-Weighted Markov Softmax Pass Matrices**, and **2D Gaussian Pitch Control**.
+  - Documented Dual-Adapter Cloud Scalability (`backend/app/db/adapters.py`) switching between local zero-cost mode (`Relate` + `SQLite WAL`) and cloud production (`Neo4j AuraDB` via `NEO4J_URI` + `PostgreSQL` via `DATABASE_URL`) with live health diagnostics at `/api/health`.
+  - Documented Core Interactive Capabilities: Country/Continent Cold-Start Seeding (10 global regions), Zero-Scroll Squad Builder with Draggable `C`/`VC` Armbands, Interactive 4-Tier Pathway Match Simulator (`Stretford End` arena + live Cypher trace drawer), Coach Ralf Rangnick AI Tactical Advisor, and Structured Practice Session Log (`/training`).
+  - Documented complete team access model, permissions table, demo team code (`DEMO2026`), representative Cypher queries, known limitations, privacy/security posture, and exact 4-command quickstart setup requiring zero paid API keys.
+  - Integrated key commit references across features: `0700b23` (ML priors & Cypher trace drawer), `c4be54b` (hybrid simulator & prefetch cache), `dae972a` (interactive demo squad & Stretford End backdrop), `3b9f553` (Ralf Rangnick AI advisor, structured training log, and regional cold-start onboarding).
+
+- **Verification Results:**
+  - Frontend typecheck (`npx tsc --noEmit`): Passed with 0 errors.
+  - Frontend production build (`npm run build`): Generated all 10 static routes successfully with 0 errors.
+  - End-to-end judge demo flow validated across all views (`/`, `/squad`, `/struggles`, `/simulate`, `/training`).
+
+- **Files Created / Changed:**
+  - Updated: `README.md`, `PROGRESS.md`
 
 ## Decisions
 
