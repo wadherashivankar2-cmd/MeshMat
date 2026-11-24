@@ -1,0 +1,241 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import { Globe, Search, Check, ChevronDown, Sparkles } from "lucide-react";
+import { LANGUAGES, LanguageOption, getStoredLanguage, setStoredLanguage, findLanguage, DEFAULT_LANGUAGE } from "@/lib/languages";
+import { cn } from "@/lib/utils";
+
+interface LanguageSelectorProps {
+  value?: string;
+  onChange?: (language: string) => void;
+  variant?: "inline" | "badge" | "compact";
+  className?: string;
+  label?: string;
+}
+
+export function LanguageSelector({
+  value,
+  onChange,
+  variant = "inline",
+  className,
+  label = "Preferred Language",
+}: LanguageSelectorProps) {
+  const [selectedLang, setSelectedLang] = useState<string>(() => {
+    return value || getStoredLanguage();
+  });
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (value) {
+      setSelectedLang(value);
+    }
+  }, [value]);
+
+  // Listen to cross-component language change events
+  useEffect(() => {
+    const handleLangChange = (e: Event) => {
+      const customEvent = e as CustomEvent<{ language: string }>;
+      if (customEvent.detail?.language) {
+        setSelectedLang(customEvent.detail.language);
+      }
+    };
+    window.addEventListener("meshmat:language_changed", handleLangChange);
+    return () => window.removeEventListener("meshmat:language_changed", handleLangChange);
+  }, []);
+
+  // Close when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      setTimeout(() => searchInputRef.current?.focus(), 50);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen]);
+
+  const activeOption = findLanguage(selectedLang) || DEFAULT_LANGUAGE;
+
+  const filteredLanguages = LANGUAGES.filter((lang) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase().trim();
+    return (
+      lang.name.toLowerCase().includes(q) ||
+      lang.nativeName.toLowerCase().includes(q) ||
+      lang.label.toLowerCase().includes(q) ||
+      lang.id.toLowerCase().includes(q)
+    );
+  });
+
+  const handleSelect = (lang: LanguageOption) => {
+    setSelectedLang(lang.name);
+    setStoredLanguage(lang.name);
+    onChange?.(lang.name);
+    setIsOpen(false);
+    setSearchQuery("");
+  };
+
+  // Compact Badge Variant (for Top Nav / Header)
+  if (variant === "badge") {
+    return (
+      <div className={cn("relative inline-block", className)} ref={dropdownRef}>
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className={cn(
+            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-all select-none text-xs font-semibold",
+            isOpen
+              ? "bg-amber-400/20 border-amber-400/80 text-amber-300 ring-1 ring-amber-400/40"
+              : "bg-surface-2 hover:bg-white/[0.08] border-white/10 text-muted hover:text-foreground"
+          )}
+          title={`Language: ${activeOption.label}`}
+          aria-label="Select preferred language"
+        >
+          <Globe className="w-3.5 h-3.5 text-amber-400" />
+          <span className="font-mono text-[11px] font-bold text-foreground">
+            {activeOption.nativeName.length > 8 ? activeOption.nativeName.slice(0, 7) + "…" : activeOption.nativeName}
+          </span>
+          <ChevronDown className={cn("w-3 h-3 text-muted transition-transform", isOpen && "rotate-180")} />
+        </button>
+
+        {isOpen && (
+          <div className="absolute right-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-50 p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-muted" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search 55+ languages..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div className="overflow-y-auto max-h-72 space-y-1 pr-1 custom-scrollbar">
+              {filteredLanguages.map((lang) => {
+                const isSelected = activeOption.id === lang.id;
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    onClick={() => handleSelect(lang)}
+                    className={cn(
+                      "w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors",
+                      isSelected
+                        ? "bg-amber-400/15 text-amber-300 font-bold border border-amber-400/30"
+                        : "hover:bg-white/[0.06] text-foreground"
+                    )}
+                  >
+                    <span className="truncate">
+                      <span className="font-bold">{lang.nativeName}</span>{" "}
+                      <span className="text-[11px] text-muted">({lang.name})</span>
+                    </span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                  </button>
+                );
+              })}
+              {filteredLanguages.length === 0 && (
+                <div className="py-4 text-center text-xs text-muted">No language matches found</div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Inline / Modal Form Variant
+  return (
+    <div className={cn("relative space-y-1.5", className)} ref={dropdownRef}>
+      {label && (
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5 text-amber-400" />
+            <span>{label}</span>
+          </label>
+          <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
+            55+ Global
+          </span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className={cn(
+          "w-full h-12 px-3.5 rounded-xl border text-left flex items-center justify-between transition-all duration-200",
+          isOpen
+            ? "border-amber-400 bg-surface-2 ring-2 ring-amber-400/20"
+            : "border-white/15 bg-surface-2 hover:bg-white/[0.06] text-foreground"
+        )}
+      >
+        <div className="flex items-center gap-2 truncate">
+          <Globe className="w-4 h-4 text-amber-400 shrink-0" />
+          <span className="text-sm font-extrabold text-foreground truncate">
+            {activeOption.nativeName}
+          </span>
+          <span className="text-xs text-muted truncate">
+            ({activeOption.name})
+          </span>
+        </div>
+        <ChevronDown className={cn("w-4 h-4 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />
+      </button>
+
+      {isOpen && (
+        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-50 p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-3 text-muted" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Search by English or native script (e.g. हिन्दी, Español, German)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
+            />
+          </div>
+
+          <div className="text-[10px] font-mono text-muted uppercase tracking-wider px-1">
+            {filteredLanguages.length} Languages Available
+          </div>
+
+          <div className="overflow-y-auto max-h-60 space-y-1 pr-1 custom-scrollbar">
+            {filteredLanguages.map((lang) => {
+              const isSelected = activeOption.id === lang.id;
+              return (
+                <button
+                  key={lang.id}
+                  type="button"
+                  onClick={() => handleSelect(lang)}
+                  className={cn(
+                    "w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between transition-all",
+                    isSelected
+                      ? "bg-amber-400/15 text-amber-300 font-bold border border-amber-400/40 shadow-sm"
+                      : "hover:bg-white/[0.06] text-foreground border border-transparent"
+                  )}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <span className="font-extrabold text-foreground">{lang.nativeName}</span>
+                    <span className="text-xs text-muted font-normal">({lang.name})</span>
+                  </div>
+                  {isSelected && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
+                </button>
+              );
+            })}
+            {filteredLanguages.length === 0 && (
+              <div className="py-6 text-center text-xs text-muted">
+                No matching language found. Try searching by native script or English.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

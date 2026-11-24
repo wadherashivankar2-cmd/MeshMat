@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { ThemeSwitcher } from "./theme-switcher";
 import { DemoRoleSwitcher } from "./demo-role-switcher";
+import { LanguageSelector } from "./language-selector";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Users, AlertTriangle, Target, Play, LogOut, Menu, X } from "lucide-react";
@@ -79,9 +80,11 @@ export function TopNav() {
           </nav>
         )}
 
-        {/* Right Action Controls: Role switcher, Theme, Auth */}
+        {/* Right Action Controls: Role switcher, Language, Theme, Auth */}
         <div className="flex items-center gap-2">
           {session?.team?.is_demo && <DemoRoleSwitcher />}
+
+          <LanguageSelector variant="badge" />
 
           <ThemeSwitcher />
 

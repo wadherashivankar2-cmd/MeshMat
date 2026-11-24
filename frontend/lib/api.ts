@@ -304,6 +304,7 @@ export interface RangnickAdvisorResponse {
   headline: string;
   directives: string[];
   fullResponse: string;
+  language?: string;
   tacticalParameters: {
     playstyle: string;
     opponentShape: string;
@@ -312,6 +313,7 @@ export interface RangnickAdvisorResponse {
   };
   context: {
     country: string;
+    language?: string;
     formation: string;
     captain: string;
     viceCaptain: string;
@@ -676,6 +678,7 @@ export const api = {
     payload: {
       query?: string;
       country?: string;
+      language?: string;
       playstyle?: string;
       formation?: string;
       opponentShape?: string;

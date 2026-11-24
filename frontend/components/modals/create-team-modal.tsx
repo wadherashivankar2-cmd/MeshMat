@@ -6,7 +6,23 @@ import { useAuth } from "@/lib/auth-context";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Copy, Check, ShieldAlert, ArrowRight } from "lucide-react";
+import { Copy, Check, ShieldAlert, ArrowRight, Sparkles, Globe } from "lucide-react";
+import { LanguageSelector } from "@/components/language-selector";
+import { getStoredLanguage } from "@/lib/languages";
+import { api } from "@/lib/api";
+
+const COUNTRIES = [
+  { id: "India", label: "India", flag: "🇮🇳" },
+  { id: "England", label: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
+  { id: "Spain", label: "Spain", flag: "🇪🇸" },
+  { id: "Germany", label: "Germany", flag: "🇩🇪" },
+  { id: "Brazil", label: "Brazil", flag: "🇧🇷" },
+  { id: "Argentina", label: "Argentina", flag: "🇦🇷" },
+  { id: "France", label: "France", flag: "🇫🇷" },
+  { id: "Japan / Korea", label: "Japan / Korea", flag: "🇯🇵🇰🇷" },
+  { id: "USA / Mexico", label: "USA / Mexico", flag: "🇺🇸🇲🇽" },
+  { id: "Nigeria / Morocco", label: "Nigeria / Morocco", flag: "🇳🇬🇲🇦" },
+];
 
 interface CreateTeamModalProps {
   isOpen: boolean;
@@ -21,6 +37,13 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
   const [teamName, setTeamName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [formatStr, setFormatStr] = useState("11v11");
+  const [country, setCountry] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("meshmat_selected_region") || "England";
+    }
+    return "England";
+  });
+  const [language, setLanguage] = useState<string>(() => getStoredLanguage());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +61,11 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
     setError(null);
     setLoading(true);
     try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("meshmat_selected_region", country);
+        localStorage.setItem("meshmat_preferred_language", language);
+      }
+      api.setTeamRegion(country).catch(() => {});
       const res = await createTeam(teamName.trim(), ownerName.trim());
       setCreatedInfo(res);
     } catch (err: any) {
@@ -176,6 +204,45 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               <option value="7v7">7v7</option>
               <option value="5v5">5v5 (Futsal / Small Sided)</option>
             </select>
+          </div>
+
+          {/* Side-by-side Country/Continent and Preferred Language Selectors */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>Country / Region</span>
+              </label>
+              <select
+                value={country}
+                onChange={(e) => {
+                  setCountry(e.target.value);
+                  if (typeof window !== "undefined") {
+                    localStorage.setItem("meshmat_selected_region", e.target.value);
+                  }
+                }}
+                className="w-full h-12 px-3.5 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.flag} {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <LanguageSelector
+                value={language}
+                onChange={(l) => {
+                  setLanguage(l);
+                  if (typeof window !== "undefined") {
+                    localStorage.setItem("meshmat_preferred_language", l);
+                  }
+                }}
+                label="Preferred Language"
+              />
+            </div>
           </div>
 
           <div className="pt-2">

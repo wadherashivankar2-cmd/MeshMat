@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.routes.deps import get_access_service, get_current_session
+from app.utils import get_client_ip
 from app.schema import PlayerRole, SessionData
 from app.services.access import (
     AccessError,
@@ -122,7 +123,7 @@ def join_team(
     Join with code flow: rate-limited join per IP and per code.
     Joins as Player.
     """
-    client_ip = request.client.host if request.client else "127.0.0.1"
+    client_ip = get_client_ip(request)
 
     try:
         member_info, token = service.join_team_with_code(
@@ -149,6 +150,7 @@ def join_team(
 @router.post("/demo")
 def try_demo(
     response: Response,
+    request: Request,
     display_name: str = "Demo Judge",
     service: AccessService = Depends(get_access_service),
 ):
@@ -157,10 +159,11 @@ def try_demo(
     Allows instant access for judges without entering a code.
     """
     try:
+        client_ip = get_client_ip(request)
         member_info, token = service.join_team_with_code(
             code=DEMO_TEAM_CODE,
             display_name=display_name,
-            ip_address="127.0.0.1",
+            ip_address=client_ip if client_ip != "unknown" else "127.0.0.1",
         )
         updated_session = service.switch_demo_role(token, PlayerRole.COACH)
         set_session_cookie(response, token)

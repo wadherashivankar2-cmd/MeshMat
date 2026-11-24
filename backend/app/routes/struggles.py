@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from app import queries
 from app.relate_client import RelateClient, get_relate_client
 from app.routes.deps import get_access_service, get_current_session
+from app.utils import get_client_ip
 from app.schema import ReportVisibility, SessionData
 from app.services.access import AccessService
 from app.services.extractor import LLMExtractorService, get_extractor_service
@@ -80,7 +81,7 @@ def extract_symptoms_from_text(
     Uses multi-key Groq -> Gemini -> deterministic waterfall with SQLite caching & guardrails.
     Returns mode ('llm_groq', 'llm_gemini', 'cache', 'deterministic') in response metadata.
     """
-    client_ip = request.client.host if request.client else "127.0.0.1"
+    client_ip = get_client_ip(request)
     session_id = getattr(session, "token_hash", None) or session.team_id
 
     result = extractor.extract(

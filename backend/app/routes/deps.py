@@ -13,6 +13,7 @@ from typing import Optional
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from app.schema import SessionData
 from app.services.access import AccessService, NotFoundError
+from app.utils import get_client_ip
 
 
 _access_service = AccessService()

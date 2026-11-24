@@ -15,10 +15,13 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
+  Globe,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { InteractivePitch } from "@/components/pitch/interactive-pitch";
 import { TacticalLoader } from "@/components/tactical-loader";
+import { LanguageSelector } from "@/components/language-selector";
+import { getStoredLanguage } from "@/lib/languages";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +47,10 @@ export default function HomePage() {
       return localStorage.getItem("meshmat_selected_region") || "England";
     }
     return "England";
+  });
+
+  const [selectedLanguage, setSelectedLanguage] = useState<string>(() => {
+    return getStoredLanguage();
   });
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -136,50 +143,84 @@ export default function HomePage() {
           </motion.p>
         </div>
 
-        {/* Region / Country Selector on Cold Start */}
+        {/* Region / Country and Preferred Language Selector on Cold Start */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.13 }}
-          className="max-w-3xl mx-auto p-4 sm:p-5 rounded-3xl bg-surface/85 border border-white/10 shadow-xl backdrop-blur-xl space-y-3"
+          className="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Select Your Country / Continent (Physics & XI Roster)
-            </span>
-            <span className="text-[11px] font-mono text-primary font-bold">
-              {selectedRegion} Selected
-            </span>
+          {/* Country / Continent Selector */}
+          <div className="lg:col-span-8 p-4 sm:p-5 rounded-3xl bg-surface/85 border border-white/10 shadow-xl backdrop-blur-xl space-y-3 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                Select Your Country / Continent (Physics & XI Roster)
+              </span>
+              <span className="text-[11px] font-mono text-primary font-bold">
+                {selectedRegion} Selected
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {COUNTRIES_AND_CONTINENTS.map((country) => {
+                const isSelected = selectedRegion === country.id;
+                return (
+                  <button
+                    key={country.id}
+                    onClick={() => handleSelectRegion(country.id)}
+                    className={cn(
+                      "p-2 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-1",
+                      isSelected
+                        ? "bg-amber-400/15 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)] ring-1 ring-amber-400/50"
+                        : "bg-surface-2 hover:bg-white/[0.06] border-white/10 text-muted hover:text-foreground"
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-base">{country.flag}</span>
+                      {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />}
+                    </div>
+                    <span className={cn("text-xs font-extrabold truncate", isSelected ? "text-amber-300" : "text-foreground")}>
+                      {country.label}
+                    </span>
+                    <span className="text-[9px] font-mono text-muted truncate">
+                      {country.iconStars}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {COUNTRIES_AND_CONTINENTS.map((country) => {
-              const isSelected = selectedRegion === country.id;
-              return (
-                <button
-                  key={country.id}
-                  onClick={() => handleSelectRegion(country.id)}
-                  className={cn(
-                    "p-2 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-1",
-                    isSelected
-                      ? "bg-amber-400/15 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)] ring-1 ring-amber-400/50"
-                      : "bg-surface-2 hover:bg-white/[0.06] border-white/10 text-muted hover:text-foreground"
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-base">{country.flag}</span>
-                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />}
-                  </div>
-                  <span className={cn("text-xs font-extrabold truncate", isSelected ? "text-amber-300" : "text-foreground")}>
-                    {country.label}
-                  </span>
-                  <span className="text-[9px] font-mono text-muted truncate">
-                    {country.iconStars}
-                  </span>
-                </button>
-              );
-            })}
+          {/* Preferred Language Selector (50+ Languages) */}
+          <div className="lg:col-span-4 p-4 sm:p-5 rounded-3xl bg-surface/85 border border-white/10 shadow-xl backdrop-blur-xl space-y-3 flex flex-col justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-amber-400" />
+                Preferred Language
+              </span>
+              <p className="text-[11px] text-muted leading-tight">
+                Coach Ralf Rangnick AI directives adapt to your chosen language.
+              </p>
+            </div>
+
+            <div className="pt-0.5">
+              <LanguageSelector
+                value={selectedLanguage}
+                onChange={(lang) => {
+                  setSelectedLanguage(lang);
+                  if (typeof window !== "undefined") {
+                    localStorage.setItem("meshmat_preferred_language", lang);
+                  }
+                }}
+                label=""
+              />
+            </div>
+
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-muted">
+              <span>Active Tactical Voice:</span>
+              <span className="text-amber-400 font-bold truncate max-w-[130px]">{selectedLanguage}</span>
+            </div>
           </div>
         </motion.div>
 

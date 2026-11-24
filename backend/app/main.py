@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,9 +24,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Configurable CORS origins supporting local development, staging, and production domains
+cors_origins_env = os.getenv("CORS_ORIGINS", "*").strip()
+if not cors_origins_env or cors_origins_env == "*":
+    allow_origins = ["*"]
+else:
+    allow_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
+    if not allow_origins:
+        allow_origins = ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -44,13 +54,14 @@ app.include_router(simulate.router)
 app.include_router(teams.router)
 
 
-@app.get("/health")
+@app.get("/health", status_code=200)
 def health_check():
     from app.db.adapters import get_adapter_health
     return get_adapter_health()
 
 
-@app.get("/api/health")
+@app.get("/api/health", status_code=200)
 def api_health_check():
     from app.db.adapters import get_adapter_health
     return get_adapter_health()
+

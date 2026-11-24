@@ -24,6 +24,7 @@ from app.routes.deps import get_access_service
 from app.routes.squad import _get_enriched_roster, _get_squad_response
 from app.schema import SessionData
 from app.services.access import AccessService
+from app.utils import get_client_ip
 from app.tactical_ml import (
     build_simulation_steps,
     compute_interactive_pass_step,
@@ -318,6 +319,7 @@ def run_simulation_step(
 class RangnickAdvisorRequest(BaseModel):
     query: Optional[str] = Field(default="", description="Question or prompt for Coach Rangnick")
     country: Optional[str] = Field(default="England")
+    language: Optional[str] = Field(default="English", description="User preferred response language")
     playstyle: Optional[str] = Field(default="gegenpressing")
     formation: Optional[str] = Field(default="4-4-2")
     opponentShape: Optional[str] = Field(default="5_4_1")
@@ -325,10 +327,354 @@ class RangnickAdvisorRequest(BaseModel):
     ballHolderId: Optional[str] = Field(default=None)
 
 
+def _build_multilingual_directives(
+    scenario: str,
+    language: str,
+    country: str,
+    formation: str,
+    target_shape: str,
+    cap_name: str,
+    vc_name: str,
+    pm_name: str,
+    pm_num: int,
+    st_name: str,
+) -> tuple[str, list[str]]:
+    """Builds Ralf Rangnick tactical directives tailored to preferred language while maintaining crisp tactical pitch terms."""
+    lang = (language or "English").strip().lower()
+    shape_display = target_shape.replace("_", "-")
+
+    # German / Deutsch
+    if any(k in lang for k in ["german", "deutsch"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: Überwindung des 5-4-1 Abwehrriegels ({country} Tactical Blueprint)"
+            directives = [
+                f"1. Beide Flügelverteidiger binden: Außenverteidiger hoch schieben, während {cap_name} als Rest-Defense Anker fungiert, um die Fünferkette zu strecken.",
+                f"2. Zone 14 Half-Space Infiltration: #{pm_num} ({pm_name}) genau im Zwischenlinienraum zwischen Mittelfeldlinie und Innenverteidigern positionieren.",
+                f"3. Schnelle Spielverlagerung (<4s): Den Ball in unter 4 Sekunden über zwei vertikale Zonen zirkulieren, um den ballfernen Flügel 1v1 zu isolieren.",
+            ]
+        elif scenario == "press":
+            headline = f"Ralf Rangnick: Überspielen des hohen Pressings über Dritte-Mann-Dreiecke ({country})"
+            directives = [
+                f"1. Abkippender Sechser: Defensiver Mittelfeldspieler lässt sich mit {cap_name} zwischen die Innenverteidiger fallen (3v2 Überzahl im Aufbau).",
+                f"2. Pressingfalle an der Seitenlinie: Gegnerischen Pressingblock anlocken und mit dem ersten Kontakt scharf in #{pm_num} klatschen lassen.",
+                f"3. 8-Sekunden-Regel: Nach dem ersten Linienbruch innerhalb von 8 Sekunden den vertikalen Diagonalball auf {st_name} spielen.",
+            ]
+        elif scenario == "counter":
+            headline = f"Ralf Rangnick: 6-Sekunden-Gegenpressing & Umschalt-Prävention ({country})"
+            directives = [
+                f"1. Sofortiges 6-Sekunden-Gegenpressing: Nach Ballverlust attackieren die 3 nächsten Spieler sofort den Ballführenden, bevor er aufdreht.",
+                f"2. Rückwärtige Passwege zustellen: {vc_name} rückt aggressiv nach vorn, um die Rückpassoption abzuschnüren, während die Kette hochschiebt.",
+                f"3. Direkter Vertikalstoß: Im Umschaltmoment den Ball in unter 10 Sekunden in den Lauf von #{pm_num} oder {st_name} treiben.",
+            ]
+        else:
+            headline = f"Ralf Rangnick: Taktische Meisterklasse für {country} ({formation} vs {shape_display})"
+            directives = [
+                f"1. Synchronisierte Raumkontrolle: Strikte Dreiecks- und Rautenstaffelung mit {cap_name} und {vc_name} für permanente Ballprogression.",
+                f"2. Dominanz im Halbraum: #{pm_num} ({pm_name}) initiiert linienbrechende Vertikalpässe in Zone 14.",
+                f"3. Aggressive Pressing-Trigger: Sofortiges Zupacken bei unsauberen Kontakten; Ballgewinne binnen 10s in Abschlüsse umwandeln.",
+            ]
+        return headline, directives
+
+    # Spanish / Español
+    if any(k in lang for k in ["spanish", "español", "espanol"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: Superando el Bloque Bajo 5-4-1 ({country} Tactical Blueprint)"
+            directives = [
+                f"1. Fijar ambos carrileros: Adelantar laterales al extremo mientras {cap_name} sostiene el Rest-Defense pivot para ensanchar su línea de 5.",
+                f"2. Infiltración Half-Space en Zone 14: Posicionar a #{pm_num} ({pm_name}) en el bolsillo interlineal entre mediocampo y centrales.",
+                f"3. Cambio de orientación sub-4s: Mover el balón a través de dos canales en menos de 4 segundos para aislar al extremo opuesto en 1v1.",
+            ]
+        elif scenario == "press":
+            headline = f"Ralf Rangnick: Desactivar la Presión Alta con Triangulaciones de Tercer Hombre ({country})"
+            directives = [
+                f"1. Salida Lavolpiana con Pivote: El volante de contención desciende entre centrales con {cap_name} generando superioridad 3v2 en salida.",
+                f"2. Cebo en banda: Atraer su tridente ofensivo hacia la línea de cal y conectar de primer toque al rebote con #{pm_num}.",
+                f"3. Regla de los 8 segundos: Al romper líneas de presión, encontrar el diagonal vertical hacia {st_name} en menos de 8 segundos.",
+            ]
+        elif scenario == "counter":
+            headline = f"Ralf Rangnick: Gegenpressing de 6 Segundos y Control de Transiciones ({country})"
+            directives = [
+                f"1. Acoso Inmediato de 6 Segundos: Tras pérdida, los 3 jugadores más cercanos asfixian al portador antes de que levante la cabeza.",
+                f"2. Bloquear carriles de escape: {vc_name} salta agresivo para cortar la descarga atrás mientras la línea defensiva achica hacia adelante.",
+                f"3. Ataque vertical directo: Al recuperar el balón, conectar en carrera con #{pm_num} o {st_name} en menos de 10 segundos.",
+            ]
+        else:
+            headline = f"Ralf Rangnick: Masterclass Táctica para {country} ({formation} vs {shape_display})"
+            directives = [
+                f"1. Superioridad posicional sincronizada: Mantener rombos de pase con {cap_name} y {vc_name} para progresión vertical limpia.",
+                f"2. Dominio central en Half-Spaces: #{pm_num} ({pm_name}) filtra balones cortantes que quiebran la estructura rival.",
+                f"3. Detonantes de presión activa: Presionar intensamente sobre controles defectuosos; finalizar transiciones en menos de 10s.",
+            ]
+        return headline, directives
+
+    # French / Français
+    if any(k in lang for k in ["french", "français", "francais"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: Percer le Bloc Bas 5-4-1 ({country} Tactical Blueprint)"
+            directives = [
+                f"1. Fixer les pistons adverses: Projeter les latéraux haut pendant que {cap_name} ancre le Rest-Defense pivot pour étirer leur ligne de 5.",
+                f"2. Infiltration Half-Space en Zone 14: Positionner #{pm_num} ({pm_name}) dans l'intervalle entre leur ligne médiane et les axiaux.",
+                f"3. Renversement rapide (<4s): Changer le jeu d'un flanc à l'autre en moins de 4 secondes pour isoler l'ailier opposé en 1v1.",
+            ]
+        elif scenario == "press":
+            headline = f"Ralf Rangnick: Neutraliser le Pressing Haut via le Troisième Homme ({country})"
+            directives = [
+                f"1. Décrochage de la sentinelle: Le milieu défensif s'insère entre les centraux avec {cap_name} pour créer un 3v2 à la relance.",
+                f"2. Piège le long de la ligne: Attirer leur bloc offensif vers la touche puis jouer en remise instantanée vers #{pm_num}.",
+                f"3. Règle des 8 secondes: Dès le franchissement de la première ligne, alerter {st_name} dans la profondeur en moins de 8s.",
+            ]
+        elif scenario == "counter":
+            headline = f"Ralf Rangnick: Gegenpressing de 6 Secondes & Transition Éclair ({country})"
+            directives = [
+                f"1. Harcèlement immédiat (6s): À la perte de balle, les 3 joueurs les plus proches étouffent le porteur avant qu'il n'oriente son jeu.",
+                f"2. Couper les passes en retrait: {vc_name} monte avec autorité pour verrouiller l'échappatoire pendant que le bloc compresse le terrain.",
+                f"3. Projection verticale directe: Dès la récupération, servir la course de #{pm_num} ou {st_name} en moins de 10 secondes.",
+            ]
+        else:
+            headline = f"Ralf Rangnick: Masterclass Tactique pour {country} ({formation} vs {shape_display})"
+            directives = [
+                f"1. Supériorité positionnelle synchronisée: Structurer des losanges de passes avec {cap_name} et {vc_name} pour progresser proprement.",
+                f"2. Domination centrale Half-Space: #{pm_num} ({pm_name}) perfore les lignes adverses par des passes verticales tranchantes.",
+                f"3. Déclencheurs de contre-pressing: Presser férocement sur mauvaise prise de balle; convertir en tir en moins de 10s.",
+            ]
+        return headline, directives
+
+    # Hindi / हिन्दी
+    if any(k in lang for k in ["hindi", "हिन्दी"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: 5-4-1 लो ब्लॉक को भेदना ({country} Tactical Blueprint)"
+            directives = [
+                f"1. दोनों विंग-बैक्स को पिन करें: फुल-बैक्स को आक्रामक रूप से आगे बढ़ाएं जबकि {cap_name} रेस्ट-डिफेंस पिवट को संभाले ताकि उनकी 5-खिलाड़ियों की रक्षापंक्ति चौड़ी हो जाए।",
+                f"2. ज़ोन 14 हाफ-स्पेस घुसपैठ: #{pm_num} ({pm_name}) को उनके मिडफील्ड और सेंटर-बैक्स के बीच खाली पॉकेट में तैनात करें।",
+                f"3. 4 सेकंड से कम में स्विच: गेंद को 4 सेकंड के अंदर दो चैनलों में फैलाएं ताकि दूर खड़े विंगर को 1v1 स्थिति मिल सके।",
+            ]
+        elif scenario == "press":
+            headline = f"Ralf Rangnick: थर्ड-मैन ट्रायंगल्स से हाई प्रेस को निष्क्रिय करना ({country})"
+            directives = [
+                f"1. ड्रॉपिंग पिवट ओवरलोड: डिफेंसिव मिडफील्डर {cap_name} के साथ सेंटर-बैक्स के बीच आकर 3v2 बिल्ड-अप श्रेष्ठता बनाए।",
+                f"2. टचलाइन ट्रैप: प्रतिद्वंद्वी के फ्रंट-थ्री को किनारे खींचें, फिर पहली फुर्सत में #{pm_num} को तेज बाउंस पास दें।",
+                f"3. 8-सेकंड का नियम: प्रेस लाइन टूटते ही 8 सेकंड के भीतर {st_name} की दिशा में फॉरवर्ड पास खेलें।",
+            ]
+        elif scenario == "counter":
+            headline = f"Ralf Rangnick: 6-सेकंड का Gegenpressing और काउंटर-रोकथाम ({country})"
+            directives = [
+                f"1. त्वरित 6-सेकंड स्वार्म: गेंद खोते ही सबसे करीबी 3 खिलाड़ी बॉल कैरियर पर टूट पड़ें, इससे पहले कि वह मुड़ सके।",
+                f"2. बैकवर्ड पास लेन काटें: {vc_name} आक्रामक रूप से आगे बढ़कर उनके बैक-पास विकल्प को ब्लॉक करे।",
+                f"3. डायरेक्ट वर्टिकल स्ट्राइक: टर्नओवर होते ही 10 सेकंड के भीतर #{pm_num} या {st_name} को रन में गेंद दें।",
+            ]
+        else:
+            headline = f"Ralf Rangnick: {country} के लिए सामरिक मास्टरक्लास ({formation} vs {shape_display})"
+            directives = [
+                f"1. संतुलित पोजीशनल श्रेष्ठता: {cap_name} और {vc_name} के साथ सटीक 3-खिलाड़ी पासिंग डायमंड बनाए रखें।",
+                f"2. सेंट्रल हाफ-स्पेस नियंत्रण: #{pm_num} ({pm_name}) को लाइन-ब्रेकिंग पासिंग के साथ ज़ोन 14 पर हावी होने का निर्देश दें।",
+                f"3. आक्रामक काउंटर-प्रेस ट्रिगर्स: खराब पहले टच पर तेजी से प्रेस करें और गेंद जीतकर 10 सेकंड में गोल का खतरा बनाएं।",
+            ]
+        return headline, directives
+
+    # Portuguese / Português
+    if any(k in lang for k in ["portuguese", "português", "portugues"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: Rompendo o Bloco Baixo 5-4-1 ({country} Tactical Blueprint)"
+            directives = [
+                f"1. Fixar alas adversários: Avançar laterais em profundidade enquanto {cap_name} ancora o Rest-Defense pivot para alargar a linha defensiva de cinco.",
+                f"2. Infiltração no Half-Space da Zona 14: Posicionar #{pm_num} ({pm_name}) no espaço entrelinhas entre o meio-campo e zagueiros centrais.",
+                f"3. Inversão rápida (<4s): Circular a bola entre dois corredores em menos de 4 segundos para isolar o ponta oposto em 1v1.",
+            ]
+        elif scenario == "press":
+            headline = f"Ralf Rangnick: Superando Pressão Alta com Triângulos de Terceiro Homem ({country})"
+            directives = [
+                f"1. Saída de três com volante: Primeiro volante afunda entre zagueiros junto com {cap_name} gerando superioridade 3v2 na construção.",
+                f"2. Armadilha na linha lateral: Atrair os atacantes rivais para o corredor lateral e soltar o passe rápido de primeira para #{pm_num}.",
+                f"3. Regra dos 8 segundos: Quebrada a primeira linha, acelerar com passe diagonal vertical para {st_name} em menos de 8 segundos.",
+            ]
+        elif scenario == "counter":
+            headline = f"Ralf Rangnick: Gegenpressing de 6 Segundos & Transição Rápida ({country})"
+            directives = [
+                f"1. Pressão Imediata de 6 Segundos: Ao perder a bola, os 3 homens mais próximos sufocam o portador antes de qualquer giro frontal.",
+                f"2. Bloquear linhas de recuo: {vc_name} sobe agressivamente para estrangular o passe de segurança enquanto o bloco sobe junto.",
+                f"3. Ataque vertical objetivo: Na recuperação da bola, acionar imediatamente a corrida de #{pm_num} ou {st_name} em menos de 10s.",
+            ]
+        else:
+            headline = f"Ralf Rangnick: Aula Tática para {country} ({formation} vs {shape_display})"
+            directives = [
+                f"1. Superioridade posicional sincronizada: Estruturar losangos de passe com {cap_name} e {vc_name} para progressão contínua.",
+                f"2. Domínio no Half-Space central: Instruir #{pm_num} ({pm_name}) a executar passes verticais que rompam linhas.",
+                f"3. Gatilhos de contra-pressão: Pressionar com vigor no controle imperfeito rival; transformar roubadas em finalizações em 10s.",
+            ]
+        return headline, directives
+
+    # Italian / Italiano
+    if any(k in lang for k in ["italian", "italiano"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: Scardinare il Blocco Basso 5-4-1 ({country} Tactical Blueprint)"
+            directives = [
+                f"1. Fissare i quinti avversari: Alzare i terzini mentre {cap_name} ancora il Rest-Defense pivot per allargare la linea a cinque rivale.",
+                f"2. Infiltrazione Half-Space in Zona 14: Posizionare #{pm_num} ({pm_name}) nella tasca tra centrocampo e centrali difensivi.",
+                f"3. Cambio di gioco rapido (<4s): Muovere la sfera su due canali in meno di 4 secondi per isolare l'esterno debole in 1v1.",
+            ]
+        elif scenario == "press":
+            headline = f"Ralf Rangnick: Neutralizzare il Pressing Alto col Terzo Uomo ({country})"
+            directives = [
+                f"1. Costruzione a 3 con vertice basso: Il mediano scende tra i centrali con {cap_name} per garantire superiorità 3v2 in uscita.",
+                f"2. Esca sulla linea laterale: Attirare il pressing rivale sull'out laterale e scaricare di prima intenzione su #{pm_num}.",
+                f"3. Regola degli 8 secondi: Superata la linea avversaria, verticalizzare in diagonale verso {st_name} entro 8 secondi.",
+            ]
+        elif scenario == "counter":
+            headline = f"Ralf Rangnick: Gegenpressing di 6 Secondi & Prevenzione Transizioni ({country})"
+            directives = [
+                f"1. Pressione Immediata 6s: Persa palla, i 3 giocatori più vicini aggrediscono il portatore prima che possa orientarsi frontalmente.",
+                f"2. Schermare lo scarico arretrato: {vc_name} accorcia con decisione per negare il reset all'indietro mentre la linea sale.",
+                f"3. Attacco verticale diretto: Al momento del recupero, verticalizzare subito sulla corsa di #{pm_num} o {st_name} sotto i 10 secondi.",
+            ]
+        else:
+            headline = f"Ralf Rangnick: Masterclass Tattica per {country} ({formation} vs {shape_display})"
+            directives = [
+                f"1. Superiorità posizionale continua: Mantenere rombi di passaggio con {cap_name} e {vc_name} per una risalita fluida del pallone.",
+                f"2. Dominio centrale nei corridoi: #{pm_num} ({pm_name}) imbuca palloni filtranti a rompere le linee difensive.",
+                f"3. Trigger di contro-pressing: Aggredire con ferocia sui controlli errati; finalizzare le transizioni positive entro 10s.",
+            ]
+        return headline, directives
+
+    # Dutch / Nederlands
+    if any(k in lang for k in ["dutch", "nederlands"]):
+        if scenario == "low_block":
+            headline = f"Ralf Rangnick: Het 5-4-1 Lage Blok Doorbreken ({country} Tactical Blueprint)"
+            directives = [
+                f"1. Beide wingbacks binden: Vleugelverdedigers hoog opstomen terwijl {cap_name} de Rest-Defense bewaakt om de vijfmanslinie breed te trekken.",
+                f"2. Zone 14 Half-Space infiltratie: Positioneer #{pm_num} ({pm_name}) in de tussenruimte tussen middenveld en centrale verdedigers.",
+                f"3. Snelle veldverplaatsing (<4s): Circuleer de bal binnen 4 seconden over twee zones om de verre buitenspeler 1v1 te isoleren.",
+            ]
+        else:
+            headline = f"Ralf Rangnick: Gegenpressing & Positiespel voor {country} ({formation} vs {shape_display})"
+            directives = [
+                f"1. Directe 6-seconden druk: Bij balverlies jagen de 3 dichtstbijzijnde spelers onmiddellijk op de balveroveraar.",
+                f"2. Derde man combinaties: Gebruik #{pm_num} ({pm_name}) om diagonale passinglijnen achter de linies te forceren.",
+                f"3. Snelle omschakeling: Schakel binnen 8-10 seconden om naar {st_name} voor direct doelgevaar.",
+            ]
+        return headline, directives
+
+    # Japanese / 日本語
+    if any(k in lang for k in ["japanese", "日本語", "japan"]):
+        if scenario == "low_block":
+            headline = f"ラルフ・ラングニック: 5-4-1 ローブロック攻略指針 ({country} Tactical Blueprint)"
+            directives = [
+                f"1. 両ウイングバックのピン留め: フルバックを高い位置へ押し上げ、{cap_name} が Rest-Defense ピボットを固定して相手5バックを横に広げる。",
+                f"2. Zone 14 ハーフスペース侵入: #{pm_num} ({pm_name}) を相手MFとCBの間のポケットに位置取らせる。",
+                f"3. 4秒以内の高速サイドチェンジ: 4秒未満で2レーン横断の展開を行い、逆サイドのウインガーを1v1で孤立させる。",
+            ]
+        else:
+            headline = f"ラルフ・ラングニック: {country} 向けゲーゲンプレス戦術指針 ({formation} vs {shape_display})"
+            directives = [
+                f"1. 即時6秒ゲーゲンプレス: ボールロストの瞬間、最も近い3人が相手ホルダーに襲いかかり前を向かせない。",
+                f"2. サードマンとハーフスペース支配: #{pm_num} ({pm_name}) を起点に縦方向のラインブレイクパスを通す。",
+                f"3. 10秒以内の縦突破フィニッシュ: ボール奪取後10秒以内に {st_name} のスプリントへスルーパスを通す。",
+            ]
+        return headline, directives
+
+    # Korean / 한국어
+    if any(k in lang for k in ["korean", "한국어", "korea"]):
+        if scenario == "low_block":
+            headline = f"랄프 랑닉: 5-4-1 로우 블록 파훼 전술 ({country} Tactical Blueprint)"
+            directives = [
+                f"1. 상대 윙백 핀 고정: 풀백을 높게 전진시키고 {cap_name} 가 Rest-Defense 피벗을 맡아 상대 5백을 좌우로 넓게 벌린다.",
+                f"2. Zone 14 하프스페이스 침투: #{pm_num} ({pm_name}) 를 상대 미드필더와 중앙 수비 사이 포켓에 배치한다.",
+                f"3. 4초 이내 빠른 사이드 전환: 4초 이내에 볼을 2개 레인 너머로 전환하여 반대쪽 윙어의 1v1 우위를 만든다.",
+            ]
+        else:
+            headline = f"랄프 랑닉: {country} 맞춤형 게겐프레싱 및 전술 브리핑 ({formation} vs {shape_display})"
+            directives = [
+                f"1. 즉각적인 6초 게겐프레싱: 소유권 상실 즉시 가장 가까운 3명이 상대 볼 홀더를 둘러싸 압박한다.",
+                f"2. 서드맨 하프스페이스 지배: #{pm_num} ({pm_name}) 을 활용해 수비 라인을 가르는 대각선 전진 패스를 연결한다.",
+                f"3. 10초 이내 빠른 종적 타격: 턴오버 발생 직후 10초 안에 {st_name} 의 침투 경로로 직접 연결한다.",
+            ]
+        return headline, directives
+
+    # Chinese / 中文 (Mandarin / Cantonese)
+    if any(k in lang for k in ["chinese", "mandarin", "cantonese", "中文"]):
+        if scenario == "low_block":
+            headline = f"朗尼克：破解 5-4-1 低位防守 ({country} 战术蓝图)"
+            directives = [
+                f"1. 压制双翼卫：边后卫大幅压上拉开宽度，{cap_name} 坐镇 Rest-Defense 轴心，扯开对手五后卫防线。",
+                f"2. Zone 14 半空间渗透：将 #{pm_num} ({pm_name}) 部署在中场防线与中卫之间的肋部空档。",
+                f"3. 4秒内快速大范围转移：4秒内通过两次垂直通道传递，为远端边锋创造 1v1 突破契机。",
+            ]
+        else:
+            headline = f"朗尼克：{country} 逼抢与位置战术大师课 ({formation} vs {shape_display})"
+            directives = [
+                f"1. 立即触发6秒反抢：丢失球权瞬间，邻近3人必须在对方转身前实施高速合围压迫。",
+                f"2. 肋部半空间主导：指示 #{pm_num} ({pm_name}) 送出穿透对方防守层次的纵向破线直传。",
+                f"3. 10秒内纵向直击球门：赢回球权后10秒内迅速打到 {st_name} 冲刺路线上形成射门机会。",
+            ]
+        return headline, directives
+
+    # Arabic / العربية
+    if any(k in lang for k in ["arabic", "العربية"]):
+        headline = f"رالف رانجنيك: التوجيه التكتيكي ومبادئ الضغط العالي ({country} - {language})"
+        directives = [
+            f"1. تثبيت الأظهرة وتوسيع الملعب: صعود الأظهرة مع تأمين {cap_name} لعمق Rest-Defense لتمزيق التكتل الدفاعي.",
+            f"2. اختراق Zone 14 في Half-Space: تمركز #{pm_num} ({pm_name}) بين خطوط الوسط والدفاع للمناورة والتمرير البيني.",
+            f"3. ضغط فوري 6 ثوانٍ وتحول رأسي: استرجاع الكرة والانطلاق المباشر نحو {st_name} في أقل من 10 ثوانٍ.",
+        ]
+        return headline, directives
+
+    # Russian / Русский
+    if any(k in lang for k in ["russian", "русский"]):
+        headline = f"Ральф Рангник: Тактический план и Гегенпрессинг ({country} - {language})"
+        directives = [
+            f"1. Связывание крайних защитников: Высокий подъем флангов, пока {cap_name} держит Rest-Defense для растягивания блока 5-4-1.",
+            f"2. Инфильтрация в полупространство Zone 14: Позиция #{pm_num} ({pm_name}) в кармане между линиями полузащиты и ЦЗ.",
+            f"3. Немедленный 6-секундный контрпрессинг: Тройка ближайших игроков душит соперника и направляет пас на {st_name} до 10 секунд.",
+        ]
+        return headline, directives
+
+    # Turkish / Türkçe
+    if any(k in lang for k in ["turkish", "türkçe", "turkce"]):
+        headline = f"Ralf Rangnick: Taktiksel Ustalık ve Şok Pres ({country} - {language})"
+        directives = [
+            f"1. Kanat Beklerini Kilitleme: Bekleri derine iterken {cap_name} ile Rest-Defense emniyetini alıp 5'li bloğu genişletin.",
+            f"2. Zone 14 Half-Space Sızması: #{pm_num} ({pm_name}) rakip orta saha ile stoperler arasındaki cebe yerleşsin.",
+            f"3. 6 Saniyelik Gegenpressing: Top kaybında derhal 3 kişiyle şok pres uygulayıp topu 10 saniye içinde {st_name} ile buluşturun.",
+        ]
+        return headline, directives
+
+    # Default / English & Multilingual Template for other languages in the 55+ catalog
+    prefix = f"Ralf Rangnick [{language} Directives]" if lang not in ["english", "en"] else "Ralf Rangnick"
+    if scenario == "low_block":
+        headline = f"{prefix}: Breaching the 5-4-1 Low Block ({country} Tactical Blueprint)"
+        directives = [
+            f"1. Pin Both Wingbacks: Advance fullbacks high while {cap_name} anchors the rest-defense pivot to stretch their defensive five wide.",
+            f"2. Zone 14 Half-Space Infiltration: Position #{pm_num} ({pm_name}) inside the vacated pocket between their midfield bank and central CBs.",
+            f"3. Rapid Sub-4s Switch: Move the ball across two zones in under 4 seconds to isolate our far-side winger 1v1 before their block can slide.",
+        ]
+    elif scenario == "press":
+        headline = f"{prefix}: Neutralizing High Press with Third-Man Triangles ({country} Setup)"
+        directives = [
+            f"1. Dropping Pivot Overload: Have our holding midfielder step between the CBs with {cap_name} to generate a 3v2 build-up superiority.",
+            f"2. Bait the Touchline Trap: Entice their front three toward the sideline, then hit the crisp first-touch bounce pass into #{pm_num}.",
+            f"3. 8-Second Rule: When possession is contested, find the forward diagonal into {st_name} within 8 seconds of line-breakage.",
+        ]
+    elif scenario == "counter":
+        headline = f"{prefix}: 6-Second Gegenpressing & Counter-Prevention ({country} System)"
+        directives = [
+            f"1. Immediate 6-Second Swarm: Upon losing possession, the closest 3 players must hound the ball carrier before he turns head-up.",
+            f"2. Cut Backwards Exit Lanes: {vc_name} steps up aggressively to choke off their reset outlet while the rest-defense line squeezes.",
+            f"3. Direct Vertical Strike: The instant the turnover occurs, play directly into the stride of #{pm_num} or {st_name} in under 10 seconds.",
+        ]
+    else:
+        headline = f"{prefix}: Tactical Masterclass for {country} ({formation} vs {shape_display})"
+        directives = [
+            f"1. Synchronized Positional Superiority: Maintain strict 3-man passing diamonds with {cap_name} and {vc_name} to ensure constant ball progression.",
+            f"2. Relentless Central Domination: Instruct #{pm_num} ({pm_name}) to execute diagonal line-breaking balls into half-spaces.",
+            f"3. Aggressive Counter-Press Triggers: Press vigorously on poor first touches or backward passes; convert turnovers into goal threats within 10s.",
+        ]
+    return headline, directives
+
+
 @router.post("/teams/{team_id}/simulate/rangnick")
 @router.post("/simulate/rangnick")
 def ask_coach_rangnick(
     payload: RangnickAdvisorRequest,
+    request: Request,
     team_id: Optional[str] = "team_demo",
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
@@ -339,9 +685,11 @@ def ask_coach_rangnick(
     """Full-Stature Ralf Rangnick AI Tactical Advisor.
 
     Generates 3 concise, high-impact Gegenpressing and positional directives
-    personalized to Country/Region, Playstyle, Formation, Captain/Vice-Captain,
+    personalized to Language, Country/Region, Playstyle, Formation, Captain/Vice-Captain,
     and Opponent Block.
     """
+    client_ip = get_client_ip(request)
+
     if not hasattr(access_service, "store"):
         access_service = get_access_service()
     if not hasattr(relate_client, "execute"):
@@ -371,51 +719,45 @@ def ask_coach_rangnick(
     st_name = striker.get("name", "Leo Moreno") if striker else "Leo Moreno"
 
     country = (payload.country or "England").strip()
+    language = (payload.language or "English").strip()
     opp_shape = (payload.opponentShape or "5_4_1").replace("-", "_")
     playstyle = payload.playstyle or "gegenpressing"
     query_lower = (payload.query or "").lower()
 
     # Determine optimal tactical counter
     if "low block" in query_lower or "park" in query_lower or opp_shape == "5_4_1":
+        scenario = "low_block"
         target_shape = "5_4_1"
         target_playstyle = "possession"
-        headline = f"Ralf Rangnick: Breaching the 5-4-1 Low Block ({country} Tactical Blueprint)"
-        directives = [
-            f"1. Pin Both Wingbacks: Advance fullbacks high while {cap_name} anchors the rest-defense pivot to stretch the defensive five wide.",
-            f"2. Zone 14 Half-Space Infiltration: Position #{pm_num} ({pm_name}) inside the vacated pocket between their midfield bank and central CBs.",
-            f"3. Rapid Sub-4s Switch: Move the ball across two zones in under 4 seconds to isolate our far-side winger 1v1 before their block can slide."
-        ]
         recommended_holder = pm_name
     elif "press" in query_lower or opp_shape == "4_3_3":
+        scenario = "press"
         target_shape = "4_3_3"
         target_playstyle = "tiki_taka"
-        headline = f"Ralf Rangnick: Neutralizing High Press with Third-Man Triangles ({country} Setup)"
-        directives = [
-            f"1. Dropping Pivot Overload: Have our holding midfielder step between the CBs with {cap_name} to generate a 3v2 build-up superiority.",
-            f"2. Bait the Touchline Trap: Entice their front three toward the sideline, then hit the crisp first-touch bounce pass into #{pm_num}.",
-            f"3. 8-Second Rule: When possession is contested, find the forward diagonal into {st_name} within 8 seconds of line-breakage."
-        ]
         recommended_holder = pm_name
     elif "counter" in query_lower or "transition" in query_lower:
+        scenario = "counter"
         target_shape = "4_4_2"
         target_playstyle = "gegenpressing"
-        headline = f"Ralf Rangnick: 6-Second Gegenpressing & Counter-Prevention ({country} System)"
-        directives = [
-            f"1. Immediate 6-Second Swarm: Upon losing possession, the closest 3 players must hound the ball carrier before he turns head-up.",
-            f"2. Cut Backwards Exit Lanes: {vc_name} steps up aggressively to choke off their reset outlet while the rest-defense line squeezes.",
-            f"3. Direct Vertical Strike: The instant the turnover occurs, play directly into the stride of #{pm_num} or {st_name} in under 10 seconds."
-        ]
         recommended_holder = pm_name
     else:
+        scenario = "masterclass"
         target_shape = opp_shape
         target_playstyle = playstyle
-        headline = f"Ralf Rangnick: Tactical Masterclass for {country} ({formation} vs {target_shape.replace('_', '-')})"
-        directives = [
-            f"1. Synchronized Positional Superiority: Maintain strict 3-man passing diamonds with {cap_name} and {vc_name} to ensure constant ball progression.",
-            f"2. Relentless Central Domination: Instruct #{pm_num} ({pm_name}) to execute diagonal line-breaking balls into half-spaces.",
-            f"3. Aggressive Counter-Press Triggers: Press vigorously on poor first touches or backward passes; convert turnovers into goal threats within 10s."
-        ]
         recommended_holder = pm_name
+
+    headline, directives = _build_multilingual_directives(
+        scenario=scenario,
+        language=language,
+        country=country,
+        formation=formation,
+        target_shape=target_shape,
+        cap_name=cap_name,
+        vc_name=vc_name,
+        pm_name=pm_name,
+        pm_num=pm_num,
+        st_name=st_name,
+    )
 
     full_response = "\n\n".join(directives)
 
@@ -426,6 +768,8 @@ def ask_coach_rangnick(
         "headline": headline,
         "directives": directives,
         "fullResponse": full_response,
+        "language": language,
+        "clientIp": client_ip,
         "tacticalParameters": {
             "playstyle": target_playstyle,
             "opponentShape": target_shape,
@@ -434,11 +778,13 @@ def ask_coach_rangnick(
         },
         "context": {
             "country": country,
+            "language": language,
             "formation": formation,
             "captain": cap_name,
             "viceCaptain": vc_name,
             "opponentShape": target_shape,
         }
     }
+
 
 

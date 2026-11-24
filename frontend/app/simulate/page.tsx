@@ -21,6 +21,8 @@ import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TacticalLoader } from "@/components/tactical-loader";
+import { LanguageSelector } from "@/components/language-selector";
+import { getStoredLanguage } from "@/lib/languages";
 import {
   Play,
   Pause,
@@ -33,6 +35,7 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
+  Globe,
   Compass,
   ArrowRight,
   TrendingUp,
@@ -203,11 +206,15 @@ export default function SimulatePage() {
   const [rangnickLoading, setRangnickLoading] = useState(false);
   const [rangnickResponse, setRangnickResponse] = useState<RangnickAdvisorResponse | null>(null);
   const [userCountry, setUserCountry] = useState<string>("England");
+  const [userLanguage, setUserLanguage] = useState<string>(() => getStoredLanguage());
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("meshmat_selected_region");
       if (stored) setUserCountry(stored);
+      const storedLang = localStorage.getItem("meshmat_preferred_language");
+      if (storedLang) setUserLanguage(storedLang);
+
       const params = new URLSearchParams(window.location.search);
       if (params.get("tab") === "playbook") {
         setActiveTab("playbook");
@@ -215,6 +222,15 @@ export default function SimulatePage() {
         setActiveTab("rangnick");
       }
     }
+
+    const handleLangChange = (e: Event) => {
+      const customEvent = e as CustomEvent<{ language: string }>;
+      if (customEvent.detail?.language) {
+        setUserLanguage(customEvent.detail.language);
+      }
+    };
+    window.addEventListener("meshmat:language_changed", handleLangChange);
+    return () => window.removeEventListener("meshmat:language_changed", handleLangChange);
   }, []);
 
   const currentScenario = useMemo(
@@ -486,6 +502,7 @@ export default function SimulatePage() {
       const res = await api.askCoachRangnick(currentTeamId, {
         query: q,
         country: userCountry,
+        language: userLanguage,
         playstyle,
         formation: "4-4-2",
         opponentShape,
@@ -527,6 +544,7 @@ export default function SimulatePage() {
         headline,
         directives,
         fullResponse: directives.join("\n\n"),
+        language: userLanguage,
         tacticalParameters: {
           playstyle: isLowBlock ? "possession" : isPress ? "tiki_taka" : "gegenpressing",
           opponentShape: isLowBlock ? "5_4_1" : isPress ? "4_3_3" : "4_4_2",
@@ -535,6 +553,7 @@ export default function SimulatePage() {
         },
         context: {
           country: userCountry,
+          language: userLanguage,
           formation: "4-4-2",
           captain: "David Sterling",
           viceCaptain: "Tariq Davies",
@@ -1486,6 +1505,13 @@ export default function SimulatePage() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <LanguageSelector
+                      variant="badge"
+                      value={userLanguage}
+                      onChange={(lang) => {
+                        setUserLanguage(lang);
+                      }}
+                    />
                     <Badge variant="primary" size="sm">
                       {userCountry} XI
                     </Badge>
@@ -1548,14 +1574,20 @@ export default function SimulatePage() {
 
               {/* Rangnick's Directives Briefing Card */}
               <div className="p-5 rounded-2xl bg-slate-950/90 border border-amber-400/30 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    {rangnickResponse?.headline || `Ralf Rangnick: Tactical Masterclass for ${userCountry}`}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-2 gap-2">
+                  <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5 truncate">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">{rangnickResponse?.headline || `Ralf Rangnick: Tactical Masterclass for ${userCountry}`}</span>
                   </span>
-                  <span className="text-[10px] text-muted font-mono">
-                    Directives • Gegenpressing Principles
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 font-mono font-bold border border-amber-400/40 flex items-center gap-1">
+                      <Globe className="w-3 h-3 text-amber-400" />
+                      <span>{rangnickResponse?.language || userLanguage}</span>
+                    </span>
+                    <span className="text-[10px] text-muted font-mono hidden md:inline">
+                      Directives • Gegenpressing Principles
+                    </span>
+                  </div>
                 </div>
 
                 {/* 3 High-Impact Directives in Large Zoomed-in Typography */}
