@@ -37,15 +37,19 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
   const [teamName, setTeamName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [formatStr, setFormatStr] = useState("11v11");
-  const [country, setCountry] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("meshmat_selected_region") || "England";
-    }
-    return "England";
-  });
-  const [language, setLanguage] = useState<string>(() => getStoredLanguage());
+  const [country, setCountry] = useState<string>("England");
+  const [language, setLanguage] = useState<string>("English");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const storedRegion = localStorage.getItem("meshmat_selected_region");
+      if (storedRegion) setCountry(storedRegion);
+      const storedLang = localStorage.getItem("meshmat_preferred_language");
+      if (storedLang) setLanguage(storedLang);
+    }
+  }, []);
 
   // Success view state
   const [createdInfo, setCreatedInfo] = useState<{ team_code: string; recovery_key: string } | null>(null);

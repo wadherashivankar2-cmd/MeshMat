@@ -81,7 +81,7 @@ export function TopNav() {
         )}
 
         {/* Right Action Controls: Role switcher, Language, Theme, Auth */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {session?.team?.is_demo && <DemoRoleSwitcher />}
 
           <LanguageSelector variant="badge" />
@@ -93,7 +93,7 @@ export function TopNav() {
               variant="ghost"
               size="sm"
               onClick={() => logout()}
-              className="text-xs text-muted hover:text-bad"
+              className="text-xs text-muted hover:text-bad px-2 sm:px-3"
               title="Sign out of current team session"
             >
               <LogOut className="w-3.5 h-3.5 mr-1" />
@@ -101,8 +101,9 @@ export function TopNav() {
             </Button>
           ) : (
             <Link href="/">
-              <Button variant="primary" size="sm" className="text-xs">
-                Enter Team
+              <Button variant="primary" size="sm" className="text-xs px-2 sm:px-3">
+                <span className="hidden xs:inline">Enter Team</span>
+                <span className="xs:hidden">Enter</span>
               </Button>
             </Link>
           )}
@@ -111,7 +112,7 @@ export function TopNav() {
           {(session || pathname !== "/") && (
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 min-h-[38px] min-w-[38px] flex items-center justify-center"
+              className="md:hidden p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

@@ -20,9 +20,8 @@ export function LanguageSelector({
   className,
   label = "Preferred Language",
 }: LanguageSelectorProps) {
-  const [selectedLang, setSelectedLang] = useState<string>(() => {
-    return value || getStoredLanguage();
-  });
+  // Always default to English on SSR to ensure identical hydration tree
+  const [selectedLang, setSelectedLang] = useState<string>(value || "English");
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -31,6 +30,11 @@ export function LanguageSelector({
   useEffect(() => {
     if (value) {
       setSelectedLang(value);
+    } else {
+      const stored = getStoredLanguage();
+      if (stored) {
+        setSelectedLang(stored);
+      }
     }
   }, [value]);
 
@@ -83,13 +87,19 @@ export function LanguageSelector({
 
   // Compact Badge Variant (for Top Nav / Header)
   if (variant === "badge") {
+    const shortCode = (activeOption.id || "en").slice(0, 3).toUpperCase();
+    const displayName =
+      activeOption.nativeName.length > 8
+        ? activeOption.nativeName.slice(0, 7) + "…"
+        : activeOption.nativeName;
+
     return (
       <div className={cn("relative inline-block", className)} ref={dropdownRef}>
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-all select-none text-xs font-semibold",
+            "flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl border transition-all select-none text-xs font-semibold",
             isOpen
               ? "bg-amber-400/20 border-amber-400/80 text-amber-300 ring-1 ring-amber-400/40"
               : "bg-surface-2 hover:bg-white/[0.08] border-white/10 text-muted hover:text-foreground"
@@ -97,11 +107,14 @@ export function LanguageSelector({
           title={`Language: ${activeOption.label}`}
           aria-label="Select preferred language"
         >
-          <Globe className="w-3.5 h-3.5 text-amber-400" />
-          <span className="font-mono text-[11px] font-bold text-foreground">
-            {activeOption.nativeName.length > 8 ? activeOption.nativeName.slice(0, 7) + "…" : activeOption.nativeName}
+          <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="font-mono text-[10px] sm:text-[11px] font-bold text-foreground sm:hidden">
+            {shortCode}
           </span>
-          <ChevronDown className={cn("w-3 h-3 text-muted transition-transform", isOpen && "rotate-180")} />
+          <span className="font-mono text-[11px] font-bold text-foreground hidden sm:inline">
+            {displayName}
+          </span>
+          <ChevronDown className={cn("w-3 h-3 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />
         </button>
 
         {isOpen && (

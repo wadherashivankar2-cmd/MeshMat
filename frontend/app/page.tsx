@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -42,16 +42,17 @@ export default function HomePage() {
   const router = useRouter();
   const { session, loginDemo } = useAuth();
 
-  const [selectedRegion, setSelectedRegion] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("meshmat_selected_region") || "England";
-    }
-    return "England";
-  });
+  const [selectedRegion, setSelectedRegion] = useState<string>("England");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("English");
 
-  const [selectedLanguage, setSelectedLanguage] = useState<string>(() => {
-    return getStoredLanguage();
-  });
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const storedRegion = localStorage.getItem("meshmat_selected_region");
+      if (storedRegion) setSelectedRegion(storedRegion);
+      const storedLang = localStorage.getItem("meshmat_preferred_language");
+      if (storedLang) setSelectedLanguage(storedLang);
+    }
+  }, []);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);

@@ -206,7 +206,7 @@ export default function SimulatePage() {
   const [rangnickLoading, setRangnickLoading] = useState(false);
   const [rangnickResponse, setRangnickResponse] = useState<RangnickAdvisorResponse | null>(null);
   const [userCountry, setUserCountry] = useState<string>("England");
-  const [userLanguage, setUserLanguage] = useState<string>(() => getStoredLanguage());
+  const [userLanguage, setUserLanguage] = useState<string>("English");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -513,11 +513,15 @@ export default function SimulatePage() {
       const isLowBlock = q.toLowerCase().includes("block") || opponentShape === "5_4_1";
       const isPress = q.toLowerCase().includes("press") || opponentShape === "4_3_3";
 
+      const prefix = userLanguage && userLanguage.toLowerCase() !== "english"
+        ? `Ralf Rangnick [${userLanguage}]`
+        : "Ralf Rangnick";
+
       const headline = isLowBlock
-        ? `Ralf Rangnick: Breaching the 5-4-1 Low Block (${userCountry} Masterclass)`
+        ? `${prefix}: Breaching the 5-4-1 Low Block (${userCountry} Masterclass)`
         : isPress
-        ? `Ralf Rangnick: Neutralizing High Press with Third-Man Triangles (${userCountry})`
-        : `Ralf Rangnick: 6-Second Gegenpressing & Rapid Transition (${userCountry})`;
+        ? `${prefix}: Neutralizing High Press with Third-Man Triangles (${userCountry})`
+        : `${prefix}: 6-Second Gegenpressing & Rapid Transition (${userCountry})`;
 
       const directives = isLowBlock
         ? [
