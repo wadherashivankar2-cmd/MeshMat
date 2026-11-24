@@ -2546,19 +2546,19 @@ export default function SimulatePage() {
           <div className="absolute bottom-3 right-3 z-30 flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] font-mono shadow-xl select-none">
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]" />
-              <span className="text-emerald-300 font-bold">Defensive</span>
+              <span className="text-emerald-300 font-bold">Safe (≥75%)</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#06b6d4]" />
-              <span className="text-cyan-300 font-bold">Fair</span>
+              <span className="text-cyan-300 font-bold">Fair (55-74%)</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#f59e0b]" />
-              <span className="text-amber-300 font-bold">Risky</span>
+              <span className="text-amber-300 font-bold">Risky (35-54%)</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
-              <span className="text-rose-300 font-bold">Super Risky</span>
+              <span className="text-rose-300 font-bold">Low (&lt;35%)</span>
             </div>
           </div>
 

@@ -50,18 +50,28 @@ export function LanguageSelector({
     return () => window.removeEventListener("meshmat:language_changed", handleLangChange);
   }, []);
 
-  // Close when clicking outside
+  // Close when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setIsOpen(false);
+      }
+    };
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
       setTimeout(() => searchInputRef.current?.focus(), 50);
     }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen]);
 
   const activeOption = findLanguage(selectedLang) || DEFAULT_LANGUAGE;
@@ -118,7 +128,7 @@ export function LanguageSelector({
         </button>
 
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-50 p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute right-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-muted" />
               <input
@@ -203,7 +213,7 @@ export function LanguageSelector({
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-50 p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-3 text-muted" />
             <input

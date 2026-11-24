@@ -65,7 +65,21 @@ export default function TrainingPage() {
     setError(null);
     try {
       const res = await api.getPracticeSessions();
-      setUpcomingSessions(res.upcoming || []);
+      let upcoming = res.upcoming || [];
+      if (typeof window !== "undefined") {
+        try {
+          const stored = localStorage.getItem("meshmat_planned_drills");
+          if (stored) {
+            const localPlans = JSON.parse(stored);
+            if (Array.isArray(localPlans)) {
+              const existingTitles = new Set(upcoming.map((u) => u.title));
+              const freshPlans = localPlans.filter((lp: any) => !existingTitles.has(lp.title));
+              upcoming = [...freshPlans, ...upcoming];
+            }
+          }
+        } catch {}
+      }
+      setUpcomingSessions(upcoming);
       setCompletedLogs(res.completed || []);
     } catch (err: any) {
       setError(err?.message || "Failed to load practice sessions and training logs.");

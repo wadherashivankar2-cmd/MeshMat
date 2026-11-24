@@ -573,7 +573,7 @@ export default function SquadPage() {
           <div className="flex items-center gap-2.5">
             <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
             <div className="text-xs text-amber-300 font-medium">
-              Team session inactive. Join with team code or demo to manage squad.
+              Team session inactive • Join or demo
             </div>
           </div>
           <Link href="/">
@@ -603,7 +603,7 @@ export default function SquadPage() {
             Leadership Armband Dock
           </span>
           <span className="text-[11px] text-muted hidden md:inline font-medium">
-            Drag C or VC armband onto any fielded player token, or tap to assign
+            Drag C or VC to assign
           </span>
         </div>
 
@@ -670,8 +670,8 @@ export default function SquadPage() {
       {activeArmbandRole && (
         <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-200 text-xs font-bold flex items-center justify-between shadow-lg animate-in fade-in-0">
           <span>
-            👉 Tap any fielded player token on the pitch to assign the{" "}
-            <strong>{activeArmbandRole === "captain" ? "Captain (C)" : "Vice-Captain (VC)"}</strong> armband.
+            👉 Tap player to assign{" "}
+            <strong>{activeArmbandRole === "captain" ? "Captain (C)" : "Vice-Captain (VC)"}</strong>
           </span>
           <button
             onClick={() => setActiveArmbandRole(null)}

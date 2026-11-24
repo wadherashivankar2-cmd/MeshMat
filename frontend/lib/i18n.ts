@@ -120,8 +120,8 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
     activeManagerTitle: "Active Manager Masterclass",
     runThisPlayBtn: "Run This Play on Pitch",
 
-    squadTitle: "Tactical Pitch & Squad Starting XI",
-    squadSubtitle: "Drag players across pitch slots, calibrate leadership armbands, or inspect tactical chemistry.",
+    squadTitle: "Tactical Pitch & Starting XI",
+    squadSubtitle: "Drag slots, assign armbands, inspect chemistry.",
     formation: "Formation",
     captain: "Captain",
     viceCaptain: "Vice-Captain",

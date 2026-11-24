@@ -51,6 +51,18 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     }
   }, [isOpen]);
 
+  // Keyboard shortcut: Escape to close
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   const handleThemeChange = (newTheme: Theme) => {
     setCurrentTheme(newTheme);
     if (typeof window !== "undefined") {
@@ -70,9 +82,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+      onClick={onClose}
+    >
       <div
-        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -86,7 +101,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 Settings & About
               </h2>
               <p className="text-xs text-muted">
-                Platform calibration & institutional parameters
+                Platform calibration & controls
               </p>
             </div>
           </div>
@@ -237,7 +252,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
           <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-3 text-xs leading-relaxed text-muted">
             <p>
-              <strong className="text-foreground">MeshMat</strong> connects individual player reports into collective team patterns using an embedded Relate Cypher graph. It deterministically computes 4-tier tactical pathways, expected threat (xT), and pitch fixes.
+              <strong className="text-foreground">MeshMat</strong> is a Relate Cypher graph engine computing 4-tier pathways, +xT telemetry, and tactical fixes.
             </p>
 
             <div className="pt-2 flex flex-wrap gap-2.5">

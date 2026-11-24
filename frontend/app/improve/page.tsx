@@ -153,7 +153,7 @@ export default function ImprovePage() {
                 </span>
               </h1>
               <p className="text-xs text-muted">
-                Targeted 12-attribute drill protocols with pitch animations.
+                12-attribute drill protocols with pitch animations.
               </p>
             </div>
           </div>
