@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, memo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
+import {
+  getStoredSimulateData,
+  setStoredSimulateData,
+  SimulateStoreData,
+} from "@/lib/v2-store";
 import {
   api,
   PlayerRosterItem,
@@ -255,6 +260,8 @@ export default function SimulatePage() {
   const [opponentShape, setOpponentShape] = useState<OpponentShape>("4_4_2");
   const [throwInZone, setThrowInZone] = useState<ThrowInZone>("midfield");
   const [freeKickType, setFreeKickType] = useState<FreeKickType>("direct");
+  const [passRisk, setPassRisk] = useState<string>("balanced");
+  const [tempo, setTempo] = useState<string>("normal");
 
   // Tactical Intelligence & Match Scenarios State
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>("low_block");
@@ -273,6 +280,10 @@ export default function SimulatePage() {
     setPlaystyle,
     t,
   } = useAppStore();
+
+  const persistSimulateSetting = useCallback((patch: Partial<SimulateStoreData>) => {
+    setStoredSimulateData(patch);
+  }, []);
 
   const [coachQuery, setCoachQuery] = useState("");
   const [coachLoading, setCoachLoading] = useState(false);
@@ -316,6 +327,26 @@ export default function SimulatePage() {
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
+
+  // Restore simulate settings & last run from single store (key: meshmat:v2:store) after mount
+  useLayoutEffect(() => {
+    try {
+      const stored = getStoredSimulateData();
+      if (stored) {
+        if (stored.playstyle) setPlaystyle(stored.playstyle as SimPlaystyle);
+        if (stored.passRisk) setPassRisk(stored.passRisk);
+        if (stored.tempo) setTempo(stored.tempo);
+        if (stored.scenarioMode) setScenarioMode(stored.scenarioMode as SimScenarioMode);
+        if (stored.opponentShape) setOpponentShape(stored.opponentShape as OpponentShape);
+        if (stored.selectedScenarioId) setSelectedScenarioId(stored.selectedScenarioId);
+        if (stored.passTypeMode) setPassTypeMode(stored.passTypeMode as "auto" | "feet" | "through");
+        if (stored.selectedManager) setSelectedManager(stored.selectedManager);
+        if (stored.throwInZone) setThrowInZone(stored.throwInZone as ThrowInZone);
+        if (stored.freeKickType) setFreeKickType(stored.freeKickType as FreeKickType);
+        if (stored.lastRun) setSimData(stored.lastRun);
+      }
+    } catch {}
+  }, []);
 
   // Quantitative ML, Centrality, xT & Export States
   const [showXtHeatmap, setShowXtHeatmap] = useState<boolean>(false);
@@ -493,6 +524,7 @@ export default function SimulatePage() {
         };
         const res = await api.simulateTactics(currentTeamId, req);
         setSimData(res);
+        persistSimulateSetting({ lastRun: res });
         setCurrentStepIdx(0);
         setIsPlaying(false);
       } catch (err: any) {
@@ -596,30 +628,35 @@ export default function SimulatePage() {
   const handleModeSwitch = (mode: SimScenarioMode) => {
     clearManualPass();
     setScenarioMode(mode);
+    persistSimulateSetting({ scenarioMode: mode });
     fetchSimulation(mode, playstyle, opponentShape, throwInZone, freeKickType);
   };
 
   const handlePlaystyleSwitch = (style: SimPlaystyle) => {
     clearManualPass();
     setPlaystyle(style);
+    persistSimulateSetting({ playstyle: style });
     fetchSimulation(scenarioMode, style, opponentShape, throwInZone, freeKickType);
   };
 
   const handleOpponentShapeSwitch = (opp: OpponentShape) => {
     clearManualPass();
     setOpponentShape(opp);
+    persistSimulateSetting({ opponentShape: opp });
     fetchSimulation(scenarioMode, playstyle, opp, throwInZone, freeKickType);
   };
 
   const handleThrowInZoneSwitch = (zone: ThrowInZone) => {
     clearManualPass();
     setThrowInZone(zone);
+    persistSimulateSetting({ throwInZone: zone });
     fetchSimulation("throw_in", playstyle, opponentShape, zone, freeKickType);
   };
 
   const handleFreeKickTypeSwitch = (fk: FreeKickType) => {
     clearManualPass();
     setFreeKickType(fk);
+    persistSimulateSetting({ freeKickType: fk });
     fetchSimulation("free_kick", playstyle, opponentShape, throwInZone, fk);
   };
 
@@ -641,6 +678,12 @@ export default function SimulatePage() {
     (sc: OppositionScenario) => {
       clearManualPass();
       setSelectedScenarioId(sc.id);
+      persistSimulateSetting({
+        selectedScenarioId: sc.id,
+        playstyle: sc.playstyle,
+        opponentShape: sc.opponentShape,
+        scenarioMode: "open_play",
+      });
       setPlaystyle(sc.playstyle);
       setOpponentShape(sc.opponentShape);
       setScenarioMode("open_play");
@@ -2469,7 +2512,11 @@ export default function SimulatePage() {
                   </label>
                   <select
                     value={passTypeMode}
-                    onChange={(e) => setPassTypeMode(e.target.value as "auto" | "feet" | "through")}
+                    onChange={(e) => {
+                      const val = e.target.value as "auto" | "feet" | "through";
+                      setPassTypeMode(val);
+                      persistSimulateSetting({ passTypeMode: val });
+                    }}
                     className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="auto">Auto (Calculated)</option>
@@ -2478,7 +2525,47 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 6. Manager Mindset */}
+                {/* 6. Pass Risk */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Pass Risk
+                  </label>
+                  <select
+                    value={passRisk}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPassRisk(val);
+                      persistSimulateSetting({ passRisk: val });
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    <option value="balanced">Balanced Risk</option>
+                    <option value="safe">Safe Circulation</option>
+                    <option value="high">High Risk (Penetrative)</option>
+                  </select>
+                </div>
+
+                {/* 7. Tempo */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Tempo
+                  </label>
+                  <select
+                    value={tempo}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTempo(val);
+                      persistSimulateSetting({ tempo: val });
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    <option value="normal">Normal (90-95 BPM)</option>
+                    <option value="high">High Tempo (Direct & Rapid)</option>
+                    <option value="controlled">Controlled (Patient Build)</option>
+                  </select>
+                </div>
+
+                {/* 8. Manager Mindset */}
                 <div className="space-y-1">
                   <label className="text-[10px] font-black uppercase tracking-wider text-muted">
                     Manager Mindset
@@ -2490,6 +2577,7 @@ export default function SimulatePage() {
                       if (mgr) {
                         setSelectedManager(mgr.name);
                         setPlaystyle(mgr.defaultPlaystyle);
+                        persistSimulateSetting({ selectedManager: mgr.name, playstyle: mgr.defaultPlaystyle });
                         fetchSimulation(scenarioMode, mgr.defaultPlaystyle, opponentShape, throwInZone, freeKickType);
                       }
                     }}

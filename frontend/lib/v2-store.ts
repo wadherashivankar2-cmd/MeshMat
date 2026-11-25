@@ -18,6 +18,7 @@ export interface SimulateStoreData {
   tempo?: string;
   scenarioMode?: string;
   opponentShape?: string;
+  selectedScenarioId?: string;
   throwInZone?: string;
   freeKickType?: string;
   cornerType?: string;
