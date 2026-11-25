@@ -111,7 +111,7 @@ export function DrillAnimator({
       {/* Top Banner: Drill Image / Inline Fallback + Animated Pitch Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left Column: Attribute Portrait Card with Safe onError Fallback */}
-        <div className="lg:col-span-4 flex flex-col justify-between p-5 rounded-3xl bg-surface-2 border border-white/10 shadow-xl backdrop-blur-xl relative overflow-hidden">
+        <div className="lg:col-span-4 flex flex-col justify-between p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]">
           {/* Ambient Glow */}
           <div className="absolute top-0 right-0 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -119,7 +119,7 @@ export function DrillAnimator({
             {/* Header / Category Badge */}
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono font-bold tracking-wider uppercase px-2.5 py-1 rounded-lg bg-primary/20 text-primary border border-primary/40">
-                {drill.category} LAB
+                {drill.category}
               </span>
               <span className="text-[11px] font-mono text-muted flex items-center gap-1">
                 <Activity className="w-3.5 h-3.5 text-amber-400" />
@@ -147,11 +147,8 @@ export function DrillAnimator({
                 <span className="text-sm font-extrabold text-foreground tracking-tight line-clamp-1">
                   {drill.title}
                 </span>
-                <span className="text-[10px] font-mono font-bold text-primary px-2 py-0.5 rounded-full bg-primary/20 border border-primary/40 mt-1">
-                  TACTICAL DRILL SPEC
-                </span>
-                <span className="text-[9px] text-muted font-mono mt-0.5">
-                  {drill.duration}m Duration • Match Protocol
+                <span className="text-[10px] font-mono font-bold text-primary px-2.5 py-0.5 rounded-full bg-primary/20 border border-primary/40 mt-1">
+                  {drill.duration}m
                 </span>
               </div>
 
@@ -183,12 +180,12 @@ export function DrillAnimator({
               {addedSuccess ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-slate-950" />
-                  <span>Added to Practice Plan</span>
+                  <span>Added to Plan</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4 text-slate-950" />
-                  <span>{isAdding ? "Syncing..." : "Add Drill to Practice Plan"}</span>
+                  <span>{isAdding ? "Saving..." : "Add to Plan"}</span>
                 </>
               )}
             </Button>
@@ -196,13 +193,13 @@ export function DrillAnimator({
         </div>
 
         {/* Right Column: Large, Smooth Looping SVG Animated Tactical Pitch Drill */}
-        <div className="lg:col-span-8 flex flex-col p-5 rounded-3xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl space-y-4">
+        <div className="lg:col-span-8 flex flex-col p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl space-y-4">
           {/* Pitch Header & Controls Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Layers className="w-4 h-4 text-primary" />
-                Animated Tactical Pitch Drill
+                Drill
               </span>
               <Badge variant="primary" size="sm">
                 Step {currentStepIdx + 1} of 3: {currentCoords.phaseName}
@@ -214,7 +211,7 @@ export function DrillAnimator({
               {/* Play / Pause Toggle */}
               <button
                 onClick={() => setIsPlaying((p) => !p)}
-                className="px-2.5 py-1 rounded-xl text-xs font-bold border border-white/10 bg-surface-2 hover:bg-white/10 text-foreground flex items-center gap-1 transition-all"
+                className="px-2.5 py-1 rounded-xl text-xs font-bold border border-white/10 bg-surface-2 hover:bg-white/10 text-foreground flex items-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 title={isPlaying ? "Pause drill loop" : "Play drill loop"}
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-primary" />}
@@ -226,7 +223,7 @@ export function DrillAnimator({
                 <button
                   onClick={() => setSpeed(0.5)}
                   className={cn(
-                    "px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all",
+                    "px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     speed === 0.5 ? "bg-primary text-slate-950 shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="0.5x Slow-Motion Analysis"
@@ -236,7 +233,7 @@ export function DrillAnimator({
                 <button
                   onClick={() => setSpeed(1)}
                   className={cn(
-                    "px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all",
+                    "px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     speed === 1 ? "bg-primary text-slate-950 shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="1x Match Speed"
@@ -255,7 +252,7 @@ export function DrillAnimator({
                       setIsPlaying(false);
                     }}
                     className={cn(
-                      "w-6 h-6 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center border",
+                      "w-6 h-6 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                       currentStepIdx === idx
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black scale-105"
                         : "border-white/10 text-muted bg-surface-2 hover:text-foreground"
@@ -469,17 +466,17 @@ export function DrillAnimator({
             </motion.div>
           </div>
 
-          {/* Bottom Area: Strictly Minimal Text (Max 3 micro-cues of 4-6 words each) */}
+          {/* Bottom Area: Minimal Text Cues */}
           <div className="space-y-2 pt-2">
             <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-bold flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-amber-400" />
-              Micro Coaching Cues (4–6 words each)
+              Key Cues
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {drill.microCues.map((cue, idx) => (
                 <div
                   key={`cue_${idx}`}
-                  className="flex items-center gap-2 p-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-semibold text-foreground shadow-sm"
+                  className="flex items-center gap-2 p-3 rounded-2xl bg-surface-2 border border-white/10 text-xs font-semibold text-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]"
                 >
                   <span className="w-5 h-5 rounded-lg bg-primary/20 text-primary border border-primary/40 flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
                     {idx + 1}

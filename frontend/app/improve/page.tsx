@@ -1,27 +1,22 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem } from "@/lib/api";
 import { DRILLS_CATALOG, findBestDrill, DrillDefinition } from "@/lib/drills-catalog";
 import { DrillAnimator } from "@/components/improve/drill-animator";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { TacticalLoader } from "@/components/tactical-loader";
+import { motion } from "framer-motion";
 import {
   Sparkles,
   Users,
   Search,
   CheckCircle2,
-  AlertTriangle,
   ArrowRight,
   Target,
   Zap,
-  Activity,
-  Flame,
-  Dumbbell,
-  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -94,7 +89,6 @@ export default function ImprovePage() {
     const situationDesc = customInput.trim() || `Targeted struggle: ${selectedDrill.title}`;
 
     try {
-      // 1. Log to struggles backend API
       try {
         await api.submitStruggle({
           playerId: selectedPlayer.id,
@@ -120,30 +114,30 @@ export default function ImprovePage() {
   }, [activeCategory]);
 
   return (
-    <div className="w-full max-w-none px-0 py-2.5 sm:py-3 space-y-6 select-none">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 select-none"
+    >
       <TacticalLoader
         isLoading={loading}
-        label="Initializing Individual Player Improvement Lab..."
+        label="Loading..."
       />
 
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
-              <Sparkles className="w-5 h-5 text-slate-950" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight flex items-center gap-2">
-                Individual Player Improvement Lab
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
-                  DRILL ENGINE
-                </span>
-              </h1>
-              <p className="text-xs text-muted">
-                12-attribute drill protocols with pitch animations.
-              </p>
-            </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
+            <Sparkles className="w-5 h-5 text-slate-950" />
+          </div>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight flex items-center gap-2">
+              Improve
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
+                Drills
+              </span>
+            </h1>
           </div>
         </div>
 
@@ -151,9 +145,9 @@ export default function ImprovePage() {
         <div className="flex items-center gap-2">
           <Link href="/training">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
-              className="text-xs font-bold gap-1.5 border-white/10 hover:border-primary/50 text-foreground"
+              className="text-xs font-bold gap-1.5 border border-white/10 hover:border-primary/50 text-foreground"
             >
               <Target className="w-3.5 h-3.5 text-primary" />
               <span>Training Ground</span>
@@ -164,17 +158,17 @@ export default function ImprovePage() {
       </div>
 
       {/* Player Selector & Custom Weakness Input Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-2 rounded-2xl bg-surface-2 border border-white/10 shadow-lg backdrop-blur-xl">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl">
         {/* Player Roster Dropdown */}
         <div className="md:col-span-4 space-y-1.5">
           <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-primary" />
-            Select Squad Player
+            Player
           </label>
           <select
             value={selectedPlayerId}
             onChange={(e) => setSelectedPlayerId(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-xl bg-surface border border-white/10 text-foreground font-bold text-sm focus:outline-none focus:border-primary transition-all shadow-inner"
+            className="w-full h-11 px-3.5 rounded-xl bg-surface-2 border border-white/10 text-foreground font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner"
           >
             {roster.map((p) => (
               <option key={p.id} value={p.id} className="bg-slate-900 text-foreground">
@@ -188,7 +182,7 @@ export default function ImprovePage() {
         <div className="md:col-span-8 space-y-1.5">
           <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Search className="w-3.5 h-3.5 text-amber-400" />
-            Custom Weakness (Instant Match)
+            Weakness
           </label>
           <form onSubmit={handleLogWeakness} className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -196,14 +190,14 @@ export default function ImprovePage() {
                 type="text"
                 value={customInput}
                 onChange={handleCustomChange}
-                placeholder="e.g. losing ball when pressed from behind, weak left foot, poor scanning..."
-                className="w-full h-11 pl-4 pr-10 rounded-xl bg-surface border border-white/10 text-foreground text-sm font-medium focus:outline-none focus:border-primary transition-all shadow-inner placeholder:text-muted/60"
+                placeholder="Search weakness..."
+                className="w-full h-11 pl-4 pr-10 rounded-xl bg-surface-2 border border-white/10 text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/60"
               />
               {customInput && (
                 <button
                   type="button"
                   onClick={() => setCustomInput("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-foreground"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-foreground focus:outline-none"
                 >
                   ✕
                 </button>
@@ -215,7 +209,7 @@ export default function ImprovePage() {
               variant="primary"
               size="md"
               disabled={isLogging}
-              className="text-xs font-black gap-1.5 shrink-0 bg-primary hover:bg-primary-hover text-slate-950 shadow-md shadow-primary/20"
+              className="text-xs font-black gap-1.5 shrink-0"
             >
               <Zap className="w-3.5 h-3.5 text-slate-950" />
               <span>{isLogging ? "Logging..." : "Log Weakness"}</span>
@@ -223,7 +217,7 @@ export default function ImprovePage() {
           </form>
         </div>
 
-        {/* Live Notification Toast / Confirmation */}
+        {/* Live Notification Toast */}
         {loggedNotification && (
           <div className="md:col-span-12 p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -240,15 +234,12 @@ export default function ImprovePage() {
       />
 
       {/* 12 Selectable Player Weaknesses & Attributes Section */}
-      <div className="space-y-4 pt-4">
+      <div className="space-y-4 pt-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-xl font-black text-foreground tracking-tight flex items-center gap-2">
-              12 Tactical Attribute Protocols
+            <h3 className="text-xl font-black text-foreground tracking-tight">
+              Drill Protocols
             </h3>
-            <p className="text-xs text-muted">
-              Select card to inspect animation and cues.
-            </p>
           </div>
 
           {/* Category Filter Pills */}
@@ -258,10 +249,10 @@ export default function ImprovePage() {
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
                 className={cn(
-                  "px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border",
+                  "px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border focus:outline-none focus:ring-2 focus:ring-primary/50",
                   activeCategory === cat
                     ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
-                    : "bg-surface-2 text-muted border-white/10 hover:text-foreground"
+                    : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
                 )}
               >
                 {cat}
@@ -272,56 +263,61 @@ export default function ImprovePage() {
 
         {/* 12 Drills Interactive Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {filteredDrills.map((drill, index) => {
-            const isSelected = selectedDrill.id === drill.id;
-            return (
-              <div
-                key={drill.id}
-                onClick={() => setSelectedDrill(drill)}
-                className={cn(
-                  "cursor-pointer p-2 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden",
-                  isSelected
-                    ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-1"
-                    : "bg-surface/80 border-white/10 hover:border-white/20 hover:bg-surface-2 hover:-translate-y-0.5"
-                )}
-              >
-                {/* Top Badge: Number & Category */}
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-muted px-2 py-0.5 rounded-md bg-white/5 border border-white/10">
-                    #{index + 1} • {drill.category}
-                  </span>
-                  {isSelected && (
-                    <span className="text-[10px] font-mono font-bold text-primary px-2 py-0.5 rounded-full bg-primary/20 border border-primary/40 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
-                      ACTIVE
-                    </span>
+          {filteredDrills.length === 0 ? (
+            <div className="col-span-full p-12 text-center rounded-2xl bg-surface border border-dashed border-white/10 space-y-2">
+              <Target className="w-8 h-8 text-muted mx-auto" />
+              <p className="text-sm font-bold text-foreground">No drills found.</p>
+            </div>
+          ) : (
+            filteredDrills.map((drill, index) => {
+              const isSelected = selectedDrill.id === drill.id;
+              return (
+                <div
+                  key={drill.id}
+                  onClick={() => setSelectedDrill(drill)}
+                  className={cn(
+                    "cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden",
+                    "hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]",
+                    isSelected
+                      ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-0.5"
+                      : "bg-surface border-white/10 hover:bg-surface-2"
                   )}
-                </div>
+                >
+                  {/* Top Badge: Number & Category */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-bold text-muted px-2 py-0.5 rounded-md bg-white/5 border border-white/10">
+                      #{index + 1} • {drill.category}
+                    </span>
+                    {isSelected && (
+                      <span className="text-[10px] font-mono font-bold text-primary px-2 py-0.5 rounded-full bg-primary/20 border border-primary/40 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+                        ACTIVE
+                      </span>
+                    )}
+                  </div>
 
-                {/* Drill Title */}
-                <div>
-                  <h4 className="font-extrabold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                    {drill.title}
-                  </h4>
-                  <p className="text-[11px] text-muted line-clamp-2 mt-1 leading-snug">
-                    {drill.description}
-                  </p>
-                </div>
+                  {/* Drill Title */}
+                  <div>
+                    <h4 className="font-extrabold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
+                      {drill.title}
+                    </h4>
+                  </div>
 
-                {/* Match Benefit Pill */}
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-[11px] font-black font-mono text-emerald-400">
-                    {drill.benefitBadge}
-                  </span>
-                  <span className="text-[10px] font-mono text-muted">
-                    {drill.duration}m
-                  </span>
+                  {/* Match Benefit Pill */}
+                  <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                    <span className="text-[11px] font-black font-mono text-emerald-400">
+                      {drill.benefitBadge}
+                    </span>
+                    <span className="text-[10px] font-mono text-muted">
+                      {drill.duration}m
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
