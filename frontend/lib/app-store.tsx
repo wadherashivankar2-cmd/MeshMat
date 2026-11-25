@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useLayoutEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useLayoutEffect, useEffect, useCallback } from "react";
 import { getTranslations, MergedDictionary } from "./i18n";
-import { DEFAULT_LANGUAGE, getStoredLanguage, setStoredLanguage } from "./languages";
+import { DEFAULT_LANGUAGE, getStoredLanguage, setStoredLanguage, findLanguage } from "./languages";
 
 export interface ActiveManagerPlay {
   manager: string;
@@ -201,6 +201,16 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     },
     [language, region, activeTeamId, formation, customEntries, simulatorSettings, trainingLogs]
   );
+
+  // Synchronize document dir (RTL vs LTR) and lang attribute safely
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const opt = findLanguage(language);
+    if (opt) {
+      document.documentElement.setAttribute("dir", opt.rtl ? "rtl" : "ltr");
+      document.documentElement.setAttribute("lang", opt.code);
+    }
+  }, [language]);
 
   const setLanguage = useCallback(
     (lang: string) => {

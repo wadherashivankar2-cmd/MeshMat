@@ -950,7 +950,10 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
  */
 import { getLocaleDictionary, TranslationKey } from "./locales";
 
-export type MergedDictionary = TranslationDictionary & Record<TranslationKey, string> & Record<string, string>;
+export type MergedDictionary = TranslationDictionary &
+  Record<TranslationKey, string> &
+  Record<string, string> &
+  ((key: TranslationKey | string) => string);
 
 export function getTranslations(languageName?: string | null): MergedDictionary {
   const localeDict = getLocaleDictionary(languageName);
@@ -981,9 +984,15 @@ export function getTranslations(languageName?: string | null): MergedDictionary 
     }
   }
 
-  return {
+  const mergedObj: Record<string, any> = {
     ...TRANSLATIONS.English,
     ...legacyMatch,
     ...localeDict,
-  } as MergedDictionary;
+  };
+
+  const translateFn = (key: string): string => {
+    return mergedObj[key] || (localeDict as any)[key] || key;
+  };
+
+  return Object.assign(translateFn, mergedObj) as unknown as MergedDictionary;
 }
