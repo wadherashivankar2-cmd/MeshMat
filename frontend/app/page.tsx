@@ -154,7 +154,7 @@ export default function HomePage() {
           <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden border border-white/[0.07] shadow-xl bg-[#0F141B]">
             {!imgError ? (
               <Image
-                src={encodeURI("/images/Cover pic.jpg")}
+                src="/images/cover.jpg"
                 alt="Tactical pitch cover"
                 fill
                 priority

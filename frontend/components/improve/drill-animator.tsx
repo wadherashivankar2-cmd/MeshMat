@@ -38,15 +38,13 @@ export function DrillAnimator({
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [speed, setSpeed] = useState<1 | 0.5>(1);
-  const [imageError, setImageError] = useState<boolean>(false);
   const [isAdding, setIsAdding] = useState<boolean>(false);
   const [addedSuccess, setAddedSuccess] = useState<boolean>(false);
 
-  // Reset step & image error when drill changes
+  // Reset step when drill changes
   useEffect(() => {
     setCurrentStepIdx(0);
     setIsPlaying(true);
-    setImageError(false);
     setAddedSuccess(false);
   }, [drill.id]);
 
@@ -140,32 +138,22 @@ export function DrillAnimator({
               <span>{drill.benefitBadge}</span>
             </div>
 
-            {/* Portrait Image or Safe Inline Tactical SVG Fallback */}
-            <div className="w-full h-44 sm:h-52 rounded-2xl overflow-hidden border border-white/10 relative bg-slate-950/80 flex items-center justify-center mt-2 group shadow-inner">
-              {!imageError ? (
-                <img
-                  src={drill.image}
-                  alt={drill.title}
-                  onError={() => setImageError(true)}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-              ) : (
-                /* Inline Tactical SVG + Gradient Badge when .jpg is absent */
-                <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/70 text-center relative overflow-hidden">
-                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/30 to-emerald-500/20 border border-primary/50 flex items-center justify-center text-primary shadow-[0_0_20px_rgba(16,185,129,0.35)] mb-2">
-                    <Target className="w-8 h-8 text-primary" />
-                  </div>
-                  <span className="text-sm font-extrabold text-foreground tracking-tight line-clamp-1">
-                    {drill.title}
-                  </span>
-                  <span className="text-[10px] font-mono font-bold text-primary px-2 py-0.5 rounded-full bg-primary/20 border border-primary/40 mt-1">
-                    TACTICAL DRILL SPEC
-                  </span>
-                  <span className="text-[9px] text-muted font-mono mt-0.5">
-                    {drill.duration}m Duration • Match Protocol
-                  </span>
+            {/* Icon on Gradient Card */}
+            <div className="w-full h-44 sm:h-52 rounded-2xl overflow-hidden border border-white/10 relative flex items-center justify-center mt-2 group shadow-inner">
+              <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/70 text-center relative overflow-hidden">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/30 to-emerald-500/20 border border-primary/50 flex items-center justify-center text-primary shadow-[0_0_20px_rgba(16,185,129,0.35)] mb-2 group-hover:scale-105 transition-transform">
+                  <Target className="w-8 h-8 text-primary" />
                 </div>
-              )}
+                <span className="text-sm font-extrabold text-foreground tracking-tight line-clamp-1">
+                  {drill.title}
+                </span>
+                <span className="text-[10px] font-mono font-bold text-primary px-2 py-0.5 rounded-full bg-primary/20 border border-primary/40 mt-1">
+                  TACTICAL DRILL SPEC
+                </span>
+                <span className="text-[9px] text-muted font-mono mt-0.5">
+                  {drill.duration}m Duration • Match Protocol
+                </span>
+              </div>
 
               {/* Target Player Pin Badge */}
               <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-slate-950/90 border border-white/20 backdrop-blur-md text-[11px] font-bold text-foreground flex items-center gap-1.5 shadow-lg">
