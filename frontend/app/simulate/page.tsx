@@ -28,6 +28,7 @@ import {
   RangnickAdvisorResponse,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
+import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -512,15 +513,12 @@ export default function SimulatePage() {
       setStoredSquad({
         formationId: "4-3-3",
         formationName: "4-3-3 Attack",
-        players: seededMap.map((s, idx) =>
+        players: SAMPLE_NEUTRAL_XI.map((p, idx) =>
           normalizePlayer(
             {
-              id: s.playerId,
-              name: ["Dax", "Vel", "Tano", "Zed", "Rin", "Kiro", "Mika", "Oro", "Lio", "Juno", "Bex"][idx],
-              number: idx + 1,
-              position: s.label,
-              x: s.x,
-              y: s.y,
+              ...p,
+              x: seededMap[idx]?.x ?? p.pitchX ?? 50,
+              y: seededMap[idx]?.y ?? p.pitchY ?? 50,
             },
             idx
           )
