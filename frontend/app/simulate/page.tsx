@@ -496,7 +496,6 @@ export default function SimulatePage() {
         setCurrentStepIdx(0);
         setIsPlaying(false);
       } catch (err: any) {
-        console.warn("Simulation call failed, falling back to local model", err);
         setSimError(err?.message || "Tactical simulator service temporarily degraded; using cached match engine.");
       } finally {
         setLoading(false);
@@ -1631,7 +1630,6 @@ export default function SimulatePage() {
           });
         }
       } catch (err) {
-        console.warn("Step API execution error, falling back locally", err);
         handleLocalPassToPlayer(toId);
       } finally {
         setStepLoading(false);

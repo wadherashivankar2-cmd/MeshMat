@@ -83,9 +83,7 @@ export function DrillAnimator({
       // 1. Sync to backend API if available
       try {
         await api.planPracticeSession(planPayload);
-      } catch (e) {
-        console.warn("Backend plan session offline, storing locally", e);
-      }
+      } catch (e) {}
 
       // 2. Persist in localStorage for instant offline access in /training
       if (typeof window !== "undefined") {
@@ -105,7 +103,6 @@ export function DrillAnimator({
       if (onAddedToPlan) onAddedToPlan();
       setTimeout(() => setAddedSuccess(false), 4000);
     } catch (err) {
-      console.error("Failed to add drill", err);
     } finally {
       setIsAdding(false);
     }

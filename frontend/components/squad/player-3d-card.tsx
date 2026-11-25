@@ -225,9 +225,7 @@ export function Player3DCard({
     setDeleting(true);
     try {
       await api.removePlayer(player.id, teamId);
-    } catch (err) {
-      console.warn("Backend removePlayer warning:", err);
-    }
+    } catch (err) {}
     if (onDeletePlayer) {
       onDeletePlayer(player.id);
     }

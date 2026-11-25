@@ -327,20 +327,26 @@ export interface RangnickAdvisorResponse {
   };
 }
 
-export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+export const hasApiBaseUrl = Boolean(
+  typeof process !== "undefined" &&
+  process.env.NEXT_PUBLIC_API_URL &&
+  process.env.NEXT_PUBLIC_API_URL.trim() !== ""
+);
+
+export const API_BASE_URL = (hasApiBaseUrl ? process.env.NEXT_PUBLIC_API_URL! : "").replace(/\/$/, "");
 
 export function resolveApiUrl(endpoint: string): string {
   if (endpoint.startsWith("http://") || endpoint.startsWith("https://")) {
     return endpoint;
   }
-  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+  const base = API_BASE_URL;
   const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-  return `${base}${path}`;
+  return base ? `${base}${path}` : path;
 }
 
 // Non-blocking wakeup ping to awaken sleeping free-tier backends (Render / Railway)
 export function wakeupPing(): void {
-  if (typeof window === "undefined") return;
+  if (!hasApiBaseUrl || typeof window === "undefined") return;
   try {
     const url = resolveApiUrl("/health");
     fetch(url, { method: "GET", mode: "cors", credentials: "omit" }).catch(() => {});
@@ -740,8 +746,15 @@ class ApiError extends Error {
   }
 }
 
-// Resilient apiFetch with 6000ms AbortController timeout & automatic fallback to MeshMat World XI (DEMO2026)
+// Resilient apiFetch with 6000ms AbortController timeout & automatic offline fallback
 export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, timeoutMs = 6000): Promise<T> {
+  // If API base URL is unset, skip network calls entirely
+  if (!hasApiBaseUrl) {
+    const fallback = getLocalFallbackData<T>(endpoint, options);
+    if (fallback !== null) return fallback;
+    return { status: "ok" } as unknown as T;
+  }
+
   const resolvedUrl = resolveApiUrl(endpoint);
   const headers = new Headers(options.headers || {});
   if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
@@ -808,7 +821,6 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, t
       setBackendWarmingUp(true);
       const fallback = getLocalFallbackData<T>(endpoint, options);
       if (fallback !== null) {
-        console.warn(`[MeshMat Cold-Start Resilience] Backend warming up on ${endpoint}. Serving pre-seeded MeshMat World XI (DEMO2026) fallback.`);
         return fallback;
       }
     }

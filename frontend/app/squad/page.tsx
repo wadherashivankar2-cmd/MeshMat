@@ -35,7 +35,7 @@ function getSavedLayoutFromStorage(tId: string): SavedLayoutStorage | null {
       return parsed;
     }
   } catch (err) {
-    console.error("Failed to read squad layout from localStorage", err);
+    return null;
   }
   return null;
 }
@@ -127,9 +127,7 @@ export default function SquadPage() {
       // Persist to backend and re-materialize SYNERGIZES_WITH graph aura
       try {
         await api.updatePlayer(playerId, { leadershipRole: role });
-      } catch (err) {
-        console.warn("Leadership role graph persist note:", err);
-      }
+      } catch (err) {}
     },
     [roster]
   );
@@ -165,9 +163,7 @@ export default function SquadPage() {
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(`${SQUAD_STORAGE_KEY_PREFIX}${tId}`, JSON.stringify(storageData));
-        } catch (e) {
-          console.error("Failed to save squad layout to localStorage", e);
-        }
+        } catch (e) {}
       }
 
       // Sync to Relate graph backend asynchronously
@@ -178,9 +174,7 @@ export default function SquadPage() {
           formation: fName || fId,
           slotAssignments,
         })
-        .catch((err) => {
-          console.warn("Backend squad layout sync warning (saved locally):", err?.message);
-        })
+        .catch(() => {})
         .finally(() => {
           setSyncing(false);
         });
