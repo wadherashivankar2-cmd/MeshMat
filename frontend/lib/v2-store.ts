@@ -119,6 +119,8 @@ export interface SquadStoreData {
 
 export interface MeshMatV2Store {
   version?: number;
+  language?: string;
+  region?: string;
   squad?: SquadStoreData;
   trainingSessions?: TrainingSession[];
   simulate?: SimulateStoreData;
@@ -244,4 +246,13 @@ export function getStoredSimulateData(): SimulateStoreData {
 
 export function setStoredSimulateData(sim: Partial<SimulateStoreData>): void {
   writeV2Store({ simulate: sim as SimulateStoreData });
+}
+
+export function getStoredLanguage(): string {
+  const store = readV2Store();
+  return store.language || "English";
+}
+
+export function setStoredLanguage(language: string): void {
+  writeV2Store({ language });
 }

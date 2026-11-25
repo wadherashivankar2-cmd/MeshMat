@@ -3,12 +3,12 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Copy, Check, ShieldAlert, ArrowRight, Sparkles, Globe } from "lucide-react";
 import { LanguageSelector } from "@/components/language-selector";
-import { getStoredLanguage } from "@/lib/languages";
 import { api } from "@/lib/api";
 
 const COUNTRIES = [
@@ -33,12 +33,12 @@ interface CreateTeamModalProps {
 export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamModalProps) {
   const router = useRouter();
   const { createTeam } = useAuth();
+  const { language, setLanguage } = useAppStore();
 
   const [teamName, setTeamName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [formatStr, setFormatStr] = useState("11v11");
   const [country, setCountry] = useState<string>("England");
-  const [language, setLanguage] = useState<string>("English");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,8 +46,6 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
     if (typeof window !== "undefined") {
       const storedRegion = localStorage.getItem("meshmat_selected_region");
       if (storedRegion) setCountry(storedRegion);
-      const storedLang = localStorage.getItem("meshmat_preferred_language");
-      if (storedLang) setLanguage(storedLang);
     }
   }, []);
 
@@ -67,7 +65,6 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
     try {
       if (typeof window !== "undefined") {
         localStorage.setItem("meshmat_selected_region", country);
-        localStorage.setItem("meshmat_preferred_language", language);
       }
       api.setTeamRegion(country).catch(() => {});
       const res = await createTeam(teamName.trim(), ownerName.trim());
@@ -238,12 +235,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
             <div>
               <LanguageSelector
                 value={language}
-                onChange={(l) => {
-                  setLanguage(l);
-                  if (typeof window !== "undefined") {
-                    localStorage.setItem("meshmat_preferred_language", l);
-                  }
-                }}
+                onChange={(l) => setLanguage(l)}
                 label="Preferred Language"
               />
             </div>

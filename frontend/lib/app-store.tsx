@@ -169,10 +169,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             setCustomEntriesState(parsed.customEntries);
           }
         }
-      } else {
-        // Migrate legacy keys if present
-        const legacyLang = localStorage.getItem("meshmat_preferred_language");
-        if (legacyLang) setLanguageState(legacyLang);
       }
     } catch {
       // Ignore localStorage read errors

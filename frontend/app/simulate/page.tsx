@@ -298,8 +298,6 @@ export default function SimulatePage() {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("meshmat_selected_region");
       if (stored) setUserCountry(stored);
-      const storedLang = localStorage.getItem("meshmat_preferred_language");
-      if (storedLang) setUserLanguage(storedLang);
 
       const params = new URLSearchParams(window.location.search);
       if (params.get("tab") === "playbook") {

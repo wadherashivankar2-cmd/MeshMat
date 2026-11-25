@@ -80,17 +80,17 @@ export const LANGUAGES: LanguageOption[] = [
 
 export const DEFAULT_LANGUAGE: LanguageOption = LANGUAGES[0]; // English
 
-export const STORAGE_KEY_LANGUAGE = "meshmat_preferred_language";
-
 export function getStoredLanguage(): string {
   if (typeof window === "undefined") {
     return DEFAULT_LANGUAGE.name;
   }
   try {
-    const stored = localStorage.getItem(STORAGE_KEY_LANGUAGE);
-    if (!stored) return DEFAULT_LANGUAGE.name;
-    const match = findLanguage(stored);
-    return match ? match.name : DEFAULT_LANGUAGE.name;
+    const raw = localStorage.getItem("meshmat:v2:store");
+    if (!raw) return DEFAULT_LANGUAGE.name;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.language) return DEFAULT_LANGUAGE.name;
+    const match = findLanguage(parsed.language);
+    return match ? match.name : parsed.language;
   } catch {
     return DEFAULT_LANGUAGE.name;
   }
@@ -101,7 +101,10 @@ export function setStoredLanguage(langNameOrId: string): void {
   try {
     const match = findLanguage(langNameOrId);
     const toStore = match ? match.name : langNameOrId;
-    localStorage.setItem(STORAGE_KEY_LANGUAGE, toStore);
+    const raw = localStorage.getItem("meshmat:v2:store");
+    const current = raw ? JSON.parse(raw) : { version: 2 };
+    const next = { ...current, language: toStore };
+    localStorage.setItem("meshmat:v2:store", JSON.stringify(next));
     window.dispatchEvent(new CustomEvent("meshmat:language_changed", { detail: { language: toStore } }));
   } catch {}
 }
