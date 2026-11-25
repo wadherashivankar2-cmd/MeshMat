@@ -229,150 +229,150 @@ export function AppShell({ children }: AppShellProps) {
               : "none",
           }}
         >
-        {/* ZONE 1: TOP (Logo + Toggle) */}
-        {!isCollapsed ? (
-          /* EXPANDED TOP HEADER */
-          <div className="h-16 flex items-center justify-between px-4 border-b border-white/10 shrink-0">
-            <Link
-              href="/"
-              className="flex items-center gap-3 group overflow-hidden"
-              title="MeshMat Home"
-            >
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] shrink-0 group-hover:scale-105 transition-transform">
-                M
-              </div>
-              <div className="flex items-center gap-1.5 truncate">
-                <span className="font-extrabold text-base tracking-tight text-foreground">
-                  MeshMat
-                </span>
-              </div>
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
-              title="Collapse sidebar (76px)"
-              aria-label="Collapse sidebar"
-            >
-              <PanelLeftClose className="w-4 h-4 text-foreground/80" />
-            </button>
-          </div>
-        ) : (
-          /* COLLAPSED TOP HEADER: Logo centered, toggle button below logo */
-          <div className="py-3 px-2 flex flex-col items-center gap-2 border-b border-white/10 shrink-0 group">
-            <Link
-              href="/"
-              className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-base shadow-[0_4px_14px_rgba(16,185,129,0.35)] hover:scale-105 transition-transform shrink-0"
-              title="MeshMat Home"
-            >
-              M
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
-              title="Expand sidebar (264px)"
-              aria-label="Expand sidebar"
-            >
-              <PanelLeftOpen className="w-4 h-4 text-foreground/80" />
-            </button>
-          </div>
-        )}
-
-        {/* ZONE 2: MIDDLE (Navigation list, scrolls if needed) */}
-        <nav className="flex-1 py-3 px-2.5 space-y-1.5 overflow-y-auto custom-scrollbar">
-          {navItems.map((item) => {
-            const active = isItemActive(item.href);
-            const Icon = item.icon;
-
-            return (
+          {/* ZONE 1: TOP (Logo + Toggle) */}
+          {!isCollapsed ? (
+            /* EXPANDED TOP HEADER */
+            <div className="h-16 flex items-center justify-between px-4 border-b border-white/10 shrink-0">
               <Link
-                key={item.href}
-                href={item.href}
-                title={item.label}
-                className={cn(
-                  "relative flex items-center h-[44px] rounded-[12px] transition-all duration-150 group select-none",
-                  isCollapsed
-                    ? "justify-center w-[48px] mx-auto"
-                    : "gap-3 px-3 w-full text-[14px] font-semibold",
-                  active
-                    ? cn(
+                href="/"
+                className="flex items-center gap-3 group overflow-hidden"
+                title="MeshMat Home"
+              >
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] shrink-0 group-hover:scale-105 transition-transform">
+                  M
+                </div>
+                <div className="flex items-center gap-1.5 truncate">
+                  <span className="font-extrabold text-base tracking-tight text-foreground">
+                    MeshMat
+                  </span>
+                </div>
+              </Link>
+
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
+                title="Collapse sidebar (76px)"
+                aria-label="Collapse sidebar"
+              >
+                <PanelLeftClose className="w-4 h-4 text-foreground/80" />
+              </button>
+            </div>
+          ) : (
+            /* COLLAPSED TOP HEADER: Logo centered, toggle button below logo */
+            <div className="py-3 px-2 flex flex-col items-center gap-2 border-b border-white/10 shrink-0 group">
+              <Link
+                href="/"
+                className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-base shadow-[0_4px_14px_rgba(16,185,129,0.35)] hover:scale-105 transition-transform shrink-0"
+                title="MeshMat Home"
+              >
+                M
+              </Link>
+
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
+                title="Expand sidebar (264px)"
+                aria-label="Expand sidebar"
+              >
+                <PanelLeftOpen className="w-4 h-4 text-foreground/80" />
+              </button>
+            </div>
+          )}
+
+          {/* ZONE 2: MIDDLE (Navigation list, scrolls if needed) */}
+          <nav className="flex-1 py-3 px-2.5 space-y-1.5 overflow-y-auto custom-scrollbar">
+            {navItems.map((item) => {
+              const active = isItemActive(item.href);
+              const Icon = item.icon;
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  className={cn(
+                    "relative flex items-center h-[44px] rounded-[12px] transition-all duration-150 group select-none",
+                    isCollapsed
+                      ? "justify-center w-[48px] mx-auto"
+                      : "gap-3 px-3 w-full text-[14px] font-semibold",
+                    active
+                      ? cn(
                         "bg-primary/15 text-primary font-bold border border-primary/30 shadow-xs",
                         "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r-md before:shadow-[0_0_8px_rgba(16,185,129,0.8)]"
                       )
-                    : "text-muted hover:text-foreground hover:bg-white/[0.06] border border-transparent"
+                      : "text-muted hover:text-foreground hover:bg-white/[0.06] border border-transparent"
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "w-5 h-5 shrink-0 transition-colors",
+                      active ? "text-primary" : "text-muted group-hover:text-foreground"
+                    )}
+                  />
+                  {!isCollapsed && (
+                    <span className="truncate text-[14px]">{item.label}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* ZONE 3: BOTTOM (Language + Settings, always fully visible, padding 12px) */}
+          <div className="p-3 border-t border-white/10 shrink-0 space-y-2">
+            {/* Language Selector Button */}
+            <button
+              ref={desktopLangButtonRef}
+              type="button"
+              onClick={(e) => openLanguagePopover(e.currentTarget)}
+              title={`Language: ${currentLangOption.label}`}
+              aria-label="Select language"
+              className={cn(
+                "flex items-center h-[44px] rounded-[12px] border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground",
+                isCollapsed
+                  ? "justify-center w-[48px] mx-auto"
+                  : "justify-between w-full px-3 text-xs font-semibold"
+              )}
+            >
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                <Globe className="w-5 h-5 text-amber-400 shrink-0" />
+                {!isCollapsed && (
+                  <span className="truncate text-[13px] text-foreground font-medium">
+                    {currentLangOption.nativeName}
+                  </span>
                 )}
-              >
-                <Icon
+              </div>
+              {!isCollapsed && (
+                <ChevronDown
                   className={cn(
-                    "w-5 h-5 shrink-0 transition-colors",
-                    active ? "text-primary" : "text-muted group-hover:text-foreground"
+                    "w-3.5 h-3.5 text-muted shrink-0 transition-transform",
+                    languageMenuOpen && "rotate-180"
                   )}
                 />
-                {!isCollapsed && (
-                  <span className="truncate text-[14px]">{item.label}</span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* ZONE 3: BOTTOM (Language + Settings, always fully visible, padding 12px) */}
-        <div className="p-3 border-t border-white/10 shrink-0 space-y-2">
-          {/* Language Selector Button */}
-          <button
-            ref={desktopLangButtonRef}
-            type="button"
-            onClick={(e) => openLanguagePopover(e.currentTarget)}
-            title={`Language: ${currentLangOption.label}`}
-            aria-label="Select language"
-            className={cn(
-              "flex items-center h-[44px] rounded-[12px] border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground",
-              isCollapsed
-                ? "justify-center w-[48px] mx-auto"
-                : "justify-between w-full px-3 text-xs font-semibold"
-            )}
-          >
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <Globe className="w-5 h-5 text-amber-400 shrink-0" />
-              {!isCollapsed && (
-                <span className="truncate text-[13px] text-foreground font-medium">
-                  {currentLangOption.nativeName}
-                </span>
               )}
-            </div>
-            {!isCollapsed && (
-              <ChevronDown
-                className={cn(
-                  "w-3.5 h-3.5 text-muted shrink-0 transition-transform",
-                  languageMenuOpen && "rotate-180"
-                )}
-              />
-            )}
-          </button>
+            </button>
 
-          {/* Settings Trigger Button */}
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            title="Settings & Calibration"
-            aria-label="Open settings"
-            className={cn(
-              "flex items-center h-[44px] rounded-[12px] border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground",
-              isCollapsed
-                ? "justify-center w-[48px] mx-auto"
-                : "gap-2.5 w-full px-3 text-xs font-semibold"
-            )}
-          >
-            <Settings className="w-5 h-5 text-foreground/80 shrink-0 hover:rotate-45 transition-transform" />
-            {!isCollapsed && (
-              <span className="truncate text-[13px]">{t["nav.settings"] || t.navSettings || "Settings"}</span>
-            )}
-          </button>
-        </div>
-      </aside>
+            {/* Settings Trigger Button */}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="Settings & Calibration"
+              aria-label="Open settings"
+              className={cn(
+                "flex items-center h-[44px] rounded-[12px] border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground",
+                isCollapsed
+                  ? "justify-center w-[48px] mx-auto"
+                  : "gap-2.5 w-full px-3 text-xs font-semibold"
+              )}
+            >
+              <Settings className="w-5 h-5 text-foreground/80 shrink-0 hover:rotate-45 transition-transform" />
+              {!isCollapsed && (
+                <span className="truncate text-[13px]">{t["nav.settings"] || t.navSettings || "Settings"}</span>
+              )}
+            </button>
+          </div>
+        </aside>
       )}
 
       {/* PORTAL-BASED LANGUAGE SELECTION POPOVER (Positioned to the right of rail in portal) */}
@@ -623,7 +623,7 @@ export function AppShell({ children }: AppShellProps) {
               value={region}
               onChange={(c) => {
                 setRegion(c);
-                api.setTeamRegion(c).catch(() => {});
+                api.setTeamRegion(c).catch(() => { });
               }}
               compact
               hideSublines

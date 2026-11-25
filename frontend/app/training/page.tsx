@@ -57,7 +57,7 @@ export default function TrainingPage() {
       if (Array.isArray(storedSessions)) {
         setSessions(storedSessions);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // Load squad for attendee multi-select
@@ -73,7 +73,7 @@ export default function TrainingPage() {
               return;
             }
           }
-        } catch {}
+        } catch { }
       }
       try {
         const res = await api.getSquad(currentTeamId);
@@ -81,7 +81,7 @@ export default function TrainingPage() {
           setSquad(res.roster);
           return;
         }
-      } catch {}
+      } catch { }
       setSquad(SAMPLE_NEUTRAL_XI);
     }
     loadSquad();

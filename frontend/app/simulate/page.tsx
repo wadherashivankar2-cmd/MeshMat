@@ -348,7 +348,7 @@ export default function SimulatePage() {
         if (stored.freeKickType) setFreeKickType(stored.freeKickType as FreeKickType);
         if (stored.lastRun) setSimData(stored.lastRun);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // Quantitative ML, Centrality, xT & Export States
@@ -516,7 +516,7 @@ export default function SimulatePage() {
           )
         ),
       });
-    } catch {}
+    } catch { }
     setIsSquadEmpty(false);
     fetchSimulation();
   };
@@ -838,10 +838,10 @@ export default function SimulatePage() {
       (selectedManager === "Pep Guardiola"
         ? "Positional play: circulate through third-man overloads and exploit the half-space."
         : selectedManager === "José Mourinho"
-        ? "Compact defensive shield: lure the opponent high, then launch ruthless transition counters."
-        : selectedManager === "Ralf Rangnick"
-        ? "6-second counter-press rule: swarm the ball immediately on turnover and attack directly."
-        : "Direct vertical play: release early purposeful passes into running channels within 8 seconds.");
+          ? "Compact defensive shield: lure the opponent high, then launch ruthless transition counters."
+          : selectedManager === "Ralf Rangnick"
+            ? "6-second counter-press rule: swarm the ball immediately on turnover and attack directly."
+            : "Direct vertical play: release early purposeful passes into running channels within 8 seconds.");
 
     setActiveManagerPlay({
       manager: selectedManager,
@@ -876,7 +876,7 @@ export default function SimulatePage() {
       (manualOptions && manualOptions.length === 0
         ? []
         : currentStep?.pathways || simData?.initialPathways || []);
-    
+
     const matching = (list || []).filter((pw) => pw.from_player_id === activeHolderId);
     if (matching.length > 0) return matching;
 
@@ -1502,12 +1502,12 @@ export default function SimulatePage() {
             receiver.significantFactor === "Playmaker"
               ? "Central Playmaker anchor"
               : receiver.significantFactor === "Speedster" && dx > 10
-              ? "Sprint behind defensive line"
-              : receiver.leadershipRole === "captain"
-              ? "Captain leadership triangle"
-              : dx > 15
-              ? "Forward vertical penetration"
-              : "Recycle & retain possession",
+                ? "Sprint behind defensive line"
+                : receiver.leadershipRole === "captain"
+                  ? "Captain leadership triangle"
+                  : dx > 15
+                    ? "Forward vertical penetration"
+                    : "Recycle & retain possession",
         };
       });
 
@@ -1977,7 +1977,7 @@ export default function SimulatePage() {
     e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {}
+    } catch { }
     setIsReturning(false);
     setSelectedPasserId(null);
     setIsDraggingBall(true);
@@ -1993,7 +1993,7 @@ export default function SimulatePage() {
     if (!isDraggingBall) return;
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch { }
     finishBallDrag();
   };
 
@@ -2012,9 +2012,9 @@ export default function SimulatePage() {
     isDraggingBall && dragPos
       ? dragPos
       : manualBallPos ||
-        (ballHolder
-          ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
-          : currentStep?.ballPos || { x: 50, y: 50 });
+      (ballHolder
+        ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
+        : currentStep?.ballPos || { x: 50, y: 50 });
 
   const userPlayers = activeUserPlayers;
   const passingOptions = manualOptions || rawPassingOptions;
@@ -2478,8 +2478,8 @@ export default function SimulatePage() {
                           hasBall
                             ? "bg-amber-400 border-white shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-110"
                             : isHoveredTarget
-                            ? "bg-amber-300 border-white shadow-[0_0_20px_rgba(251,191,36,1)] scale-125 ring-4 ring-amber-400/80 animate-pulse"
-                            : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
+                              ? "bg-amber-300 border-white shadow-[0_0_20px_rgba(251,191,36,1)] scale-125 ring-4 ring-amber-400/80 animate-pulse"
+                              : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
                         )}
                       >
                         <span>{p.number}</span>
