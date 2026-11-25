@@ -17,6 +17,7 @@ import {
   Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 
 interface AssignSlotModalProps {
   isOpen: boolean;
@@ -349,17 +350,9 @@ export function AssignSlotModal({
                       )}
                     >
                       <div className="flex items-center gap-3">
-                        {player.avatarUrl ? (
-                          <img
-                            src={player.avatarUrl}
-                            alt={player.name}
-                            className="w-10 h-10 rounded-full border border-amber-400/70 object-cover"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full border border-white/20 bg-slate-900 flex items-center justify-center font-mono font-bold text-sm text-white group-hover:border-primary">
-                            #{player.number}
-                          </div>
-                        )}
+                        <div className={cn("w-10 h-10 rounded-full border border-amber-400/70 flex items-center justify-center font-mono font-bold text-sm", getAvatarColorClass(player.name || player.id))}>
+                          <span>{getPlayerInitials(player.name)}</span>
+                        </div>
                         <div>
                           <div className="text-sm font-bold text-foreground group-hover:text-primary transition-colors flex items-center gap-2">
                             <span>{player.name}</span>

@@ -4,6 +4,7 @@ import React, { useState, memo } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { Plus } from "lucide-react";
 
 interface PitchSlotProps {
@@ -128,7 +129,7 @@ export const PitchSlot = memo(function PitchSlot({
             <div
               className={cn(
                 "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200 overflow-hidden",
-                "bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 backdrop-blur-md",
+                getAvatarColorClass(assignedPlayer.name || assignedPlayer.id),
                 posColorMap.ring,
                 isSelected
                   ? "border-primary ring-4 ring-primary/60 scale-105"
@@ -137,28 +138,15 @@ export const PitchSlot = memo(function PitchSlot({
                   : "group-hover:ring-2 group-hover:ring-white/50"
               )}
             >
-              {assignedPlayer.avatarUrl ? (
-                <>
-                  <img
-                    src={assignedPlayer.avatarUrl}
-                    alt={assignedPlayer.name}
-                    className="w-full h-full object-cover rounded-full select-none pointer-events-none"
-                  />
-                  {/* Jersey number corner pill badge over photo */}
-                  <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
-                    #{assignedPlayer.number}
-                  </span>
-                </>
-              ) : (
-                <>
-                  {/* Inner metallic highlight edge */}
-                  <div className="absolute inset-0 rounded-full border border-white/25 pointer-events-none" />
-                  {/* Number */}
-                  <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
-                    {assignedPlayer.number}
-                  </span>
-                </>
-              )}
+              <div className="flex flex-col items-center justify-center select-none pointer-events-none">
+                <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
+                  {getPlayerInitials(assignedPlayer.name)}
+                </span>
+              </div>
+              {/* Jersey number corner pill badge */}
+              <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
+                #{assignedPlayer.number}
+              </span>
 
               {/* Position badge tab */}
               <span

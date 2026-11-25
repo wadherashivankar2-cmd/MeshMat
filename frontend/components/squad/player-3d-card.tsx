@@ -17,6 +17,7 @@ import {
   Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { CURATED_STRENGTHS, CURATED_WEAKNESSES, SIGNIFICANT_FACTORS, compressImageToDataUrl } from "../modals/assign-slot-modal";
 
 export interface Player3DCardProps {
@@ -297,25 +298,14 @@ export function Player3DCard({
               <div className="py-4 space-y-4">
                 {/* Main Hero Row: Big Avatar Photo or Jersey Number */}
                 <div className="flex items-center gap-4">
-                  {player.avatarUrl ? (
-                    <div className="relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] overflow-hidden shrink-0">
-                      <img
-                        src={player.avatarUrl}
-                        alt={player.name}
-                        className="w-full h-full object-cover"
-                      />
-                      <span className="absolute bottom-0 left-0 px-2 py-0.5 rounded-tr-lg text-xs font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
-                        #{player.number}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] flex items-center justify-center font-mono font-black text-3xl sm:text-4xl text-amber-300 shrink-0 relative overflow-hidden">
-                      <span className="drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                        #{player.number}
-                      </span>
-                      <div className="absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-300 to-amber-500" />
-                    </div>
-                  )}
+                  <div className={cn("relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] flex items-center justify-center font-mono font-black text-2xl sm:text-3xl shrink-0 overflow-hidden", getAvatarColorClass(player.name || player.id))}>
+                    <span className="drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+                      {getPlayerInitials(player.name)}
+                    </span>
+                    <span className="absolute bottom-0 left-0 px-2 py-0.5 rounded-tr-lg text-xs font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
+                      #{player.number}
+                    </span>
+                  </div>
 
                   {/* Name & Primary Role */}
                   <div className="flex-1 min-w-0">

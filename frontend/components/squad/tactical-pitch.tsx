@@ -21,6 +21,7 @@ import {
   ArrowDownToLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 
 export interface TacticalPitchProps {
   roster: PlayerRosterItem[];
@@ -765,40 +766,20 @@ export function TacticalPitch({
                   )}
                   title={`Drag ${player.name} onto pitch or click to inspect`}
                 >
-                  {/* Photo or Jersey disc */}
-                  {player.avatarUrl ? (
-                    <div className="w-11 h-11 rounded-full border border-amber-400/80 overflow-hidden shadow-md shrink-0 relative">
-                      <img
-                        src={player.avatarUrl}
-                        alt={player.name}
-                        className="w-full h-full object-cover"
-                      />
-                      {player.leadershipRole === "captain" && (
-                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 ring-1 ring-slate-950 shadow">
-                          C
-                        </span>
-                      )}
-                      {player.leadershipRole === "vice_captain" && (
-                        <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white ring-1 ring-slate-950 shadow">
-                          VC
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-slate-950 to-slate-900 border border-amber-400/70 flex items-center justify-center font-mono font-black text-sm text-amber-300 shadow-md shrink-0 relative">
-                      #{player.number}
-                      {player.leadershipRole === "captain" && (
-                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 ring-1 ring-slate-950 shadow">
-                          C
-                        </span>
-                      )}
-                      {player.leadershipRole === "vice_captain" && (
-                        <span className="absolute -top-1 -left-1 px-1 py-0.2 rounded text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white ring-1 ring-slate-950 shadow">
-                          VC
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  {/* Colored circle with initials */}
+                  <div className={cn("w-11 h-11 rounded-full border border-amber-400/80 shadow-md shrink-0 relative flex items-center justify-center font-mono font-black text-sm", getAvatarColorClass(player.name || player.id))}>
+                    <span>{getPlayerInitials(player.name)}</span>
+                    {player.leadershipRole === "captain" && (
+                      <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[9px] font-mono font-black bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 uppercase border border-amber-300 ring-1 ring-slate-950 shadow">
+                        C
+                      </span>
+                    )}
+                    {player.leadershipRole === "vice_captain" && (
+                      <span className="absolute top-0 left-0 px-1 py-0.2 rounded-br text-[8px] font-mono font-black bg-white text-slate-950 uppercase border border-white ring-1 ring-slate-950 shadow">
+                        VC
+                      </span>
+                    )}
+                  </div>
 
                   {/* Name & Primary Pos */}
                   <div className="flex flex-col min-w-0 max-w-[140px]">

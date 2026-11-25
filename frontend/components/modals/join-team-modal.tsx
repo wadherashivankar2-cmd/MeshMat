@@ -64,7 +64,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
             required
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="e.g. FC7K-9PQ2 or DEMO2026"
+            placeholder="e.g. FC7K-9PQ2 or DEMO"
             className="w-full h-12 px-3.5 text-base font-mono tracking-wider uppercase rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>

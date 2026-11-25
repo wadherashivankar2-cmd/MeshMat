@@ -25,19 +25,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const FALLBACK_ROSTER: PlayerRosterItem[] = [
-  { id: "p1", name: "Kevin De Bruyne", number: 17, position: "CM", status: "starter", playing: true, reportCount: 1, strengths: ["Vision", "Passing"], weaknesses: ["Stamina & Recovery"] },
-  { id: "p2", name: "Erling Haaland", number: 9, position: "ST", status: "starter", playing: true, reportCount: 2, strengths: ["Finishing", "Sprint"], weaknesses: ["First Touch & Close Control"] },
-  { id: "p3", name: "Rodri Cascante", number: 16, position: "DM", status: "starter", playing: true, reportCount: 1, strengths: ["Press Resistance", "Passing"], weaknesses: ["Acceleration"] },
-  { id: "p4", name: "Phil Foden", number: 47, position: "RW", status: "starter", playing: true, reportCount: 0, strengths: ["Dribbling", "Half-Turn"], weaknesses: ["Weak-Foot Mastery"] },
-  { id: "p5", name: "Bernardo Silva", number: 20, position: "AM", status: "starter", playing: true, reportCount: 0, strengths: ["Press Resistance", "Agility"], weaknesses: ["Physical Shielding"] },
-  { id: "p6", name: "Rúben Dias", number: 3, position: "CB", status: "starter", playing: true, reportCount: 1, strengths: ["Tackling", "Leadership"], weaknesses: ["Line-Breaking Passing"] },
-  { id: "p7", name: "Josko Gvardiol", number: 24, position: "LB", status: "starter", playing: true, reportCount: 0, strengths: ["Overlap", "Duel"], weaknesses: ["Crossing & Delivery"] },
-  { id: "p8", name: "Kyle Walker", number: 2, position: "RB", status: "starter", playing: true, reportCount: 0, strengths: ["Sprint Recovery", "1v1"], weaknesses: ["Weak-Foot Delivery"] },
-  { id: "p9", name: "Manuel Akanji", number: 25, position: "CB", status: "starter", playing: true, reportCount: 0, strengths: ["Pace", "Versatility"], weaknesses: ["Aerial Duels"] },
-  { id: "p10", name: "Mateo Kovacic", number: 8, position: "CM", status: "starter", playing: true, reportCount: 0, strengths: ["Ball Carrying"], weaknesses: ["Final Third Shots"] },
-  { id: "p11", name: "Ederson Moraes", number: 31, position: "GK", status: "starter", playing: true, reportCount: 0, strengths: ["Long Passing"], weaknesses: ["High Claims"] },
-];
+import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
+
+const FALLBACK_ROSTER: PlayerRosterItem[] = SAMPLE_NEUTRAL_XI;
 
 export default function ImprovePage() {
   const { session } = useAuth();

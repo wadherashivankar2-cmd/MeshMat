@@ -815,7 +815,7 @@ export default function SimulatePage() {
       // 2. Header Area
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 26px sans-serif";
-      ctx.fillText("MESHMAT WORLD XI", 50, 52);
+      ctx.fillText("TACTICAL PLAYCARD", 50, 52);
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "14px monospace";

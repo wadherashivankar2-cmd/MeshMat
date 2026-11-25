@@ -389,24 +389,7 @@ export function useBackendWarmingUp(): boolean {
   return warming;
 }
 
-// Pre-seeded MeshMat World XI (DEMO2026) & Local Tactical Engine Fallback Data
-const DEMO_XI_ROSTER: PlayerRosterItem[] = [
-  { id: "p1", name: "Kevin De Bruyne", number: 17, position: "CM", status: "starter", playing: true, reportCount: 1, strengths: ["Vision", "Progressive Passing"], weaknesses: ["Recovery Sprint"], leadershipRole: "captain", significantFactor: "Playmaker", avatarUrl: "/images/players/kevin-de-bruyne.jpg", pitchX: 52, pitchY: 42, slotId: "rcm", slotLabel: "RCM" },
-  { id: "p2", name: "Erling Haaland", number: 9, position: "ST", status: "starter", playing: true, reportCount: 2, strengths: ["Finishing", "Sprint Burst"], weaknesses: ["First Touch"], leadershipRole: "none", significantFactor: "Clinical Finisher", avatarUrl: "/images/players/erling-haaland.jpg", pitchX: 78, pitchY: 50, slotId: "st", slotLabel: "ST" },
-  { id: "p3", name: "Rodri Cascante", number: 16, position: "DM", status: "starter", playing: true, reportCount: 1, strengths: ["Press Resistance", "Interception"], weaknesses: ["Top Speed"], leadershipRole: "vice_captain", significantFactor: "Anchor", avatarUrl: "/images/players/rodri.jpg", pitchX: 38, pitchY: 50, slotId: "cdm", slotLabel: "CDM" },
-  { id: "p4", name: "Phil Foden", number: 47, position: "RW", status: "starter", playing: true, reportCount: 0, strengths: ["Dribbling", "Half-Turn"], weaknesses: ["Weak-Foot Crossing"], leadershipRole: "none", significantFactor: "Speedster", avatarUrl: "/images/players/phil-foden.jpg", pitchX: 68, pitchY: 22, slotId: "rw", slotLabel: "RW" },
-  { id: "p5", name: "Bernardo Silva", number: 20, position: "AM", status: "starter", playing: true, reportCount: 0, strengths: ["Press Resistance", "Agility"], weaknesses: ["Physical Shielding"], leadershipRole: "none", significantFactor: "Playmaker", avatarUrl: "/images/players/bernardo-silva.jpg", pitchX: 54, pitchY: 60, slotId: "lcm", slotLabel: "LCM" },
-  { id: "p6", name: "Rúben Dias", number: 3, position: "CB", status: "starter", playing: true, reportCount: 1, strengths: ["Tackling", "Leadership"], weaknesses: ["Line-Breaking Passing"], leadershipRole: "none", significantFactor: "Leader", avatarUrl: "/images/players/ruben-dias.jpg", pitchX: 24, pitchY: 42, slotId: "rcb", slotLabel: "RCB" },
-  { id: "p7", name: "Josko Gvardiol", number: 24, position: "LB", status: "starter", playing: true, reportCount: 0, strengths: ["Overlap", "Aerial"], weaknesses: ["Crossing"], leadershipRole: "none", significantFactor: "Versatile", avatarUrl: "/images/players/josko-gvardiol.jpg", pitchX: 32, pitchY: 78, slotId: "lb", slotLabel: "LB" },
-  { id: "p8", name: "Kyle Walker", number: 2, position: "RB", status: "starter", playing: true, reportCount: 0, strengths: ["Sprint Recovery", "1v1"], weaknesses: ["Crossing"], leadershipRole: "none", significantFactor: "Speedster", avatarUrl: "/images/players/kyle-walker.jpg", pitchX: 32, pitchY: 22, slotId: "rb", slotLabel: "RB" },
-  { id: "p9", name: "Manuel Akanji", number: 25, position: "CB", status: "starter", playing: true, reportCount: 0, strengths: ["Pace", "Versatility"], weaknesses: ["Aerial"], leadershipRole: "none", significantFactor: "Versatile", avatarUrl: "/images/players/manuel-akanji.jpg", pitchX: 24, pitchY: 58, slotId: "lcb", slotLabel: "LCB" },
-  { id: "p10", name: "Mateo Kovacic", number: 8, position: "CM", status: "starter", playing: true, reportCount: 0, strengths: ["Ball Carrying"], weaknesses: ["Box Shots"], leadershipRole: "none", significantFactor: "Carrier", avatarUrl: "/images/players/mateo-kovacic.jpg", pitchX: 46, pitchY: 52, slotId: "cm", slotLabel: "CM" },
-  { id: "p11", name: "Ederson Moraes", number: 31, position: "GK", status: "starter", playing: true, reportCount: 0, strengths: ["Long Passing", "Sweeper"], weaknesses: ["Close Reflexes"], leadershipRole: "none", significantFactor: "Sweeper-Keeper", avatarUrl: "/images/players/ederson.jpg", pitchX: 10, pitchY: 50, slotId: "gk", slotLabel: "GK" },
-  { id: "p12", name: "Julián Álvarez", number: 19, position: "ST", status: "bench", playing: false, reportCount: 0, strengths: ["Pressing", "Finishing"], weaknesses: ["Hold-Up"], leadershipRole: "none" },
-  { id: "p13", name: "John Stones", number: 5, position: "CB", status: "bench", playing: false, reportCount: 0, strengths: ["Inverted Pivot"], weaknesses: ["Injuries"], leadershipRole: "none" },
-  { id: "p14", name: "Jérémy Doku", number: 11, position: "LW", status: "bench", playing: false, reportCount: 0, strengths: ["1v1 Burst"], weaknesses: ["Final Ball"], leadershipRole: "none" },
-  { id: "p15", name: "Stefan Ortega", number: 18, position: "GK", status: "bench", playing: false, reportCount: 0, strengths: ["Reflexes"], weaknesses: ["Range"], leadershipRole: "none" },
-];
+import { SAMPLE_NEUTRAL_XI } from "./neutral-squad";
 
 function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T | null {
   const norm = endpoint.toLowerCase();
@@ -419,8 +402,8 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
   // 2. Auth me / session
   if (norm.includes("/auth/me")) {
     return {
-      team: { id: "team_demo", name: "MeshMat World XI", code_hash: "DEMO2026", is_demo: true, created_at: new Date().toISOString() },
-      member: { id: "member_demo", team_id: "team_demo", display_name: "Demo Player", role: "owner", created_at: new Date().toISOString() },
+      team: { id: "team_demo", name: "MeshMat Squad", code_hash: "DEMO", is_demo: true, created_at: new Date().toISOString() },
+      member: { id: "member_demo", team_id: "team_demo", display_name: "Coach", role: "owner", created_at: new Date().toISOString() },
       token: "demo_local_token",
     } as unknown as T;
   }
@@ -429,42 +412,30 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
   if (norm.includes("/auth/demo")) {
     return {
       status: "ok",
-      team: { id: "team_demo", name: "MeshMat World XI", code_hash: "DEMO2026", is_demo: true, created_at: new Date().toISOString() },
-      member: { id: "member_demo", team_id: "team_demo", display_name: "Judge / Tester", role: "owner", created_at: new Date().toISOString() },
-      team_code: "DEMO2026",
+      team: { id: "team_demo", name: "MeshMat Squad", code_hash: "DEMO", is_demo: true, created_at: new Date().toISOString() },
+      member: { id: "member_demo", team_id: "team_demo", display_name: "Coach", role: "owner", created_at: new Date().toISOString() },
+      team_code: "DEMO",
       token: "demo_local_token",
       is_demo: true,
       role: "owner",
     } as unknown as T;
   }
 
-  // 4. Squad / Roster
+  // 4. Squad / Roster - Starts empty on first load
   if (norm.includes("/squad/roster") || norm.includes("/roster") || norm.includes("/squad/layout") || norm.includes("/squad")) {
     return {
       status: "ok",
       teamId: "team_demo",
       formation: "4-3-3",
-      slotAssignments: [
-        { slotId: "gk", playerId: "p11", x: 10, y: 50, label: "GK" },
-        { slotId: "rb", playerId: "p8", x: 32, y: 22, label: "RB" },
-        { slotId: "rcb", playerId: "p6", x: 24, y: 42, label: "RCB" },
-        { slotId: "lcb", playerId: "p9", x: 24, y: 58, label: "LCB" },
-        { slotId: "lb", playerId: "p7", x: 32, y: 78, label: "LB" },
-        { slotId: "cdm", playerId: "p3", x: 38, y: 50, label: "CDM" },
-        { slotId: "rcm", playerId: "p1", x: 52, y: 42, label: "RCM" },
-        { slotId: "lcm", playerId: "p5", x: 54, y: 60, label: "LCM" },
-        { slotId: "rw", playerId: "p4", x: 68, y: 22, label: "RW" },
-        { slotId: "st", playerId: "p2", x: 78, y: 50, label: "ST" },
-        { slotId: "cm", playerId: "p10", x: 46, y: 52, label: "CM" },
-      ],
-      roster: DEMO_XI_ROSTER,
-      totalCount: 15,
+      slotAssignments: [],
+      roster: [],
+      totalCount: 0,
     } as unknown as T;
   }
 
   // 5. Simulation full run
   if (norm.includes("/simulate/simulate") || norm.includes("/api/simulate")) {
-    const userPlayers = DEMO_XI_ROSTER.slice(0, 11).map((p) => ({
+    const userPlayers = SAMPLE_NEUTRAL_XI.map((p) => ({
       id: p.id,
       name: p.name,
       number: p.number,
@@ -472,9 +443,9 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
       x: p.pitchX ?? 50,
       y: p.pitchY ?? 50,
       role: p.position,
-      isBallHolder: p.id === "p1",
-      tacticalRole: p.significantFactor,
-      significantFactor: p.significantFactor,
+      isBallHolder: p.id === "ply_kiro",
+      tacticalRole: p.significantFactor || "Playmaker",
+      significantFactor: p.significantFactor || "Anchor",
       leadershipRole: p.leadershipRole,
     }));
 
@@ -490,7 +461,7 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
       steps: [
         {
           stepNumber: 1,
-          ballHolderId: "p1",
+          ballHolderId: "ply_kiro",
           ballCoords: { x: 54, y: 44 },
           userPlayers,
           opponentPlayers: [
@@ -500,83 +471,83 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
             { id: "opp4", x: 75, y: 50, label: "CB" },
           ],
           passingOptions: [
-            { targetPlayerId: "p2", targetCoords: { x: 78, y: 50 }, probability: 82, tacticalCategory: "Direct Penetration", riskScore: 0.18, xTGain: 0.045 },
-            { targetPlayerId: "p4", targetCoords: { x: 68, y: 22 }, probability: 89, tacticalCategory: "Wide Overload", riskScore: 0.11, xTGain: 0.038 },
+            { targetPlayerId: "ply_bex", targetCoords: { x: 78, y: 50 }, probability: 82, tacticalCategory: "Direct Penetration", riskScore: 0.18, xTGain: 0.045 },
+            { targetPlayerId: "ply_juno", targetCoords: { x: 68, y: 22 }, probability: 89, tacticalCategory: "Wide Overload", riskScore: 0.11, xTGain: 0.038 },
           ],
-          coachingNote: "De Bruyne holds central space with 2 forward passing lanes open.",
+          coachingNote: "Kiro holds central space with 2 forward passing lanes open.",
         },
       ],
       initialPathways: [
         {
           id: "pw_def_p1",
-          from_player_id: "p1",
-          to_player_id: "p3",
+          from_player_id: "ply_kiro",
+          to_player_id: "ply_tano",
           pass_mode: "pass",
           risk_level: "defensive",
-          target_coords: { x: 38, y: 50 },
+          target_coords: { x: 24, y: 42 },
           success_prob: 94,
           cosine_fit: 0.92,
-          tactical_reason: "Defensive • Deep Rodri Recycle",
-          label: "Safe Reset to Rodri",
+          tactical_reason: "Defensive • Deep Tano Recycle",
+          label: "Safe Reset to Tano",
           teammate_movements: [],
           opponent_shifts: [],
         },
         {
           id: "pw_fair_p1",
-          from_player_id: "p1",
-          to_player_id: "p4",
+          from_player_id: "ply_kiro",
+          to_player_id: "ply_juno",
           pass_mode: "pass",
           risk_level: "fair",
           target_coords: { x: 68, y: 22 },
           success_prob: 88,
           cosine_fit: 0.85,
-          tactical_reason: "Fair • Foden Flank Release",
-          label: "Flank Overload to Foden",
+          tactical_reason: "Fair • Juno Flank Release",
+          label: "Flank Overload to Juno",
           teammate_movements: [],
           opponent_shifts: [],
         },
         {
           id: "pw_risky_p1",
-          from_player_id: "p1",
-          to_player_id: "p2",
+          from_player_id: "ply_kiro",
+          to_player_id: "ply_bex",
           pass_mode: "through_ball",
           risk_level: "risky",
           target_coords: { x: 78, y: 50 },
           success_prob: 74,
           cosine_fit: 0.78,
-          tactical_reason: "Risky • Line-Breaking Haaland Channel",
-          label: "Driven Pass into Haaland",
+          tactical_reason: "Risky • Line-Breaking Bex Channel",
+          label: "Driven Pass into Bex",
           teammate_movements: [],
           opponent_shifts: [],
         },
         {
           id: "pw_super_p1",
-          from_player_id: "p1",
-          to_player_id: "p2",
+          from_player_id: "ply_kiro",
+          to_player_id: "ply_bex",
           pass_mode: "through_ball",
           risk_level: "super_risky",
           target_coords: { x: 86, y: 50 },
           success_prob: 58,
           cosine_fit: 0.69,
           tactical_reason: "Super Risky • Over-the-Top Box Penetration",
-          label: "Chipped Box Ball to Haaland",
+          label: "Chipped Box Ball to Bex",
           teammate_movements: [],
           opponent_shifts: [],
         },
       ],
       centralityAnalysis: {
         hubPlayer: {
-          id: "p1",
-          name: "Kevin De Bruyne",
-          number: 17,
-          position: "CM",
+          id: "ply_kiro",
+          name: "Kiro",
+          number: 6,
+          position: "DM",
           pageRank: 0.185,
           betweenness: 0.240,
           vulnerabilityScore: 0.88,
         },
         isIsolatedWarning: false,
-        warningMessage: "High central reliance on Kevin De Bruyne (#17). Opponent double-pivot will trigger pressing traps.",
-        bypassTriangle: ["Rodri", "Bernardo Silva", "Erling Haaland"],
+        warningMessage: "High central reliance on Kiro (#6). Opponent double-pivot will trigger pressing traps.",
+        bypassTriangle: ["Tano", "Oro", "Bex"],
       },
       expectedThreatGrid: [
         [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
@@ -589,9 +560,9 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
         [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
       ],
       formationFitAnalysis: [
-        { formation: "4-3-3", name: "4-3-3 Attacking Possession", archetype: "tiki_taka", fitScore: 0.94, fitPercent: 94, description: "Wide wingers stretch opponent backline with 3 central pivots.", keyContributors: ["Kevin De Bruyne", "Rodri Cascante", "Phil Foden"], isRecommended: true },
-        { formation: "4-2-3-1", name: "4-2-3-1 Balanced Control", archetype: "balanced_direct", fitScore: 0.89, fitPercent: 89, description: "Double pivot security freeing central No. 10 playmaker.", keyContributors: ["Rodri Cascante", "Bernardo Silva", "Kevin De Bruyne"] },
-        { formation: "3-5-2", name: "3-5-2 Wing-Back Overload", archetype: "counter_attack", fitScore: 0.82, fitPercent: 82, description: "Flank width with twin strikers pinning opposing CBs.", keyContributors: ["Erling Haaland", "Kyle Walker", "Josko Gvardiol"] },
+        { formation: "4-3-3", name: "4-3-3 Attacking Possession", archetype: "tiki_taka", fitScore: 0.94, fitPercent: 94, description: "Wide wingers stretch opponent backline with 3 central pivots.", keyContributors: ["Kiro", "Mika", "Juno"], isRecommended: true },
+        { formation: "4-2-3-1", name: "4-2-3-1 Balanced Control", archetype: "balanced_direct", fitScore: 0.89, fitPercent: 89, description: "Double pivot security freeing central No. 10 playmaker.", keyContributors: ["Kiro", "Oro", "Mika"] },
+        { formation: "3-5-2", name: "3-5-2 Wing-Back Overload", archetype: "counter_attack", fitScore: 0.82, fitPercent: 82, description: "Flank width with twin strikers pinning opposing CBs.", keyContributors: ["Bex", "Rin", "Vel"] },
       ],
       topIndividualActions: [
         { actionId: "action_line_break", name: "Line-Breaking Pass", category: "Progressive Passing", microCue: "Punch firmly between defensive lines", score: 0.94, completionProbability: 84, expectedThreatGain: 0.054 },
@@ -604,7 +575,7 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
         sampleCount: 1440,
         featuresDimension: 32,
       },
-      coachingExplanation: "MeshMat World XI (DEMO2026) operates with supreme triangular passing circulation and dynamic half-space overloads.",
+      coachingExplanation: "Squad operates with supreme triangular passing circulation and dynamic half-space overloads.",
       cached: true,
       executionMs: 12,
     } as unknown as T;
@@ -649,52 +620,15 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
     } as unknown as T;
   }
 
-  // 8. Practice Sessions
+  // 8. Practice Sessions - starts empty
   if (norm.includes("/training/sessions")) {
     return {
       status: "ok",
       teamId: "team_demo",
-      upcoming: [
-        {
-          id: "plan_demo_1",
-          title: "First Touch & High-Press Escape (E. Haaland)",
-          targetDate: "Thursday, 16:30",
-          theme: "Technical Mastery • +18% Press Escape Rate",
-          struggleLink: "Targeted Individual Focus: First Touch & Close Control",
-          opponentBlock: "4-3-3 High Press",
-          keyEmphasisPoints: ["Cushion with soft ankle angle", "Direct touch into open space", "Scan shoulder before arrival"],
-          durationMinutes: 45,
-          status: "scheduled",
-          recommendedBallCarrier: "Erling Haaland",
-        },
-        {
-          id: "plan_demo_2",
-          title: "Scanning & Half-Turn Progression (K. De Bruyne)",
-          targetDate: "Friday, 17:00",
-          theme: "Vision Mastery • +24% Scanning Frequency",
-          struggleLink: "Targeted Individual Focus: Scanning & Vision (Half-Turn)",
-          opponentBlock: "5-4-1 Low Block",
-          keyEmphasisPoints: ["Pre-scan opposite shoulder early", "Receive open on back foot", "Identify forward runner with speed"],
-          durationMinutes: 60,
-          status: "scheduled",
-          recommendedBallCarrier: "Kevin De Bruyne",
-        },
-      ],
-      completed: [
-        {
-          id: "log_demo_1",
-          title: "6-Second Counter-Press & Half-Space Overloads",
-          date: "Yesterday",
-          theme: "Gegenpressing Transition",
-          drillsCompleted: ["Counter-Press Rondo", "Match Directional Game"],
-          whatWasEmphasized: ["Immediate ball hunt within 6s", "Compact defensive rest-defense"],
-          adherenceRating: 92,
-          intensityRating: "Match Intensity (8.9/10)",
-          coachReflectionNotes: "Superb squad tactical compliance and counter-pressing intensity.",
-        },
-      ],
-      totalUpcoming: 2,
-      totalCompleted: 1,
+      upcoming: [],
+      completed: [],
+      totalUpcoming: 0,
+      totalCompleted: 0,
     } as unknown as T;
   }
 
