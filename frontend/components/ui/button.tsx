@@ -11,13 +11,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", loading = false, disabled, children, ...props }, ref) => {
     const variantStyles = {
       primary:
-        "bg-primary text-slate-950 font-black border border-primary/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_20px_rgba(16,185,129,0.3)] hover:border-amber-300/80 hover:shadow-[0_12px_30px_-4px_rgba(16,185,129,0.4)] hover:bg-primary-hover",
+        "bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black border border-emerald-400/40 shadow-[0_4px_16px_rgba(16,185,129,0.25)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.35)] hover:from-emerald-400 hover:to-teal-400",
       secondary:
-        "bg-surface-2/90 text-foreground border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06]",
+        "bg-surface-2 text-foreground border border-white/[0.07] shadow-sm backdrop-blur-xl hover:border-primary/40 hover:bg-white/[0.06]",
       outline:
-        "border border-white/15 bg-surface/80 backdrop-blur-xl text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06]",
+        "border border-white/[0.07] bg-surface text-foreground shadow-sm hover:border-primary/40 hover:bg-white/[0.06]",
       ghost:
-        "bg-transparent text-muted hover:text-foreground hover:bg-white/[0.06] hover:border-white/20 border border-transparent active:bg-surface-2",
+        "bg-transparent text-muted hover:text-foreground hover:bg-emerald-500/10 hover:text-emerald-300 border border-transparent active:bg-surface-2",
       danger:
         "bg-bad/20 text-bad border border-bad/50 hover:bg-bad/30 hover:border-bad shadow-[0_8px_20px_rgba(239,68,68,0.25)] active:translate-y-[1px]",
       accent:
@@ -37,8 +37,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled || loading}
         className={cn(
           "inline-flex items-center justify-center font-medium transition-all duration-200 ease-out select-none cursor-pointer",
-          "hover:-translate-y-0.5 active:translate-y-0",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:ring-offset-2",
+          "hover:-translate-y-0.5 active:scale-[0.98]",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           "disabled:pointer-events-none disabled:opacity-50 disabled:transform-none disabled:shadow-none",
           variantStyles,
           sizeStyles,

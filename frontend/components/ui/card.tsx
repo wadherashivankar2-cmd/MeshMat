@@ -21,9 +21,9 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-white/15 bg-surface/90 text-foreground backdrop-blur-xl transition-all duration-200 ease-out relative overflow-hidden",
-        "shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)]",
-        interactive && "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06] cursor-pointer",
+        "rounded-[16px] border border-white/[0.07] bg-surface text-foreground backdrop-blur-xl transition-all duration-200 ease-out relative overflow-hidden",
+        "shadow-lg",
+        interactive && "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_12px_28px_-4px_rgba(16,185,129,0.22)] cursor-pointer",
         withSheen && "card-metallic",
         withTopBand && "card-band-top",
         className
