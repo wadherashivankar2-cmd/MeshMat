@@ -27,6 +27,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { LANGUAGES, LanguageOption, setStoredLanguage } from "@/lib/languages";
 import { SettingsModal } from "@/components/settings-modal";
+import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +53,7 @@ export function AppShell({ children }: AppShellProps) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [languageSearch, setLanguageSearch] = useState("");
   const [langButtonCoords, setLangButtonCoords] = useState<{ top: number; left: number; right: number; bottom: number; width: number } | null>(null);
@@ -565,18 +567,17 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </div>
 
-          {/* Right: "Enter Team" button & Theme */}
+          {/* Right: "Enter Team" button (opens Join with Code) & Theme */}
           <div className="flex items-center gap-2 shrink-0">
             <ThemeSwitcher className="hidden sm:flex" />
-            <Link href="/">
-              <Button
-                variant={session?.team ? "outline" : "primary"}
-                size="sm"
-                className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm"
-              >
-                <span>Enter Team</span>
-              </Button>
-            </Link>
+            <Button
+              variant={session?.team ? "outline" : "primary"}
+              size="sm"
+              onClick={() => setJoinTeamModalOpen(true)}
+              className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm"
+            >
+              <span>Enter Team</span>
+            </Button>
           </div>
         </header>
 
@@ -586,8 +587,9 @@ export function AppShell({ children }: AppShellProps) {
         </main>
       </div>
 
-      {/* Global Settings Modal */}
+      {/* Global Settings & Join Team Modals */}
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
     </div>
   );
 }
