@@ -400,6 +400,7 @@ export default function SimulatePage() {
   const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null);
   const [sequenceHistory, setSequenceHistory] = useState<SequenceStep[]>([]);
   const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
+  const [isReturning, setIsReturning] = useState<boolean>(false);
   const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState<boolean>(false);
 
   // Self-Contained Dropdown State & Click-Outside/Escape Listener
@@ -1925,14 +1926,13 @@ export default function SimulatePage() {
       const rect = pitchRef.current.getBoundingClientRect();
       const px = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 4), 96);
       const py = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
-      setDragPos({ x: px, y: py });
 
-      const fromId = selectedPasserId || ballHolder.id;
+      const fromId = selectedPasserId || ballHolder?.id;
       const teammates = activeUserPlayers.filter((p) => p.id !== fromId);
 
-      // Check magnet snap to teammate (within 7.5% radius)
+      // Check magnet snap to teammate (within 8.5% radius)
       let closestTeammate: SimPlayerCoordinates | null = null;
-      let minDist = 7.5;
+      let minDist = 8.5;
 
       for (const t of teammates) {
         const d = Math.hypot(t.x - px, t.y - py);
@@ -1945,32 +1945,58 @@ export default function SimulatePage() {
       if (closestTeammate) {
         setHoveredTargetId(closestTeammate.id);
         setThroughTargetId(null);
+        setDragPos({ x: closestTeammate.x, y: closestTeammate.y });
       } else {
         setHoveredTargetId(null);
-        // Find leading runner in space ahead of pass line
-        const passerPlayer = activeUserPlayers.find((p) => p.id === fromId) || ballHolder;
-        const forwardTeammates = teammates.filter((t) => px > passerPlayer.x - 4);
-        if (forwardTeammates.length > 0) {
-          const bestRunner = forwardTeammates.reduce((best, cur) => {
-            const dCur = Math.hypot(cur.x - px, cur.y - py);
-            const dBest = Math.hypot(best.x - px, best.y - py);
-            return dCur < dBest ? cur : best;
-          }, forwardTeammates[0]);
-          setThroughTargetId(bestRunner.id);
-        } else if (teammates.length > 0) {
-          setThroughTargetId(teammates[0].id);
-        }
+        setThroughTargetId(null);
+        setDragPos({ x: px, y: py });
       }
     },
     [selectedPasserId, ballHolder, activeUserPlayers]
   );
 
+  const finishBallDrag = useCallback(() => {
+    setIsDraggingBall(false);
+    const fromId = selectedPasserId || ballHolder?.id;
+
+    if (hoveredTargetId && fromId && ballHolder) {
+      executePassStep(fromId, hoveredTargetId, "pass");
+    } else {
+      // Return to holder animated with ease-in-out
+      setIsReturning(true);
+      setTimeout(() => {
+        setIsReturning(false);
+      }, 500);
+    }
+
+    setHoveredTargetId(null);
+    setThroughTargetId(null);
+    setDragPos(null);
+  }, [selectedPasserId, ballHolder, hoveredTargetId, executePassStep]);
+
   const handleBallPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {}
+    setIsReturning(false);
     setSelectedPasserId(null);
     setIsDraggingBall(true);
     updateDragCoordinates(e.clientX, e.clientY);
+  };
+
+  const handleBallPointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingBall) return;
+    updateDragCoordinates(e.clientX, e.clientY);
+  };
+
+  const handleBallPointerUp = (e: React.PointerEvent) => {
+    if (!isDraggingBall) return;
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {}
+    finishBallDrag();
   };
 
   const handlePitchPointerMove = (e: React.PointerEvent) => {
@@ -1980,19 +2006,7 @@ export default function SimulatePage() {
 
   const handlePitchPointerUp = (e: React.PointerEvent) => {
     if (!isDraggingBall) return;
-    setIsDraggingBall(false);
-
-    const fromId = selectedPasserId || ballHolder.id;
-
-    if (hoveredTargetId && ballHolder) {
-      executePassStep(fromId, hoveredTargetId, "pass");
-    } else if (throughTargetId && dragPos && ballHolder) {
-      executePassStep(fromId, throughTargetId, "through_ball", dragPos);
-    }
-
-    setHoveredTargetId(null);
-    setThroughTargetId(null);
-    setDragPos(null);
+    finishBallDrag();
   };
 
   // Ball position: anchored beside active ball carrier feet when not dragging
@@ -2404,22 +2418,28 @@ export default function SimulatePage() {
                 )}
               </svg>
 
-              {/* Animated Ball with Ease-In-Out ~600ms per pass and short trail */}
+              {/* Animated & Draggable Ball (2x larger, white with dark ring, soft shadow, trail) */}
               <div
-                className="absolute z-40 select-none pointer-events-none"
+                className="absolute z-40 select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto"
                 style={{
                   left: `${ballPos.x}%`,
                   top: `${ballPos.y}%`,
                   transform: "translate3d(-50%, -50%, 0)",
-                  transition: isPlaying || isAnimatingPass ? "left 600ms ease-in-out, top 600ms ease-in-out" : "none",
+                  transition: isDraggingBall ? "none" : "left 500ms ease-in-out, top 500ms ease-in-out",
                 }}
+                onPointerDown={handleBallPointerDown}
+                onPointerMove={handleBallPointerMove}
+                onPointerUp={handleBallPointerUp}
+                onPointerCancel={handleBallPointerUp}
+                title="Drag to pass"
               >
                 <div className="relative flex items-center justify-center">
-                  {(isPlaying || isAnimatingPass) && (
-                    <div className="absolute -inset-1 rounded-full bg-emerald-400/40 blur-[2px] animate-pulse" />
+                  {(isPlaying || isAnimatingPass || isReturning) && (
+                    <div className="absolute -inset-2.5 rounded-full bg-emerald-400/40 blur-[4px] animate-pulse pointer-events-none" />
                   )}
-                  <div className="w-5 h-5 rounded-full bg-white border border-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.8)] flex items-center justify-center relative overflow-hidden">
-                    <div className="w-1.5 h-1.5 bg-slate-900 rotate-45 rounded-[1px]" />
+                  <div className="w-10 h-10 rounded-full bg-white border-2 border-slate-950 shadow-[0_4px_16px_rgba(0,0,0,0.6)] flex items-center justify-center relative overflow-hidden transition-transform duration-150 hover:scale-105 active:scale-95">
+                    <div className="w-3.5 h-3.5 bg-slate-950 rotate-45 rounded-[2px]" />
+                    <div className="absolute inset-1 rounded-full border border-slate-300 pointer-events-none" />
                   </div>
                 </div>
               </div>
@@ -2451,13 +2471,16 @@ export default function SimulatePage() {
                       {isSelectedPasser && (
                         <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 animate-pulse ring-2 ring-amber-400/50 pointer-events-none" />
                       )}
+                      {isHoveredTarget && (
+                        <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 animate-ping opacity-90 pointer-events-none" />
+                      )}
                       <div
                         className={cn(
                           "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110",
                           hasBall
                             ? "bg-amber-400 border-white shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-110"
                             : isHoveredTarget
-                            ? "bg-amber-300 border-white shadow-[0_0_12px_rgba(251,191,36,0.9)] scale-115"
+                            ? "bg-amber-300 border-white shadow-[0_0_20px_rgba(251,191,36,1)] scale-125 ring-4 ring-amber-400/80 animate-pulse"
                             : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
                         )}
                       >
