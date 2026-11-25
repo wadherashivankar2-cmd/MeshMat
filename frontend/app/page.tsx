@@ -139,16 +139,28 @@ export default function HomePage() {
           <div className="lg:col-span-5 flex flex-col items-start space-y-4 text-left">
             <div className="space-y-1">
               <h1 className="text-left font-black tracking-tight leading-[1.06] text-[clamp(2.2rem,4vw,3.5rem)] text-foreground">
-                Football tactics,
-                <br />
-                <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                  simplified.
-                </span>
+                {t["home.heroTitle"] ? (
+                  <>
+                    {t["home.heroTitle"].split(",")[0]},
+                    <br />
+                    <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                      {t["home.heroTitle"].split(",")[1]?.trim() || "simplified."}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Football tactics,
+                    <br />
+                    <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                      simplified.
+                    </span>
+                  </>
+                )}
               </h1>
             </div>
 
             <p className="text-sm sm:text-base text-[#8B98A5] font-normal leading-relaxed max-w-md">
-              Tactical intelligence for football squads.
+              {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
             </p>
 
             {/* Three actions side by side: Launch Demo XI, Create Team, Join with Code */}
@@ -161,7 +173,7 @@ export default function HomePage() {
                   className="h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-1.5 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
-                  <span>Launch Demo XI</span>
+                  <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
                 </button>
 
                 {/* 2. Create Team button */}
@@ -171,7 +183,7 @@ export default function HomePage() {
                   className="h-11 px-4 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-emerald-400/60 text-foreground font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Users className="w-4 h-4 text-emerald-400" />
-                  <span>{t.createTeamBtn || "Create Team"}</span>
+                  <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
                 </button>
               </div>
 
@@ -180,7 +192,7 @@ export default function HomePage() {
                 <input
                   type="text"
                   maxLength={6}
-                  placeholder="6-char code"
+                  placeholder={t["home.codePlaceholder"] || "Code"}
                   value={joinCode}
                   onChange={(e) => {
                     setJoinCode(e.target.value.toUpperCase());
@@ -193,7 +205,7 @@ export default function HomePage() {
                   disabled={joinLoading || joinCode.trim().length === 0}
                   className="h-10 px-3.5 rounded-xl bg-surface-2 hover:bg-white/[0.1] border border-white/15 hover:border-primary text-foreground text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
                 >
-                  <span>{joinLoading ? "Joining..." : "Join"}</span>
+                  <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </form>
@@ -240,10 +252,10 @@ export default function HomePage() {
                 </div>
                 <div>
                   <span className="block text-xs sm:text-sm font-bold text-foreground">
-                    Assign Roles
+                    {t["home.stepRoles"] || "Assign Roles"}
                   </span>
                   <span className="hidden sm:block text-[11px] text-[#8B98A5] mt-0.5">
-                    Field starting XI
+                    {t["home.stepRolesDesc"] || "Field starting XI"}
                   </span>
                 </div>
               </div>
@@ -254,10 +266,10 @@ export default function HomePage() {
                 </div>
                 <div>
                   <span className="block text-xs sm:text-sm font-bold text-foreground">
-                    Pick Manager
+                    {t["home.stepManager"] || "Pick Manager"}
                   </span>
                   <span className="hidden sm:block text-[11px] text-[#8B98A5] mt-0.5">
-                    Match philosophy
+                    {t["home.stepManagerDesc"] || "Match philosophy"}
                   </span>
                 </div>
               </div>
@@ -268,10 +280,10 @@ export default function HomePage() {
                 </div>
                 <div>
                   <span className="block text-xs sm:text-sm font-bold text-foreground">
-                    Simulate Tactics
+                    {t["home.stepSimulate"] || "Simulate Tactics"}
                   </span>
                   <span className="hidden sm:block text-[11px] text-[#8B98A5] mt-0.5">
-                    Test passing sequences
+                    {t["home.stepSimulateDesc"] || "Test passing sequences"}
                   </span>
                 </div>
               </div>

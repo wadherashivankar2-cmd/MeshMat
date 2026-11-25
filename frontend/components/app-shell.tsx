@@ -168,11 +168,11 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const navItems = [
-    { href: "/", label: t.navHome || "Home", icon: Home },
-    { href: "/squad", label: t.navSquad || "Squad", icon: Users },
-    { href: "/simulate", label: t.navSimulate || "Simulate", icon: Play },
-    { href: "/training", label: t.navTraining || "Training", icon: Target },
-    { href: "/improve", label: t.navImprove || "Improve", icon: Sparkles },
+    { href: "/", label: t["nav.home"] || t.navHome || "Home", icon: Home },
+    { href: "/squad", label: t["nav.squad"] || t.navSquad || "Squad", icon: Users },
+    { href: "/simulate", label: t["nav.simulate"] || t.navSimulate || "Simulate", icon: Play },
+    { href: "/training", label: t["nav.training"] || t.navTraining || "Training", icon: Target },
+    { href: "/improve", label: t["nav.improve"] || t.navImprove || "Improve", icon: Sparkles },
   ];
 
   const isItemActive = (href: string) => {
@@ -183,11 +183,11 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const getPageTitle = (path: string): string => {
-    if (path === "/") return t.titleHome || "Home";
-    if (path.startsWith("/squad")) return t.titleSquad || t.squadTitle || "Squad Board";
-    if (path.startsWith("/simulate")) return t.titleSimulate || t.simulateTitle || "Match Simulator";
-    if (path.startsWith("/training")) return t.titleTraining || t.drillsTitle || "Training Ground";
-    if (path.startsWith("/improve")) return t.titleImprove || "Improve";
+    if (path === "/") return t["title.home"] || t.titleHome || "Home";
+    if (path.startsWith("/squad")) return t["title.squad"] || t.titleSquad || t.squadTitle || "Squad Board";
+    if (path.startsWith("/simulate")) return t["title.simulate"] || t.titleSimulate || t.simulateTitle || "Match Simulator";
+    if (path.startsWith("/training")) return t["title.training"] || t.titleTraining || t.drillsTitle || "Training Ground";
+    if (path.startsWith("/improve")) return t["title.improve"] || t.titleImprove || "Improve";
     return "MeshMat";
   };
 
@@ -368,7 +368,7 @@ export function AppShell({ children }: AppShellProps) {
           >
             <Settings className="w-5 h-5 text-foreground/80 shrink-0 hover:rotate-45 transition-transform" />
             {!isCollapsed && (
-              <span className="truncate text-[13px]">{t.navSettings || "Settings"}</span>
+              <span className="truncate text-[13px]">{t["nav.settings"] || t.navSettings || "Settings"}</span>
             )}
           </button>
         </div>
@@ -395,7 +395,7 @@ export function AppShell({ children }: AppShellProps) {
           >
             <div className="flex items-center justify-between px-1 pb-1 border-b border-white/10">
               <span className="text-xs font-bold text-muted uppercase tracking-wider font-mono">
-                Select Language
+                {t["nav.selectLanguage"] || "Select Language"}
               </span>
               <button
                 type="button"
@@ -412,7 +412,7 @@ export function AppShell({ children }: AppShellProps) {
               <input
                 type="text"
                 autoFocus
-                placeholder="Search languages..."
+                placeholder={t["nav.searchLanguages"] || "Search languages..."}
                 value={languageSearch}
                 onChange={(e) => setLanguageSearch(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
@@ -553,7 +553,7 @@ export function AppShell({ children }: AppShellProps) {
                   className="flex items-center gap-2.5 w-full h-[44px] px-3 rounded-[12px] text-xs font-semibold text-muted hover:text-foreground hover:bg-white/[0.06] border border-white/10 transition-colors"
                 >
                   <Settings className="w-5 h-5 text-foreground/80 shrink-0" />
-                  <span className="text-[13px]">{t.navSettings || "Settings"}</span>
+                  <span className="text-[13px]">{t["nav.settings"] || t.navSettings || "Settings"}</span>
                 </button>
               </div>
             </motion.aside>
@@ -639,7 +639,7 @@ export function AppShell({ children }: AppShellProps) {
               onClick={() => setJoinTeamModalOpen(true)}
               className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm h-9"
             >
-              <span>Enter Team</span>
+              <span>{t["nav.enterTeam"] || "Enter Team"}</span>
             </Button>
 
             {/* Settings gear */}

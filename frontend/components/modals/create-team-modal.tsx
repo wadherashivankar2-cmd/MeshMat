@@ -33,7 +33,7 @@ interface CreateTeamModalProps {
 export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamModalProps) {
   const router = useRouter();
   const { createTeam } = useAuth();
-  const { language, setLanguage } = useAppStore();
+  const { language, setLanguage, t } = useAppStore();
 
   const [teamName, setTeamName] = useState("");
   const [ownerName, setOwnerName] = useState("");
@@ -57,7 +57,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!teamName.trim() || !ownerName.trim()) {
-      setError("Please provide both team name and your name.");
+      setError(t["createTeam.errorRequired"] || "Please provide both team name and your name.");
       return;
     }
     setError(null);
@@ -70,7 +70,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
       const res = await createTeam(teamName.trim(), ownerName.trim());
       setCreatedInfo(res);
     } catch (err: any) {
-      setError(err.message || "Failed to create team");
+      setError(err.message || t["createTeam.errorRequired"] || "Failed to create team");
     } finally {
       setLoading(false);
     }
@@ -100,18 +100,20 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={createdInfo ? "Team Created!" : "Start Free Team"}
+      title={createdInfo ? (t["createTeam.successTitle"] || "Team Created Successfully") : (t["createTeam.title"] || "Create Team")}
       description={
         createdInfo
-          ? "Save your credentials. Anyone with the code can join as a player."
-          : "Create your squad. You will be designated the team Owner."
+          ? (t["createTeam.teamCodeLabel"] || "Save your credentials. Anyone with the code can join as a player.")
+          : (t["createTeam.subtitle"] || "Launch a new tactical squad.")
       }
     >
       {createdInfo ? (
         <div className="space-y-4 pt-1">
           {/* Team Code Display */}
           <div className="rounded-xl border border-primary/30 bg-primary/10 p-4 space-y-1">
-            <span className="text-[11px] font-mono uppercase text-muted tracking-wider">Share with Teammates</span>
+            <span className="text-[11px] font-mono uppercase text-muted tracking-wider">
+              {t["createTeam.teamCodeLabel"] || "Team Access Code"}
+            </span>
             <div className="flex items-center justify-between">
               <span className="text-2xl font-mono font-bold tracking-widest text-primary">
                 {createdInfo.team_code}
@@ -124,17 +126,16 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                 className="gap-1.5"
               >
                 {copiedCode ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedCode ? "Copied" : "Copy"}</span>
+                <span>{copiedCode ? (t["createTeam.copied"] || "Copied!") : (t["createTeam.copy"] || "Copy")}</span>
               </Button>
             </div>
-            <p className="text-[11px] text-muted">Teammates use this code to join from their phone.</p>
           </div>
 
           {/* Recovery Key Display */}
           <div className="rounded-xl border border-warn/30 bg-warn/10 p-4 space-y-1">
             <div className="flex items-center gap-1.5 text-warn text-xs font-semibold">
               <ShieldAlert className="w-4 h-4" />
-              <span>One-Time Owner Recovery Key</span>
+              <span>{t["createTeam.recoveryKeyLabel"] || "Owner Recovery Key"}</span>
             </div>
             <div className="flex items-center justify-between pt-1">
               <span className="text-xs font-mono font-bold text-foreground break-all">
@@ -148,16 +149,13 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                 className="gap-1.5 shrink-0 ml-2"
               >
                 {copiedKey ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedKey ? "Copied" : "Copy"}</span>
+                <span>{copiedKey ? (t["createTeam.copied"] || "Copied!") : (t["createTeam.copy"] || "Copy")}</span>
               </Button>
             </div>
-            <p className="text-[10px] text-muted pt-1">
-              Save this key offline. If you lose access, this restores your Owner rights.
-            </p>
           </div>
 
           <Button variant="primary" className="w-full gap-2 mt-2" onClick={handleFinish}>
-            <span>Continue to Squad</span>
+            <span>{t["createTeam.enterAppBtn"] || "Enter Squad Workspace"}</span>
             <ArrowRight className="w-4 h-4" />
           </Button>
         </div>
@@ -170,40 +168,46 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           )}
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Team Name</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">
+              {t["createTeam.teamName"] || "Team Name"}
+            </label>
             <input
               type="text"
               required
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
-              placeholder="e.g. Vanguard FC, Apex Squad"
+              placeholder={t["createTeam.teamNamePlaceholder"] || "e.g. Manchester Red XI"}
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Your Display Name</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">
+              {t["createTeam.yourName"] || "Your Name (Owner)"}
+            </label>
             <input
               type="text"
               required
               value={ownerName}
               onChange={(e) => setOwnerName(e.target.value)}
-              placeholder="e.g. Head Coach, Lead Tactician"
+              placeholder={t["createTeam.yourNamePlaceholder"] || "e.g. Alex Ferguson"}
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Match Format</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">
+              {t["createTeam.format"] || "Squad Format"}
+            </label>
             <select
               value={formatStr}
               onChange={(e) => setFormatStr(e.target.value)}
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             >
-              <option value="11v11">11v11 (Full Pitch)</option>
+              <option value="11v11">11v11</option>
               <option value="9v9">9v9</option>
               <option value="7v7">7v7</option>
-              <option value="5v5">5v5 (Futsal / Small Sided)</option>
+              <option value="5v5">5v5</option>
             </select>
           </div>
 
@@ -212,7 +216,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
             <div>
               <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>Country / Region</span>
+                <span>{t["settings.country"] || "Country / Continent"}</span>
               </label>
               <select
                 value={country}
@@ -236,14 +240,14 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               <LanguageSelector
                 value={language}
                 onChange={(l) => setLanguage(l)}
-                label="Preferred Language"
+                label={t["createTeam.preferredLanguage"] || "Preferred Language"}
               />
             </div>
           </div>
 
           <div className="pt-2">
             <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
-              Create Team & Get Code
+              {t["createTeam.submitBtn"] || "Create Team & Get Code"}
             </Button>
           </div>
         </form>

@@ -74,10 +74,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   if (!isOpen) return null;
 
   const getSensitivityLabel = (val: number) => {
-    if (val < 45) return "Conservative Shield";
-    if (val < 70) return "Balanced Positional";
-    if (val < 85) return "High-Intensity Press";
-    return "Ultra Gegenpress";
+    if (val < 45) return t["settings.sensitivityConservative"] || "Conservative Shield";
+    if (val < 70) return t["settings.sensitivityBalanced"] || "Balanced Positional";
+    if (val < 85) return t["settings.sensitivityHigh"] || "High-Intensity Press";
+    return t["settings.sensitivityUltra"] || "Ultra Gegenpress";
   };
 
   return (
@@ -97,7 +97,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
             <div>
               <h2 className="text-xl font-black tracking-tight text-foreground">
-                Settings & About
+                {t["settings.title"] || "Settings & About"}
               </h2>
               <p className="text-xs text-muted">
                 Platform calibration & controls
@@ -117,12 +117,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         <div className="space-y-4">
           <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5 text-primary" />
-            <span>Region & Language</span>
+            <span>{t["settings.language"] || "Region & Language"}</span>
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">Selected Country</label>
+              <label className="text-xs font-bold text-foreground">{t["settings.country"] || "Selected Country"}</label>
               <CountrySelector
                 value={region}
                 onChange={(newReg) => setRegion(newReg)}
@@ -131,7 +131,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">Interface Language</label>
+              <label className="text-xs font-bold text-foreground">{t["settings.language"] || "Interface Language"}</label>
               <LanguageSelector
                 value={language}
                 onChange={(newLang) => setLanguage(newLang)}
@@ -145,7 +145,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         <div className="space-y-3 pt-2 border-t border-white/10">
           <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5 text-accent" />
-            <span>Theme Tokens</span>
+            <span>{t["settings.theme"] || "Theme Tokens"}</span>
           </h3>
 
           <div className="grid grid-cols-3 gap-3">
@@ -164,7 +164,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-950 border border-white/20" />
               </div>
               <div>
-                <div className="text-xs font-black">Dark</div>
+                <div className="text-xs font-black">{t["settings.themeDark"] || "Dark"}</div>
                 <div className="text-[10px] text-muted">Deep Pitch</div>
               </div>
             </button>
@@ -184,7 +184,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-300" />
               </div>
               <div>
-                <div className="text-xs font-black">Light</div>
+                <div className="text-xs font-black">{t["settings.themeLight"] || "Light"}</div>
                 <div className="text-[10px] text-muted">Clean Day</div>
               </div>
             </button>
@@ -204,7 +204,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#00E599] border border-white/30" />
               </div>
               <div>
-                <div className="text-xs font-black">Vibrant</div>
+                <div className="text-xs font-black">{t["settings.themeVibrant"] || "Vibrant"}</div>
                 <div className="text-[10px] text-muted">Neon Emerald</div>
               </div>
             </button>
@@ -216,7 +216,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5 text-amber-400" />
-              <span>Tactical Sensitivity</span>
+              <span>{t["settings.sensitivity"] || "Tactical Sensitivity"}</span>
             </h3>
             <span className="text-xs font-mono font-black text-amber-400">
               {tacticalSensitivity}% • {getSensitivityLabel(tacticalSensitivity)}
@@ -246,7 +246,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         <div className="space-y-3 pt-3 border-t border-white/10">
           <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Info className="w-3.5 h-3.5 text-cyan-400" />
-            <span>About MeshMat</span>
+            <span>{t["settings.about"] || "About MeshMat"}</span>
           </h3>
 
           <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-3 text-xs leading-relaxed text-muted">
@@ -291,7 +291,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         {/* Footer Action */}
         <div className="pt-2 flex justify-end">
           <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-xs rounded-xl">
-            {t.btnDone || "Done"}
+            {t["btn.done"] || t.btnDone || "Done"}
           </Button>
         </div>
       </div>

@@ -530,7 +530,7 @@ export default function SquadPage() {
           </div>
           <div className="flex items-center gap-2">
             <h1 className="text-sm sm:text-base font-black tracking-tight text-white">
-              {t.titleSquad || t.squadTitle || "Tactical Squad Board"}
+              {t["title.squad"] || t["squad.title"] || t.squadTitle || "Tactical Squad Board"}
             </h1>
           </div>
         </div>
@@ -544,7 +544,7 @@ export default function SquadPage() {
               className="gap-1.5 text-xs font-black h-7 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
             >
               <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
-              <span>{t.btnSimulatePlay || "Simulate Play"}</span>
+              <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
             </Button>
           </Link>
 
@@ -556,7 +556,7 @@ export default function SquadPage() {
               className="gap-1.5 text-xs font-bold h-7 px-2.5 border-white/20 hover:border-amber-400"
             >
               <UserPlus className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">{t.addPlayer || "Add Player"}</span>
+              <span className="hidden sm:inline">{t["squad.addPlayer"] || t.addPlayer || "Add Player"}</span>
             </Button>
           )}
 
@@ -634,7 +634,7 @@ export default function SquadPage() {
             </div>
             <div className="flex flex-col">
               <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 leading-tight">
-                Captain
+                {t["squad.captain"] || "Captain"}
               </span>
               <span className="text-[11px] font-bold text-white max-w-[110px] truncate leading-tight">
                 {currentCaptain ? currentCaptain.name : "Unassigned"}
@@ -662,7 +662,7 @@ export default function SquadPage() {
             </div>
             <div className="flex flex-col">
               <span className="text-[9px] font-black uppercase tracking-wider text-slate-300 leading-tight">
-                Vice-Captain
+                {t["squad.viceCaptain"] || "Vice-Captain"}
               </span>
               <span className="text-[11px] font-bold text-white max-w-[110px] truncate leading-tight">
                 {currentViceCaptain ? currentViceCaptain.name : "Unassigned"}
@@ -731,13 +731,13 @@ export default function SquadPage() {
                   ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
                   : "bg-white/5 text-[#8B98A5] border-white/10"
               )}>
-                {Object.keys(pitchAssignments).length}/11 Fielded
+                {Object.keys(pitchAssignments).length}/11 {t["squad.fielded"] || "Fielded"}
               </span>
             </div>
 
             {/* Formation Picker */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#8B98A5]">Formation Picker</label>
+              <label className="text-xs font-semibold text-[#8B98A5]">{t["squad.formation"] || "Formation"}</label>
               <select
                 value={formationId}
                 onChange={(e) => {
@@ -790,7 +790,7 @@ export default function SquadPage() {
                 className="w-full gap-2 text-xs font-bold h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>{t.btnSimulatePlay || "Simulate Play"}</span>
+                <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
               </Button>
             </Link>
           </div>

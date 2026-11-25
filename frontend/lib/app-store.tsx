@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useLayoutEffect, useCallback } from "react";
-import { getTranslations, TranslationDictionary } from "./i18n";
+import { getTranslations, MergedDictionary } from "./i18n";
 import { DEFAULT_LANGUAGE, getStoredLanguage, setStoredLanguage } from "./languages";
 
 export interface ActiveManagerPlay {
@@ -55,7 +55,7 @@ export interface AppStoreState {
   region: string;
   setLanguage: (lang: string) => void;
   setRegion: (reg: string) => void;
-  t: TranslationDictionary;
+  t: MergedDictionary;
 
   // Active Team & Session
   activeTeamId: string;

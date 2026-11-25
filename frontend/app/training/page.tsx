@@ -170,7 +170,7 @@ export default function TrainingPage() {
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-              {t.titleTraining || t.drillsTitle || "Training Grounds"}
+              {t["title.training"] || t["training.title"] || t.titleTraining || t.drillsTitle || "Training Grounds"}
             </h1>
             <p className="text-xs text-muted">
               Sessions and attendance logs.
@@ -182,10 +182,10 @@ export default function TrainingPage() {
         <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner">
           {(
             [
-              { id: "schedule", label: t.tabSchedule || "Schedule", count: null },
-              { id: "today", label: t.tabToday || "Today", count: todayList.length },
-              { id: "upcoming", label: t.tabUpcoming || "Upcoming", count: upcomingList.length },
-              { id: "completed", label: t.tabCompleted || "Completed", count: completedList.length },
+              { id: "schedule", label: t["training.tabSchedule"] || t.tabSchedule || "Schedule", count: null },
+              { id: "today", label: t["training.tabToday"] || t.tabToday || "Today", count: todayList.length },
+              { id: "upcoming", label: t["training.tabUpcoming"] || t.tabUpcoming || "Upcoming", count: upcomingList.length },
+              { id: "completed", label: t["training.tabCompleted"] || t.tabCompleted || "Completed", count: completedList.length },
             ] as const
           ).map((tabItem) => (
             <button
@@ -235,7 +235,7 @@ export default function TrainingPage() {
             <form onSubmit={handleScheduleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-foreground">Date</label>
+                  <label className="text-xs font-bold text-foreground">{t["training.formDate"] || "Date"}</label>
                   <input
                     type="date"
                     required
@@ -245,7 +245,7 @@ export default function TrainingPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground">Time</label>
+                  <label className="text-xs font-bold text-foreground">{t["training.formTime"] || "Time"}</label>
                   <input
                     type="time"
                     required
@@ -257,7 +257,7 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Session Title (Optional)</label>
+                <label className="text-xs font-bold text-foreground">{t["training.formTitle"] || "Session Title"}</label>
                 <input
                   type="text"
                   placeholder="e.g. Counter-Press Triggers & Half-Space Overloads"
@@ -268,7 +268,7 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Focus</label>
+                <label className="text-xs font-bold text-foreground">{t["training.formFocus"] || "Focus"}</label>
                 <input
                   type="text"
                   required
@@ -286,7 +286,7 @@ export default function TrainingPage() {
                   className="px-6 py-2.5 text-xs font-black shadow-lg"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
-                  {t.btnSaveSession || "Save Session"}
+                  {t["training.saveSession"] || t.btnSaveSession || "Save Session"}
                 </Button>
               </div>
             </form>
@@ -305,7 +305,7 @@ export default function TrainingPage() {
             {todayList.length === 0 ? (
               <div className="p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3">
                 <Calendar className="w-8 h-8 text-muted mx-auto" />
-                <p className="text-sm font-bold text-foreground">No sessions scheduled for today.</p>
+                <p className="text-sm font-bold text-foreground">{t["training.noSessionsToday"] || "No sessions scheduled for today."}</p>
                 <Button
                   onClick={() => setActiveTab("schedule")}
                   variant="primary"
@@ -346,7 +346,7 @@ export default function TrainingPage() {
                         className="text-xs font-black gap-1.5"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>{t.btnMarkComplete || "Mark Complete"}</span>
+                        <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>
                       </Button>
                     </div>
                   </div>
@@ -409,7 +409,7 @@ export default function TrainingPage() {
                         className="text-xs font-bold gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
-                        <span>{t.btnMarkComplete || "Mark Complete"}</span>
+                        <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>
                       </Button>
                     </div>
                   </div>

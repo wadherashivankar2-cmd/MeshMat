@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 
@@ -15,6 +16,7 @@ interface JoinTeamModalProps {
 export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModalProps) {
   const router = useRouter();
   const { joinTeam } = useAuth();
+  const { t } = useAppStore();
 
   const [code, setCode] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -24,7 +26,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !displayName.trim()) {
-      setError("Please enter the team code and your name.");
+      setError(t["joinTeam.errorEmpty"] || "Please enter the team code and your name.");
       return;
     }
     setError(null);
@@ -37,7 +39,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
       setDisplayName("");
       router.push("/squad");
     } catch (err: any) {
-      setError(err.message || "Invalid team code or join failed.");
+      setError(err.message || t["joinTeam.errorInvalid"] || "Invalid team code or join failed.");
     } finally {
       setLoading(false);
     }
@@ -47,8 +49,8 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Join With Team Code"
-      description="Enter the 8-character code provided by your team leader."
+      title={t["joinTeam.modalTitle"] || "Join With Team Code"}
+      description={t["joinTeam.modalDesc"] || "Enter the 8-character code provided by your team leader."}
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-1">
         {error && (
@@ -58,32 +60,36 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
         )}
 
         <div>
-          <label className="block text-xs font-bold text-foreground mb-1.5">Team Code</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">
+            {t["joinTeam.teamCodeLabel"] || "Team Code"}
+          </label>
           <input
             type="text"
             required
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="e.g. FC7K-9PQ2 or DEMO"
+            placeholder={t["joinTeam.teamCodePlaceholder"] || "e.g. FC7K-9PQ2 or DEMO"}
             className="w-full h-12 px-3.5 text-base font-mono tracking-wider uppercase rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-foreground mb-1.5">Your Name</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">
+            {t["joinTeam.yourNameLabel"] || "Your Name"}
+          </label>
           <input
             type="text"
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="e.g. Kiro, Dax"
+            placeholder={t["joinTeam.yourNamePlaceholder"] || "e.g. Kiro, Dax"}
             className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>
 
         <div className="pt-2">
           <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
-            Join Team
+            {t["joinTeam.joinBtn"] || "Join Team"}
           </Button>
         </div>
       </form>

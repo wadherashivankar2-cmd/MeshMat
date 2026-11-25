@@ -2056,9 +2056,9 @@ export default function SimulatePage() {
             <Users className="w-8 h-8 text-emerald-400" />
           </div>
           <div className="space-y-1 max-w-md">
-            <h2 className="text-xl font-black text-foreground tracking-tight">Your Squad is Empty</h2>
+            <h2 className="text-xl font-black text-foreground tracking-tight">{t["simulate.emptySquadTitle"] || "Your Squad is Empty"}</h2>
             <p className="text-sm text-muted">
-              Add players to your starting XI or seed a sample team to run passing simulations.
+              {t["simulate.emptySquadDesc"] || "Add players to your starting XI or seed a sample team to run passing simulations."}
             </p>
           </div>
           <div className="flex items-center gap-3 pt-2">
@@ -2068,7 +2068,7 @@ export default function SimulatePage() {
               className="gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Seed XI</span>
+              <span>{t["simulate.seedSampleSquad"] || "Seed XI"}</span>
             </Button>
             <Link href="/squad">
               <Button variant="outline" className="gap-2">
@@ -2094,11 +2094,11 @@ export default function SimulatePage() {
                 >
                   {isPlaying ? (
                     <>
-                      <Pause className="w-3.5 h-3.5" /> Pause
+                      <Pause className="w-3.5 h-3.5" /> {t["improve.pause"] || "Pause"}
                     </>
                   ) : (
                     <>
-                      <Play className="w-3.5 h-3.5 fill-current" /> Play
+                      <Play className="w-3.5 h-3.5 fill-current" /> {t["improve.play"] || "Play"}
                     </>
                   )}
                 </Button>
@@ -2168,19 +2168,19 @@ export default function SimulatePage() {
                 <div className="flex items-center gap-4 px-4 py-2 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-white/15 text-[14px] font-mono shadow-2xl">
                   <div className="flex items-center gap-2">
                     <span className="w-[28px] h-1 rounded-full bg-[#10b981] inline-block shadow-[0_0_8px_#10b981]" />
-                    <span className="text-emerald-300 font-bold">Defensive</span>
+                    <span className="text-emerald-300 font-bold">{t["simulate.defensive"] || "Defensive"}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-[28px] h-1 rounded-full bg-[#06b6d4] inline-block shadow-[0_0_8px_#06b6d4]" />
-                    <span className="text-cyan-300 font-bold">Fair</span>
+                    <span className="text-cyan-300 font-bold">{t["simulate.fair"] || "Fair"}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-[28px] h-1 rounded-full bg-[#f59e0b] inline-block shadow-[0_0_8px_#f59e0b]" />
-                    <span className="text-amber-300 font-bold">Risky</span>
+                    <span className="text-amber-300 font-bold">{t["simulate.risky"] || "Risky"}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-[28px] h-1 rounded-full bg-[#f43f5e] inline-block shadow-[0_0_8px_#f43f5e]" />
-                    <span className="text-rose-300 font-bold">Super Risky</span>
+                    <span className="text-rose-300 font-bold">{t["simulate.superRisky"] || "Super Risky"}</span>
                   </div>
                 </div>
               </div>

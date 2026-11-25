@@ -135,7 +135,7 @@ export default function ImprovePage() {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight flex items-center gap-2">
-              {t.titleImprove || "Improve"}
+              {t["title.improve"] || t["improve.title"] || t.titleImprove || "Improve"}
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
                 Drills
               </span>
@@ -152,7 +152,7 @@ export default function ImprovePage() {
               className="text-xs font-bold gap-1.5 border border-white/10 hover:border-primary/50 text-foreground"
             >
               <Target className="w-3.5 h-3.5 text-primary" />
-              <span>Training Ground</span>
+              <span>{t["title.training"] || t["training.title"] || "Training Ground"}</span>
               <ArrowRight className="w-3.5 h-3.5 text-muted" />
             </Button>
           </Link>
@@ -192,7 +192,7 @@ export default function ImprovePage() {
                 type="text"
                 value={customInput}
                 onChange={handleCustomChange}
-                placeholder="Search weakness..."
+                placeholder={t["improve.searchDrillPlaceholder"] || "Search weakness..."}
                 className="w-full h-11 pl-4 pr-10 rounded-xl bg-surface-2 border border-white/10 text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/60"
               />
               {customInput && (
@@ -214,7 +214,7 @@ export default function ImprovePage() {
               className="text-xs font-black gap-1.5 shrink-0"
             >
               <Zap className="w-3.5 h-3.5 text-slate-950" />
-              <span>{isLogging ? "Logging..." : (t.btnLogWeakness || "Log Weakness")}</span>
+              <span>{isLogging ? (t["improve.saving"] || "Logging...") : (t["improve.logWeakness"] || t.btnLogWeakness || "Log Weakness")}</span>
             </Button>
           </form>
         </div>

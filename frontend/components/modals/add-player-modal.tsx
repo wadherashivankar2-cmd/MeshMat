@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ const COMMON_POSITIONS = ["GK", "CB", "LB", "RB", "DM", "CM", "AM", "LW", "RW", 
 
 export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModalProps) {
   const { session } = useAuth();
+  const { t } = useAppStore();
   const [name, setName] = useState("");
   const [number, setNumber] = useState(16);
   const [position, setPosition] = useState("CM");
@@ -43,7 +45,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError("Please enter the player's name.");
+      setError(t["addPlayer.errorName"] || "Please enter the player's name.");
       return;
     }
     setError(null);
@@ -66,7 +68,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
       setNumber(number + 1);
       onClose();
     } catch (err: any) {
-      setError(err.message || "Failed to add player. Roster may have reached 40 players.");
+      setError(err.message || t["addPlayer.errorRosterFull"] || "Failed to add player. Roster may have reached 40 players.");
     } finally {
       setLoading(false);
     }
@@ -76,8 +78,8 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Add Player to Roster"
-      description="Register a new player in the squad (up to 40 players)."
+      title={t["addPlayer.modalTitle"] || "Add Player to Roster"}
+      description={t["addPlayer.modalDesc"] || "Register a new player in the squad (up to 40 players)."}
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-1">
         {error && (
@@ -87,20 +89,24 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         )}
 
         <div>
-          <label className="block text-xs font-bold text-foreground mb-1.5">Player Name</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">
+            {t["addPlayer.nameLabel"] || "Player Name"}
+          </label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Kiro, Dax"
+            placeholder={t["addPlayer.namePlaceholder"] || "e.g. Kiro, Dax"}
             className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Jersey Number</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">
+              {t["addPlayer.numberLabel"] || "Jersey Number"}
+            </label>
             <input
               type="number"
               min={1}
@@ -113,7 +119,9 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Position</label>
+            <label className="block text-xs font-bold text-foreground mb-1.5">
+              {t["addPlayer.positionLabel"] || "Position"}
+            </label>
             <select
               value={position}
               onChange={(e) => setPosition(e.target.value)}
@@ -129,13 +137,15 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-amber-400 mb-1.5">Significant Factor</label>
+          <label className="block text-xs font-bold text-amber-400 mb-1.5">
+            {t["addPlayer.factorLabel"] || "Significant Factor"}
+          </label>
           <select
             value={significantFactor}
             onChange={(e) => setSignificantFactor(e.target.value)}
             className="w-full h-12 px-3 text-sm font-bold rounded-xl border border-amber-400/50 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
           >
-            <option value="">None (Standard)</option>
+            <option value="">{t["addPlayer.factorNone"] || "None (Standard)"}</option>
             {SIGNIFICANT_FACTORS.map((sf) => (
               <option key={sf} value={sf}>
                 ⭐ {sf}
@@ -145,21 +155,23 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-foreground mb-1.5">Squad Status</label>
+          <label className="block text-xs font-bold text-foreground mb-1.5">
+            {t["addPlayer.statusLabel"] || "Squad Status"}
+          </label>
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as PlayerStatus)}
             className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           >
-            <option value="starter">Starter</option>
-            <option value="bench">Bench</option>
-            <option value="reserve">Reserve</option>
+            <option value="starter">{t["addPlayer.statusStarter"] || "Starter"}</option>
+            <option value="bench">{t["addPlayer.statusBench"] || "Bench"}</option>
+            <option value="reserve">{t["addPlayer.statusReserve"] || "Reserve"}</option>
           </select>
         </div>
 
         <div className="pt-2">
           <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
-            Save Player
+            {t["addPlayer.saveBtn"] || "Save Player"}
           </Button>
         </div>
       </form>

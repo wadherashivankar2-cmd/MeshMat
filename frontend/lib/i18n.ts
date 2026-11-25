@@ -948,38 +948,42 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
  * Returns the localized dictionary for the selected language,
  * falling back cleanly to English if a language isn't explicitly defined.
  */
-export function getTranslations(languageName?: string | null): TranslationDictionary {
-  if (!languageName) return TRANSLATIONS.English;
-  const directMatch = TRANSLATIONS[languageName];
-  if (directMatch) return { ...TRANSLATIONS.English, ...directMatch };
+import { getLocaleDictionary, TranslationKey } from "./locales";
 
-  // Explicit fast-mapping for core international languages
-  const normalized = languageName.toLowerCase().trim();
-  if (normalized.includes("german") || normalized.includes("deutsch")) {
-    return { ...TRANSLATIONS.English, ...TRANSLATIONS.German };
-  }
-  if (normalized.includes("spanish") || normalized.includes("español") || normalized.includes("espanol")) {
-    return { ...TRANSLATIONS.English, ...TRANSLATIONS.Spanish };
-  }
-  if (normalized.includes("french") || normalized.includes("français") || normalized.includes("francais")) {
-    return { ...TRANSLATIONS.English, ...TRANSLATIONS.French };
-  }
-  if (normalized.includes("portuguese") || normalized.includes("português")) {
-    return { ...TRANSLATIONS.English, ...(TRANSLATIONS.Portuguese || {}) };
-  }
-  if (normalized.includes("italian") || normalized.includes("italiano")) {
-    return { ...TRANSLATIONS.English, ...(TRANSLATIONS.Italian || {}) };
-  }
-  if (normalized.includes("hindi") || normalized.includes("हिन्दी")) {
-    return { ...TRANSLATIONS.English, ...TRANSLATIONS.Hindi };
-  }
+export type MergedDictionary = TranslationDictionary & Record<TranslationKey, string> & Record<string, string>;
 
-  // Search case-insensitively or substring match
-  for (const [key, dict] of Object.entries(TRANSLATIONS)) {
-    if (normalized.includes(key.toLowerCase()) || key.toLowerCase().includes(normalized)) {
-      return { ...TRANSLATIONS.English, ...dict };
+export function getTranslations(languageName?: string | null): MergedDictionary {
+  const localeDict = getLocaleDictionary(languageName);
+  let legacyMatch: Partial<TranslationDictionary> = {};
+
+  if (languageName) {
+    const directMatch = TRANSLATIONS[languageName];
+    if (directMatch) {
+      legacyMatch = directMatch;
+    } else {
+      const normalized = languageName.toLowerCase().trim();
+      if (normalized.includes("german") || normalized.includes("deutsch")) {
+        legacyMatch = TRANSLATIONS.German;
+      } else if (normalized.includes("spanish") || normalized.includes("español") || normalized.includes("espanol")) {
+        legacyMatch = TRANSLATIONS.Spanish;
+      } else if (normalized.includes("french") || normalized.includes("français") || normalized.includes("francais")) {
+        legacyMatch = TRANSLATIONS.French;
+      } else if (normalized.includes("hindi") || normalized.includes("हिन्दी")) {
+        legacyMatch = TRANSLATIONS.Hindi;
+      } else {
+        for (const [key, dict] of Object.entries(TRANSLATIONS)) {
+          if (normalized.includes(key.toLowerCase()) || key.toLowerCase().includes(normalized)) {
+            legacyMatch = dict;
+            break;
+          }
+        }
+      }
     }
   }
 
-  return TRANSLATIONS.English;
+  return {
+    ...TRANSLATIONS.English,
+    ...legacyMatch,
+    ...localeDict,
+  } as MergedDictionary;
 }
