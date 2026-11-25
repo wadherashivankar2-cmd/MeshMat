@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Home,
@@ -25,10 +25,12 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
+import { api } from "@/lib/api";
 import { LANGUAGES, LanguageOption, setStoredLanguage } from "@/lib/languages";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { CountrySelector } from "@/components/country-selector";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -45,8 +47,11 @@ const useIsomorphicLayoutEffect =
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { session } = useAuth();
-  const { language, setLanguage, t } = useAppStore();
+  const { language, setLanguage, region, setRegion, t } = useAppStore();
+
+  const hasTeam = Boolean(session?.team);
 
   // Render sidebar at server default (expanded: false) to prevent hydration mismatch
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -60,7 +65,22 @@ export function AppShell({ children }: AppShellProps) {
   const [mounted, setMounted] = useState(false);
 
   const desktopLangButtonRef = useRef<HTMLButtonElement>(null);
+  const topBarLangButtonRef = useRef<HTMLButtonElement>(null);
   const langPopoverRef = useRef<HTMLDivElement>(null);
+
+  // Direct URL guard: visits to /squad, /simulate, /training, /improve with no team redirect to Home
+  useEffect(() => {
+    if (mounted && !hasTeam) {
+      if (
+        pathname.startsWith("/squad") ||
+        pathname.startsWith("/simulate") ||
+        pathname.startsWith("/training") ||
+        pathname.startsWith("/improve")
+      ) {
+        router.replace("/");
+      }
+    }
+  }, [mounted, hasTeam, pathname, router]);
 
   // Synchronize state before first browser paint
   useIsomorphicLayoutEffect(() => {
@@ -85,7 +105,9 @@ export function AppShell({ children }: AppShellProps) {
         langPopoverRef.current &&
         !langPopoverRef.current.contains(target) &&
         desktopLangButtonRef.current &&
-        !desktopLangButtonRef.current.contains(target)
+        !desktopLangButtonRef.current.contains(target) &&
+        topBarLangButtonRef.current &&
+        !topBarLangButtonRef.current.contains(target)
       ) {
         setLanguageMenuOpen(false);
       }
@@ -194,18 +216,19 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
-      {/* 1. PERSISTENT DESKTOP LEFT SIDEBAR (264px expanded, 76px collapsed, 250ms width/minWidth/maxWidth animation) */}
-      <aside
-        className="hidden md:flex flex-col h-screen sticky top-0 border-r border-white/10 bg-surface/95 backdrop-blur-xl z-40 shrink-0 overflow-hidden"
-        style={{
-          width: sidebarWidth,
-          minWidth: sidebarWidth,
-          maxWidth: sidebarWidth,
-          transition: mounted
-            ? "width 250ms ease-in-out, min-width 250ms ease-in-out, max-width 250ms ease-in-out"
-            : "none",
-        }}
-      >
+      {/* 1. PERSISTENT DESKTOP LEFT SIDEBAR: ONLY SHOWN AFTER TEAM IS ENTERED OR JOINED */}
+      {hasTeam && (
+        <aside
+          className="hidden md:flex flex-col h-screen sticky top-0 border-r border-white/10 bg-surface/95 backdrop-blur-xl z-40 shrink-0 overflow-hidden"
+          style={{
+            width: sidebarWidth,
+            minWidth: sidebarWidth,
+            maxWidth: sidebarWidth,
+            transition: mounted
+              ? "width 250ms ease-in-out, min-width 250ms ease-in-out, max-width 250ms ease-in-out"
+              : "none",
+          }}
+        >
         {/* ZONE 1: TOP (Logo + Toggle) */}
         {!isCollapsed ? (
           /* EXPANDED TOP HEADER */
@@ -350,6 +373,7 @@ export function AppShell({ children }: AppShellProps) {
           </button>
         </div>
       </aside>
+      )}
 
       {/* PORTAL-BASED LANGUAGE SELECTION POPOVER (Positioned to the right of rail in portal) */}
       {mounted &&
@@ -429,7 +453,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* 2. MOBILE SLIDE-OVER DRAWER (slide-in from left with smooth animation) */}
       <AnimatePresence>
-        {mobileOpen && (
+        {hasTeam && mobileOpen && (
           <>
             {/* Dark Backdrop Overlay */}
             <motion.div
@@ -539,45 +563,95 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* 3. MAIN CONTENT COLUMN: SLIM TOP BAR + FLUID MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        {/* SLIM TOP BAR (Page title & "Enter Team" button only) */}
+        {/* SLIM TOP BAR (h-14) */}
         <header className="sticky top-0 z-30 h-14 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl flex items-center justify-between px-3 md:px-4 shrink-0 shadow-xs">
-          {/* Left: Mobile Drawer Trigger & Current Page Title */}
+          {/* Left: MeshMat Logo + Mobile Drawer Trigger + Current Page Title (if team active) */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="md:hidden p-2 rounded-xl border border-white/10 text-muted hover:text-foreground hover:bg-surface-2 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
-              aria-label="Open navigation sidebar"
+            {/* MeshMat Logo on left */}
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 group shrink-0"
+              title="MeshMat Home"
             >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="flex items-center gap-2 truncate">
-              <h1 className="text-sm sm:text-base font-black tracking-tight text-foreground truncate">
-                {getPageTitle(pathname)}
-              </h1>
-              {session?.team && (
-                <Badge
-                  variant="primary"
-                  size="sm"
-                  className="hidden sm:inline-flex text-[10px] font-mono shrink-0"
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] shrink-0 group-hover:scale-105 transition-transform">
+                M
+              </div>
+              <span className="font-extrabold text-base tracking-tight text-foreground hidden sm:inline">
+                MeshMat
+              </span>
+            </Link>
+
+            {hasTeam && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(true)}
+                  className="md:hidden p-2 rounded-xl border border-white/10 text-muted hover:text-foreground hover:bg-surface-2 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
+                  aria-label="Open navigation sidebar"
                 >
-                  {session.team.name}
-                </Badge>
-              )}
-            </div>
+                  <Menu className="w-4 h-4" />
+                </button>
+                <div className="flex items-center gap-2 truncate">
+                  <h1 className="text-sm sm:text-base font-black tracking-tight text-foreground truncate">
+                    {getPageTitle(pathname)}
+                  </h1>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Right: "Enter Team" button (opens Join with Code) & Theme */}
+          {/* Right Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            <ThemeSwitcher className="hidden sm:flex" />
+            {/* Language Selector */}
+            <button
+              ref={topBarLangButtonRef}
+              type="button"
+              onClick={(e) => openLanguagePopover(e.currentTarget)}
+              title={`Language: ${currentLangOption.label}`}
+              aria-label="Select language"
+              className="h-9 px-2.5 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground flex items-center gap-1.5 text-xs font-semibold"
+            >
+              <Globe className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="hidden sm:inline text-xs font-medium text-foreground">
+                {currentLangOption.nativeName}
+              </span>
+              <ChevronDown className="w-3 h-3 text-muted" />
+            </button>
+
+            {/* Country selector with flag */}
+            <CountrySelector
+              value={region}
+              onChange={(c) => {
+                setRegion(c);
+                api.setTeamRegion(c).catch(() => {});
+              }}
+              compact
+              hideSublines
+            />
+
+            {/* Theme toggle */}
+            <ThemeSwitcher />
+
+            {/* Enter Team button */}
             <Button
-              variant={session?.team ? "outline" : "primary"}
+              variant={hasTeam ? "outline" : "primary"}
               size="sm"
               onClick={() => setJoinTeamModalOpen(true)}
-              className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm"
+              className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm h-9"
             >
               <span>Enter Team</span>
             </Button>
+
+            {/* Settings gear */}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="Settings & Calibration"
+              aria-label="Open settings"
+              className="w-9 h-9 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0"
+            >
+              <Settings className="w-4 h-4 text-foreground/80 hover:rotate-45 transition-transform" />
+            </button>
           </div>
         </header>
 

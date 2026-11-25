@@ -450,13 +450,6 @@ export default function SimulatePage() {
   useEffect(() => {
     let isMounted = true;
     async function ensureHydration() {
-      if (!session) {
-        try {
-          await loginDemo("Tactical Coach");
-        } catch {
-          // Ignore if already active or demo fail
-        }
-      }
       try {
         // First check shared v2 store
         const storedSquad = getStoredSquad();
@@ -483,7 +476,7 @@ export default function SimulatePage() {
     return () => {
       isMounted = false;
     };
-  }, [session, loginDemo, currentTeamId]);
+  }, [currentTeamId]);
 
   // Seed neutral XI sample squad for empty state
   const handleSeedXI = () => {

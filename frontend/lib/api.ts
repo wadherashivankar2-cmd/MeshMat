@@ -403,6 +403,9 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
 
   // 2. Auth me / session
   if (norm.includes("/auth/me")) {
+    if (typeof window !== "undefined" && !localStorage.getItem("meshmat_session_token")) {
+      return null as unknown as T;
+    }
     return {
       team: { id: "team_demo", name: "MeshMat Squad", code_hash: "DEMO", is_demo: true, created_at: new Date().toISOString() },
       member: { id: "member_demo", team_id: "team_demo", display_name: "Coach", role: "owner", created_at: new Date().toISOString() },

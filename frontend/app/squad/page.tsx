@@ -532,9 +532,6 @@ export default function SquadPage() {
             <h1 className="text-sm sm:text-base font-black tracking-tight text-white">
               {t.titleSquad || t.squadTitle || "Tactical Squad Board"}
             </h1>
-            <Badge variant="primary" size="sm">
-              {session?.team?.name || `${region} Starting XI`}
-            </Badge>
           </div>
         </div>
 

@@ -51,6 +51,7 @@ interface CountrySelectorProps {
   className?: string;
   label?: string;
   hideSublines?: boolean;
+  compact?: boolean;
 }
 
 export function CountrySelector({
@@ -59,6 +60,7 @@ export function CountrySelector({
   className,
   label = "Select Country / Continent",
   hideSublines = false,
+  compact = false,
 }: CountrySelectorProps) {
   const [selectedCountry, setSelectedCountry] = useState<string>(value);
   const [isOpen, setIsOpen] = useState(false);
@@ -116,8 +118,8 @@ export function CountrySelector({
   };
 
   return (
-    <div className={cn("relative space-y-1.5", className)} ref={dropdownRef}>
-      {label && (
+    <div className={cn("relative", compact ? "" : "space-y-1.5", className)} ref={dropdownRef}>
+      {!compact && label && (
         <div className="flex items-center justify-between">
           <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-primary" />
@@ -135,32 +137,34 @@ export function CountrySelector({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "w-full h-14 px-4 rounded-2xl border text-left flex items-center justify-between transition-all duration-200 select-none",
-          isOpen
-            ? "border-primary bg-surface-2 ring-2 ring-primary/20 shadow-lg"
-            : "border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
+          "w-full rounded-xl border text-left flex items-center justify-between transition-all duration-200 select-none",
+          compact
+            ? "h-9 px-2.5 text-xs border-white/10 bg-surface-2 hover:bg-white/[0.08]"
+            : isOpen
+            ? "h-14 px-4 rounded-2xl border-primary bg-surface-2 ring-2 ring-primary/20 shadow-lg"
+            : "h-14 px-4 rounded-2xl border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
         )}
       >
-        <div className="flex items-center gap-3 truncate">
-          <span className="text-2xl shrink-0" role="img" aria-label={activeOption.name}>
+        <div className="flex items-center gap-2 truncate">
+          <span className={compact ? "text-base shrink-0" : "text-2xl shrink-0"} role="img" aria-label={activeOption.name}>
             {activeOption.flag}
           </span>
           <div className="flex flex-col truncate">
-            <span className="text-sm font-extrabold text-foreground truncate">
+            <span className={cn("font-extrabold text-foreground truncate", compact ? "text-xs" : "text-sm")}>
               {activeOption.name}
             </span>
-            {!hideSublines && (
+            {!compact && !hideSublines && (
               <span className="text-[11px] text-muted truncate">
                 {activeOption.continent} • {activeOption.iconStars}
               </span>
             )}
           </div>
         </div>
-        <ChevronDown className={cn("w-4 h-4 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />
+        <ChevronDown className={cn("w-3.5 h-3.5 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+        <div className={cn("absolute top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150", compact ? "right-0 w-64" : "left-0 right-0")}>
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-3 text-muted" />
             <input
