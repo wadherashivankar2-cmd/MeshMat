@@ -7,6 +7,7 @@ import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formation
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
+import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer } from "@/lib/v2-store";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,7 @@ export default function SquadPage() {
       // Persist to backend and re-materialize SYNERGIZES_WITH graph aura
       try {
         await api.updatePlayer(playerId, { leadershipRole: role });
-      } catch (err) {}
+      } catch (err) { }
     },
     [roster]
   );
@@ -154,7 +155,21 @@ export default function SquadPage() {
           if (playersList.length > 0) {
             localStorage.setItem(`meshmat:squad-roster:${tId}`, JSON.stringify(playersList));
           }
-        } catch (e) {}
+          // Shared v2 store sync
+          setStoredSquad({
+            formationId: fId,
+            formationName: fName,
+            players: slots.map((s, i) => {
+              const assigned = assignments[s.id];
+              return normalizePlayer(
+                assigned
+                  ? { ...assigned, x: s.x, y: s.y, slotId: s.id, slotLabel: s.label }
+                  : { id: `slot_${s.id}`, name: "", number: i + 1, position: s.label, x: s.x, y: s.y, slotId: s.id, slotLabel: s.label },
+                i
+              );
+            }).filter((p) => !!assignments[p.slotId || ""]),
+          });
+        } catch (e) { }
       }
 
       // Sync to Relate graph backend asynchronously
@@ -165,7 +180,7 @@ export default function SquadPage() {
           formation: fName || fId,
           slotAssignments,
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => {
           setSyncing(false);
         });
@@ -185,7 +200,7 @@ export default function SquadPage() {
         try {
           const rawR = localStorage.getItem(`meshmat:squad-roster:${targetTeamId}`);
           if (rawR) localRoster = JSON.parse(rawR);
-        } catch {}
+        } catch { }
       }
       const effectiveRoster = fetchedRoster.length > 0 ? fetchedRoster : localRoster;
       setRoster(effectiveRoster);
@@ -421,6 +436,7 @@ export default function SquadPage() {
   const handleClearPitch = () => {
     setPitchAssignments({});
     setSelectedSlotId(null);
+    clearStoredSquad();
     persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, {});
   };
 

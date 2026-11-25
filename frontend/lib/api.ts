@@ -390,6 +390,8 @@ export function useBackendWarmingUp(): boolean {
 }
 
 import { SAMPLE_NEUTRAL_XI } from "./neutral-squad";
+import { getStoredSquad } from "./v2-store";
+import { getOpponent11 } from "./opponent-shapes";
 
 function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T | null {
   const norm = endpoint.toLowerCase();
@@ -435,84 +437,101 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
 
   // 5. Simulation full run
   if (norm.includes("/simulate/simulate") || norm.includes("/api/simulate")) {
-    const userPlayers = SAMPLE_NEUTRAL_XI.map((p) => ({
-      id: p.id,
-      name: p.name,
-      number: p.number,
-      position: p.position,
-      x: p.pitchX ?? 50,
-      y: p.pitchY ?? 50,
-      role: p.position,
-      isBallHolder: p.id === "ply_kiro",
-      tacticalRole: p.significantFactor || "Playmaker",
-      significantFactor: p.significantFactor || "Anchor",
-      leadershipRole: p.leadershipRole,
-    }));
+    const storedSquad = getStoredSquad();
+    const sourcePlayers = (storedSquad && storedSquad.players.length > 0)
+      ? storedSquad.players
+      : SAMPLE_NEUTRAL_XI;
+
+    const userPlayers = sourcePlayers.map((rawP, idx) => {
+      const p = rawP as any;
+      return {
+        id: p.id,
+        name: p.name,
+        number: p.number,
+        position: p.position,
+        x: p.x ?? p.pitchX ?? 50,
+        y: p.y ?? p.pitchY ?? 50,
+        role: p.position,
+        isBallHolder: idx === 5 || p.id === "ply_kiro",
+        tacticalRole: p.significantFactor || "Playmaker",
+        significantFactor: p.significantFactor || "Anchor",
+        leadershipRole: p.leadershipRole,
+      };
+    });
+
+    const ballHolder = userPlayers.find((p) => p.isBallHolder) || userPlayers[0];
+    const target1 = userPlayers[10] || userPlayers[userPlayers.length - 1];
+    const target2 = userPlayers[9] || userPlayers[1];
+
+    let oppShape = "4_4_2";
+    try {
+      if (options.body && typeof options.body === "string") {
+        const bodyParsed = JSON.parse(options.body);
+        if (bodyParsed.opponentShape) oppShape = bodyParsed.opponentShape;
+      }
+    } catch {}
+
+    const opponent11 = getOpponent11(oppShape);
 
     return {
       status: "ok",
       teamId: "team_demo",
       mode: "open_play",
       style: "tiki_taka",
-      opponentShape: "4_4_2",
+      opponentShape: oppShape as any,
       cosineFit: 0.88,
       cosineFitPercent: 88,
       playerFits: {},
       steps: [
         {
           stepNumber: 1,
-          ballHolderId: "ply_kiro",
-          ballCoords: { x: 54, y: 44 },
+          ballHolderId: ballHolder.id,
+          ballCoords: { x: ballHolder.x, y: ballHolder.y },
           userPlayers,
-          opponentPlayers: [
-            { id: "opp1", x: 62, y: 42, label: "Press" },
-            { id: "opp2", x: 58, y: 60, label: "Cover" },
-            { id: "opp3", x: 42, y: 50, label: "Mid" },
-            { id: "opp4", x: 75, y: 50, label: "CB" },
-          ],
+          opponentPlayers: opponent11,
           passingOptions: [
-            { targetPlayerId: "ply_bex", targetCoords: { x: 78, y: 50 }, probability: 82, tacticalCategory: "Direct Penetration", riskScore: 0.18, xTGain: 0.045 },
-            { targetPlayerId: "ply_juno", targetCoords: { x: 68, y: 22 }, probability: 89, tacticalCategory: "Wide Overload", riskScore: 0.11, xTGain: 0.038 },
+            { targetPlayerId: target1.id, targetCoords: { x: target1.x, y: target1.y }, probability: 82, tacticalCategory: "Direct Penetration", riskScore: 0.18, xTGain: 0.045 },
+            { targetPlayerId: target2.id, targetCoords: { x: target2.x, y: target2.y }, probability: 89, tacticalCategory: "Wide Overload", riskScore: 0.11, xTGain: 0.038 },
           ],
-          coachingNote: "Kiro holds central space with 2 forward passing lanes open.",
+          coachingNote: `${ballHolder.name} orchestrates build-up with forward passing options active.`,
         },
       ],
       initialPathways: [
         {
           id: "pw_def_p1",
-          from_player_id: "ply_kiro",
-          to_player_id: "ply_tano",
+          from_player_id: ballHolder.id,
+          to_player_id: userPlayers[2]?.id || target1.id,
           pass_mode: "pass",
           risk_level: "defensive",
-          target_coords: { x: 24, y: 42 },
+          target_coords: { x: userPlayers[2]?.x || 25, y: userPlayers[2]?.y || 42 },
           success_prob: 94,
           cosine_fit: 0.92,
-          tactical_reason: "Defensive • Deep Tano Recycle",
-          label: "Safe Reset to Tano",
+          tactical_reason: "Defensive • Safe Retention",
+          label: `Safe Reset to ${userPlayers[2]?.name || "Defense"}`,
           teammate_movements: [],
           opponent_shifts: [],
         },
         {
           id: "pw_fair_p1",
-          from_player_id: "ply_kiro",
-          to_player_id: "ply_juno",
+          from_player_id: ballHolder.id,
+          to_player_id: target2.id,
           pass_mode: "pass",
           risk_level: "fair",
-          target_coords: { x: 68, y: 22 },
+          target_coords: { x: target2.x, y: target2.y },
           success_prob: 88,
           cosine_fit: 0.85,
-          tactical_reason: "Fair • Juno Flank Release",
-          label: "Flank Overload to Juno",
+          tactical_reason: "Fair • Flank Release",
+          label: `Flank Pass to ${target2.name}`,
           teammate_movements: [],
           opponent_shifts: [],
         },
         {
           id: "pw_risky_p1",
-          from_player_id: "ply_kiro",
-          to_player_id: "ply_bex",
+          from_player_id: ballHolder.id,
+          to_player_id: target1.id,
           pass_mode: "through_ball",
           risk_level: "risky",
-          target_coords: { x: 78, y: 50 },
+          target_coords: { x: target1.x, y: target1.y },
           success_prob: 74,
           cosine_fit: 0.78,
           tactical_reason: "Risky • Line-Breaking Bex Channel",

@@ -8,7 +8,11 @@ import {
   getStoredSimulateData,
   setStoredSimulateData,
   SimulateStoreData,
+  getStoredSquad,
+  setStoredSquad,
+  normalizePlayer,
 } from "@/lib/v2-store";
+import { getOpponent11 } from "@/lib/opponent-shapes";
 import {
   api,
   PlayerRosterItem,
@@ -453,6 +457,13 @@ export default function SimulatePage() {
         }
       }
       try {
+        // First check shared v2 store
+        const storedSquad = getStoredSquad();
+        if (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0) {
+          if (isMounted) setIsSquadEmpty(false);
+          return;
+        }
+
         const raw = localStorage.getItem(`meshmat:squad-layout:${currentTeamId}`);
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -477,16 +488,16 @@ export default function SimulatePage() {
   const handleSeedXI = () => {
     const seededMap = [
       { slotId: "pos_1", playerId: "ply_dax", label: "GK", x: 10, y: 50 },
-      { slotId: "pos_2", playerId: "ply_ren", label: "LB", x: 28, y: 18 },
-      { slotId: "pos_3", playerId: "ply_bram", label: "LCB", x: 26, y: 38 },
-      { slotId: "pos_4", playerId: "ply_taro", label: "RCB", x: 26, y: 62 },
-      { slotId: "pos_5", playerId: "ply_zane", label: "RB", x: 28, y: 82 },
+      { slotId: "pos_2", playerId: "ply_vel", label: "LB", x: 28, y: 18 },
+      { slotId: "pos_3", playerId: "ply_tano", label: "LCB", x: 26, y: 38 },
+      { slotId: "pos_4", playerId: "ply_zed", label: "RCB", x: 26, y: 62 },
+      { slotId: "pos_5", playerId: "ply_rin", label: "RB", x: 28, y: 82 },
       { slotId: "pos_6", playerId: "ply_kiro", label: "DM", x: 44, y: 50 },
-      { slotId: "pos_7", playerId: "ply_arlo", label: "CM", x: 55, y: 36 },
-      { slotId: "pos_8", playerId: "ply_milo", label: "AM", x: 62, y: 64 },
-      { slotId: "pos_9", playerId: "ply_nico", label: "LW", x: 75, y: 20 },
-      { slotId: "pos_10", playerId: "ply_jett", label: "RW", x: 75, y: 80 },
-      { slotId: "pos_11", playerId: "ply_finn", label: "ST", x: 84, y: 50 },
+      { slotId: "pos_7", playerId: "ply_mika", label: "CM", x: 55, y: 36 },
+      { slotId: "pos_8", playerId: "ply_oro", label: "AM", x: 62, y: 64 },
+      { slotId: "pos_9", playerId: "ply_lio", label: "LW", x: 75, y: 20 },
+      { slotId: "pos_10", playerId: "ply_juno", label: "RW", x: 75, y: 80 },
+      { slotId: "pos_11", playerId: "ply_bex", label: "ST", x: 84, y: 50 },
     ];
     try {
       localStorage.setItem(
@@ -498,6 +509,23 @@ export default function SimulatePage() {
           timestamp: Date.now(),
         })
       );
+      setStoredSquad({
+        formationId: "4-3-3",
+        formationName: "4-3-3 Attack",
+        players: seededMap.map((s, idx) =>
+          normalizePlayer(
+            {
+              id: s.playerId,
+              name: ["Dax", "Vel", "Tano", "Zed", "Rin", "Kiro", "Mika", "Oro", "Lio", "Juno", "Bex"][idx],
+              number: idx + 1,
+              position: s.label,
+              x: s.x,
+              y: s.y,
+            },
+            idx
+          )
+        ),
+      });
     } catch {}
     setIsSquadEmpty(false);
     fetchSimulation();
@@ -661,8 +689,41 @@ export default function SimulatePage() {
   };
 
   // Ball & Player coordinates for current step (or interactive step override)
-  const activeUserPlayers = interactiveStep?.userPlayers || currentStep?.userPlayers || [];
-  const opponentPlayers = interactiveStep?.opponentPlayers || currentStep?.opponentPlayers || [];
+  const activeUserPlayers = useMemo(() => {
+    if (interactiveStep?.userPlayers && interactiveStep.userPlayers.length > 0) {
+      return interactiveStep.userPlayers;
+    }
+    if (currentStep?.userPlayers && currentStep.userPlayers.length > 0) {
+      return currentStep.userPlayers;
+    }
+    const stored = getStoredSquad();
+    if (stored && stored.players.length > 0) {
+      return stored.players.map((p, idx) => ({
+        id: p.id,
+        name: p.name,
+        number: p.number,
+        position: p.position,
+        x: p.x,
+        y: p.y,
+        role: p.position,
+        isBallHolder: idx === 5 || p.id === "ply_kiro",
+        tacticalRole: p.significantFactor || "Playmaker",
+        significantFactor: p.significantFactor || "Anchor",
+        leadershipRole: p.leadershipRole,
+      }));
+    }
+    return [];
+  }, [interactiveStep?.userPlayers, currentStep?.userPlayers]);
+
+  const opponentPlayers = useMemo(() => {
+    if (interactiveStep?.opponentPlayers && interactiveStep.opponentPlayers.length > 0) {
+      return interactiveStep.opponentPlayers;
+    }
+    if (currentStep?.opponentPlayers && currentStep.opponentPlayers.length > 0) {
+      return currentStep.opponentPlayers;
+    }
+    return getOpponent11(opponentShape);
+  }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape]);
   const rawPassingOptions = interactiveStep?.passingOptions || currentStep?.passingOptions || [];
 
   const activeHolderId =
