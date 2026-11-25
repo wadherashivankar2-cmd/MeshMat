@@ -83,9 +83,11 @@ export function LanguageSelector({
     const q = searchQuery.toLowerCase().trim();
     return (
       lang.name.toLowerCase().includes(q) ||
+      lang.englishName.toLowerCase().includes(q) ||
       lang.nativeName.toLowerCase().includes(q) ||
       lang.label.toLowerCase().includes(q) ||
-      lang.id.toLowerCase().includes(q)
+      lang.id.toLowerCase().includes(q) ||
+      lang.code.toLowerCase().includes(q)
     );
   });
 
@@ -136,7 +138,7 @@ export function LanguageSelector({
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Search 55+ languages..."
+                placeholder="Search 100+ languages..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"

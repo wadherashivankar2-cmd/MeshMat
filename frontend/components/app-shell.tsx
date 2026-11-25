@@ -205,9 +205,11 @@ export function AppShell({ children }: AppShellProps) {
     const q = languageSearch.toLowerCase().trim();
     return (
       l.name.toLowerCase().includes(q) ||
+      l.englishName.toLowerCase().includes(q) ||
       l.nativeName.toLowerCase().includes(q) ||
       l.label.toLowerCase().includes(q) ||
-      l.id.toLowerCase().includes(q)
+      l.id.toLowerCase().includes(q) ||
+      l.code.toLowerCase().includes(q)
     );
   });
 
