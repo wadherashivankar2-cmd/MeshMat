@@ -395,6 +395,19 @@ export default function SimulatePage() {
     );
   }, [selectedManager, playstyle]);
 
+  const currentActiveManager = useMemo(() => {
+    if (activeManagerPlay) return activeManagerPlay;
+    const mgr =
+      TACTICAL_MANAGERS.find((m) => m.name === selectedManager) ||
+      TACTICAL_MANAGERS[0];
+    return {
+      manager: mgr.name,
+      instruction: mgr.shortDesc,
+      playstyle: mgr.defaultPlaystyle,
+      timestamp: 0,
+    };
+  }, [activeManagerPlay, selectedManager]);
+
   // Manual interactive pass & drag-and-drop state
   const [passTypeMode, setPassTypeMode] = useState<"auto" | "feet" | "through">("auto");
   const [isDraggingBall, setIsDraggingBall] = useState<boolean>(false);
@@ -850,12 +863,14 @@ export default function SimulatePage() {
             ? "6-second counter-press rule: swarm the ball immediately on turnover and attack directly."
             : "Direct vertical play: release early purposeful passes into running channels within 8 seconds.");
 
-    setActiveManagerPlay({
+    const playPayload = {
       manager: selectedManager,
       instruction: mgrInstruction,
       playstyle: targetStyle,
       timestamp: Date.now(),
-    });
+    };
+    setActiveManagerPlay(playPayload);
+    persistSimulateSetting({ activeManagerPlay: playPayload });
 
     const candidate =
       activeUserPlayers.find((p) => p.number === targetNum) ||
@@ -1971,7 +1986,7 @@ export default function SimulatePage() {
       setIsReturning(true);
       setTimeout(() => {
         setIsReturning(false);
-      }, 500);
+      }, 600);
     }
 
     setHoveredTargetId(null);
@@ -2090,6 +2105,44 @@ export default function SimulatePage() {
         <div className="flex flex-col lg:flex-row gap-4 items-start w-full min-h-[calc(100vh-140px)]">
           {/* LEFT: Pitch Canvas Container (fills available height, 105:68, never cropped) */}
           <div className="flex-1 w-full flex flex-col items-center justify-center min-w-0">
+            {/* Persistent Active Manager Directive Banner */}
+            {currentActiveManager && (
+              <div className="w-full mb-3 p-3 sm:p-3.5 rounded-2xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/Brian%20Clough.jpg"}
+                    alt={currentActiveManager.manager}
+                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover object-top border border-amber-400/50 shadow-md shrink-0"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black text-amber-400 uppercase tracking-wider">
+                        {currentActiveManager.manager}
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                        {currentActiveManager.playstyle.toUpperCase().replace("_", " ")}
+                      </span>
+                    </div>
+                    <p className="text-xs text-foreground/80 font-medium mt-0.5 line-clamp-1">
+                      {currentActiveManager.instruction}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleRunCoachPlay()}
+                    className="text-xs font-black px-4 py-2 h-8 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1.5"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Run This on Play</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Play, Pause, Replay Controls Bar on Top of Pitch */}
             <div className="w-full flex items-center justify-between mb-3 px-3 py-2 rounded-2xl bg-surface border border-white/10">
               <div className="flex items-center gap-2">
@@ -2430,7 +2483,7 @@ export default function SimulatePage() {
                   left: `${ballPos.x}%`,
                   top: `${ballPos.y}%`,
                   transform: "translate3d(-50%, -50%, 0)",
-                  transition: isDraggingBall ? "none" : "left 500ms ease-in-out, top 500ms ease-in-out",
+                  transition: isDraggingBall ? "none" : "left 600ms ease-in-out, top 600ms ease-in-out",
                 }}
                 onPointerDown={handleBallPointerDown}
                 onPointerMove={handleBallPointerMove}
@@ -2724,7 +2777,18 @@ export default function SimulatePage() {
                       if (mgr) {
                         setSelectedManager(mgr.name);
                         setPlaystyle(mgr.defaultPlaystyle);
-                        persistSimulateSetting({ selectedManager: mgr.name, playstyle: mgr.defaultPlaystyle });
+                        const mgrPlay = {
+                          manager: mgr.name,
+                          instruction: mgr.shortDesc,
+                          playstyle: mgr.defaultPlaystyle,
+                          timestamp: Date.now(),
+                        };
+                        setActiveManagerPlay(mgrPlay);
+                        persistSimulateSetting({
+                          selectedManager: mgr.name,
+                          playstyle: mgr.defaultPlaystyle,
+                          activeManagerPlay: mgrPlay,
+                        });
                         fetchSimulation(scenarioMode, mgr.defaultPlaystyle, opponentShape, throwInZone, freeKickType);
                       }
                     }}
