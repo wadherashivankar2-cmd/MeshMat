@@ -191,14 +191,14 @@ export default function TrainingPage() {
   }
 
   return (
-    <div className="w-full max-w-none px-3 sm:px-5 py-2.5 sm:py-3 space-y-6 select-none">
+    <div className="w-full max-w-none px-0 py-2.5 sm:py-3 space-y-6 select-none">
       <TacticalLoader
         isLoading={actionLoading}
         label="Syncing Practice Sessions with Relate Knowledge Graph..."
       />
 
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md">

@@ -34,7 +34,7 @@ export function TopNav() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl shadow-lg shadow-black/25">
-        <div className="w-full max-w-none px-3 sm:px-5 py-2.5 sm:py-3 h-16 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar">
+        <div className="w-full max-w-none px-0 py-2.5 sm:py-3 h-16 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar">
           {/* Left: Brand Identity & Active Team Badge */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
             <Link href="/" className="flex items-center gap-2.5 group shrink-0">

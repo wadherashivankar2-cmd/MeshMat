@@ -269,7 +269,32 @@ pytest tests/
 
 ---
 
-## 11. Privacy, Security & Limitations
+## 11. Cloud Deployment Blueprints (1-Click Vercel & Render)
+
+MeshMat provides turnkey, production-ready Infrastructure-as-Code and environment templates for zero-friction cloud deployment.
+
+### A. Backend on Render (`render.yaml`)
+1. Create a **New Blueprint Instance** on [Render](https://render.com) pointing to `render.yaml`.
+2. Service specifications (`meshmat-api`):
+   - **Root Directory:** `backend`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/health` (Returns `200 OK`)
+3. Set environment variables from `backend/.env.example`:
+   - `CORS_ORIGINS`: `https://meshmat.vercel.app,http://localhost:3000`
+   - `GROQ_API_KEY`: Your Groq API key for live tactical simulation
+   - *(Optional)* `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` for Neo4j AuraDB
+   - *(Optional)* `DATABASE_URL` for PostgreSQL
+
+### B. Frontend on Vercel (`frontend/vercel.json`)
+1. Import repository into [Vercel](https://vercel.com) with root directory set to `frontend`.
+2. Next.js 14 is automatically detected with hardened security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) from `frontend/vercel.json`.
+3. Set environment variable in Vercel dashboard from `frontend/.env.example`:
+   - `NEXT_PUBLIC_API_URL`: `https://meshmat-api.onrender.com`
+
+---
+
+## 12. Privacy, Security & Limitations
 
 - **Team-Code Model:** Team codes grant team-member access. They provide lightweight squad collaboration rather than identity federation (no passwords or emails stored).
 - **Hashed Secrets:** Codes, recovery keys, and session tokens are strictly stored as SHA-256 hashes.

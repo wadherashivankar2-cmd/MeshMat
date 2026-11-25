@@ -76,7 +76,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="e.g. Leo Silva, Jordan M."
+            placeholder="e.g. Kiro, Dax"
             className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
           />
         </div>

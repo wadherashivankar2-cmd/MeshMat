@@ -11,6 +11,7 @@ interface LanguageSelectorProps {
   variant?: "inline" | "badge" | "compact";
   className?: string;
   label?: string;
+  hideSublines?: boolean;
 }
 
 export function LanguageSelector({
@@ -19,6 +20,7 @@ export function LanguageSelector({
   variant = "inline",
   className,
   label = "Preferred Language",
+  hideSublines = false,
 }: LanguageSelectorProps) {
   // Always default to English on SSR to ensure identical hydration tree
   const [selectedLang, setSelectedLang] = useState<string>(value || "English");
@@ -182,9 +184,11 @@ export function LanguageSelector({
             <Globe className="w-3.5 h-3.5 text-amber-400" />
             <span>{label}</span>
           </label>
-          <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
-            55+ Global
-          </span>
+          {!hideSublines && (
+            <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
+              55+ Global
+            </span>
+          )}
         </div>
       )}
 
@@ -204,9 +208,11 @@ export function LanguageSelector({
             <span className="text-sm font-extrabold text-foreground truncate">
               {activeOption.nativeName}
             </span>
-            <span className="text-[11px] text-muted truncate">
-              {activeOption.name}
-            </span>
+            {!hideSublines && (
+              <span className="text-[11px] text-muted truncate">
+                {activeOption.name}
+              </span>
+            )}
           </div>
         </div>
         <ChevronDown className={cn("w-4 h-4 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />

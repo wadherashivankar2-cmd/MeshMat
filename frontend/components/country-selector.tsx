@@ -50,6 +50,7 @@ interface CountrySelectorProps {
   onChange?: (country: string) => void;
   className?: string;
   label?: string;
+  hideSublines?: boolean;
 }
 
 export function CountrySelector({
@@ -57,6 +58,7 @@ export function CountrySelector({
   onChange,
   className,
   label = "Select Country / Continent",
+  hideSublines = false,
 }: CountrySelectorProps) {
   const [selectedCountry, setSelectedCountry] = useState<string>(value);
   const [isOpen, setIsOpen] = useState(false);
@@ -121,9 +123,11 @@ export function CountrySelector({
             <MapPin className="w-3.5 h-3.5 text-primary" />
             <span>{label}</span>
           </label>
-          <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider">
-            {COUNTRIES_AND_REGIONS.length} Regions
-          </span>
+          {!hideSublines && (
+            <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider">
+              {COUNTRIES_AND_REGIONS.length} Regions
+            </span>
+          )}
         </div>
       )}
 
@@ -145,9 +149,11 @@ export function CountrySelector({
             <span className="text-sm font-extrabold text-foreground truncate">
               {activeOption.name}
             </span>
-            <span className="text-[11px] text-muted truncate">
-              {activeOption.continent} • {activeOption.iconStars}
-            </span>
+            {!hideSublines && (
+              <span className="text-[11px] text-muted truncate">
+                {activeOption.continent} • {activeOption.iconStars}
+              </span>
+            )}
           </div>
         </div>
         <ChevronDown className={cn("w-4 h-4 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />

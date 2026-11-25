@@ -190,7 +190,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
           return (
             <div
               key={col.key}
-              className="rounded-2xl border border-border bg-surface-2/40 backdrop-blur-xs p-3.5 flex flex-col space-y-3"
+              className="rounded-2xl border border-border bg-surface-2/40 backdrop-blur-xs p-2 flex flex-col space-y-3"
             >
               {/* Column Header */}
               <div className="flex items-center justify-between pb-2 border-b border-border">
@@ -220,7 +220,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                       <div
                         key={frag.id}
                         className={cn(
-                          "p-3.5 rounded-xl border border-white/15 bg-surface text-foreground shadow-sm transition-all duration-200 space-y-2.5 relative overflow-hidden",
+                          "p-2 rounded-xl border border-white/15 bg-surface text-foreground shadow-sm transition-all duration-200 space-y-2.5 relative overflow-hidden",
                           "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
                           isSaved && "border-primary ring-1 ring-primary/40"
                         )}

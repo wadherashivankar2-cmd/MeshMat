@@ -461,43 +461,43 @@ export function TacticalPitch({
           </div>
         </div>
 
-        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP */}
-        <div className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4">
+        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - Fits viewport 105:68, never cropped, 16px container padding */}
+        <div className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-4">
           <div
             ref={pitchRef}
             onDragOver={handlePitchDragOver}
             onDrop={handlePitchDrop}
-            className="relative w-full max-w-none max-h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border-2 border-white/40"
+            className="relative w-full max-w-full max-h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border-2 border-white/40"
             style={{
-              aspectRatio: "16 / 9.8",
+              aspectRatio: "105 / 68",
               backgroundColor: "var(--pitch-a)",
             }}
           >
-            {/* SVG Pitch Markings & Attack Direction Arrow */}
+            {/* SVG Pitch Markings & Standard FIFA 105:68 Dimensions */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox="0 0 1000 625"
+              viewBox="0 0 1050 680"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
               {/* 10 Vertical Turf Stripes */}
-              {[0, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((x, i) => (
+              {[0, 105, 210, 315, 420, 525, 630, 735, 840, 945].map((x, i) => (
                 <rect
                   key={i}
                   x={x}
                   y="0"
-                  width="100"
-                  height="625"
+                  width="105"
+                  height="680"
                   fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
                 />
               ))}
 
               {/* Pitch Outer Boundary Line */}
               <rect
-                x="35"
+                x="40"
                 y="30"
-                width="930"
-                height="565"
+                width="970"
+                height="620"
                 rx="2"
                 stroke="var(--pitch-line)"
                 strokeWidth="3"
@@ -505,52 +505,52 @@ export function TacticalPitch({
 
               {/* Halfway Line */}
               <line
-                x1="500"
+                x1="525"
                 y1="30"
-                x2="500"
-                y2="595"
+                x2="525"
+                y2="650"
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
 
               {/* Center Circle & Spot */}
               <circle
-                cx="500"
-                cy="312.5"
-                r="75"
+                cx="525"
+                cy="340"
+                r="90"
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
-              <circle cx="500" cy="312.5" r="4" fill="var(--pitch-line)" />
+              <circle cx="525" cy="340" r="4" fill="var(--pitch-line)" />
 
               {/* LEFT (GK / Defence) Goal & Penalty Area */}
               <rect
                 x="15"
-                y="262.5"
-                width="20"
+                y="290"
+                width="25"
                 height="100"
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
               <rect
-                x="35"
-                y="142.5"
+                x="40"
+                y="150"
                 width="165"
-                height="340"
+                height="380"
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
               <rect
-                x="35"
-                y="217.5"
+                x="40"
+                y="240"
                 width="55"
-                height="190"
+                height="200"
                 stroke="var(--pitch-line)"
                 strokeWidth="2"
               />
-              <circle cx="145" cy="312.5" r="3.5" fill="var(--pitch-line)" />
+              <circle cx="150" cy="340" r="3.5" fill="var(--pitch-line)" />
               <path
-                d="M 200 242.5 A 75 75 0 0 1 200 382.5"
+                d="M 205 270 A 90 90 0 0 1 205 410"
                 stroke="var(--pitch-line)"
                 strokeWidth="2"
                 fill="none"
@@ -558,42 +558,42 @@ export function TacticalPitch({
 
               {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
               <rect
-                x="965"
-                y="262.5"
-                width="20"
+                x="1010"
+                y="290"
+                width="25"
                 height="100"
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
               <rect
-                x="800"
-                y="142.5"
+                x="845"
+                y="150"
                 width="165"
-                height="340"
+                height="380"
                 stroke="var(--pitch-line)"
                 strokeWidth="2.5"
               />
               <rect
-                x="910"
-                y="217.5"
+                x="955"
+                y="240"
                 width="55"
-                height="190"
+                height="200"
                 stroke="var(--pitch-line)"
                 strokeWidth="2"
               />
-              <circle cx="855" cy="312.5" r="3.5" fill="var(--pitch-line)" />
+              <circle cx="900" cy="340" r="3.5" fill="var(--pitch-line)" />
               <path
-                d="M 800 242.5 A 75 75 0 0 0 800 382.5"
+                d="M 845 270 A 90 90 0 0 0 845 410"
                 stroke="var(--pitch-line)"
                 strokeWidth="2"
                 fill="none"
               />
 
               {/* Corner Arcs */}
-              <path d="M 35 55 A 25 25 0 0 0 60 30" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-              <path d="M 940 30 A 25 25 0 0 0 965 55" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-              <path d="M 35 570 A 25 25 0 0 1 60 595" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-              <path d="M 940 595 A 25 25 0 0 1 965 570" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+              <path d="M 40 55 A 25 25 0 0 0 65 30" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+              <path d="M 985 30 A 25 25 0 0 0 1010 55" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+              <path d="M 40 625 A 25 25 0 0 1 65 650" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
+              <path d="M 985 650 A 25 25 0 0 1 1010 625" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
 
               {/* ========================================================= */}
               {/* BOLD DESIGNER ATTACK-DIRECTION ARROW (Translucent Gradient) */}

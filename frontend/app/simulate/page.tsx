@@ -1803,7 +1803,7 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 py-6 space-y-6 overflow-x-hidden">
+    <div className="w-full max-w-none mx-0 px-0 py-6 space-y-6 overflow-x-hidden">
       {/* Global Tactical Loader with rotating Football Tips */}
       <TacticalLoader
         isLoading={loading}

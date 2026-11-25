@@ -164,7 +164,7 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
   ];
 
   return (
-    <Card className="border-accent/30 p-6 space-y-4">
+    <Card className="border-accent/30 p-2 space-y-4">
       <CardHeader className="p-0 pb-1">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
           <div className="flex items-center gap-2.5">

@@ -453,7 +453,7 @@ export function AssignSlotModal({
                   autoFocus
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Bukayo Saka"
+                  placeholder="e.g. Kiro, Dax"
                   className="w-full h-11 px-3.5 text-sm sm:text-base rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
                 />
               </div>

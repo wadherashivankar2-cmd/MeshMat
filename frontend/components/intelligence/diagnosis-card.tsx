@@ -48,7 +48,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
   if (!diagnosis) {
     return (
       <>
-        <Card className="border-warn/40 p-6 space-y-4">
+        <Card className="border-warn/40 p-2 space-y-4">
           <CardHeader className="p-0 pb-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5 text-warn">
@@ -144,7 +144,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
   return (
     <>
-      <Card className="border-primary/40 p-6 space-y-5">
+      <Card className="border-primary/40 p-2 space-y-5">
         <CardHeader className="p-0 pb-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
             <div className="flex items-center gap-3">

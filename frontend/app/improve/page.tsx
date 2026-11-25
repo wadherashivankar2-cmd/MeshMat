@@ -132,14 +132,14 @@ export default function ImprovePage() {
   }, [activeCategory]);
 
   return (
-    <div className="w-full max-w-none px-3 sm:px-5 py-2.5 sm:py-3 space-y-6 select-none">
+    <div className="w-full max-w-none px-0 py-2.5 sm:py-3 space-y-6 select-none">
       <TacticalLoader
         isLoading={loading}
         label="Initializing Individual Player Improvement Lab..."
       />
 
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
@@ -176,7 +176,7 @@ export default function ImprovePage() {
       </div>
 
       {/* Player Selector & Custom Weakness Input Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-5 rounded-3xl bg-surface-2 border border-white/10 shadow-lg backdrop-blur-xl">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-2 rounded-2xl bg-surface-2 border border-white/10 shadow-lg backdrop-blur-xl">
         {/* Player Roster Dropdown */}
         <div className="md:col-span-4 space-y-1.5">
           <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
@@ -291,7 +291,7 @@ export default function ImprovePage() {
                 key={drill.id}
                 onClick={() => setSelectedDrill(drill)}
                 className={cn(
-                  "cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden",
+                  "cursor-pointer p-2 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden",
                   isSelected
                     ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-1"
                     : "bg-surface/80 border-white/10 hover:border-white/20 hover:bg-surface-2 hover:-translate-y-0.5"

@@ -16,6 +16,7 @@
 | 11 | LLM extraction (optional) | done | Zero-cost abuse-proof LLM extraction layer with multi-key Groq round-robin, 60s cooldown on 429, Gemini waterfall, SQLite prompt hash caching, session/IP/daily quota guardrails, deterministic rule fallback, and mode observability metadata |
 | 12 | Polish, responsiveness, performance | done | Mobile 390px audit, 0 overflow, tap targets >= 44px, cards <= 12 words, dark/light/vibrant themes, pitch stays green, prefers-reduced-motion, pattern detection 0.77ms (<50ms), 7-hop path 5.11ms (<80ms), 16th player live proof check |
 | 13 | README, demo, submission | done | Final judge-ready README.md satisfying Blueprint Section 15, dual-adapter cloud scalability (Relate + SQLite / Neo4j AuraDB + PostgreSQL), interactive demo capabilities, commit refs 0700b23, c4be54b, dae972a, 3b9f553 |
+| 14 | Cloud deployment & IaC | done | 1-click Render blueprint (render.yaml), Vercel security headers (frontend/vercel.json), env templates (backend/.env.example, frontend/.env.example), dynamic API URL resolution, CORS regex support |
 
 ## Phase 1: Relate Foundation Report
 

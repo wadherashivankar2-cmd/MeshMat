@@ -1,38 +1,52 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
-import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { CreateTeamModal } from "@/components/modals/create-team-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
-import {
-  KeyRound,
-  Play,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-} from "lucide-react";
+import { KeyRound, Sparkles, ShieldCheck, Play } from "lucide-react";
 import { motion } from "framer-motion";
-import { TacticalLoader, CloudWarmingPill } from "@/components/tactical-loader";
+import { TacticalLoader } from "@/components/tactical-loader";
 import { api } from "@/lib/api";
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.04,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 8 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.35,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  },
+};
 
 export default function HomePage() {
   const router = useRouter();
   const { session, loginDemo } = useAuth();
-  const { region, setRegion, language, setLanguage, t, setActiveTeamId } = useAppStore();
+  const { region, setRegion, language, setLanguage, setActiveTeamId } = useAppStore();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
   const [jumpLoading, setJumpLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   // Non-blocking wakeup ping for cold-start backends
   useEffect(() => {
@@ -58,7 +72,7 @@ export default function HomePage() {
     }
   };
 
-  // Try demo button
+  // Try demo button / Explore Squad
   const handleTryDemo = async () => {
     setFullscreenLoading(true);
     setDemoLoading(true);
@@ -73,242 +87,209 @@ export default function HomePage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col justify-between">
-      {/* Hero Section with Full-Width Container */}
-      <div className="w-full max-w-none px-3 sm:px-5 py-2.5 sm:py-3 space-y-8">
-        {/* Active Session Notice Banner if already logged in */}
-        {session?.team && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-between p-4 sm:p-5 rounded-2xl border border-primary/40 bg-primary-subtle text-foreground text-sm sm:text-base shadow-lg backdrop-blur-xl"
-          >
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
-              <span className="text-sm sm:text-base font-medium">
-                Active in <strong>{session.team.name}</strong> as{" "}
-                <Badge variant="primary" size="md">
-                  {session.member?.role ?? "Player"}
-                </Badge>
-              </span>
-            </div>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => router.push("/simulate")}
-              className="gap-2 text-xs sm:text-sm shrink-0 font-bold"
-            >
-              <span>{t.navSimulate}</span>
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </motion.div>
-        )}
+    <main className="min-h-screen relative overflow-hidden bg-background text-foreground">
+      {/* PART 5: Faint radial emerald glow at the top of the page */}
+      <div
+        className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl -z-10"
+        aria-hidden="true"
+      />
 
-        {/* Hero Title & Value Proposition */}
-        <div className="text-center space-y-4 max-w-4xl mx-auto">
-          <div className="flex justify-center">
-            <CloudWarmingPill />
-          </div>
-
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-mono font-bold">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{t.heroBadge}</span>
-          </div>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-foreground leading-[1.06]"
-          >
-            {t.heroTitle1}{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-emerald-400 to-amber-300">
-              {t.heroTitleHighlight}
-            </span>
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="text-base sm:text-lg text-muted max-w-2xl mx-auto leading-relaxed font-normal"
-          >
-            {t.heroSubtitle}
-          </motion.p>
-        </div>
-
-        {/* Primary Prominent Country (with flag) & Language Selectors */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.13 }}
-          className="relative z-40 max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 p-6 sm:p-8 rounded-3xl bg-surface/90 border border-white/10 shadow-2xl backdrop-blur-2xl"
+      {/* PART 3: Centered container max-w-6xl, mx-auto, px-6, py-10, 40px (space-y-10) between sections */}
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="max-w-6xl mx-auto px-6 py-10 space-y-10 relative z-10"
+      >
+        {/* HERO SECTION: 2-column grid on desktop, stacked on mobile */}
+        <motion.section
+          variants={itemVariants}
+          className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
         >
-          {/* Country / Continent Selector */}
-          <div className="space-y-2">
-            <CountrySelector
-              value={region}
-              onChange={handleSelectRegion}
-              label={t.countryDropdownLabel}
-            />
-          </div>
-
-          {/* Preferred Language Selector */}
-          <div className="space-y-2">
-            <LanguageSelector
-              value={language}
-              onChange={setLanguage}
-              label={t.languageDropdownLabel}
-            />
-          </div>
-        </motion.div>
-
-        {/* Primary Launch Demo Action Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="relative z-10 max-w-xl mx-auto px-4"
-        >
-          <Button
-            variant="primary"
-            size="lg"
-            loading={jumpLoading}
-            onClick={handleLaunchDemoTeam}
-            className="w-full text-base sm:text-lg font-black gap-3 h-16 rounded-2xl shadow-[0_12px_36px_rgba(16,185,129,0.35)] hover:shadow-[0_16px_48px_rgba(16,185,129,0.5)] transition-all"
-          >
-            <Play className="w-5 h-5 fill-current" />
-            <span>{t.launchDemoBtn}</span>
-          </Button>
-        </motion.div>
-
-        {/* Localized 3-Step Tactical Workflow Strip */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.18 }}
-          className="max-w-4xl mx-auto"
-        >
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 rounded-2xl bg-surface/80 border border-white/10 shadow-lg backdrop-blur-md text-xs sm:text-sm font-semibold text-muted">
-            <div className="flex items-center gap-2 text-foreground font-bold">
-              <span className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">
-                1
+          {/* Left Column */}
+          <div className="flex flex-col items-start space-y-5 text-left">
+            <h1 className="text-left font-black tracking-tight leading-[1.08] text-[clamp(2rem,3.6vw,3.25rem)] text-foreground">
+              Football tactics,
+              <br />
+              <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                simplified.
               </span>
-              <span>{t.stepArmbands}</span>
-            </div>
-            <ArrowRight className="hidden sm:block w-4 h-4 text-muted/50 shrink-0" />
-            <div className="flex items-center gap-2 text-foreground font-bold">
-              <span className="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">
-                2
-              </span>
-              <span>{t.stepManagers}</span>
-            </div>
-            <ArrowRight className="hidden sm:block w-4 h-4 text-muted/50 shrink-0" />
-            <div className="flex items-center gap-2 text-foreground font-bold">
-              <span className="w-6 h-6 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">
-                3
-              </span>
-              <span>{t.stepPathways}</span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-[#8B98A5] font-normal leading-relaxed">
+              Build a squad. Test a play.
+            </p>
+
+            {/* Button Row */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleLaunchDemoTeam}
+                disabled={jumpLoading}
+                className="h-12 w-auto px-6 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-sm shadow-[0_4px_20px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_24px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>Launch Demo Team</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(true)}
+                className="h-12 px-5 rounded-full border border-white/[0.07] bg-transparent hover:bg-white/[0.06] text-foreground font-semibold text-sm transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none cursor-pointer"
+              >
+                Create Team
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setJoinModalOpen(true)}
+                className="h-12 px-5 rounded-full border border-white/[0.07] bg-transparent hover:bg-white/[0.06] text-foreground font-semibold text-sm transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none cursor-pointer"
+              >
+                Join with Code
+              </button>
             </div>
           </div>
-        </motion.div>
 
-        {/* 3 Spacious Entry Cards (Balanced Wide Grid) */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="pt-2"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-            {/* Card 1: Start free */}
-            <Card
-              interactive
-              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl hover:border-primary/50 transition-all"
+          {/* Right Column: Cover image slot (16/10 aspect ratio, rounded-2xl, 1px border, soft shadow) */}
+          <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden border border-white/[0.07] shadow-xl bg-[#0F141B]">
+            {!imgError ? (
+              <Image
+                src={encodeURI("/images/Cover pic.jpg")}
+                alt="Tactical pitch cover"
+                fill
+                priority
+                className="object-cover"
+                onError={() => setImgError(true)}
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-emerald-950 via-slate-900 to-[#0F141B] flex items-center justify-center">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg">
+                  M
+                </div>
+              </div>
+            )}
+          </div>
+        </motion.section>
+
+        {/* PART 4: SELECTORS SECTION - One compact card, max-w-3xl, 2 equal columns */}
+        <motion.section variants={itemVariants} className="w-full">
+          <div className="max-w-3xl mx-auto p-4 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-lg">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <CountrySelector
+                value={region}
+                onChange={handleSelectRegion}
+                label="Country"
+                hideSublines
+              />
+              <LanguageSelector
+                value={language}
+                onChange={setLanguage}
+                label="Language"
+                hideSublines
+              />
+            </div>
+          </div>
+        </motion.section>
+
+        {/* PART 4: STEPS SECTION - 3 equal columns, 32px numbers, short labels, thin connecting line, no arrows, max-w-3xl */}
+        <motion.section variants={itemVariants} className="w-full">
+          <div className="max-w-3xl mx-auto w-full">
+            <div className="relative grid grid-cols-3 gap-4">
+              {/* Thin connecting line across step indicators */}
+              <div
+                className="absolute top-4 left-[16.6%] right-[16.6%] h-[1px] bg-white/[0.07] z-0"
+                aria-hidden="true"
+              />
+
+              <div className="relative z-10 flex flex-col items-center text-center space-y-2">
+                <div className="w-8 h-8 rounded-full bg-[#0F141B] border border-white/[0.07] flex items-center justify-center text-xs font-bold text-foreground shadow-sm">
+                  1
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-foreground">
+                  Assign Roles
+                </span>
+              </div>
+
+              <div className="relative z-10 flex flex-col items-center text-center space-y-2">
+                <div className="w-8 h-8 rounded-full bg-[#0F141B] border border-white/[0.07] flex items-center justify-center text-xs font-bold text-foreground shadow-sm">
+                  2
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-foreground">
+                  Pick Manager
+                </span>
+              </div>
+
+              <div className="relative z-10 flex flex-col items-center text-center space-y-2">
+                <div className="w-8 h-8 rounded-full bg-[#0F141B] border border-white/[0.07] flex items-center justify-center text-xs font-bold text-foreground shadow-sm">
+                  3
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-foreground">
+                  Simulate Tactics
+                </span>
+              </div>
+            </div>
+          </div>
+        </motion.section>
+
+        {/* PART 4: ACTION CARDS - 3 equal-height cards, 20px gap, icon, title, one short line. Hover lift 2px + emerald border glow */}
+        <motion.section variants={itemVariants} className="w-full">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+            {/* Card 1: Create Team */}
+            <button
+              type="button"
               onClick={() => setCreateModalOpen(true)}
+              className="text-left flex flex-col justify-between p-6 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-lg hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
-              <CardHeader className="p-6 pb-4">
-                <div className="w-12 h-12 rounded-2xl bg-primary-subtle text-primary border border-primary/30 flex items-center justify-center mb-3 shadow-sm">
-                  <Sparkles className="w-6 h-6" />
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
+                  <Sparkles className="w-5 h-5" />
                 </div>
-                <CardTitle className="text-xl sm:text-2xl font-black">{t.createTeamBtn}</CardTitle>
-                <CardDescription className="text-xs sm:text-sm">
-                  {t.createTeamDesc}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-6 pt-0">
-                <Button variant="outline" size="md" className="w-full text-xs font-bold h-12 rounded-xl">
-                  {t.createTeamBtn}
-                </Button>
-              </CardContent>
-            </Card>
+                <h3 className="text-lg font-bold text-foreground">Create Team</h3>
+                <p className="text-xs sm:text-sm text-[#8B98A5] line-clamp-2">
+                  Set up squad roles and tactical foundation.
+                </p>
+              </div>
+            </button>
 
-            {/* Card 2: Join with code */}
-            <Card
-              interactive
-              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl hover:border-accent/50 transition-all"
+            {/* Card 2: Join with Code */}
+            <button
+              type="button"
               onClick={() => setJoinModalOpen(true)}
+              className="text-left flex flex-col justify-between p-6 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-lg hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
-              <CardHeader className="p-6 pb-4">
-                <div className="w-12 h-12 rounded-2xl bg-accent-subtle text-accent border border-accent/30 flex items-center justify-center mb-3 shadow-sm">
-                  <KeyRound className="w-6 h-6" />
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-xl bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
+                  <KeyRound className="w-5 h-5" />
                 </div>
-                <CardTitle className="text-xl sm:text-2xl font-black">{t.joinWithCodeBtn}</CardTitle>
-                <CardDescription className="text-xs sm:text-sm">
-                  {t.joinWithCodeDesc}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-6 pt-0">
-                <Button variant="outline" size="md" className="w-full text-xs font-bold h-12 rounded-xl">
-                  {t.joinWithCodeBtn}
-                </Button>
-              </CardContent>
-            </Card>
+                <h3 className="text-lg font-bold text-foreground">Join with Code</h3>
+                <p className="text-xs sm:text-sm text-[#8B98A5] line-clamp-2">
+                  Enter private code to access your squad.
+                </p>
+              </div>
+            </button>
 
-            {/* Card 3: Try demo */}
-            <Card
-              interactive
-              className="text-left flex flex-col justify-between h-full p-2 border-white/10 bg-surface/85 backdrop-blur-xl shadow-xl hover:border-amber-400/50 transition-all"
+            {/* Card 3: Explore Squad */}
+            <button
+              type="button"
               onClick={handleTryDemo}
+              disabled={demoLoading}
+              className="text-left flex flex-col justify-between p-6 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-lg hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
-              <CardHeader className="p-6 pb-4">
-                <div className="w-12 h-12 rounded-2xl bg-warn/15 text-warn border border-warn/30 flex items-center justify-center mb-3 shadow-sm">
-                  <ShieldCheck className="w-6 h-6" />
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
-                <CardTitle className="text-xl sm:text-2xl font-black">{t.demoCardTitle}</CardTitle>
-                <CardDescription className="text-xs sm:text-sm">
-                  {t.demoCardDesc}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-6 pt-0">
-                <Button
-                  variant="outline"
-                  size="md"
-                  loading={demoLoading}
-                  className="w-full text-xs font-bold h-12 rounded-xl"
-                >
-                  {t.exploreSquadBtn}
-                </Button>
-              </CardContent>
-            </Card>
+                <h3 className="text-lg font-bold text-foreground">Explore Squad</h3>
+                <p className="text-xs sm:text-sm text-[#8B98A5] line-clamp-2">
+                  Inspect demo tactics, pitch, and player reports.
+                </p>
+              </div>
+            </button>
           </div>
-        </motion.div>
-      </div>
+        </motion.section>
+      </motion.div>
 
-      {/* Footer */}
-      <footer className="border-t border-border/60 py-4 px-3 sm:px-5 text-center text-xs text-muted">
-        <div className="w-full max-w-none flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>MeshMat &copy; 2026 — Built on Relate Embedded Graph</span>
-          <div className="flex items-center gap-3 text-[11px] font-mono">
-            <span>Cypher 25</span>
-            <span>&bull;</span>
-            <span>Institutional Sports Intelligence</span>
-            <span>&bull;</span>
-            <span>Deterministic Graph</span>
-          </div>
-        </div>
-      </footer>
-
-      {/* Modals */}
+      {/* Modals & Loaders */}
       <CreateTeamModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
@@ -319,8 +300,6 @@ export default function HomePage() {
         onClose={() => setJoinModalOpen(false)}
         onStartLoading={() => setFullscreenLoading(true)}
       />
-
-      {/* Full-Screen Glass Stadium TIP Loader */}
       <TacticalLoader
         isLoading={fullscreenLoading}
         mode="fullscreen"

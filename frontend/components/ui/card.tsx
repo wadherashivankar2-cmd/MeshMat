@@ -41,7 +41,7 @@ export function Card({
 
 export function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("p-6 sm:p-7 pb-2.5 flex flex-col space-y-2", className)} {...props}>
+    <div className={cn("p-2 pb-1 flex flex-col space-y-1.5", className)} {...props}>
       {children}
     </div>
   );
@@ -65,7 +65,7 @@ export function CardDescription({ className, children, ...props }: React.HTMLAtt
 
 export function CardContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("p-6 sm:p-7 pt-3", className)} {...props}>
+    <div className={cn("p-2 pt-1", className)} {...props}>
       {children}
     </div>
   );
@@ -73,7 +73,7 @@ export function CardContent({ className, children, ...props }: React.HTMLAttribu
 
 export function CardFooter({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("p-6 sm:p-7 pt-0 flex items-center gap-3", className)} {...props}>
+    <div className={cn("p-2 pt-0 flex items-center gap-2", className)} {...props}>
       {children}
     </div>
   );

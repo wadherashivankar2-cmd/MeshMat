@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { AppStoreProvider } from "@/lib/app-store";
-import { TopNav } from "@/components/top-nav";
+import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://meshmat.vercel.app"),
@@ -72,8 +72,7 @@ export default function RootLayout({
       <body className="antialiased min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden">
         <AppStoreProvider>
           <AuthProvider>
-            <TopNav />
-            <div className="flex-1 w-full overflow-x-hidden">{children}</div>
+            <AppShell>{children}</AppShell>
           </AuthProvider>
         </AppStoreProvider>
       </body>

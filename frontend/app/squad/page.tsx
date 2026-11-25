@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
@@ -39,6 +39,20 @@ function getSavedLayoutFromStorage(tId: string): SavedLayoutStorage | null {
   }
   return null;
 }
+
+const SAMPLE_NEUTRAL_XI: PlayerRosterItem[] = [
+  { id: "ply_dax", name: "Dax", number: 1, position: "GK", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_ren", name: "Ren", number: 3, position: "LB", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_bram", name: "Bram", number: 4, position: "CB", status: "starter", leadershipRole: "captain", playing: true, reportCount: 0 },
+  { id: "ply_taro", name: "Taro", number: 5, position: "CB", status: "starter", leadershipRole: "vice_captain", playing: true, reportCount: 0 },
+  { id: "ply_zane", name: "Zane", number: 2, position: "RB", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_kiro", name: "Kiro", number: 6, position: "DM", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_arlo", name: "Arlo", number: 8, position: "CM", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_milo", name: "Milo", number: 10, position: "AM", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_nico", name: "Nico", number: 11, position: "LW", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_jett", name: "Jett", number: 7, position: "RW", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+  { id: "ply_finn", name: "Finn", number: 9, position: "ST", status: "starter", leadershipRole: "none", playing: true, reportCount: 0 },
+];
 
 export default function SquadPage() {
   const { session } = useAuth();
@@ -178,30 +192,12 @@ export default function SquadPage() {
     setLoading(true);
     setError(null);
     try {
-      const nationalSquad = getCountrySquad(region);
-
       // Fetch full squad (roster + graph-persisted layout)
       const res = await api.getSquad(targetTeamId);
       const fetchedRoster = res.roster || [];
+      setRoster(fetchedRoster);
 
-      // For demo team or unseeded squad, ensure the 11 national starters populate the roster immediately
-      let combinedRoster: PlayerRosterItem[] = fetchedRoster;
-      if (targetTeamId === "team_demo" || fetchedRoster.length === 0) {
-        const starters = nationalSquad.players;
-        const bench = fetchedRoster.filter(
-          (p) => !starters.some((s) => s.id === p.id || s.name === p.name)
-        );
-        combinedRoster = [...starters, ...bench];
-      }
-      setRoster(combinedRoster);
-
-      // Sync Captain and Vice-Captain if not assigned
-      const natCap = nationalSquad.players.find((p) => p.leadershipRole === "captain");
-      const natVC = nationalSquad.players.find((p) => p.leadershipRole === "vice_captain");
-      if (natCap) setCaptainId(natCap.id);
-      if (natVC) setViceCaptainId(natVC.id);
-
-      // 1. Priority A: Hydrate immediately from localStorage BEFORE falling back
+      // 1. Priority A: Hydrate from localStorage if user previously arranged squad
       const localLayout = getSavedLayoutFromStorage(`${targetTeamId}_${region}`);
       if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0) {
         const restoredSlots: FormationSlot[] = localLayout.slotAssignments.map((sa) => ({
@@ -215,7 +211,9 @@ export default function SquadPage() {
         const restoredAssignments: Record<string, PlayerRosterItem> = {};
         for (const sa of localLayout.slotAssignments) {
           if (sa.playerId) {
-            const p = combinedRoster.find((ply) => ply.id === sa.playerId);
+            const p =
+              fetchedRoster.find((ply) => ply.id === sa.playerId) ||
+              SAMPLE_NEUTRAL_XI.find((ply) => ply.id === sa.playerId);
             if (p) {
               restoredAssignments[sa.slotId] = p;
             }
@@ -234,40 +232,37 @@ export default function SquadPage() {
         return;
       }
 
-      // 2. Priority B: Default country-matched auto-filled 11 slots
+      // 2. Priority B: Starts with an empty XI (no pre-seeded starters)
       const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }));
-      const initialMap: Record<string, PlayerRosterItem> = {};
-      const starters = nationalSquad.players;
-
-      for (let i = 0; i < defaultSlots.length; i++) {
-        const slot = defaultSlots[i];
-        const matched =
-          starters.find((p) => p.slotId === slot.id || p.position === slot.label) ||
-          starters[i] ||
-          combinedRoster[i];
-        if (matched) {
-          initialMap[slot.id] = matched;
-        }
-      }
-
       setPlacedSlots(defaultSlots);
       setFormationId(DEFAULT_FORMATION_ID);
       setFormationName(FORMATIONS[DEFAULT_FORMATION_ID].name);
-      setPitchAssignments(initialMap);
-
-      // Persist the country layout immediately
-      persistSquadLayout(
-        `${targetTeamId}_${region}`,
-        DEFAULT_FORMATION_ID,
-        FORMATIONS[DEFAULT_FORMATION_ID].name,
-        defaultSlots,
-        initialMap
-      );
+      setPitchAssignments({});
     } catch (err: any) {
-      setError(err.message || "Failed to load squad from Relate graph.");
+      setError(err.message || "Failed to load squad.");
     } finally {
       setLoading(false);
     }
+  };
+
+  // Seed sample neutral XI on click
+  const handleSeedXI = () => {
+    const seededMap: Record<string, PlayerRosterItem> = {};
+    placedSlots.forEach((slot, index) => {
+      if (index < SAMPLE_NEUTRAL_XI.length) {
+        seededMap[slot.id] = {
+          ...SAMPLE_NEUTRAL_XI[index],
+          slotId: slot.id,
+        };
+      }
+    });
+    setRoster((prev) => {
+      const existingIds = new Set(prev.map((p) => p.id));
+      const newItems = SAMPLE_NEUTRAL_XI.filter((p) => !existingIds.has(p.id));
+      return [...prev, ...newItems];
+    });
+    setPitchAssignments(seededMap);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, seededMap);
   };
 
   useEffect(() => {
@@ -465,7 +460,7 @@ export default function SquadPage() {
 
   if (loading) {
     return (
-      <div className="relative w-full h-[calc(100vh-68px)] flex flex-col p-3 sm:p-4">
+      <div className="relative w-full h-[calc(100vh-68px)] flex flex-col p-0">
         <TacticalLoader isLoading={loading} label="Loading Squad Roster & Pitch Coordinates..." />
         {/* Full-bleed stadium backdrop */}
         <div
@@ -491,7 +486,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full max-w-none mx-auto min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col px-3 sm:px-5 py-2.5 sm:py-3 gap-3">
+    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col px-0 py-2.5 sm:py-3 gap-3">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
@@ -682,31 +677,113 @@ export default function SquadPage() {
         </div>
       )}
 
-      {/* ZERO-SCROLL TACTICAL PITCH HERO CANVAS FRAMED BY /images/football_sta.jpg WITH DOCKED BENCH STRIP */}
-      <div className="flex-1 min-h-0 w-full">
-        <TacticalPitch
-          roster={roster}
-          pitchAssignments={pitchAssignments}
-          selectedSlotId={selectedSlotId}
-          formationId={formationId}
-          placedSlots={placedSlots}
-          dynamicFormationName={formationName}
-          onFormationSelect={handleFormationSelect}
-          onSlotsChange={handleSlotsChange}
-          onFormationChange={(name) => setFormationName(name)}
-          onSelectSlot={setSelectedSlotId}
-          onAssignPlayerToSlot={handleAssignPlayerToSlot}
-          onSwapSlots={handleSwapSlots}
-          onRemovePlayerFromSlot={handleRemovePlayerFromSlot}
-          onAutoFill={handleAutoFill}
-          onClearPitch={handleClearPitch}
-          onCreateAndAssignPlayer={handleCreateAndAssignPlayer}
-          onOpenAddPlayerModal={() => setAddModalOpen(true)}
-          onUpdatePlayer={handleUpdatePlayer}
-          onDeletePlayer={handleDeletePlayer}
-          onAssignArmband={handleAssignArmband}
-          activeArmbandAssignRole={activeArmbandRole}
-        />
+      {/* PITCH & SIDE PANEL LAYOUT */}
+      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-4 items-stretch overflow-hidden">
+        {/* Pitch Container with 16px padding (p-4), keeps 105:68, fits viewport, never cropped */}
+        <div className="flex-1 min-h-0 flex items-center justify-center p-4 rounded-2xl bg-[#0F141B] border border-white/[0.07] overflow-hidden relative shadow-2xl">
+          <TacticalPitch
+            roster={roster}
+            pitchAssignments={pitchAssignments}
+            selectedSlotId={selectedSlotId}
+            formationId={formationId}
+            placedSlots={placedSlots}
+            dynamicFormationName={formationName}
+            onFormationSelect={handleFormationSelect}
+            onSlotsChange={handleSlotsChange}
+            onFormationChange={(name) => setFormationName(name)}
+            onSelectSlot={setSelectedSlotId}
+            onAssignPlayerToSlot={handleAssignPlayerToSlot}
+            onSwapSlots={handleSwapSlots}
+            onRemovePlayerFromSlot={handleRemovePlayerFromSlot}
+            onAutoFill={handleAutoFill}
+            onClearPitch={handleClearPitch}
+            onCreateAndAssignPlayer={handleCreateAndAssignPlayer}
+            onOpenAddPlayerModal={() => setAddModalOpen(true)}
+            onUpdatePlayer={handleUpdatePlayer}
+            onDeletePlayer={handleDeletePlayer}
+            onAssignArmband={handleAssignArmband}
+            activeArmbandAssignRole={activeArmbandRole}
+          />
+        </div>
+
+        {/* Side Panel: Formation picker, Seed XI button, Clear button */}
+        <aside className="w-full lg:w-[280px] shrink-0 flex flex-col justify-between p-4 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-xl overflow-y-auto space-y-4">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
+              <div>
+                <h2 className="text-sm font-bold text-foreground">Squad Controls</h2>
+                <p className="text-[11px] text-[#8B98A5]">Formation & Lineup</p>
+              </div>
+              <span className={cn(
+                "text-xs font-mono font-bold px-2.5 py-1 rounded-full border",
+                Object.keys(pitchAssignments).length === 11
+                  ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                  : "bg-white/5 text-[#8B98A5] border-white/10"
+              )}>
+                {Object.keys(pitchAssignments).length}/11 Fielded
+              </span>
+            </div>
+
+            {/* Formation Picker */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#8B98A5]">Formation Picker</label>
+              <select
+                value={formationId}
+                onChange={(e) => {
+                  const fId = e.target.value;
+                  const f = FORMATIONS[fId];
+                  if (f) handleFormationSelect(fId, f.slots.map((s) => ({ ...s })));
+                }}
+                className="w-full h-11 px-3 text-xs font-bold font-mono rounded-xl border border-white/[0.07] bg-[#161D27] text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+              >
+                {Object.values(FORMATIONS).map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} ({f.category})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Action Buttons: Seed XI & Clear */}
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={handleSeedXI}
+                className="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-xs shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Sparkles className="w-4 h-4 fill-slate-950" />
+                <span>Seed XI</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClearPitch}
+                disabled={Object.keys(pitchAssignments).length === 0}
+                className="w-full h-10 px-4 rounded-xl border border-white/[0.07] bg-transparent hover:bg-white/[0.06] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.07] text-[11px] text-[#8B98A5] leading-relaxed">
+              💡 Tap any empty slot on the pitch to add or assign a player.
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-white/[0.07] space-y-2">
+            <Link href="/simulate" className="block w-full">
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-full gap-2 text-xs font-bold h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Simulate Play</span>
+              </Button>
+            </Link>
+          </div>
+        </aside>
       </div>
 
       {/* Add Player Modal */}
