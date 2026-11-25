@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
 import { DRILLS_CATALOG, findBestDrill, DrillDefinition } from "@/lib/drills-catalog";
 import { DrillAnimator } from "@/components/improve/drill-animator";
@@ -26,6 +27,7 @@ const FALLBACK_ROSTER: PlayerRosterItem[] = SAMPLE_NEUTRAL_XI;
 
 export default function ImprovePage() {
   const { session } = useAuth();
+  const { t } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
@@ -133,7 +135,7 @@ export default function ImprovePage() {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight flex items-center gap-2">
-              Improve
+              {t.titleImprove || "Improve"}
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
                 Drills
               </span>
@@ -212,7 +214,7 @@ export default function ImprovePage() {
               className="text-xs font-black gap-1.5 shrink-0"
             >
               <Zap className="w-3.5 h-3.5 text-slate-950" />
-              <span>{isLogging ? "Logging..." : "Log Weakness"}</span>
+              <span>{isLogging ? "Logging..." : (t.btnLogWeakness || "Log Weakness")}</span>
             </Button>
           </form>
         </div>

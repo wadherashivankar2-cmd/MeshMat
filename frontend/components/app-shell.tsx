@@ -46,7 +46,7 @@ const useIsomorphicLayoutEffect =
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const { session } = useAuth();
-  const { language, setLanguage } = useAppStore();
+  const { language, setLanguage, t } = useAppStore();
 
   // Render sidebar at server default (expanded: false) to prevent hydration mismatch
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -146,11 +146,11 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const navItems = [
-    { href: "/", label: "Home", icon: Home },
-    { href: "/squad", label: "Squad", icon: Users },
-    { href: "/simulate", label: "Simulate", icon: Play },
-    { href: "/training", label: "Training", icon: Target },
-    { href: "/improve", label: "Improve", icon: Sparkles },
+    { href: "/", label: t.navHome || "Home", icon: Home },
+    { href: "/squad", label: t.navSquad || "Squad", icon: Users },
+    { href: "/simulate", label: t.navSimulate || "Simulate", icon: Play },
+    { href: "/training", label: t.navTraining || "Training", icon: Target },
+    { href: "/improve", label: t.navImprove || "Improve", icon: Sparkles },
   ];
 
   const isItemActive = (href: string) => {
@@ -161,11 +161,11 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const getPageTitle = (path: string): string => {
-    if (path === "/") return "Home";
-    if (path.startsWith("/squad")) return "Squad Board";
-    if (path.startsWith("/simulate")) return "Match Simulator";
-    if (path.startsWith("/training")) return "Training Ground";
-    if (path.startsWith("/improve")) return "Player Improvement Lab";
+    if (path === "/") return t.titleHome || "Home";
+    if (path.startsWith("/squad")) return t.titleSquad || t.squadTitle || "Squad Board";
+    if (path.startsWith("/simulate")) return t.titleSimulate || t.simulateTitle || "Match Simulator";
+    if (path.startsWith("/training")) return t.titleTraining || t.drillsTitle || "Training Ground";
+    if (path.startsWith("/improve")) return t.titleImprove || "Improve";
     return "MeshMat";
   };
 
@@ -345,7 +345,7 @@ export function AppShell({ children }: AppShellProps) {
           >
             <Settings className="w-5 h-5 text-foreground/80 shrink-0 hover:rotate-45 transition-transform" />
             {!isCollapsed && (
-              <span className="truncate text-[13px]">Settings</span>
+              <span className="truncate text-[13px]">{t.navSettings || "Settings"}</span>
             )}
           </button>
         </div>
@@ -529,7 +529,7 @@ export function AppShell({ children }: AppShellProps) {
                   className="flex items-center gap-2.5 w-full h-[44px] px-3 rounded-[12px] text-xs font-semibold text-muted hover:text-foreground hover:bg-white/[0.06] border border-white/10 transition-colors"
                 >
                   <Settings className="w-5 h-5 text-foreground/80 shrink-0" />
-                  <span className="text-[13px]">Settings & Calibration</span>
+                  <span className="text-[13px]">{t.navSettings || "Settings"}</span>
                 </button>
               </div>
             </motion.aside>

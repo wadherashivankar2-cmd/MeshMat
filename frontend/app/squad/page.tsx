@@ -43,7 +43,7 @@ function getSavedLayoutFromStorage(tId: string): SavedLayoutStorage | null {
 
 export default function SquadPage() {
   const { session } = useAuth();
-  const { region, setCaptainId, setViceCaptainId } = useAppStore();
+  const { region, setCaptainId, setViceCaptainId, t } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
@@ -530,7 +530,7 @@ export default function SquadPage() {
           </div>
           <div className="flex items-center gap-2">
             <h1 className="text-sm sm:text-base font-black tracking-tight text-white">
-              Tactical Squad Board
+              {t.titleSquad || t.squadTitle || "Tactical Squad Board"}
             </h1>
             <Badge variant="primary" size="sm">
               {session?.team?.name || `${region} Starting XI`}
@@ -547,7 +547,7 @@ export default function SquadPage() {
               className="gap-1.5 text-xs font-black h-7 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
             >
               <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
-              <span>Simulate Play</span>
+              <span>{t.btnSimulatePlay || "Simulate Play"}</span>
             </Button>
           </Link>
 
@@ -559,7 +559,7 @@ export default function SquadPage() {
               className="gap-1.5 text-xs font-bold h-7 px-2.5 border-white/20 hover:border-amber-400"
             >
               <UserPlus className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Add Player</span>
+              <span className="hidden sm:inline">{t.addPlayer || "Add Player"}</span>
             </Button>
           )}
 
@@ -793,7 +793,7 @@ export default function SquadPage() {
                 className="w-full gap-2 text-xs font-bold h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>Simulate Play</span>
+                <span>{t.btnSimulatePlay || "Simulate Play"}</span>
               </Button>
             </Link>
           </div>

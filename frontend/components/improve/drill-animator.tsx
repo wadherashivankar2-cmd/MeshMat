@@ -6,6 +6,7 @@ import { DrillDefinition, DrillStepCoordinates } from "@/lib/drills-catalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
+import { useAppStore } from "@/lib/app-store";
 import {
   Play,
   Pause,
@@ -35,6 +36,7 @@ export function DrillAnimator({
   selectedPlayerNumber,
   onAddedToPlan,
 }: DrillAnimatorProps) {
+  const { t } = useAppStore();
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [speed, setSpeed] = useState<1 | 0.5>(1);
@@ -185,7 +187,7 @@ export function DrillAnimator({
               ) : (
                 <>
                   <Plus className="w-4 h-4 text-slate-950" />
-                  <span>{isAdding ? "Saving..." : "Add to Plan"}</span>
+                  <span>{isAdding ? "Saving..." : (t.btnAddToPlan || "Add to Plan")}</span>
                 </>
               )}
             </Button>

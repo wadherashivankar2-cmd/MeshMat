@@ -291,7 +291,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         {/* Footer Action */}
         <div className="pt-2 flex justify-end">
           <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-xs rounded-xl">
-            Done
+            {t.btnDone || "Done"}
           </Button>
         </div>
       </div>

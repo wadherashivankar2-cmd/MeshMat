@@ -37,7 +37,7 @@ const itemVariants = {
 export default function HomePage() {
   const router = useRouter();
   const { session } = useAuth();
-  const { region, setRegion } = useAppStore();
+  const { region, setRegion, t } = useAppStore();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
@@ -95,7 +95,7 @@ export default function HomePage() {
                 onClick={() => setCreateModalOpen(true)}
                 className="h-13 px-8 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-base shadow-[0_4px_24px_rgba(16,185,129,0.4)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(16,185,129,0.55)] transition-all flex items-center justify-center gap-2.5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none cursor-pointer"
               >
-                <span>Create Team</span>
+                <span>{t.createTeamBtn || "Create Team"}</span>
                 <ArrowRight className="w-5 h-5 stroke-[2.5]" />
               </button>
             </div>

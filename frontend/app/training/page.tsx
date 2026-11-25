@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useCallback } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
 import {
   TrainingSession,
@@ -28,6 +29,7 @@ import { cn } from "@/lib/utils";
 
 export default function TrainingPage() {
   const { session } = useAuth();
+  const { t } = useAppStore();
   const currentTeamId = session?.team?.id || "demo-team";
 
   // Tab State: Schedule | Upcoming | Today | Completed
@@ -168,7 +170,7 @@ export default function TrainingPage() {
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-              Training Grounds
+              {t.titleTraining || t.drillsTitle || "Training Grounds"}
             </h1>
             <p className="text-xs text-muted">
               Sessions and attendance logs.
@@ -180,31 +182,31 @@ export default function TrainingPage() {
         <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner">
           {(
             [
-              { id: "schedule", label: "Schedule", count: null },
-              { id: "today", label: "Today", count: todayList.length },
-              { id: "upcoming", label: "Upcoming", count: upcomingList.length },
-              { id: "completed", label: "Completed", count: completedList.length },
+              { id: "schedule", label: t.tabSchedule || "Schedule", count: null },
+              { id: "today", label: t.tabToday || "Today", count: todayList.length },
+              { id: "upcoming", label: t.tabUpcoming || "Upcoming", count: upcomingList.length },
+              { id: "completed", label: t.tabCompleted || "Completed", count: completedList.length },
             ] as const
-          ).map((t) => (
+          ).map((tabItem) => (
             <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
+              key={tabItem.id}
+              onClick={() => setActiveTab(tabItem.id)}
               className={cn(
                 "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200",
-                activeTab === t.id
+                activeTab === tabItem.id
                   ? "bg-primary text-slate-950 shadow-md font-black"
                   : "text-muted hover:text-foreground"
               )}
             >
-              <span>{t.label}</span>
-              {t.count !== null && (
+              <span>{tabItem.label}</span>
+              {tabItem.count !== null && (
                 <span
                   className={cn(
                     "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                    activeTab === t.id ? "bg-slate-950/20 text-slate-950" : "bg-white/10 text-muted"
+                    activeTab === tabItem.id ? "bg-slate-950/20 text-slate-950" : "bg-white/10 text-muted"
                   )}
                 >
-                  {t.count}
+                  {tabItem.count}
                 </span>
               )}
             </button>
@@ -284,7 +286,7 @@ export default function TrainingPage() {
                   className="px-6 py-2.5 text-xs font-black shadow-lg"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
-                  Save Session
+                  {t.btnSaveSession || "Save Session"}
                 </Button>
               </div>
             </form>
@@ -344,7 +346,7 @@ export default function TrainingPage() {
                         className="text-xs font-black gap-1.5"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Mark Complete</span>
+                        <span>{t.btnMarkComplete || "Mark Complete"}</span>
                       </Button>
                     </div>
                   </div>
@@ -407,7 +409,7 @@ export default function TrainingPage() {
                         className="text-xs font-bold gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
-                        <span>Mark Complete</span>
+                        <span>{t.btnMarkComplete || "Mark Complete"}</span>
                       </Button>
                     </div>
                   </div>

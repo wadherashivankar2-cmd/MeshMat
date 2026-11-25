@@ -25,12 +25,35 @@ export type SupportedLanguage =
 
 export interface TranslationDictionary {
   // Navigation
+  navHome?: string;
   navSquad: string;
   navStruggles: string;
   navImprove: string;
   navTraining: string;
   navSimulate: string;
   navLeave: string;
+  navSettings?: string;
+
+  // Page titles
+  titleHome?: string;
+  titleSquad?: string;
+  titleSimulate?: string;
+  titleTraining?: string;
+  titleImprove?: string;
+
+  // Tabs
+  tabSchedule?: string;
+  tabToday?: string;
+  tabUpcoming?: string;
+  tabCompleted?: string;
+
+  // Primary Buttons
+  btnSimulatePlay?: string;
+  btnMarkComplete?: string;
+  btnSaveSession?: string;
+  btnLogWeakness?: string;
+  btnAddToPlan?: string;
+  btnDone?: string;
 
   // Hero / Landing
   heroBadge: string;
@@ -91,12 +114,32 @@ export interface TranslationDictionary {
 
 export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   English: {
+    navHome: "Home",
     navSquad: "Squad",
     navStruggles: "Struggles",
     navImprove: "Improve",
     navTraining: "Training",
     navSimulate: "Simulate",
     navLeave: "Leave",
+    navSettings: "Settings",
+
+    titleHome: "Home",
+    titleSquad: "Squad Board",
+    titleSimulate: "Match Simulator",
+    titleTraining: "Training Ground",
+    titleImprove: "Improve",
+
+    tabSchedule: "Schedule",
+    tabToday: "Today",
+    tabUpcoming: "Upcoming",
+    tabCompleted: "Completed",
+
+    btnSimulatePlay: "Simulate Play",
+    btnMarkComplete: "Mark Complete",
+    btnSaveSession: "Save Session",
+    btnLogWeakness: "Log Weakness",
+    btnAddToPlan: "Add to Plan",
+    btnDone: "Done",
 
     heroBadge: "GRAPH-POWERED MATCH INTELLIGENCE",
     heroTitle1: "Connected Football Intelligence &",
@@ -151,12 +194,32 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   },
 
   Hindi: {
+    navHome: "होम",
     navSquad: "टीम दस्ता",
     navStruggles: "समस्याएं",
-    navImprove: "खिलाड़ी सुधार",
+    navImprove: "सुधार",
     navTraining: "प्रशिक्षण",
     navSimulate: "सिम्युलेटर",
     navLeave: "बाहर निकलें",
+    navSettings: "सेटिंग्स",
+
+    titleHome: "होम",
+    titleSquad: "टीम दस्ता",
+    titleSimulate: "मैच सिम्युलेटर",
+    titleTraining: "प्रशिक्षण मैदान",
+    titleImprove: "सुधार",
+
+    tabSchedule: "समय सारणी",
+    tabToday: "आज",
+    tabUpcoming: "आगामी",
+    tabCompleted: "पूर्ण",
+
+    btnSimulatePlay: "प्ले सिमुलेट करें",
+    btnMarkComplete: "पूर्ण चिह्नित करें",
+    btnSaveSession: "सत्र सहेजें",
+    btnLogWeakness: "कमजोरी दर्ज करें",
+    btnAddToPlan: "योजना में जोड़ें",
+    btnDone: "संपन्न",
 
     heroBadge: "ग्राफ-संचालित फुटबॉल बुद्धिमत्ता",
     heroTitle1: "संबद्ध फुटबॉल बुद्धिमत्ता एवं",
@@ -200,12 +263,32 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   },
 
   Spanish: {
+    navHome: "Inicio",
     navSquad: "Plantilla",
     navStruggles: "Dificultades",
     navImprove: "Mejora",
     navTraining: "Entrenamiento",
     navSimulate: "Simulador",
     navLeave: "Salir",
+    navSettings: "Ajustes",
+
+    titleHome: "Inicio",
+    titleSquad: "Plantilla",
+    titleSimulate: "Simulador de Partido",
+    titleTraining: "Campo de Entrenamiento",
+    titleImprove: "Mejorar",
+
+    tabSchedule: "Programar",
+    tabToday: "Hoy",
+    tabUpcoming: "Próximos",
+    tabCompleted: "Completado",
+
+    btnSimulatePlay: "Simular Jugada",
+    btnMarkComplete: "Marcar Completado",
+    btnSaveSession: "Guardar Sesión",
+    btnLogWeakness: "Registrar Debilidad",
+    btnAddToPlan: "Añadir al Plan",
+    btnDone: "Listo",
 
     heroBadge: "INTELIGENCIA TÁCTICA BASADA EN GRAFOS",
     heroTitle1: "Inteligencia Táctica Conectada y",
@@ -260,12 +343,32 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   },
 
   German: {
+    navHome: "Startseite",
     navSquad: "Kader",
     navStruggles: "Probleme",
     navImprove: "Verbessern",
     navTraining: "Training",
     navSimulate: "Simulator",
     navLeave: "Verlassen",
+    navSettings: "Einstellungen",
+
+    titleHome: "Startseite",
+    titleSquad: "Kader",
+    titleSimulate: "Spiel-Simulator",
+    titleTraining: "Trainingsgelände",
+    titleImprove: "Verbessern",
+
+    tabSchedule: "Planen",
+    tabToday: "Heute",
+    tabUpcoming: "Demnächst",
+    tabCompleted: "Erledigt",
+
+    btnSimulatePlay: "Spiel simulieren",
+    btnMarkComplete: "Als erledigt markieren",
+    btnSaveSession: "Einheit speichern",
+    btnLogWeakness: "Schwachstelle erfassen",
+    btnAddToPlan: "Zum Plan hinzufügen",
+    btnDone: "Fertig",
 
     heroBadge: "GRAPH-BASIERTE SPIELINTELLIGENZ",
     heroTitle1: "Vernetzte Fußball-Intelligenz &",
@@ -320,12 +423,32 @@ export const TRANSLATIONS: Record<string, TranslationDictionary> = {
   },
 
   French: {
+    navHome: "Accueil",
     navSquad: "Effectif",
     navStruggles: "Difficultés",
     navImprove: "Améliorer",
     navTraining: "Entraînement",
     navSimulate: "Simulateur",
     navLeave: "Quitter",
+    navSettings: "Paramètres",
+
+    titleHome: "Accueil",
+    titleSquad: "Effectif",
+    titleSimulate: "Simulateur de Match",
+    titleTraining: "Terrain d'Entraînement",
+    titleImprove: "Améliorer",
+
+    tabSchedule: "Planifier",
+    tabToday: "Aujourd'hui",
+    tabUpcoming: "À venir",
+    tabCompleted: "Terminé",
+
+    btnSimulatePlay: "Simuler le Jeu",
+    btnMarkComplete: "Marquer Terminé",
+    btnSaveSession: "Enregistrer Séance",
+    btnLogWeakness: "Enregistrer Faiblesse",
+    btnAddToPlan: "Ajouter au Plan",
+    btnDone: "Terminé",
 
     heroBadge: "INTELLIGENCE TACTIQUE PAR GRAPHES",
     heroTitle1: "Intelligence Tactique Connectée et",
