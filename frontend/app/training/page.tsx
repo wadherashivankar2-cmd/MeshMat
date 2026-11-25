@@ -3,6 +3,12 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem } from "@/lib/api";
+import {
+  TrainingSession,
+  getStoredTrainingSessions,
+  setStoredTrainingSessions,
+} from "@/lib/v2-store";
+import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -19,18 +25,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-export interface TrainingSession {
-  id: string;
-  title: string;
-  date: string; // YYYY-MM-DD
-  time: string; // HH:mm
-  focus: string;
-  status: "upcoming" | "today" | "completed";
-  attendees?: string[]; // player IDs
-  totalSquad?: number;
-  completedAt?: string;
-}
 
 export default function TrainingPage() {
   const { session } = useAuth();
@@ -54,38 +48,47 @@ export default function TrainingPage() {
   const [completingSession, setCompletingSession] = useState<TrainingSession | null>(null);
   const [selectedAttendees, setSelectedAttendees] = useState<string[]>([]);
 
-  // Hydration guard: read localStorage after mount
+  // Hydration guard: read localStorage after mount from single store (key: meshmat:v2:store)
   useLayoutEffect(() => {
     try {
-      const stored = localStorage.getItem(`meshmat:training:${currentTeamId}`);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setSessions(parsed);
-        }
+      const storedSessions = getStoredTrainingSessions();
+      if (Array.isArray(storedSessions)) {
+        setSessions(storedSessions);
       }
     } catch {}
-  }, [currentTeamId]);
+  }, []);
 
   // Load squad for attendee multi-select
   useEffect(() => {
     async function loadSquad() {
+      if (typeof window !== "undefined") {
+        try {
+          const rawRoster = localStorage.getItem(`meshmat:squad-roster:${currentTeamId}`);
+          if (rawRoster) {
+            const parsed = JSON.parse(rawRoster);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setSquad(parsed);
+              return;
+            }
+          }
+        } catch {}
+      }
       try {
         const res = await api.getSquad(currentTeamId);
-        if (res && Array.isArray(res.roster)) {
+        if (res && Array.isArray(res.roster) && res.roster.length > 0) {
           setSquad(res.roster);
+          return;
         }
       } catch {}
+      setSquad(SAMPLE_NEUTRAL_XI);
     }
     loadSquad();
   }, [currentTeamId]);
 
-  // Save sessions to localStorage
+  // Save sessions to single store (key: meshmat:v2:store)
   const saveSessions = (updated: TrainingSession[]) => {
     setSessions(updated);
-    try {
-      localStorage.setItem(`meshmat:training:${currentTeamId}`, JSON.stringify(updated));
-    } catch {}
+    setStoredTrainingSessions(updated);
   };
 
   // Schedule a new session
@@ -118,8 +121,8 @@ export default function TrainingPage() {
   // Open "Mark Complete" modal
   const handleOpenCompleteModal = (s: TrainingSession) => {
     setCompletingSession(s);
-    // Default to all squad members selected
-    setSelectedAttendees(squad.map((p) => p.id));
+    // Start with empty attendees so user picks attendees explicitly
+    setSelectedAttendees([]);
   };
 
   // Toggle attendee
@@ -514,22 +517,7 @@ export default function TrainingPage() {
 
               {/* Roster Checklist */}
               <div className="max-h-60 overflow-y-auto space-y-1.5 p-1">
-                {(squad.length > 0
-                  ? squad
-                  : [
-                      { id: "ply_dax", name: "Dax", number: 1, position: "GK" },
-                      { id: "ply_ren", name: "Ren", number: 3, position: "LB" },
-                      { id: "ply_bram", name: "Bram", number: 4, position: "LCB" },
-                      { id: "ply_taro", name: "Taro", number: 5, position: "RCB" },
-                      { id: "ply_zane", name: "Zane", number: 2, position: "RB" },
-                      { id: "ply_kiro", name: "Kiro", number: 6, position: "DM" },
-                      { id: "ply_arlo", name: "Arlo", number: 8, position: "CM" },
-                      { id: "ply_milo", name: "Milo", number: 10, position: "AM" },
-                      { id: "ply_nico", name: "Nico", number: 11, position: "LW" },
-                      { id: "ply_jett", name: "Jett", number: 7, position: "RW" },
-                      { id: "ply_finn", name: "Finn", number: 9, position: "ST" },
-                    ]
-                ).map((p) => {
+                {(squad.length > 0 ? squad : SAMPLE_NEUTRAL_XI).map((p) => {
                   const isChecked = selectedAttendees.includes(p.id);
                   return (
                     <div
