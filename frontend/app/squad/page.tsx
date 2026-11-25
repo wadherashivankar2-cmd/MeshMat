@@ -745,11 +745,11 @@ export default function SquadPage() {
                   const f = FORMATIONS[fId];
                   if (f) handleFormationSelect(fId, f.slots.map((s) => ({ ...s })));
                 }}
-                className="w-full h-11 px-3 text-xs font-bold font-mono rounded-xl border border-white/[0.07] bg-[#161D27] text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                className="w-full h-11 px-2.5 text-xs font-bold font-mono rounded-xl border border-white/[0.07] bg-[#161D27] text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer text-ellipsis whitespace-nowrap overflow-hidden"
               >
                 {Object.values(FORMATIONS).map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({f.category})
+                  <option key={f.id} value={f.id} className="bg-[#161D27] text-foreground py-1">
+                    {f.name}
                   </option>
                 ))}
               </select>

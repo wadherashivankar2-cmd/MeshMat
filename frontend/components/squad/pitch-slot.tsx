@@ -102,11 +102,14 @@ export const PitchSlot = memo(function PitchSlot({
     );
   };
 
+  const clampedX = Math.max(6, Math.min(94, slot.x));
+  const clampedY = Math.max(6, Math.min(94, slot.y));
+
   return (
     <div
       style={{
-        left: `${slot.x}%`,
-        top: `${slot.y}%`,
+        left: `${clampedX}%`,
+        top: `${clampedY}%`,
       }}
       className="absolute -translate-x-1/2 -translate-y-1/2 select-none z-10"
     >

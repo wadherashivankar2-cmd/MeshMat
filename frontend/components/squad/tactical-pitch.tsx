@@ -248,8 +248,8 @@ export function TacticalPitch({
     const rect = pitchRef.current.getBoundingClientRect();
     const rawX = ((e.clientX - rect.left) / rect.width) * 100;
     const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    const dropX = Math.max(8, Math.min(92, Math.round(rawX * 10) / 10));
-    const dropY = Math.max(10, Math.min(90, Math.round(rawY * 10) / 10));
+    const dropX = Math.max(6, Math.min(94, Math.round(rawX * 10) / 10));
+    const dropY = Math.max(6, Math.min(94, Math.round(rawY * 10) / 10));
 
     try {
       const dataStr = e.dataTransfer.getData("application/json");
@@ -462,211 +462,140 @@ export function TacticalPitch({
           </div>
         </div>
 
-        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - Fits viewport 105:68, never cropped, 16px container padding */}
-        <div className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-4">
+        {/* ATTACKING DIRECTION BANNER (Thin strip above pitch, outside so it never covers tokens) */}
+        <div className="relative z-10 px-4 py-1 flex items-center justify-center">
+          <div className="w-full max-w-md h-6 px-3 rounded-full bg-slate-950/80 border border-emerald-500/30 flex items-center justify-between text-[10px] font-mono font-bold tracking-widest text-emerald-400 uppercase select-none">
+            <span className="flex items-center gap-1 opacity-70">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>Own Half</span>
+            </span>
+            <span className="flex items-center gap-1 text-emerald-300 font-extrabold">
+              <span>Attacking Direction</span>
+              <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+            </span>
+            <span className="flex items-center gap-1 opacity-70">
+              <span>Opponent</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            </span>
+          </div>
+        </div>
+
+        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - Fits viewport 105:68, fills container with no extra margin around pitch lines */}
+        <div className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-0">
           <div
             ref={pitchRef}
             onDragOver={handlePitchDragOver}
             onDrop={handlePitchDrop}
-            className="relative w-full max-w-full max-h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border-2 border-white/40"
+            className="relative w-full h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
             style={{
               aspectRatio: "105 / 68",
               backgroundColor: "var(--pitch-a)",
             }}
           >
-            {/* SVG Pitch Markings & Standard FIFA 105:68 Dimensions */}
+            {/* SVG Pitch Markings - FIFA Standard 105 x 68 Coordinate Box */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox="0 0 1050 680"
+              viewBox="0 0 105 68"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
               {/* 10 Vertical Turf Stripes */}
-              {[0, 105, 210, 315, 420, 525, 630, 735, 840, 945].map((x, i) => (
+              {[0, 10.5, 21, 31.5, 42, 52.5, 63, 73.5, 84, 94.5].map((x, i) => (
                 <rect
                   key={i}
                   x={x}
                   y="0"
-                  width="105"
-                  height="680"
+                  width="10.5"
+                  height="68"
                   fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
                 />
               ))}
 
-              {/* Pitch Outer Boundary Line */}
+              {/* Pitch Outer Boundary Line (fills the 105 x 68 container with 0 margin) */}
               <rect
-                x="40"
-                y="30"
-                width="970"
-                height="620"
-                rx="2"
+                x="0"
+                y="0"
+                width="105"
+                height="68"
                 stroke="var(--pitch-line)"
-                strokeWidth="3"
+                strokeWidth="0.5"
               />
 
               {/* Halfway Line */}
               <line
-                x1="525"
-                y1="30"
-                x2="525"
-                y2="650"
+                x1="52.5"
+                y1="0"
+                x2="52.5"
+                y2="68"
                 stroke="var(--pitch-line)"
-                strokeWidth="2.5"
+                strokeWidth="0.35"
               />
 
               {/* Center Circle & Spot */}
               <circle
-                cx="525"
-                cy="340"
-                r="90"
+                cx="52.5"
+                cy="34"
+                r="9.15"
                 stroke="var(--pitch-line)"
-                strokeWidth="2.5"
+                strokeWidth="0.35"
               />
-              <circle cx="525" cy="340" r="4" fill="var(--pitch-line)" />
+              <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
 
               {/* LEFT (GK / Defence) Goal & Penalty Area */}
               <rect
-                x="15"
-                y="290"
-                width="25"
-                height="100"
+                x="0"
+                y="13.8"
+                width="16.5"
+                height="40.4"
                 stroke="var(--pitch-line)"
-                strokeWidth="2.5"
+                strokeWidth="0.35"
               />
               <rect
-                x="40"
-                y="150"
-                width="165"
-                height="380"
+                x="0"
+                y="24.8"
+                width="5.5"
+                height="18.4"
                 stroke="var(--pitch-line)"
-                strokeWidth="2.5"
+                strokeWidth="0.3"
               />
-              <rect
-                x="40"
-                y="240"
-                width="55"
-                height="200"
-                stroke="var(--pitch-line)"
-                strokeWidth="2"
-              />
-              <circle cx="150" cy="340" r="3.5" fill="var(--pitch-line)" />
+              <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
               <path
-                d="M 205 270 A 90 90 0 0 1 205 410"
+                d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5"
                 stroke="var(--pitch-line)"
-                strokeWidth="2"
+                strokeWidth="0.3"
                 fill="none"
               />
 
               {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
               <rect
-                x="1010"
-                y="290"
-                width="25"
-                height="100"
+                x="88.5"
+                y="13.8"
+                width="16.5"
+                height="40.4"
                 stroke="var(--pitch-line)"
-                strokeWidth="2.5"
+                strokeWidth="0.35"
               />
               <rect
-                x="845"
-                y="150"
-                width="165"
-                height="380"
+                x="99.5"
+                y="24.8"
+                width="5.5"
+                height="18.4"
                 stroke="var(--pitch-line)"
-                strokeWidth="2.5"
+                strokeWidth="0.3"
               />
-              <rect
-                x="955"
-                y="240"
-                width="55"
-                height="200"
-                stroke="var(--pitch-line)"
-                strokeWidth="2"
-              />
-              <circle cx="900" cy="340" r="3.5" fill="var(--pitch-line)" />
+              <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
               <path
-                d="M 845 270 A 90 90 0 0 0 845 410"
+                d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5"
                 stroke="var(--pitch-line)"
-                strokeWidth="2"
+                strokeWidth="0.3"
                 fill="none"
               />
 
               {/* Corner Arcs */}
-              <path d="M 40 55 A 25 25 0 0 0 65 30" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-              <path d="M 985 30 A 25 25 0 0 0 1010 55" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-              <path d="M 40 625 A 25 25 0 0 1 65 650" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-              <path d="M 985 650 A 25 25 0 0 1 1010 625" stroke="var(--pitch-line)" strokeWidth="2" fill="none" />
-
-              {/* ========================================================= */}
-              {/* BOLD DESIGNER ATTACK-DIRECTION ARROW (Translucent Gradient) */}
-              {/* ========================================================= */}
-              <g className="select-none pointer-events-none">
-                <defs>
-                  <linearGradient id="attackArrowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.12" />
-                    <stop offset="35%" stopColor="#10B981" stopOpacity="0.6" />
-                    <stop offset="75%" stopColor="#34D399" stopOpacity="0.9" />
-                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.98" />
-                  </linearGradient>
-                  <filter id="arrowGlow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="3.5" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                </defs>
-
-                {/* Translucent background track pill */}
-                <rect
-                  x="210"
-                  y="566"
-                  width="580"
-                  height="26"
-                  rx="13"
-                  fill="#022c22"
-                  fillOpacity="0.75"
-                  stroke="rgba(16,185,129,0.55)"
-                  strokeWidth="1.5"
-                />
-
-                {/* Triple glowing forward chevrons */}
-                <g fill="none" stroke="url(#attackArrowGrad)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0.9">
-                  <path d="M 235 573 L 246 579 L 235 585" />
-                  <path d="M 252 573 L 263 579 L 252 585" />
-                  <path d="M 269 573 L 280 579 L 269 585" />
-                </g>
-
-                {/* Glowing gradient directional runner line */}
-                <line
-                  x1="295"
-                  y1="579"
-                  x2="745"
-                  y2="579"
-                  stroke="url(#attackArrowGrad)"
-                  strokeWidth="3.5"
-                  strokeDasharray="10 5"
-                  filter="url(#arrowGlow)"
-                />
-
-                {/* Sharp arrowhead pointing right toward opponent goal */}
-                <polygon
-                  points="745,570 770,579 745,588 752,579"
-                  fill="#F59E0B"
-                  filter="url(#arrowGlow)"
-                />
-
-                {/* Prominent High-Contrast Monospace Label */}
-                <text
-                  x="515"
-                  y="583.5"
-                  textAnchor="middle"
-                  fill="#F0FDF4"
-                  fontSize="11.5"
-                  fontWeight="900"
-                  fontFamily="ui-monospace, monospace"
-                  letterSpacing="0.28em"
-                  style={{ textShadow: "0 2px 10px rgba(0,0,0,0.95)" }}
-                >
-                  ATTACKING DIRECTION ➔
-                </text>
-              </g>
+              <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+              <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+              <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+              <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
             </svg>
 
             {/* 11 FORMATION SLOTS (Free-form repositionable) */}
