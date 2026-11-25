@@ -62,7 +62,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                var theme = localStorage.getItem('meshmat_theme') || 'dark';
+                var v2Raw = localStorage.getItem('meshmat:v2:store');
+                var v2 = v2Raw ? JSON.parse(v2Raw) : null;
+                var theme = (v2 && v2.theme) || localStorage.getItem('meshmat_theme') || 'dark';
                 document.documentElement.setAttribute('data-theme', theme);
               } catch (e) {}
             `,

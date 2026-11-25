@@ -85,6 +85,12 @@ export default function SquadPage() {
       const targetPlayer = roster.find((p) => p.id === playerId);
       if (!targetPlayer) return;
 
+      if (role === "captain") {
+        setCaptainId(playerId);
+      } else if (role === "vice_captain") {
+        setViceCaptainId(playerId);
+      }
+
       // Optimistic update across roster
       setRoster((prev) =>
         prev.map((p) => {
@@ -159,6 +165,8 @@ export default function SquadPage() {
           setStoredSquad({
             formationId: fId,
             formationName: fName,
+            captainId: currentCaptain?.id || null,
+            viceCaptainId: currentViceCaptain?.id || null,
             players: slots.map((s, i) => {
               const assigned = assignments[s.id];
               return normalizePlayer(
@@ -168,6 +176,7 @@ export default function SquadPage() {
                 i
               );
             }).filter((p) => !!assignments[p.slotId || ""]),
+            roster: roster.map((p, i) => normalizePlayer(p, i)),
           });
         } catch (e) { }
       }
@@ -205,10 +214,22 @@ export default function SquadPage() {
       const effectiveRoster = fetchedRoster.length > 0 ? fetchedRoster : localRoster;
       setRoster(effectiveRoster);
 
-      // 1. Priority A: Hydrate from localStorage if user previously arranged squad
+      // 1. Priority A: Hydrate from unified store (meshmat:v2:store) or saved layout
+      const storedSquad = getStoredSquad();
       const localLayout =
-        getSavedLayoutFromStorage(`${targetTeamId}_${region}`) ||
-        getSavedLayoutFromStorage(targetTeamId);
+        (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0)
+          ? {
+              formationId: storedSquad.formationId,
+              formationName: storedSquad.formationName,
+              slotAssignments: storedSquad.players.map((p) => ({
+                slotId: p.slotId || `pos_${p.number}`,
+                playerId: p.id,
+                x: p.x,
+                y: p.y,
+                label: p.position || p.slotLabel,
+              })),
+            }
+          : getSavedLayoutFromStorage(`${targetTeamId}_${region}`) || getSavedLayoutFromStorage(targetTeamId);
       if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0) {
         const restoredSlots: FormationSlot[] = localLayout.slotAssignments.map((sa) => ({
           id: sa.slotId,

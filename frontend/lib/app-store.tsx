@@ -3,6 +3,14 @@
 import React, { createContext, useContext, useState, useLayoutEffect, useEffect, useCallback } from "react";
 import { getTranslations, MergedDictionary } from "./i18n";
 import { DEFAULT_LANGUAGE, getStoredLanguage, setStoredLanguage, findLanguage } from "./languages";
+import {
+  readV2Store,
+  writeV2Store,
+  setStoredArmbands,
+  setStoredTacticalSensitivity,
+  setStoredRegion,
+  setStoredTheme,
+} from "./v2-store";
 
 export interface ActiveManagerPlay {
   manager: string;
@@ -37,8 +45,13 @@ export interface UnifiedStoreData {
   version: number;
   language: string;
   region: string;
+  theme?: "dark" | "light" | "vibrant";
+  tacticalSensitivity?: number;
+  captainId?: string | null;
+  viceCaptainId?: string | null;
   activeTeamId: string;
   formation: string;
+  activeManagerPlay?: ActiveManagerPlay | null;
   customEntries: Record<string, any>;
   squadLayout: {
     formationId: string;
@@ -53,8 +66,10 @@ export interface AppStoreState {
   // Localization & Region
   language: string;
   region: string;
+  theme: "dark" | "light" | "vibrant";
   setLanguage: (lang: string) => void;
   setRegion: (reg: string) => void;
+  setTheme: (theme: "dark" | "light" | "vibrant") => void;
   t: MergedDictionary;
 
   // Active Team & Session
@@ -102,8 +117,13 @@ const DEFAULT_STORE_DATA: UnifiedStoreData = {
   version: UNIFIED_STORE_VERSION,
   language: "English",
   region: "England",
+  theme: "dark",
+  tacticalSensitivity: 75,
+  captainId: null,
+  viceCaptainId: null,
   activeTeamId: "team_demo",
   formation: "4-3-3",
+  activeManagerPlay: null,
   customEntries: {},
   squadLayout: {
     formationId: "4-3-3",
@@ -125,6 +145,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   // Server-rendered defaults
   const [language, setLanguageState] = useState<string>("English");
   const [region, setRegionState] = useState<string>("England");
+  const [theme, setThemeState] = useState<"dark" | "light" | "vibrant">("dark");
   const [activeTeamId, setActiveTeamIdState] = useState<string>("team_demo");
   const [selectedManager, setSelectedManagerState] = useState<string>("Brian Clough");
   const [playstyle, setPlaystyleState] = useState<string>("possession");
@@ -145,29 +166,38 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === "undefined") return;
 
     try {
-      const raw = localStorage.getItem(UNIFIED_STORE_KEY);
-      if (raw) {
-        const parsed: UnifiedStoreData = JSON.parse(raw);
-        if (parsed && parsed.version === UNIFIED_STORE_VERSION) {
-          if (parsed.language) setLanguageState(parsed.language);
-          if (parsed.region) setRegionState(parsed.region);
-          if (parsed.activeTeamId) setActiveTeamIdState(parsed.activeTeamId);
-          if (parsed.formation) setFormationState(parsed.formation);
-          if (parsed.simulatorSettings) {
-            setSimulatorSettingsState(parsed.simulatorSettings);
-            if (parsed.simulatorSettings.selectedManager) {
-              setSelectedManagerState(parsed.simulatorSettings.selectedManager);
-            }
-            if (parsed.simulatorSettings.playstyle) {
-              setPlaystyleState(parsed.simulatorSettings.playstyle);
-            }
-          }
-          if (Array.isArray(parsed.trainingLogs)) {
-            setTrainingLogsState(parsed.trainingLogs);
-          }
-          if (parsed.customEntries) {
-            setCustomEntriesState(parsed.customEntries);
-          }
+      const v2 = readV2Store();
+      if (v2) {
+        if (v2.language) setLanguageState(v2.language);
+        if (v2.region) setRegionState(v2.region);
+        if (v2.theme) setThemeState(v2.theme);
+        if (typeof v2.tacticalSensitivity === "number") setTacticalSensitivityState(v2.tacticalSensitivity);
+        if (v2.captainId !== undefined) setCaptainIdState(v2.captainId);
+        if (v2.viceCaptainId !== undefined) setViceCaptainIdState(v2.viceCaptainId);
+        if (v2.activeTeamId) setActiveTeamIdState(v2.activeTeamId);
+        if (v2.activeManagerPlay) setActiveManagerPlayState(v2.activeManagerPlay);
+        if (v2.squad?.formationId) setFormationState(v2.squad.formationId);
+
+        if (v2.simulate) {
+          setSimulatorSettingsState((prev) => ({
+            ...prev,
+            ...(v2.simulate?.playstyle ? { playstyle: v2.simulate.playstyle } : {}),
+            ...(v2.simulate?.selectedManager ? { selectedManager: v2.simulate.selectedManager } : {}),
+            ...(v2.simulate?.scenarioMode ? { scenarioMode: v2.simulate.scenarioMode } : {}),
+            ...(v2.simulate?.opponentShape ? { opponentShape: v2.simulate.opponentShape } : {}),
+          }));
+          if (v2.simulate.selectedManager) setSelectedManagerState(v2.simulate.selectedManager);
+          if (v2.simulate.playstyle) setPlaystyleState(v2.simulate.playstyle);
+        }
+
+        if (Array.isArray(v2.trainingSessions) && v2.trainingSessions.length > 0) {
+          setTrainingLogsState(v2.trainingSessions as any);
+        } else if (Array.isArray(v2.trainingLogs) && v2.trainingLogs.length > 0) {
+          setTrainingLogsState(v2.trainingLogs);
+        }
+
+        if (v2.customEntries) {
+          setCustomEntriesState(v2.customEntries);
         }
       }
     } catch {
@@ -175,7 +205,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Helper to persist snapshot to versioned key
+  // Helper to persist snapshot to unified versioned key
   const persistStore = useCallback(
     (overrides?: Partial<UnifiedStoreData>) => {
       if (typeof window === "undefined") return;
@@ -184,8 +214,13 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           version: UNIFIED_STORE_VERSION,
           language,
           region,
+          theme,
+          tacticalSensitivity,
+          captainId,
+          viceCaptainId,
           activeTeamId,
           formation,
+          activeManagerPlay,
           customEntries,
           squadLayout: {
             formationId: formation,
@@ -199,7 +234,20 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem(UNIFIED_STORE_KEY, JSON.stringify(currentData));
       } catch {}
     },
-    [language, region, activeTeamId, formation, customEntries, simulatorSettings, trainingLogs]
+    [
+      language,
+      region,
+      theme,
+      tacticalSensitivity,
+      captainId,
+      viceCaptainId,
+      activeTeamId,
+      formation,
+      activeManagerPlay,
+      customEntries,
+      simulatorSettings,
+      trainingLogs,
+    ]
   );
 
   // Synchronize document dir (RTL vs LTR) and lang attribute safely
@@ -227,7 +275,21 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const setRegion = useCallback(
     (reg: string) => {
       setRegionState(reg);
+      setStoredRegion(reg);
       persistStore({ region: reg });
+    },
+    [persistStore]
+  );
+
+  const setTheme = useCallback(
+    (newTheme: "dark" | "light" | "vibrant") => {
+      setThemeState(newTheme);
+      setStoredTheme(newTheme);
+      persistStore({ theme: newTheme });
+      if (typeof window !== "undefined") {
+        document.documentElement.setAttribute("data-theme", newTheme);
+        window.dispatchEvent(new Event("meshmat:theme_changed"));
+      }
     },
     [persistStore]
   );
@@ -272,22 +334,41 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [persistStore]
   );
 
-  const setCaptainId = useCallback((id: string | null) => {
-    setCaptainIdState(id);
-  }, []);
+  const setCaptainId = useCallback(
+    (id: string | null) => {
+      setCaptainIdState(id);
+      setStoredArmbands(id, viceCaptainId);
+      persistStore({ captainId: id });
+    },
+    [viceCaptainId, persistStore]
+  );
 
-  const setViceCaptainId = useCallback((id: string | null) => {
-    setViceCaptainIdState(id);
-  }, []);
+  const setViceCaptainId = useCallback(
+    (id: string | null) => {
+      setViceCaptainIdState(id);
+      setStoredArmbands(captainId, id);
+      persistStore({ viceCaptainId: id });
+    },
+    [captainId, persistStore]
+  );
 
-  const setTacticalSensitivity = useCallback((val: number) => {
-    const clamped = Math.max(25, Math.min(100, Math.round(val)));
-    setTacticalSensitivityState(clamped);
-  }, []);
+  const setTacticalSensitivity = useCallback(
+    (val: number) => {
+      const clamped = Math.max(25, Math.min(100, Math.round(val)));
+      setTacticalSensitivityState(clamped);
+      setStoredTacticalSensitivity(clamped);
+      persistStore({ tacticalSensitivity: clamped });
+    },
+    [persistStore]
+  );
 
-  const setActiveManagerPlay = useCallback((play: ActiveManagerPlay | null) => {
-    setActiveManagerPlayState(play);
-  }, []);
+  const setActiveManagerPlay = useCallback(
+    (play: ActiveManagerPlay | null) => {
+      setActiveManagerPlayState(play);
+      persistStore({ activeManagerPlay: play });
+    },
+    [persistStore]
+  );
 
   const setSimulatorSettings = useCallback(
     (settings: Partial<SimulatorRunSettings>) => {
@@ -326,8 +407,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         language,
         region,
+        theme,
         setLanguage,
         setRegion,
+        setTheme,
         t,
         activeTeamId,
         setActiveTeamId,
@@ -364,8 +447,10 @@ export function useAppStore(): AppStoreState {
     return {
       language: "English",
       region: "England",
+      theme: "dark",
       setLanguage: () => {},
       setRegion: () => {},
+      setTheme: () => {},
       t: getTranslations("English"),
       activeTeamId: "team_demo",
       setActiveTeamId: () => {},

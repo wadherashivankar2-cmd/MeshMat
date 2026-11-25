@@ -11,6 +11,7 @@ import {
   getStoredSquad,
   setStoredSquad,
   normalizePlayer,
+  getStoredRegion,
 } from "@/lib/v2-store";
 import { getOpponent11 } from "@/lib/opponent-shapes";
 import {
@@ -296,7 +297,7 @@ export default function SimulatePage() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("meshmat_selected_region");
+      const stored = getStoredRegion() || userCountry;
       if (stored) setUserCountry(stored);
 
       const params = new URLSearchParams(window.location.search);
@@ -347,6 +348,7 @@ export default function SimulatePage() {
         if (stored.throwInZone) setThrowInZone(stored.throwInZone as ThrowInZone);
         if (stored.freeKickType) setFreeKickType(stored.freeKickType as FreeKickType);
         if (stored.lastRun) setSimData(stored.lastRun);
+        if (Array.isArray(stored.recordedMoves)) setRecordedMoves(stored.recordedMoves);
       }
     } catch { }
   }, []);
@@ -376,6 +378,11 @@ export default function SimulatePage() {
   >([]);
   const [isReplayingSequence, setIsReplayingSequence] = useState<boolean>(false);
   const [replayStepIdx, setReplayStepIdx] = useState<number>(-1);
+
+  // Synchronize multi-move recorded play sequence to unified v2 store
+  useEffect(() => {
+    persistSimulateSetting({ recordedMoves });
+  }, [recordedMoves, persistSimulateSetting]);
 
   const centralityAnalysis = simData?.centralityAnalysis;
   const expectedThreatGrid = simData?.expectedThreatGrid || DEFAULT_XT_GRID;

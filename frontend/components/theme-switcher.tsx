@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Moon, Sun, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { readV2Store, setStoredTheme } from "@/lib/v2-store";
 
 export type Theme = "dark" | "light" | "vibrant";
 
@@ -12,15 +13,17 @@ export function ThemeSwitcher({ className }: { className?: string }) {
 
   useEffect(() => {
     setMounted(true);
-    const saved = (localStorage.getItem("meshmat_theme") as Theme) || "dark";
+    const v2 = readV2Store();
+    const saved = v2.theme || (localStorage.getItem("meshmat_theme") as Theme) || "dark";
     if (["dark", "light", "vibrant"].includes(saved)) {
-      setTheme(saved);
+      setTheme(saved as Theme);
       document.documentElement.setAttribute("data-theme", saved);
     }
   }, []);
 
   const handleSelect = (newTheme: Theme) => {
     setTheme(newTheme);
+    setStoredTheme(newTheme);
     localStorage.setItem("meshmat_theme", newTheme);
     document.documentElement.setAttribute("data-theme", newTheme);
   };

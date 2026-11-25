@@ -5,6 +5,7 @@ import { useAppStore } from "@/lib/app-store";
 import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
 import { Theme } from "@/components/theme-switcher";
+import { readV2Store, setStoredTheme } from "@/lib/v2-store";
 import { Button } from "@/components/ui/button";
 import {
   X,
@@ -44,9 +45,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const saved = (localStorage.getItem("meshmat_theme") as Theme) || "dark";
+    const v2 = readV2Store();
+    const saved = v2.theme || (localStorage.getItem("meshmat_theme") as Theme) || "dark";
     if (["dark", "light", "vibrant"].includes(saved)) {
-      setCurrentTheme(saved);
+      setCurrentTheme(saved as Theme);
     }
   }, [isOpen]);
 
@@ -65,6 +67,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const handleThemeChange = (newTheme: Theme) => {
     setCurrentTheme(newTheme);
     if (typeof window !== "undefined") {
+      setStoredTheme(newTheme);
       localStorage.setItem("meshmat_theme", newTheme);
       document.documentElement.setAttribute("data-theme", newTheme);
       window.dispatchEvent(new Event("meshmat:theme_changed"));
