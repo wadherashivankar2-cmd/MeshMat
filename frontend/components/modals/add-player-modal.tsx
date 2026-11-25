@@ -77,7 +77,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
       isOpen={isOpen}
       onClose={onClose}
       title="Add Player to Roster"
-      description="Register a new player in the Relate graph (up to 40 players)."
+      description="Register a new player in the squad (up to 40 players)."
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-1">
         {error && (
@@ -159,7 +159,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
 
         <div className="pt-2">
           <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
-            Save Player to Graph
+            Save Player
           </Button>
         </div>
       </form>

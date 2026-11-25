@@ -117,7 +117,7 @@ export default function ImprovePage() {
         console.warn("Backend struggle logging fallback to local memory", err);
       }
 
-      setLoggedNotification(`✓ Logged to Knowledge Graph: ${selectedPlayer.name} → ${selectedDrill.title}`);
+      setLoggedNotification(`✓ Logged: ${selectedPlayer.name} → ${selectedDrill.title}`);
       setTimeout(() => setLoggedNotification(null), 4000);
     } finally {
       setIsLogging(false);

@@ -194,7 +194,7 @@ export default function TrainingPage() {
     <div className="w-full max-w-none px-0 py-2.5 sm:py-3 space-y-6 select-none">
       <TacticalLoader
         isLoading={actionLoading}
-        label="Syncing Practice Sessions with Relate Knowledge Graph..."
+        label="Syncing Practice Sessions..."
       />
 
       {/* Header Banner */}

@@ -191,7 +191,7 @@ export const PitchSlot = memo(function PitchSlot({
               {/* Struggle indicator dot if reports exist */}
               {assignedPlayer.reportCount > 0 && (
                 <span
-                  title={`${assignedPlayer.reportCount} struggle reports in Relate graph`}
+                  title={`${assignedPlayer.reportCount} struggle reports`}
                   className="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-warn text-slate-950 text-[10px] font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse z-10"
                 >
                   !

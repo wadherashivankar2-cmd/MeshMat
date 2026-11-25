@@ -44,9 +44,6 @@ export function TopNav() {
               <div className="flex flex-col shrink-0">
                 <span className="font-extrabold text-base sm:text-lg tracking-tight text-foreground flex items-center gap-1.5 sm:gap-2">
                   MeshMat
-                  <span className="text-[10px] sm:text-[11px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-primary-subtle text-primary border border-primary/40">
-                    GRAPH
-                  </span>
                 </span>
               </div>
             </Link>

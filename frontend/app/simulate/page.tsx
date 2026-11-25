@@ -321,6 +321,8 @@ export default function SimulatePage() {
   const [showXtHeatmap, setShowXtHeatmap] = useState<boolean>(false);
   const [showHubTrap, setShowHubTrap] = useState<boolean>(false);
   const [isExportingPlaycard, setIsExportingPlaycard] = useState<boolean>(false);
+  const [controlPanelCollapsed, setControlPanelCollapsed] = useState<boolean>(false);
+  const [isSquadEmpty, setIsSquadEmpty] = useState<boolean>(false);
 
   // Multi-Move Play Sequence Recorder State (up to 5 consecutive moves)
   const [isRecordingPlay, setIsRecordingPlay] = useState<boolean>(false);
@@ -408,7 +410,7 @@ export default function SimulatePage() {
 
   const pitchRef = useRef<HTMLDivElement>(null);
 
-  // Auto-Hydrate squad if visited directly
+  // Auto-Hydrate squad if visited directly and verify squad populated
   useEffect(() => {
     let isMounted = true;
     async function ensureHydration() {
@@ -419,12 +421,56 @@ export default function SimulatePage() {
           // Ignore if already active or demo fail
         }
       }
+      try {
+        const raw = localStorage.getItem(`meshmat:squad-layout:${currentTeamId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.slotAssignments)) {
+            const fielded = parsed.slotAssignments.filter((s: any) => !!s.playerId).length;
+            if (isMounted) setIsSquadEmpty(fielded === 0);
+            return;
+          }
+        }
+        if (isMounted) setIsSquadEmpty(true);
+      } catch {
+        if (isMounted) setIsSquadEmpty(false);
+      }
     }
     ensureHydration();
     return () => {
       isMounted = false;
     };
-  }, [session, loginDemo]);
+  }, [session, loginDemo, currentTeamId]);
+
+  // Seed neutral XI sample squad for empty state
+  const handleSeedXI = () => {
+    const seededMap = [
+      { slotId: "pos_1", playerId: "ply_dax", label: "GK", x: 10, y: 50 },
+      { slotId: "pos_2", playerId: "ply_ren", label: "LB", x: 28, y: 18 },
+      { slotId: "pos_3", playerId: "ply_bram", label: "LCB", x: 26, y: 38 },
+      { slotId: "pos_4", playerId: "ply_taro", label: "RCB", x: 26, y: 62 },
+      { slotId: "pos_5", playerId: "ply_zane", label: "RB", x: 28, y: 82 },
+      { slotId: "pos_6", playerId: "ply_kiro", label: "DM", x: 44, y: 50 },
+      { slotId: "pos_7", playerId: "ply_arlo", label: "CM", x: 55, y: 36 },
+      { slotId: "pos_8", playerId: "ply_milo", label: "AM", x: 62, y: 64 },
+      { slotId: "pos_9", playerId: "ply_nico", label: "LW", x: 75, y: 20 },
+      { slotId: "pos_10", playerId: "ply_jett", label: "RW", x: 75, y: 80 },
+      { slotId: "pos_11", playerId: "ply_finn", label: "ST", x: 84, y: 50 },
+    ];
+    try {
+      localStorage.setItem(
+        `meshmat:squad-layout:${currentTeamId}`,
+        JSON.stringify({
+          formationId: "4-3-3",
+          formationName: "4-3-3 Attack",
+          slotAssignments: seededMap,
+          timestamp: Date.now(),
+        })
+      );
+    } catch {}
+    setIsSquadEmpty(false);
+    fetchSimulation();
+  };
 
   // Invalidate predictive prefetch cache whenever tactical parameters or team change
   useEffect(() => {
@@ -468,19 +514,24 @@ export default function SimulatePage() {
   const steps = simData?.steps || [];
   const currentStep: SimStep | null = steps[currentStepIdx] || steps[0] || null;
 
-  // Real-time animation timer
+  // Real-time animation timer: ~600ms per pass + 150ms pause between passes
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (isPlaying && steps.length > 0) {
+      setIsAnimatingPass(true);
       timer = setInterval(() => {
+        setIsAnimatingPass(true);
         setCurrentStepIdx((prev) => {
           if (prev >= steps.length - 1) {
             setIsPlaying(false);
+            setIsAnimatingPass(false);
             return prev;
           }
           return prev + 1;
         });
-      }, 2000 / speed);
+      }, 750 / speed);
+    } else {
+      setIsAnimatingPass(false);
     }
     return () => clearInterval(timer);
   }, [isPlaying, steps.length, speed]);
@@ -1803,12 +1854,12 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-full max-w-none mx-0 px-0 py-6 space-y-6 overflow-x-hidden">
-      {/* Global Tactical Loader with rotating Football Tips */}
+    <div className="w-full max-w-none mx-0 px-0 py-4 space-y-4 overflow-x-hidden">
+      {/* Global Tactical Loader */}
       <TacticalLoader
         isLoading={loading}
         delayMs={150}
-        label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with 14D ML Engine...`}
+        label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with Tactical Engine...`}
       />
 
       {/* Inline Graceful Fallback Banner if server returns transient error */}
@@ -1829,2078 +1880,635 @@ export default function SimulatePage() {
         </div>
       )}
 
-      {/* Top Header & Simulation Telemetry */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-sm shrink-0">
-            <Activity className="w-4 h-4 text-slate-950" />
+      {/* Empty State when squad has 0 fielded players */}
+      {isSquadEmpty ? (
+        <div className="flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-surface border border-white/10 shadow-2xl space-y-4 my-8">
+          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
+            <Users className="w-8 h-8 text-emerald-400" />
           </div>
-          <div>
-            <h1 className="text-base sm:text-lg font-black text-foreground tracking-tight flex items-center gap-2">
-              Tactical & Set-Piece Simulator
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-primary/20 text-primary border border-primary/40">
-                14D VECTOR
-              </span>
-            </h1>
-            <p className="text-xs text-muted">
-              22-player synchronized trajectories & passing lanes.
+          <div className="space-y-1 max-w-md">
+            <h2 className="text-xl font-black text-foreground tracking-tight">Your Squad is Empty</h2>
+            <p className="text-sm text-muted">
+              Add players to your starting XI or seed a sample team to run passing simulations.
             </p>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={() => setActiveTab(activeTab === "rangnick" ? "pitch" : "rangnick")}
-            className={cn(
-              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 select-none",
-              activeTab === "rangnick"
-                ? "bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md"
-                : "bg-surface-2 text-muted hover:text-foreground border-white/10"
-            )}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Tactical Masterclass</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Self-Contained Dropdowns Toolbar with z-[90] and Opaque Solid Backgrounds */}
-      <div
-        ref={simDropdownRef}
-        className="relative z-40 p-2 rounded-2xl bg-surface-2/90 border border-white/10 backdrop-blur-xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
-      >
-        {/* 1. Mode Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setActiveDropdown(activeDropdown === "mode" ? null : "mode")}
-            className={cn(
-              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
-              activeDropdown === "mode"
-                ? "bg-slate-900 border-primary ring-2 ring-primary/20 text-primary"
-                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-1.5 truncate">
-              <Activity className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="truncate">
-                {scenarioMode === "open_play" ? "Open Play" : scenarioMode === "throw_in" ? "Throw-Ins" : "Free-Kicks"}
-              </span>
-            </div>
-            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "mode" && "rotate-180")} />
-          </button>
-
-          {activeDropdown === "mode" && (
-            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[180px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              {[
-                { id: "open_play", label: "Open Play", desc: "Dynamic 11v11" },
-                { id: "throw_in", label: "Throw-Ins", desc: "Set-piece zone" },
-                { id: "free_kick", label: "Free-Kicks", desc: "Dead-ball delivery" },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    handleModeSwitch(m.id as SimScenarioMode);
-                    setActiveTab("pitch");
-                    setActiveDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
-                    scenarioMode === m.id
-                      ? "bg-primary/20 text-primary font-bold border border-primary/30"
-                      : "hover:bg-white/[0.08] text-foreground"
-                  )}
-                >
-                  <span className="font-extrabold">{m.label}</span>
-                  <span className="text-[10px] text-muted">{m.desc}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 2. Playstyle Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setActiveDropdown(activeDropdown === "playstyle" ? null : "playstyle")}
-            className={cn(
-              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
-              activeDropdown === "playstyle"
-                ? "bg-slate-900 border-primary ring-2 ring-primary/20 text-primary"
-                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-1.5 truncate">
-              <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="truncate">
-                {PLAYSTYLES.find((p) => p.id === playstyle)?.name || "Playstyle"}
-              </span>
-            </div>
-            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "playstyle" && "rotate-180")} />
-          </button>
-
-          {activeDropdown === "playstyle" && (
-            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[210px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              {PLAYSTYLES.map((ps) => (
-                <button
-                  key={ps.id}
-                  type="button"
-                  onClick={() => {
-                    handlePlaystyleSwitch(ps.id);
-                    setActiveDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
-                    playstyle === ps.id
-                      ? "bg-primary/20 text-primary font-bold border border-primary/30"
-                      : "hover:bg-white/[0.08] text-foreground"
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold">{ps.name}</span>
-                    <span className="text-[10px] font-mono text-muted">{ps.tag}</span>
-                  </div>
-                  <span className="text-[10px] text-muted">{ps.shortDesc}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 3. Opponent Defensive Block Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setActiveDropdown(activeDropdown === "block" ? null : "block")}
-            className={cn(
-              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
-              activeDropdown === "block"
-                ? "bg-slate-900 border-red-500 ring-2 ring-red-500/20 text-red-300"
-                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-1.5 truncate">
-              <Shield className="w-3.5 h-3.5 text-bad shrink-0" />
-              <span className="truncate">
-                {OPPONENT_SHAPES.find((o) => o.id === opponentShape)?.name || "Block"}
-              </span>
-            </div>
-            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "block" && "rotate-180")} />
-          </button>
-
-          {activeDropdown === "block" && (
-            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[200px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              {OPPONENT_SHAPES.map((opp) => (
-                <button
-                  key={opp.id}
-                  type="button"
-                  onClick={() => {
-                    handleOpponentShapeSwitch(opp.id);
-                    setActiveDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
-                    opponentShape === opp.id
-                      ? "bg-red-500/20 text-red-300 font-bold border border-red-500/30"
-                      : "hover:bg-white/[0.08] text-foreground"
-                  )}
-                >
-                  <span className="font-extrabold">{opp.name}</span>
-                  <span className="text-[10px] text-muted">{opp.desc}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 4. Tactical Playbook Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setActiveDropdown(activeDropdown === "playbook" ? null : "playbook")}
-            className={cn(
-              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
-              activeDropdown === "playbook"
-                ? "bg-slate-900 border-primary ring-2 ring-primary/20 text-primary"
-                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-1.5 truncate">
-              <Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              <span className="truncate">
-                {OPPOSITION_SCENARIOS.find((s) => s.id === selectedScenarioId)?.badge || "Playbook"}
-              </span>
-            </div>
-            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "playbook" && "rotate-180")} />
-          </button>
-
-          {activeDropdown === "playbook" && (
-            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[220px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              {OPPOSITION_SCENARIOS.map((sc) => (
-                <button
-                  key={sc.id}
-                  type="button"
-                  onClick={() => {
-                    handleApplyScenario(sc);
-                    setActiveDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
-                    selectedScenarioId === sc.id
-                      ? "bg-primary/20 text-primary font-bold border border-primary/30"
-                      : "hover:bg-white/[0.08] text-foreground"
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold">{sc.title}</span>
-                    <span className="text-[10px] font-mono text-muted">{sc.badge}</span>
-                  </div>
-                  <span className="text-[10px] text-muted">{sc.tagline}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 5. Pass Type Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setActiveDropdown(activeDropdown === "passtype" ? null : "passtype")}
-            className={cn(
-              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
-              activeDropdown === "passtype"
-                ? "bg-slate-900 border-amber-400 ring-2 ring-amber-400/20 text-amber-300"
-                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-1.5 truncate">
-              <Target className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="truncate">
-                {passTypeMode === "auto" ? "Auto Pass" : passTypeMode === "feet" ? "To Feet" : "Through"}
-              </span>
-            </div>
-            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "passtype" && "rotate-180")} />
-          </button>
-
-          {activeDropdown === "passtype" && (
-            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[180px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              {[
-                { id: "auto", label: "Auto (Vector)", desc: "Calculated trajectory" },
-                { id: "feet", label: "To Feet", desc: "Ground ball to body" },
-                { id: "through", label: "Through Ball", desc: "Leading sprint space" },
-              ].map((pt) => (
-                <button
-                  key={pt.id}
-                  type="button"
-                  onClick={() => {
-                    setPassTypeMode(pt.id as "auto" | "feet" | "through");
-                    setActiveDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
-                    passTypeMode === pt.id
-                      ? "bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30"
-                      : "hover:bg-white/[0.08] text-foreground"
-                  )}
-                >
-                  <span className="font-extrabold">{pt.label}</span>
-                  <span className="text-[10px] text-muted">{pt.desc}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 6. Manager Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setActiveDropdown(activeDropdown === "manager" ? null : "manager")}
-            className={cn(
-              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
-              activeDropdown === "manager"
-                ? "bg-slate-900 border-amber-400 ring-2 ring-amber-400/20 text-amber-300"
-                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-1.5 truncate">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="truncate">{selectedManager}</span>
-            </div>
-            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "manager" && "rotate-180")} />
-          </button>
-
-          {activeDropdown === "manager" && (
-            <div className="absolute right-0 top-full mt-1.5 z-[90] min-w-[220px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              {TACTICAL_MANAGERS.map((mgr) => (
-                <button
-                  key={mgr.name}
-                  type="button"
-                  onClick={() => {
-                    setSelectedManager(mgr.name);
-                    setPlaystyle(mgr.defaultPlaystyle);
-                    setActiveManagerPlay({
-                      manager: mgr.name,
-                      instruction: mgr.shortDesc,
-                      playstyle: mgr.defaultPlaystyle,
-                      timestamp: Date.now(),
-                    });
-                    fetchSimulation(scenarioMode, mgr.defaultPlaystyle, opponentShape, throwInZone, freeKickType);
-                    setActiveDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center gap-2 transition-colors",
-                    selectedManager === mgr.name
-                      ? "bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30"
-                      : "hover:bg-white/[0.08] text-foreground"
-                  )}
-                >
-                  <img
-                    src={mgr.avatar}
-                    alt={mgr.name}
-                    className="w-7 h-7 rounded-lg object-cover object-top border border-white/20 shrink-0 shadow-sm"
-                  />
-                  <div className="flex flex-col truncate">
-                    <span className="font-extrabold truncate">{mgr.name}</span>
-                    <span className="text-[10px] text-muted truncate">{mgr.tag}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Set-Piece Secondary Selectors (Throw-In Zone or Free-Kick Routine) */}
-      {scenarioMode === "throw_in" && (
-        <div className="flex items-center gap-1.5 p-2 rounded-xl bg-surface-2 border border-white/10 text-xs font-mono">
-          <span className="text-muted mr-1">Zone:</span>
-          {THROW_IN_ZONES.map((zone) => (
-            <button
-              key={zone.id}
-              onClick={() => handleThrowInZoneSwitch(zone.id)}
-              className={cn(
-                "px-2.5 py-1 rounded-lg text-xs font-bold transition-all border",
-                throwInZone === zone.id
-                  ? "bg-primary text-slate-950 border-primary font-black shadow-xs"
-                  : "bg-surface text-muted hover:text-foreground border-white/10"
-              )}
+          <div className="flex items-center gap-3 pt-2">
+            <Button
+              variant="primary"
+              onClick={handleSeedXI}
+              className="gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20"
             >
-              {zone.name}
-            </button>
-          ))}
+              <Sparkles className="w-4 h-4" />
+              <span>Seed XI</span>
+            </Button>
+            <Link href="/squad">
+              <Button variant="outline" className="gap-2">
+                <span>Go to Squad</span>
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
         </div>
-      )}
-
-      {scenarioMode === "free_kick" && (
-        <div className="flex items-center gap-1.5 p-2 rounded-xl bg-surface-2 border border-white/10 text-xs font-mono">
-          <span className="text-muted mr-1">Routine:</span>
-          {FREE_KICK_TYPES.map((fk) => (
-            <button
-              key={fk.id}
-              onClick={() => handleFreeKickTypeSwitch(fk.id)}
-              className={cn(
-                "px-2.5 py-1 rounded-lg text-xs font-bold transition-all border",
-                freeKickType === fk.id
-                  ? "bg-primary text-slate-950 border-primary font-black shadow-xs"
-                  : "bg-surface text-muted hover:text-foreground border-white/10"
-              )}
-            >
-              {fk.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Set-Piece Assigned Roles Strip */}
-      {setPieceAssignments && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-surface border border-white/10 shadow-sm">
-          {Object.entries(setPieceAssignments).map(([roleKey, detail]: [string, SetPieceRoleDetail]) => (
-            <div
-              key={roleKey}
-              className="p-2.5 rounded-xl bg-surface-2/70 border border-primary/20 flex flex-col gap-1"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-primary truncate">
-                  {detail.roleLabel}
-                </span>
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-surface border border-white/10 text-foreground">
-                  #{detail.number}
-                </span>
+      ) : (
+        /* 2-Column Responsive Layout: Left Pitch, Right 280px Collapsible Control Panel */
+        <div className="flex flex-col lg:flex-row gap-4 items-start w-full min-h-[calc(100vh-140px)]">
+          {/* LEFT: Pitch Canvas Container (fills available height, 105:68, never cropped) */}
+          <div className="flex-1 w-full flex flex-col items-center justify-center min-w-0">
+            {/* Play, Pause, Replay Controls Bar on Top of Pitch */}
+            <div className="w-full flex items-center justify-between mb-3 px-3 py-2 rounded-2xl bg-surface border border-white/10">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={isPlaying ? "danger" : "primary"}
+                  size="sm"
+                  onClick={() => setIsPlaying(!isPlaying)}
+                  className="h-8 text-xs font-black min-w-[90px] gap-1.5"
+                >
+                  {isPlaying ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" /> Pause
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5 fill-current" /> Play
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleReset}
+                  disabled={isPlaying}
+                  className="h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Replay</span>
+                </Button>
               </div>
-              <p className="text-xs font-extrabold text-foreground truncate">{detail.name}</p>
-              <p className="text-[11px] text-muted truncate">{detail.reason}</p>
-            </div>
-          ))}
-        </div>
-      )}
 
-      {/* Live Coaching Cue Strip for Active Scenario */}
-      {currentScenario && (
-        <div className="p-2.5 rounded-2xl bg-surface-2 border border-primary/30 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 shrink-0">
-            <Zap className="w-3.5 h-3.5 text-primary" />
-            <span className="font-mono font-bold text-primary uppercase text-[10px]">
-              {currentScenario.title}:
-            </span>
-            <span className="font-bold text-foreground">
-              Target {currentScenario.targetRole}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
-            <span className="bg-black/30 px-2 py-0.5 rounded border border-white/5">
-              <strong className="text-blue-300">Setup:</strong> {currentScenario.setupCue}
-            </span>
-            <span className="bg-black/30 px-2 py-0.5 rounded border border-white/5">
-              <strong className="text-amber-300">Trigger:</strong> {currentScenario.triggerCue}
-            </span>
-            <span className="bg-black/30 px-2 py-0.5 rounded border border-white/5">
-              <strong className="text-emerald-300">Pass:</strong> {currentScenario.keyPassCue}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* 4 Legendary Tactical Managers + Real LLM Advisor View */}
-      {activeTab === "rangnick" && (
-        <div className="p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-6 animate-in fade-in duration-200">
-          {/* Manager Selector Cards (4 Legends) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-amber-400" />
-                Select Tactical Manager
-              </span>
-              <span className="text-[11px] font-mono font-bold text-amber-400 px-2.5 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30">
-                {coachResponse?.quota?.remaining ?? 5} / 5 Daily Coach Queries Remaining
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {TACTICAL_MANAGERS.map((mgr) => {
-                const isSelected = selectedManager === mgr.name;
-                return (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-muted">
+                  Step {currentStepIdx + 1} of {steps.length || 1}
+                </span>
+                <div className="flex items-center gap-1">
                   <button
-                    key={mgr.name}
-                    type="button"
-                    onClick={() => {
-                      setSelectedManager(mgr.name);
-                      setPlaystyle(mgr.defaultPlaystyle);
-                      setActiveManagerPlay({
-                        manager: mgr.name,
-                        instruction: mgr.shortDesc,
-                        playstyle: mgr.defaultPlaystyle,
-                        timestamp: Date.now(),
-                      });
-                    }}
+                    onClick={() => setSpeed(1)}
                     className={cn(
-                      "p-3 rounded-2xl border text-left flex items-center gap-3 transition-all duration-200 select-none",
-                      isSelected
-                        ? "bg-amber-400/15 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)] ring-2 ring-amber-400/50"
-                        : "bg-surface-2 hover:bg-white/[0.08] border-white/10 text-muted hover:text-foreground"
+                      "px-2 py-0.5 rounded text-[10px] font-bold border",
+                      speed === 1 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
                     )}
                   >
-                    <img
-                      src={mgr.avatar}
-                      alt={mgr.name}
-                      className="w-12 h-12 rounded-xl object-cover object-top border border-white/20 shrink-0 shadow-md"
-                    />
-                    <div className="flex flex-col truncate">
-                      <span className={cn("text-xs font-extrabold truncate", isSelected ? "text-amber-300" : "text-foreground")}>
-                        {mgr.name}
-                      </span>
-                      <span className="text-[10px] text-muted truncate">{mgr.tag}</span>
-                    </div>
+                    1x
                   </button>
+                  <button
+                    onClick={() => setSpeed(2)}
+                    className={cn(
+                      "px-2 py-0.5 rounded text-[10px] font-bold border",
+                      speed === 2 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
+                    )}
+                  >
+                    2x
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Pitch Container with exact 105:68 FIFA Aspect Ratio */}
+            <div
+              className="relative w-full rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
+              style={{
+                aspectRatio: "105 / 68",
+                maxHeight: "calc(100vh - 210px)",
+                width: "100%",
+              }}
+              ref={pitchRef}
+              onPointerMove={handlePitchPointerMove}
+              onPointerUp={handlePitchPointerUp}
+              onPointerCancel={handlePitchPointerUp}
+            >
+              {/* Turf Mowing Stripes */}
+              <div
+                className="absolute inset-0 opacity-20 pointer-events-none"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
+                }}
+              />
+
+              {/* Legend along the pitch's bottom edge */}
+              <div className="absolute bottom-2 left-3 right-3 z-30 flex items-center justify-between pointer-events-none select-none">
+                <div className="flex items-center gap-3 px-3 py-1 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-[10px] font-mono shadow-md">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 rounded bg-[#10b981]" />
+                    <span className="text-emerald-300 font-bold">Defensive</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 rounded bg-[#06b6d4]" />
+                    <span className="text-cyan-300 font-bold">Fair</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 rounded bg-[#f59e0b]" />
+                    <span className="text-amber-300 font-bold">Risky</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 rounded bg-[#f43f5e]" />
+                    <span className="text-rose-300 font-bold">Super Risky</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tactical Pitch Markings SVG */}
+              <svg
+                className="absolute inset-0 w-full h-full"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}
+              >
+                <defs>
+                  <marker id="arrow-gold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#fbbf24" />
+                  </marker>
+                  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#22d3ee" />
+                  </marker>
+                  <marker id="arrow-defensive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#10b981" />
+                  </marker>
+                  <marker id="arrow-fair" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#06b6d4" />
+                  </marker>
+                  <marker id="arrow-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f59e0b" />
+                  </marker>
+                  <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f43f5e" />
+                  </marker>
+                  <filter id="gold-glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.6" floodColor="#fbbf24" floodOpacity="0.8" />
+                  </filter>
+                  <filter id="glow-defensive" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#10b981" floodOpacity="0.9" />
+                  </filter>
+                  <filter id="glow-fair" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#06b6d4" floodOpacity="0.9" />
+                  </filter>
+                  <filter id="glow-risky" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f59e0b" floodOpacity="0.9" />
+                  </filter>
+                  <filter id="glow-super-risky" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f43f5e" floodOpacity="0.9" />
+                  </filter>
+                </defs>
+
+                {/* Pitch Border */}
+                <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                {/* Halfway Line */}
+                <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                {/* Center Circle */}
+                <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+
+                {/* Left Penalty Box */}
+                <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+
+                {/* Right Penalty Box */}
+                <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+
+                {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
+                {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
+                  activePathways.map((pathway, pIdx) => {
+                    const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+                    const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
+                    if (!from || !target) return null;
+
+                    const dx = target.x - from.x;
+                    const dy = target.y - from.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 4.0) return null;
+
+                    // Pass lines end at token edges, not centers (token radius ~3.6)
+                    const ux = dx / dist;
+                    const uy = dy / dist;
+                    const x1 = from.x + ux * 3.6;
+                    const y1 = from.y + uy * 3.6;
+                    const x2 = target.x - ux * 3.6;
+                    const y2 = target.y - uy * 3.6;
+
+                    const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
+                      defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(4,47,35,0.95)" },
+                      fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.95)" },
+                      risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.95)" },
+                      super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.95)" },
+                    };
+                    const c = colorMap[pathway.risk_level] || colorMap.fair;
+                    const isSelected = selectedPathwayId === pathway.id;
+
+                    // Offset perpendicular to the line with collision avoidance
+                    const perpX = -uy;
+                    const perpY = ux;
+                    const sign = pIdx % 2 === 0 ? 1 : -1;
+                    const perpDist = 2.4;
+                    const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
+                    const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
+
+                    const pillW = 6.8;
+                    const pillH = 2.8;
+
+                    return (
+                      <g
+                        key={`pathway_${pathway.id}`}
+                        onClick={() => handleSelectPathway(pathway)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        {/* Hit target */}
+                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
+                        <line
+                          x1={x1} y1={y1}
+                          x2={x2} y2={y2}
+                          stroke={c.stroke}
+                          strokeWidth={isSelected ? "1.4" : "0.9"}
+                          strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
+                          markerEnd={c.marker}
+                          filter={c.filter}
+                          opacity={isSelected ? 1 : 0.9}
+                        />
+                        {/* Percentage only pill */}
+                        <rect
+                          x={midX - pillW / 2} y={midY - pillH / 2}
+                          width={pillW} height={pillH}
+                          rx={pillH / 2} ry={pillH / 2}
+                          fill={c.bg}
+                          stroke={c.stroke}
+                          strokeWidth="0.3"
+                          className="shadow-sm"
+                        />
+                        <text
+                          x={midX} y={midY + 0.6}
+                          fill={c.text}
+                          fontSize="1.6"
+                          fontWeight="bold"
+                          textAnchor="middle"
+                          className="font-mono select-none"
+                        >
+                          {pathway.success_prob}%
+                        </text>
+                      </g>
+                    );
+                  })
+                }
+
+                {/* Legacy Passing Options Arrows */}
+                {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
+                  passingOptions.map((opt, oIdx) => {
+                    const target = opt.targetPlayer;
+                    if (!target) return null;
+                    const dx = target.x - ballHolder.x;
+                    const dy = target.y - ballHolder.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 4.0) return null;
+
+                    const ux = dx / dist;
+                    const uy = dy / dist;
+                    const x1 = ballHolder.x + ux * 3.6;
+                    const y1 = ballHolder.y + uy * 3.6;
+                    const x2 = target.x - ux * 3.6;
+                    const y2 = target.y - uy * 3.6;
+
+                    const isGold = opt.arrowType === "solid_gold";
+                    const strokeColor = isGold ? "#fbbf24" : "#22d3ee";
+                    const perpX = -uy;
+                    const perpY = ux;
+                    const sign = oIdx % 2 === 0 ? 1 : -1;
+                    const perpDist = 2.4;
+                    const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
+                    const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
+
+                    return (
+                      <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
+                        <line
+                          x1={x1} y1={y1}
+                          x2={x2} y2={y2}
+                          stroke={strokeColor}
+                          strokeWidth={isGold ? "0.9" : "0.55"}
+                          strokeDasharray={isGold ? undefined : "1.8,1.2"}
+                          markerEnd={isGold ? "url(#arrow-gold)" : "url(#arrow-cyan)"}
+                          filter={isGold ? "url(#gold-glow)" : undefined}
+                          opacity={isGold ? 0.95 : 0.75}
+                        />
+                        <rect
+                          x={midX - 3.2} y={midY - 1.4}
+                          width="6.4" height="2.8"
+                          rx="1.4" ry="1.4"
+                          fill="rgba(15, 23, 42, 0.9)"
+                          stroke={strokeColor}
+                          strokeWidth="0.25"
+                        />
+                        <text
+                          x={midX} y={midY + 0.6}
+                          fill={strokeColor}
+                          fontSize="1.8"
+                          fontWeight="bold"
+                          textAnchor="middle"
+                          className="font-mono select-none"
+                        >
+                          {opt.probability}%
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                {/* Aiming Line while dragging ball */}
+                {isDraggingBall && ballHolder && dragPos && (
+                  <g>
+                    <line
+                      x1={ballHolder.x}
+                      y1={ballHolder.y}
+                      x2={dragPos.x}
+                      y2={dragPos.y}
+                      stroke="#fbbf24"
+                      strokeWidth="1.2"
+                      strokeDasharray={hoveredTargetId ? undefined : "2,1.5"}
+                      markerEnd="url(#arrow-gold)"
+                      filter="url(#gold-glow)"
+                    />
+                    <circle
+                      cx={dragPos.x}
+                      cy={dragPos.y}
+                      r="3.2"
+                      fill="rgba(251,191,36,0.3)"
+                      stroke="#fbbf24"
+                      strokeWidth="0.8"
+                      className="animate-pulse"
+                    />
+                  </g>
+                )}
+              </svg>
+
+              {/* Animated Ball with Ease-In-Out ~600ms per pass and short trail */}
+              <div
+                className="absolute z-40 select-none pointer-events-none"
+                style={{
+                  left: `${ballPos.x}%`,
+                  top: `${ballPos.y}%`,
+                  transform: "translate3d(-50%, -50%, 0)",
+                  transition: isPlaying || isAnimatingPass ? "left 600ms ease-in-out, top 600ms ease-in-out" : "none",
+                }}
+              >
+                <div className="relative flex items-center justify-center">
+                  {(isPlaying || isAnimatingPass) && (
+                    <div className="absolute -inset-1 rounded-full bg-emerald-400/40 blur-[2px] animate-pulse" />
+                  )}
+                  <div className="w-5 h-5 rounded-full bg-white border border-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.8)] flex items-center justify-center relative overflow-hidden">
+                    <div className="w-1.5 h-1.5 bg-slate-900 rotate-45 rounded-[1px]" />
+                  </div>
+                </div>
+              </div>
+
+              {/* 11 User Players */}
+              {userPlayers.map((p) => {
+                const hasBall = p.id === activeHolderId;
+                const isHoveredTarget = p.id === hoveredTargetId;
+                const isSelectedPasser = p.id === selectedPasserId;
+
+                return (
+                  <div
+                    key={`user_${p.id}`}
+                    className="absolute z-20 transition-transform duration-500 ease-out cursor-pointer group select-none"
+                    style={{
+                      left: `${p.x}%`,
+                      top: `${p.y}%`,
+                      transform: "translate3d(-50%, -50%, 0)",
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePlayerClick(p.id);
+                    }}
+                  >
+                    <div className="relative flex flex-col items-center">
+                      {hasBall && (
+                        <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
+                      )}
+                      {isSelectedPasser && (
+                        <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 animate-pulse ring-2 ring-amber-400/50 pointer-events-none" />
+                      )}
+                      <div
+                        className={cn(
+                          "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110",
+                          hasBall
+                            ? "bg-amber-400 border-white shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-110"
+                            : isHoveredTarget
+                            ? "bg-amber-300 border-white shadow-[0_0_12px_rgba(251,191,36,0.9)] scale-115"
+                            : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
+                        )}
+                      >
+                        <span>{p.number}</span>
+                      </div>
+                      <div className="mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
+                        {p.name.split(" ").pop()}
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
+
+              {/* 11 Opponent Players */}
+              {opponentPlayers.map((opp) => (
+                <div
+                  key={`opp_${opp.id}`}
+                  className="absolute z-10 transition-transform duration-500 ease-out pointer-events-none"
+                  style={{
+                    left: `${opp.x}%`,
+                    top: `${opp.y}%`,
+                    transform: "translate3d(-50%, -50%, 0)",
+                  }}
+                >
+                  <div className="relative flex flex-col items-center">
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-white/60 bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-md">
+                      <span>{opp.number}</span>
+                    </div>
+                    <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                      {opp.name}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Coaching Insight Strip */}
+            <div className="w-full mt-3 px-4 py-2.5 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <Compass className="w-4 h-4 text-primary shrink-0" />
+                <p className="text-xs font-medium text-foreground/90 truncate">
+                  {manualInsight || currentStep?.insight || simData?.coachingExplanation || "Tactical progression active."}
+                </p>
+              </div>
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
+                {currentStep?.phase || "Buildup"}
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-col lg:flex-row items-stretch gap-6 pt-2">
-            {/* Commanding Manager Portrait Frame */}
-            <div className="relative shrink-0 flex justify-center">
-              <img
-                src={TACTICAL_MANAGERS.find(m => m.name === selectedManager)?.avatar || "/images/Brian%20Clough.jpg"}
-                alt={selectedManager}
-                className="min-h-[400px] md:min-h-[480px] w-full md:w-[320px] object-cover object-top rounded-2xl border border-white/15 shadow-2xl"
-              />
-              <div className="absolute bottom-3 inset-x-3 p-3 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-center">
-                <p className="text-xs font-black uppercase tracking-wider text-amber-400">
-                  {selectedManager}
-                </p>
-                <p className="text-[10px] text-slate-300 font-mono">
-                  {TACTICAL_MANAGERS.find(m => m.name === selectedManager)?.role || "Tactical Director"}
-                </p>
-              </div>
-            </div>
-
-            {/* Tactical Intelligence Briefing Card & Directives */}
-            <div className="flex-1 flex flex-col justify-between space-y-5">
-              <div className="space-y-3">
-                {/* Header & Badges */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
-                      <span>{selectedManager} • Tactical Masterclass</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                        {coachResponse?.quota?.mode === "llm_groq" ? "GROQ LLM LIVE" : "TACTICAL AI"}
-                      </span>
-                    </h2>
-                    <p className="text-xs text-muted">
-                      Personalized to {userCountry} • {playstyle.replace('_', ' ')} • vs {opponentShape.replace('_', '-')} Block
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <LanguageSelector
-                      variant="badge"
-                      value={userLanguage}
-                      onChange={(lang) => {
-                        setUserLanguage(lang);
-                      }}
-                    />
-                    <Badge variant="primary" size="sm">
-                      {userCountry} XI
-                    </Badge>
-                    <Badge variant="outline" size="sm" className="font-mono">
-                      vs {opponentShape.replace('_', '-')} Block
-                    </Badge>
-                  </div>
-                </div>
-
-                {/* Quick Scenario Buttons */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-mono uppercase text-muted font-bold">
-                    Quick Tactical Scenarios:
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { label: "Break 5-4-1 Low Block", query: "How do we break down a rigid 5-4-1 low block and score?" },
-                      { label: "High-Press Counter-Measures", query: "How do we beat aggressive front-three pressing without panic clearances?" },
-                      { label: "Lethal Vertical Transitions", query: "How do we structure our vertical transitions within 6-8 seconds of winning the ball?" },
-                      { label: "Midfield Circulation & Diamonds", query: "How do we control midfield space and create third-man combinations?" },
-                    ].map((btn) => (
-                      <button
-                        key={btn.label}
-                        onClick={() => handleAskCoach(btn.query)}
-                        disabled={coachLoading}
-                        className="px-3 py-1.5 rounded-xl bg-surface-2 border border-white/10 hover:border-amber-400/50 hover:text-amber-300 text-xs font-bold transition-all text-muted"
-                      >
-                        {btn.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Interactive Input Box */}
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="text"
-                    value={coachQuery}
-                    onChange={(e) => setCoachQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAskCoach();
-                      }
-                    }}
-                    placeholder={`Ask ${selectedManager}: e.g. How do we break a low block or counter-press?`}
-                    className="flex-1 px-4 py-2.5 rounded-2xl bg-surface-2 border border-white/10 text-xs sm:text-sm text-foreground focus:outline-none focus:border-amber-400 placeholder:text-muted"
-                  />
-                  <Button
-                    onClick={() => handleAskCoach()}
-                    disabled={coachLoading}
-                    variant="primary"
-                    size="sm"
-                    className="h-10 px-4 rounded-2xl font-bold bg-amber-400 hover:bg-amber-300 text-slate-950"
-                  >
-                    {coachLoading ? "Thinking..." : "Ask Coach"}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Manager's Directives Briefing Card */}
-              <div className="p-5 rounded-2xl bg-slate-950/90 border border-amber-400/30 space-y-4 shadow-xl">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-2 gap-2">
-                  <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5 truncate">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">{coachResponse?.headline || `${selectedManager}: Tactical Masterclass for ${userCountry}`}</span>
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 font-mono font-bold border border-amber-400/40 flex items-center gap-1">
-                      <Globe className="w-3 h-3 text-amber-400" />
-                      <span>{coachResponse?.language || userLanguage}</span>
-                    </span>
-                    <span className="text-[10px] text-muted font-mono hidden md:inline">
-                      Directives • Tactical Blueprint
-                    </span>
-                  </div>
-                </div>
-
-                {/* Directives in Large Zoomed-in Typography */}
-                <div className="space-y-3">
-                  {(coachResponse?.directives || [
-                    `1. Decisive execution: Establish direct, high-impact tactical discipline with Jaap Stam and Thiago Silva.`,
-                    `2. Target pocket play: Find Ji-Sung Park in the transition pocket before their block shifts.`,
-                    `3. Rapid penetration: Strike directly into the stride of Edinson Cavani in under 8 seconds.`
-                  ]).map((directive, idx) => (
-                    <p
-                      key={idx}
-                      className="text-base sm:text-xl md:text-2xl leading-relaxed font-medium text-slate-100 tracking-tight"
-                    >
-                      {directive}
-                    </p>
-                  ))}
-                </div>
-
-                {/* "Run This Play on Pitch" 1-Click Action Button */}
-                <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <span className="text-xs text-slate-400 font-mono">
-                    Ready to execute: Counter {coachResponse?.tacticalParameters?.playstyle || playstyle} vs {coachResponse?.tacticalParameters?.opponentShape || opponentShape}
-                  </span>
-                  <Button
-                    onClick={() => handleRunCoachPlay()}
-                    variant="primary"
-                    size="md"
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-lg shadow-amber-400/20 gap-2"
-                  >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Run This Play on Pitch</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Main Pitch & Tactical Visualization Area with Atmospheric Stretford End Backdrop */}
-      <div
-        className="relative rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-2xl p-4 sm:p-6 md:p-8 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/stretford%20end.jpg')" }}
-      >
-        {/* Subtle moody dark-vignette stadium backdrop overlay */}
-        <div className="absolute inset-0 bg-slate-950/75 pointer-events-none" />
-
-        {/* Persistent Active Manager Directive Banner */}
-        {activeManagerPlay && (
-          <div className="relative z-30 mb-4 p-3.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <img
-                src={TACTICAL_MANAGERS.find(m => m.name === activeManagerPlay.manager)?.avatar || "/images/Brian%20Clough.jpg"}
-                alt={activeManagerPlay.manager}
-                className="w-11 h-11 rounded-xl object-cover object-top border border-amber-400/50 shadow-md shrink-0"
-              />
-              <div>
+          {/* RIGHT: 280px Collapsible Control Panel with 6 Dropdowns as Compact Stacked Selects */}
+          <div
+            className={cn(
+              "shrink-0 transition-all duration-200 border rounded-2xl bg-surface p-4 flex flex-col gap-3 shadow-xl",
+              controlPanelCollapsed ? "w-full lg:w-14 items-center" : "w-full lg:w-[280px]"
+            )}
+          >
+            <div className="w-full flex items-center justify-between pb-2 border-b border-white/10">
+              {!controlPanelCollapsed && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-amber-400 uppercase tracking-wider">
-                    {activeManagerPlay.manager}
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                    PLAYSTYLE: {activeManagerPlay.playstyle.toUpperCase().replace("_", " ")}
+                  <Activity className="w-4 h-4 text-primary" />
+                  <span className="text-xs font-black uppercase tracking-wider text-foreground">
+                    Controls
                   </span>
                 </div>
-                <p className="text-xs text-slate-200 font-medium mt-0.5 line-clamp-1">
-                  {activeManagerPlay.instruction}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                onClick={() => handleRunCoachPlay()}
-                className="text-xs font-black px-4 py-2 h-9 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1.5"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Run This Play</span>
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Press Trap & Network Hub Alert Pill */}
-        {centralityAnalysis && (
-          <div className="relative z-30 mb-4 p-3 rounded-2xl bg-slate-900/90 border border-amber-500/30 backdrop-blur-md shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="flex items-center gap-2.5">
-              <div
-                className={cn(
-                  "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border",
-                  centralityAnalysis.isIsolatedWarning
-                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                    : "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                )}
-              >
-                <AlertTriangle
-                  className={cn("w-4 h-4", centralityAnalysis.isIsolatedWarning ? "text-rose-400" : "text-amber-400")}
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "text-xs font-black uppercase tracking-wider",
-                      centralityAnalysis.isIsolatedWarning ? "text-rose-400" : "text-amber-400"
-                    )}
-                  >
-                    {centralityAnalysis.isIsolatedWarning ? "Press Trap Alert" : "Network Hub Analysis"}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-slate-300 border border-white/10">
-                    PageRank {Math.round(centralityAnalysis.hubPlayer.pageRank * 100)}%
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-slate-300 border border-white/10">
-                    Vuln {centralityAnalysis.hubPlayer.vulnerabilityScore.toFixed(2)}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-200 font-medium mt-0.5">
-                  {centralityAnalysis.warningMessage}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
+              )}
               <button
-                onClick={() => setShowHubTrap((prev) => !prev)}
-                className={cn(
-                  "px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all flex items-center gap-1.5 border shadow-sm",
-                  showHubTrap
-                    ? "bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.6)]"
-                    : "bg-slate-800 text-slate-200 border-white/15 hover:bg-slate-700"
-                )}
+                type="button"
+                onClick={() => setControlPanelCollapsed(!controlPanelCollapsed)}
+                className="p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
+                title={controlPanelCollapsed ? "Expand panel" : "Collapse panel"}
               >
-                <Network className="w-3.5 h-3.5" />
-                <span>{showHubTrap ? "Hide Network Trap" : "Highlight Hub & Bypass"}</span>
+                {controlPanelCollapsed ? (
+                  <ChevronLeft className="w-4 h-4" />
+                ) : (
+                  <ChevronRight className="w-4 h-4" />
+                )}
               </button>
             </div>
-          </div>
-        )}
 
-        {/* Animated Green Pitch Canvas */}
-        <div
-          ref={pitchRef}
-          onPointerMove={handlePitchPointerMove}
-          onPointerUp={handlePitchPointerUp}
-          onPointerCancel={handlePitchPointerUp}
-          className="relative w-full aspect-[16/10] sm:aspect-[16/9.2] min-h-[540px] sm:min-h-[640px] lg:min-h-[720px] max-h-[850px] mx-auto bg-[#1a472a] select-none overflow-hidden touch-none rounded-3xl border border-emerald-500/40 shadow-2xl"
-        >
-          {/* Turf Mowing Stripes */}
-          <div
-            className="absolute inset-0 opacity-20 pointer-events-none"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
-            }}
-          />
-
-          {/* 12x8 Expected Threat (xT) Heatmap Overlay */}
-          {showXtHeatmap && (
-            <div className="absolute inset-[4%] grid grid-cols-12 grid-rows-8 pointer-events-none z-10 rounded-lg overflow-hidden border border-amber-400/25">
-              {expectedThreatGrid.map((row, rIdx) =>
-                row.map((val, cIdx) => {
-                  const norm = Math.min(Math.max((val - 0.005) / 0.26, 0), 1);
-                  let bg = "rgba(16, 185, 129, 0.09)";
-                  let textCol = "text-emerald-300/80";
-                  if (norm > 0.65) {
-                    bg = `rgba(244, 63, 94, ${0.16 + norm * 0.35})`;
-                    textCol = "text-rose-200";
-                  } else if (norm > 0.3) {
-                    bg = `rgba(245, 158, 11, ${0.12 + norm * 0.28})`;
-                    textCol = "text-amber-200";
-                  } else if (norm > 0.08) {
-                    bg = `rgba(6, 182, 212, ${0.08 + norm * 0.18})`;
-                    textCol = "text-cyan-200";
-                  }
-
-                  return (
-                    <div
-                      key={`xt_${rIdx}_${cIdx}`}
-                      className="flex items-center justify-center border border-white/5 relative"
-                      style={{ backgroundColor: bg }}
-                    >
-                      <span className={cn("text-[7px] sm:text-[8px] font-mono font-bold select-none", textCol)}>
-                        {val.toFixed(3)}
-                      </span>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          )}
-
-          {/* Compact Legend / Definition Note at Bottom-Right Corner of the Pitch */}
-          <div className="absolute bottom-3 right-3 z-30 flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 text-[10px] font-mono shadow-xl select-none">
-            <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]" />
-              <span className="text-emerald-300 font-bold">Safe (≥75%)</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#06b6d4]" />
-              <span className="text-cyan-300 font-bold">Fair (55-74%)</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#f59e0b]" />
-              <span className="text-amber-300 font-bold">Risky (35-54%)</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
-              <span className="text-rose-300 font-bold">Low (&lt;35%)</span>
-            </div>
-          </div>
-
-          {/* Tactical Pitch Markings SVG */}
-          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}>
-            <defs>
-              {/* Razor-sharp Tapered Arrowheads */}
-              <marker id="arrow-gold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#fbbf24" />
-              </marker>
-              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#22d3ee" />
-              </marker>
-              <marker id="arrow-defensive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#10b981" />
-              </marker>
-              <marker id="arrow-fair" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#06b6d4" />
-              </marker>
-              <marker id="arrow-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f59e0b" />
-              </marker>
-              <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f43f5e" />
-              </marker>
-              {/* Filter glows */}
-              <filter id="gold-glow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.6" floodColor="#fbbf24" floodOpacity="0.8" />
-              </filter>
-              <filter id="glow-defensive" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#10b981" floodOpacity="0.9" />
-              </filter>
-              <filter id="glow-fair" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#06b6d4" floodOpacity="0.9" />
-              </filter>
-              <filter id="glow-risky" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f59e0b" floodOpacity="0.9" />
-              </filter>
-              <filter id="glow-super-risky" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f43f5e" floodOpacity="0.9" />
-              </filter>
-            </defs>
-
-            {/* Pitch Border */}
-            <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            {/* Halfway Line */}
-            <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            {/* Center Circle */}
-            <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
-
-            {/* Left Penalty Box */}
-            <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
-
-            {/* Right Penalty Box */}
-            <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-            <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
-
-            {/* Bypass Triangle Polygon in SVG */}
-            {showHubTrap && centralityAnalysis?.bypassTriangle && centralityAnalysis.bypassTriangle.length >= 3 && (
-              (() => {
-                const pts = centralityAnalysis.bypassTriangle
-                  .map((id) => activeUserPlayers.find((u) => u.id === id))
-                  .filter(Boolean) as SimPlayerCoordinates[];
-                if (pts.length >= 3) {
-                  return (
-                    <g key="bypass_triangle_svg_overlay">
-                      <polygon
-                        points={`${pts[0].x},${pts[0].y} ${pts[1].x},${pts[1].y} ${pts[2].x},${pts[2].y}`}
-                        fill="rgba(16, 185, 129, 0.16)"
-                        stroke="#10b981"
-                        strokeWidth="0.8"
-                        strokeDasharray="2,1.5"
-                      />
-                      <text
-                        x={(pts[0].x + pts[1].x + pts[2].x) / 3}
-                        y={(pts[0].y + pts[1].y + pts[2].y) / 3}
-                        fill="#34d399"
-                        fontSize="2.0"
-                        fontWeight="bold"
-                        textAnchor="middle"
-                        className="font-mono select-none"
-                      >
-                        BYPASS TRIANGLE
-                      </text>
-                    </g>
-                  );
-                }
-                return null;
-              })()
-            )}
-
-            {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-            {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
-              activePathways.map((pathway, pIdx) => {
-                const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
-                const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
-                if (!from || !target) return null;
-
-                const dx = target.x - from.x;
-                const dy = target.y - from.y;
-                const dist = Math.hypot(dx, dy);
-                if (dist < 4.0) return null;
-
-                // Precise perimeter trim by player token radius along unit vector
-                const startOffset = 3.2;
-                const endOffset = 3.6;
-                const ux = dx / dist;
-                const uy = dy / dist;
-
-                const x1 = from.x + ux * startOffset;
-                const y1 = from.y + uy * startOffset;
-                const x2 = target.x - ux * endOffset;
-                const y2 = target.y - uy * endOffset;
-
-                const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
-                  defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(4,47,35,0.95)" },
-                  fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.95)" },
-                  risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.95)" },
-                  super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.95)" },
-                };
-                const c = colorMap[pathway.risk_level] || colorMap.fair;
-                const isSelected = selectedPathwayId === pathway.id;
-
-                // Fixed alignment: badge sits directly on the pass vector, staggered slightly along length to avoid pileups
-                const lineT = 0.44 + (pIdx % 3) * 0.08;
-                const mx = x1 + (x2 - x1) * lineT;
-                const my = y1 + (y2 - y1) * lineT;
-
-                const hasNetXt = pathway.netXtGain !== undefined;
-                const pillWidth = hasNetXt ? 9.8 : 6.2;
-
-                return (
-                  <g
-                    key={`pathway_${pathway.id}`}
-                    onClick={() => handleSelectPathway(pathway)}
-                    style={{ cursor: "pointer" }}
+            {!controlPanelCollapsed && (
+              <div className="space-y-3.5 w-full">
+                {/* 1. Match Scenario */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Match Scenario
+                  </label>
+                  <select
+                    value={scenarioMode}
+                    onChange={(e) => {
+                      const m = e.target.value as SimScenarioMode;
+                      handleModeSwitch(m);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    {/* Click target area (wider invisible stroke) */}
-                    <line
-                      x1={x1} y1={y1}
-                      x2={x2} y2={y2}
-                      stroke="transparent"
-                      strokeWidth="5"
-                    />
-                    <line
-                      x1={x1} y1={y1}
-                      x2={x2} y2={y2}
-                      stroke={c.stroke}
-                      strokeWidth={isSelected ? "1.4" : "0.9"}
-                      strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
-                      markerEnd={c.marker}
-                      filter={c.filter}
-                      opacity={isSelected ? 1 : 0.9}
-                    />
-                    {/* Compact Micro-Pill centered directly on pass line for zero misalignment */}
-                    <rect
-                      x={mx - pillWidth / 2} y={my - 1.4}
-                      width={pillWidth} height="2.8"
-                      rx="1.4" ry="1.4"
-                      fill={c.bg}
-                      stroke={c.stroke}
-                      strokeWidth="0.3"
-                      className="shadow-sm"
-                    />
-                    <text
-                      x={mx} y={my + 0.55}
-                      fill={c.text}
-                      fontSize="1.6"
-                      fontWeight="bold"
-                      textAnchor="middle"
-                      className="font-mono select-none"
-                    >
-                      {pathway.success_prob}%{hasNetXt ? (pathway.netXtGain! >= 0 ? ` +${pathway.netXtGain}xT` : ` ${pathway.netXtGain}xT`) : ""}
-                    </text>
-                  </g>
-                );
-              })
-            }
-
-            {/* Legacy Markov Pass Arrows when no pathway mode active */}
-            {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
-              passingOptions.map((opt, oIdx) => {
-                const target = opt.targetPlayer;
-                if (!target) return null;
-                const dx = target.x - ballHolder.x;
-                const dy = target.y - ballHolder.y;
-                const dist = Math.hypot(dx, dy);
-                if (dist < 4.0) return null;
-
-                const ux = dx / dist;
-                const uy = dy / dist;
-                const x1 = ballHolder.x + ux * 2.8;
-                const y1 = ballHolder.y + uy * 2.8;
-                const x2 = target.x - ux * 3.2;
-                const y2 = target.y - uy * 3.2;
-
-                const isGold = opt.arrowType === "solid_gold";
-                const strokeColor = isGold ? "#fbbf24" : "#22d3ee";
-                const nx = -uy;
-                const ny = ux;
-                const sign = (oIdx % 2 === 0 ? 1 : -1);
-                // Stagger along orthogonal offsets and distinct arc intervals to guarantee zero overlap between 72.5% and 54.6% pills
-                const radialSpread = 3.6 + oIdx * 2.8;
-                const normalOffset = sign * radialSpread;
-                const midT = 0.38 + oIdx * 0.16;
-                let mx = x1 + (x2 - x1) * midT + nx * normalOffset;
-                let my = y1 + (y2 - y1) * midT + ny * normalOffset;
-                for (const pl of [...activeUserPlayers, ...opponentPlayers]) {
-                  if (Math.hypot(mx - pl.x, my - pl.y) < 5.0) {
-                    const pushAngle = Math.atan2(my - pl.y, mx - pl.x);
-                    mx = pl.x + Math.cos(pushAngle) * 5.4;
-                    my = pl.y + Math.sin(pushAngle) * 5.4;
-                  }
-                }
-                mx = Math.min(Math.max(mx, 6.0), 94.0);
-                my = Math.min(Math.max(my, 6.0), 94.0);
-
-                return (
-                  <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
-                    <line
-                      x1={x1} y1={y1}
-                      x2={x2} y2={y2}
-                      stroke={strokeColor}
-                      strokeWidth={isGold ? "0.9" : "0.55"}
-                      strokeDasharray={isGold ? undefined : "1.8,1.2"}
-                      markerEnd={isGold ? "url(#arrow-gold)" : "url(#arrow-cyan)"}
-                      filter={isGold ? "url(#gold-glow)" : undefined}
-                      opacity={isGold ? 0.95 : 0.75}
-                    />
-                    {/* Compact Micro-Pill for percentage */}
-                    <rect
-                      x={mx - 3.2} y={my - 1.4}
-                      width="6.4" height="2.8"
-                      rx="1.4" ry="1.4"
-                      fill="rgba(15, 23, 42, 0.9)"
-                      stroke={strokeColor}
-                      strokeWidth="0.25"
-                    />
-                    <text
-                      x={mx} y={my + 0.6}
-                      fill={strokeColor}
-                      fontSize="1.8"
-                      fontWeight="bold"
-                      textAnchor="middle"
-                      className="font-mono select-none"
-                    >
-                      {opt.probability}%
-                    </text>
-                  </g>
-                );
-              })}
-
-            {/* Live Aiming Line & Target Crosshair while dragging ball */}
-            {isDraggingBall && ballHolder && dragPos && (
-              <g>
-                <line
-                  x1={ballHolder.x}
-                  y1={ballHolder.y}
-                  x2={dragPos.x}
-                  y2={dragPos.y}
-                  stroke="#fbbf24"
-                  strokeWidth="1.2"
-                  strokeDasharray={hoveredTargetId ? undefined : "2,1.5"}
-                  markerEnd="url(#arrow-gold)"
-                  filter="url(#gold-glow)"
-                />
-                <circle
-                  cx={dragPos.x}
-                  cy={dragPos.y}
-                  r="3.2"
-                  fill="rgba(251,191,36,0.3)"
-                  stroke="#fbbf24"
-                  strokeWidth="0.8"
-                  className="animate-pulse"
-                />
-                <text
-                  x={dragPos.x}
-                  y={dragPos.y - 4.5}
-                  fill="#fbbf24"
-                  fontSize="2.4"
-                  fontWeight="bold"
-                  textAnchor="middle"
-                  className="font-mono select-none drop-shadow"
-                >
-                  {hoveredTargetId ? "🎯 Crisp Pass to Feet" : "⚡ Through Ball into Space"}
-                </text>
-              </g>
-            )}
-          </svg>
-
-          {/* Interactive Draggable Football Token (Anchored at ball carrier feet) */}
-          {ballHolder && (
-            <div
-              className={cn(
-                "absolute z-40 select-none cursor-grab active:cursor-grabbing transition-transform duration-200 ease-out",
-                isDraggingBall ? "scale-125 z-50 pointer-events-none" : "hover:scale-115"
-              )}
-              style={{
-                left: `${ballPos.x}%`,
-                top: `${ballPos.y}%`,
-                transform: "translate3d(-50%, -50%, 0)",
-                touchAction: "none",
-              }}
-              onPointerDown={handleBallPointerDown}
-              title="Drag ball to teammate for pass, or into open space for through-ball"
-            >
-              <div className="relative flex items-center justify-center">
-                {/* Golden Pulse Ring */}
-                <div className="absolute -inset-2 rounded-full border border-amber-400 animate-ping opacity-75 pointer-events-none" />
-                <div className="absolute -inset-1 rounded-full border border-amber-300/60 pointer-events-none" />
-
-                {/* Football Sphere (w-6 h-6) */}
-                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-white via-slate-100 to-slate-300 border-2 border-slate-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] flex items-center justify-center relative overflow-hidden">
-                  <div className="w-2 h-2 bg-slate-900 rotate-45 rounded-[2px]" />
-                  <div className="absolute top-0.5 right-0.5 w-1 h-1 bg-slate-900 rounded-full opacity-60" />
-                  <div className="absolute bottom-0.5 left-0.5 w-1 h-1 bg-slate-900 rounded-full opacity-60" />
+                    <option value="open_play">Open Play (11v11)</option>
+                    <option value="throw_in">Throw-Ins</option>
+                    <option value="free_kick">Free-Kicks</option>
+                  </select>
                 </div>
 
-                {/* Drag Grip Indicator */}
-                <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[8px] font-black border border-white shadow">
-                  ⚡
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 11 User Players (GPU-Accelerated translate3d) */}
-          {userPlayers.map((p) => {
-            const hasBall = p.id === activeHolderId;
-            const isHoveredTarget = p.id === hoveredTargetId;
-            const isThroughTarget = p.id === throughTargetId;
-            const isCaptain = p.leadershipRole === "captain";
-            const isViceCaptain = p.leadershipRole === "vice_captain";
-            const isSelectedPasser = p.id === selectedPasserId;
-            const isHub = centralityAnalysis?.hubPlayer?.id === p.id;
-            const isBypass = centralityAnalysis?.bypassTriangle?.includes(p.id);
-
-            return (
-              <div
-                key={`user_${p.id}`}
-                className="absolute z-20 transition-transform duration-500 ease-out cursor-pointer group select-none"
-                style={{
-                  left: `${p.x}%`,
-                  top: `${p.y}%`,
-                  transform: "translate3d(-50%, -50%, 0)",
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePlayerClick(p.id);
-                }}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  handleTeammateDoubleClick(p.id);
-                }}
-                title={selectedPasserId ? `Pass from #${selectedPasserId} → ${p.name}` : `Tap to select ${p.name} as passer`}
-              >
-                <div className="relative flex flex-col items-center">
-                  {/* Hub Press Trap Highlight */}
-                  {showHubTrap && isHub && (
-                    <>
-                      <div className="absolute -inset-3.5 rounded-full border-2 border-rose-500 animate-ping opacity-75 pointer-events-none" />
-                      <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 ring-4 ring-rose-500/60 pointer-events-none" />
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-md bg-rose-600 text-white text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow pointer-events-none z-50 flex items-center gap-0.5">
-                        <AlertTriangle className="w-2.5 h-2.5" /> HUB TRAP
-                      </div>
-                    </>
-                  )}
-
-                  {/* Bypass Route Member Highlight */}
-                  {showHubTrap && isBypass && !isHub && (
-                    <>
-                      <div className="absolute -inset-2.5 rounded-full border-2 border-emerald-400 animate-pulse ring-2 ring-emerald-400/50 pointer-events-none" />
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-md bg-emerald-500 text-slate-950 text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow pointer-events-none z-50">
-                        BYPASS
-                      </div>
-                    </>
-                  )}
-
-                  {/* Ball possession pulse aura */}
-                  {hasBall && (
-                    <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
-                  )}
-
-                  {/* Selected Passer gold ring + pulsing halo */}
-                  {isSelectedPasser && (
-                    <>
-                      <div className="absolute -inset-3 rounded-full border-2 border-amber-400 animate-pulse ring-4 ring-amber-400/50 pointer-events-none" />
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[8px] font-black whitespace-nowrap shadow pointer-events-none z-50">
-                        PASSER
-                      </div>
-                    </>
-                  )}
-
-                  {/* Drag Target Highlight */}
-                  {isHoveredTarget && (
-                    <div className="absolute -inset-3 rounded-full border-2 border-amber-400 animate-pulse ring-4 ring-amber-400/40 pointer-events-none" />
-                  )}
-                  {isThroughTarget && isDraggingBall && (
-                    <div className="absolute -inset-3 rounded-full border-2 border-cyan-400 animate-pulse ring-4 ring-cyan-400/40 pointer-events-none" />
-                  )}
-
-                  {/* Token */}
-                  <div
-                    className={cn(
-                      "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[11px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110 relative overflow-hidden",
-                      hasBall
-                        ? "bg-amber-400 border-white shadow-[0_0_16px_rgba(251,191,36,0.8)] scale-110"
-                        : isHoveredTarget
-                        ? "bg-amber-300 border-white shadow-[0_0_16px_rgba(251,191,36,0.9)] scale-115"
-                        : isThroughTarget && isDraggingBall
-                        ? "bg-cyan-300 border-white shadow-[0_0_16px_rgba(34,211,238,0.9)] scale-115"
-                        : "bg-emerald-400 border-white/90 shadow-[0_4px_12px_rgba(16,185,129,0.5)]"
-                    )}
+                {/* 2. Tactical Style */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Tactical Style
+                  </label>
+                  <select
+                    value={playstyle}
+                    onChange={(e) => {
+                      const s = e.target.value as SimPlaystyle;
+                      handlePlaystyleSwitch(s);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    {p.avatarUrl ? (
-                      <img
-                        src={p.avatarUrl}
-                        alt={p.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span>{p.number}</span>
-                    )}
-
-                    {/* Corner Jersey Number Badge if Photo Exists */}
-                    {p.avatarUrl && (
-                      <span className="absolute bottom-0 right-0 px-1 py-0.2 rounded-tl bg-slate-950/85 text-[8px] font-black font-mono text-amber-300 border-t border-l border-white/20">
-                        {p.number}
-                      </span>
-                    )}
-
-                    {/* Captaincy Armband Badges with high-contrast dark ring */}
-                    {isCaptain && (
-                      <span
-                        title="Captain (C)"
-                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-500 text-slate-950 text-[9px] font-black flex items-center justify-center border border-amber-200 ring-2 ring-slate-950 shadow-md z-30"
-                      >
-                        C
-                      </span>
-                    )}
-                    {isViceCaptain && (
-                      <span
-                        title="Vice-Captain (VC)"
-                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-gradient-to-r from-slate-100 via-white to-slate-300 text-slate-950 text-[8px] font-black flex items-center justify-center border border-white ring-2 ring-slate-950 shadow-md z-30"
-                      >
-                        VC
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Name Tag / Target Tag */}
-                  <div className="mt-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[10px] font-bold text-white whitespace-nowrap shadow select-none">
-                    {isHoveredTarget ? "RECEIVE" : isThroughTarget && isDraggingBall ? "SPRINT" : p.name.split(" ").pop()}
-                  </div>
+                    {PLAYSTYLES.map((ps) => (
+                      <option key={ps.id} value={ps.id}>
+                        {ps.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </div>
-            );
-          })}
 
-          {/* 11 Opponent Players (GPU-Accelerated translate3d) */}
-          {opponentPlayers.map((opp) => (
-            <div
-              key={`opp_${opp.id}`}
-              className="absolute z-10 transition-transform duration-500 ease-out pointer-events-none"
-              style={{
-                left: `${opp.x}%`,
-                top: `${opp.y}%`,
-                transform: "translate3d(-50%, -50%, 0)",
-              }}
-            >
-              <div className="relative flex flex-col items-center">
-                {/* Pressing Trigger Crimson Ping */}
-                {(opp.isPressing || opp.reactionRole === "Pressing Trigger") && (
-                  <div className="absolute -inset-2 rounded-full border-2 border-rose-500 animate-ping opacity-80" />
-                )}
-
-                <div
-                  className={cn(
-                    "w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 flex items-center justify-center font-bold text-[10px] sm:text-[11px] text-white shadow-md transition-all duration-300",
-                    opp.isPressing || opp.reactionRole === "Pressing Trigger"
-                      ? "bg-rose-600 border-rose-300 ring-2 ring-rose-500 shadow-[0_0_16px_rgba(244,63,94,0.8)] scale-110"
-                      : opp.isCoverShadow || opp.reactionRole === "Cover Shadow"
-                      ? "bg-amber-600/90 border-amber-300 ring-1 ring-amber-400"
-                      : "bg-rose-500/90 border-white/70 shadow-[0_4px_12px_rgba(244,63,94,0.4)]"
-                  )}
-                >
-                  <span>{opp.number}</span>
-                </div>
-                <div
-                  className={cn(
-                    "mt-0.5 px-1 py-0.2 rounded text-[8px] sm:text-[9px] font-bold uppercase tracking-wider whitespace-nowrap select-none",
-                    opp.isPressing || opp.reactionRole === "Pressing Trigger"
-                      ? "bg-rose-600 text-white shadow"
-                      : opp.isCoverShadow || opp.reactionRole === "Cover Shadow"
-                      ? "bg-amber-500 text-slate-950 font-black shadow"
-                      : "bg-slate-950/75 text-rose-200"
-                  )}
-                >
-                  {opp.isPressing || opp.reactionRole === "Pressing Trigger"
-                    ? "PRESS"
-                    : opp.isCoverShadow || opp.reactionRole === "Cover Shadow"
-                    ? "COVER"
-                    : opp.name}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* 1-Line ML Coach Insight Strip */}
-        <div className="px-4 py-3 bg-slate-950 border-t border-white/10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-6 h-6 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-              <Compass className="w-4 h-4 text-primary animate-spin-slow" />
-            </div>
-            <p className="text-xs sm:text-sm font-semibold text-foreground/90 truncate">
-              {manualInsight || currentStep?.insight || simData?.coachingExplanation || "Running ML Simulation..."}
-            </p>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-mono text-muted">
-              Step {currentStepIdx + 1} of {steps.length || 1}
-            </span>
-            <Badge variant="primary" size="sm">
-              {currentStep?.phase || "Buildup"}
-            </Badge>
-          </div>
-        </div>
-      </div>
-
-      {/* Tactical Outcome Banner at sequence conclusion with 1-click Replay */}
-      {currentStepIdx === steps.length - 1 && steps.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-3xl bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-primary/20 border border-amber-400/50 shadow-[0_8px_32px_rgba(251,191,36,0.22)] backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 text-slate-950 font-black flex items-center justify-center text-lg shadow-[0_0_20px_rgba(251,191,36,0.6)] shrink-0">
-              ⚽
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-                  Optimal Shot Created
-                </span>
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-                  {simData?.cosineFitPercent || 95}% Cosine Fit
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm font-medium text-foreground/90 mt-0.5">
-                Full tactical progression sequence executed successfully against opponent {opponentShape.replace("_", "-")}.
-              </p>
-            </div>
-          </div>
-
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              clearManualPass();
-              setCurrentStepIdx(0);
-              setIsPlaying(true);
-            }}
-            className="text-xs font-black shrink-0 gap-1.5 shadow-lg min-w-[130px]"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Replay Sequence</span>
-          </Button>
-        </div>
-      )}
-
-      {/* ── Play Sequence Timeline & 4-Tier Pathway Choice Cards ── */}
-      {activePathways.length > 0 && (
-        <div className="space-y-3">
-          {/* Sequence Timeline breadcrumbs */}
-          {sequenceHistory.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface border border-white/10 shadow-sm">
-              <GitBranch className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-[11px] font-black uppercase tracking-wider text-muted mr-1">Sequence:</span>
-              {sequenceHistory.map((step, idx) => {
-                const riskColors: Record<string, string> = {
-                  defensive: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-                  fair: "bg-cyan-500/20 text-cyan-300 border-cyan-500/40",
-                  risky: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-                  super_risky: "bg-rose-500/20 text-rose-300 border-rose-500/40",
-                };
-                const colorClass = step.riskLevel ? riskColors[step.riskLevel] : "bg-surface-2 text-muted border-white/20";
-                return (
-                  <React.Fragment key={`seq_${idx}`}>
-                    {idx > 0 && <ArrowRight className="w-3 h-3 text-muted shrink-0" />}
-                    <span className={cn("px-2 py-0.5 rounded-lg text-[10px] font-black border whitespace-nowrap", colorClass)}>
-                      Step {idx + 1}: {step.fromPlayer?.name?.split(" ").pop()} → {step.toPlayer?.name?.split(" ").pop()}
-                    </span>
-                  </React.Fragment>
-                );
-              })}
-              <div className="ml-auto flex items-center gap-1.5">
-                <Button variant="ghost" size="sm" onClick={handleUndoStep} className="text-[11px] text-muted hover:text-foreground gap-1 h-7 px-2">
-                  <Undo className="w-3 h-3" /> Undo
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleResetSequence} className="text-[11px] text-muted hover:text-foreground gap-1 h-7 px-2">
-                  <RotateCcw className="w-3 h-3" /> Reset
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* 4 Pathway Choice Cards */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-primary" />
-                Choose Your Tactical Pathway
-              </h3>
-              <span className="text-[11px] text-muted font-mono">
-                {ballHolder ? `Ball: ${ballHolder.name} (#${ballHolder.number})` : ""}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {activePathways.map((pathway) => {
-                const riskMeta: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
-                  defensive: { label: "Defensive", color: "text-emerald-300", bg: "bg-emerald-500/10", border: "border-emerald-500/40", icon: <Shield className="w-3.5 h-3.5 text-emerald-400" /> },
-                  fair: { label: "Fair", color: "text-cyan-300", bg: "bg-cyan-500/10", border: "border-cyan-500/40", icon: <TrendingUp className="w-3.5 h-3.5 text-cyan-400" /> },
-                  risky: { label: "Risky", color: "text-amber-300", bg: "bg-amber-500/10", border: "border-amber-500/40", icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> },
-                  super_risky: { label: "Super Risky", color: "text-rose-300", bg: "bg-rose-500/10", border: "border-rose-500/40", icon: <Flame className="w-3.5 h-3.5 text-rose-400" /> },
-                };
-                const meta = riskMeta[pathway.risk_level] || riskMeta.fair;
-                const isSelected = selectedPathwayId === pathway.id;
-                const targetPlayer = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
-                return (
-                  <button
-                    key={`card_${pathway.id}`}
-                    onClick={() => handleSelectPathway(pathway)}
-                    disabled={stepLoading || isAnimatingPass}
-                    className={cn(
-                      "p-3 rounded-2xl border text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed space-y-2",
-                      meta.bg,
-                      meta.border,
-                      isSelected ? "ring-2 ring-offset-1 ring-offset-background scale-[1.02] shadow-lg" : "shadow-sm"
-                    )}
+                {/* 3. Opponent Shape */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Opponent Shape
+                  </label>
+                  <select
+                    value={opponentShape}
+                    onChange={(e) => {
+                      handleOpponentShapeSwitch(e.target.value as OpponentShape);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    {/* Header */}
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5">
-                        {meta.icon}
-                        <span className={cn("text-[10px] font-black uppercase tracking-wider", meta.color)}>
-                          {meta.label}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className={cn("text-xs sm:text-sm font-black font-mono", meta.color)}>
-                          {pathway.success_prob}%
-                        </span>
-                        {pathway.netXtGain !== undefined && (
-                          <span
-                            className={cn(
-                              "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border",
-                              pathway.netXtGain >= 0
-                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                                : "bg-rose-500/15 text-rose-300 border-rose-500/30"
-                            )}
-                            title={`Expected Threat: ${pathway.netXtGain >= 0 ? `+${pathway.netXtGain}` : `${pathway.netXtGain}`} xT`}
-                          >
-                            {pathway.netXtGain >= 0 ? `+${pathway.netXtGain}` : `${pathway.netXtGain}`} xT
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {/* Target */}
-                    <div>
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {pathway.label}
-                      </p>
-                      <p className="text-[11px] text-muted truncate">
-                        → {targetPlayer?.name || pathway.to_player_id}
-                        {pathway.pass_mode === "through_ball" ? " (Through)" : ""}
-                      </p>
-                    </div>
-                    {/* Tactical Reason */}
-                    <p className="text-[10px] text-muted/80 leading-tight line-clamp-2">
-                      {pathway.tactical_reason}
-                    </p>
-                    {/* Execute button */}
-                    <div className={cn("flex items-center justify-between pt-1 border-t", meta.border)}>
-                      <span className="text-[10px] text-muted font-mono">{pathway.cosine_fit}% fit</span>
-                      <span className={cn("text-[10px] font-black flex items-center gap-0.5", meta.color)}>
-                        Execute <ArrowRight className="w-3 h-3" />
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+                    {OPPONENT_SHAPES.map((opp) => (
+                      <option key={opp.id} value={opp.id}>
+                        {opp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-      {/* Synchronized Step Controls & Real-Time Playback Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface border border-white/10 shadow-lg">
-        {/* Step Buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handlePrevStep}
-            disabled={currentStepIdx === 0 || isPlaying}
-            className="text-xs font-bold gap-1"
-            title="Previous step (Arrow Left)"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Prev Step</span>
-            <kbd className="hidden sm:inline px-1.5 py-0.2 rounded text-[10px] font-mono bg-white/10 text-muted border border-white/10">
-              ←
-            </kbd>
-          </Button>
-
-          <Button
-            variant={isPlaying ? "danger" : "primary"}
-            size="sm"
-            onClick={() => setIsPlaying(!isPlaying)}
-            className="text-xs font-black min-w-[155px] gap-1.5"
-            title="Toggle simulation playback (Space)"
-          >
-            {isPlaying ? (
-              <>
-                <Pause className="w-4 h-4 mr-0.5" /> Pause
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 mr-0.5" /> Simulate Real-Time
-              </>
-            )}
-            <kbd className="hidden sm:inline px-1.5 py-0.2 rounded text-[10px] font-mono bg-black/25 text-white/90 border border-white/20">
-              Space
-            </kbd>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleNextStep}
-            disabled={currentStepIdx >= steps.length - 1 || isPlaying}
-            className="text-xs font-bold gap-1"
-            title="Next step (Arrow Right)"
-          >
-            <span>Next Step</span>
-            <ChevronRight className="w-4 h-4" />
-            <kbd className="hidden sm:inline px-1.5 py-0.2 rounded text-[10px] font-mono bg-white/10 text-muted border border-white/10">
-              →
-            </kbd>
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleReset}
-            disabled={isPlaying}
-            className="text-xs text-muted hover:text-foreground"
-            title="Reset to Step 1"
-          >
-            <RotateCcw className="w-3.5 h-3.5 mr-1" />
-            Reset
-          </Button>
-        </div>
-
-        {/* Pass Type Pill Toggle */}
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-[11px] font-mono text-muted uppercase tracking-wider flex items-center gap-1">
-            <Zap className="w-3.5 h-3.5 text-amber-400" /> Pass Type:
-          </span>
-          <div className="flex items-center p-0.5 rounded-xl bg-surface-2 border border-white/10 shadow-inner">
-            <button
-              onClick={() => setPassTypeMode("auto")}
-              className={cn(
-                "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-200",
-                passTypeMode === "auto"
-                  ? "bg-amber-400 text-slate-950 font-black shadow-sm"
-                  : "text-muted hover:text-foreground"
-              )}
-              title="Auto: Passes to feet or leads into space depending on receiver position"
-            >
-              Auto (ML)
-            </button>
-            <button
-              onClick={() => setPassTypeMode("feet")}
-              className={cn(
-                "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-200",
-                passTypeMode === "feet"
-                  ? "bg-amber-400 text-slate-950 font-black shadow-sm"
-                  : "text-muted hover:text-foreground"
-              )}
-              title="Pass to Feet: Direct crisp pass into receiver's stride"
-            >
-              Pass to Feet
-            </button>
-            <button
-              onClick={() => setPassTypeMode("through")}
-              className={cn(
-                "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-200",
-                passTypeMode === "through"
-                  ? "bg-amber-400 text-slate-950 font-black shadow-sm"
-                  : "text-muted hover:text-foreground"
-              )}
-              title="Through Ball: Leading pass into vacated attacking channel"
-            >
-              Through Ball
-            </button>
-          </div>
-        </div>
-
-        {/* Multi-Move Play Sequence Recorder (up to 5 moves) */}
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-sm">
-          {/* Record Play Toggle */}
-          <button
-            onClick={() => {
-              setIsRecordingPlay((prev) => !prev);
-              if (!isRecordingPlay && recordedMoves.length >= 5) {
-                setRecordedMoves([]);
-              }
-            }}
-            className={cn(
-              "px-2.5 py-1 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border shadow-sm select-none",
-              isRecordingPlay
-                ? "bg-rose-500/20 text-rose-300 border-rose-500/50 ring-1 ring-rose-500/50"
-                : "bg-surface-2 text-muted border-white/10 hover:text-foreground"
-            )}
-            title="Record consecutive ball transfers (up to 5 moves)"
-          >
-            <span
-              className={cn(
-                "w-2 h-2 rounded-full",
-                isRecordingPlay ? "bg-rose-500 animate-ping" : "bg-muted"
-              )}
-            />
-            <span>
-              {isRecordingPlay
-                ? `Recording (${recordedMoves.length}/5)`
-                : recordedMoves.length > 0
-                ? `Recorded (${recordedMoves.length}/5)`
-                : "Record Play"}
-            </span>
-          </button>
-
-          {/* Replay Sequence Button */}
-          <button
-            onClick={handleReplaySequence}
-            disabled={recordedMoves.length === 0 || isReplayingSequence}
-            className={cn(
-              "px-2.5 py-1 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border shadow-sm select-none",
-              isReplayingSequence
-                ? "bg-primary text-slate-950 border-primary font-black animate-pulse"
-                : recordedMoves.length > 0
-                ? "bg-primary/20 text-primary border-primary/40 hover:bg-primary/30"
-                : "opacity-40 cursor-not-allowed bg-surface-2 text-muted border-white/10"
-            )}
-            title={recordedMoves.length === 0 ? "Record passes to replay sequence" : "Animate ball and 22 players smoothly across every recorded move"}
-          >
-            <Play className="w-3.5 h-3.5" />
-            <span>{isReplayingSequence ? `Replaying (${(replayStepIdx >= 0 ? replayStepIdx + 1 : 1)}/${recordedMoves.length})...` : "▶ Replay Sequence"}</span>
-          </button>
-
-          {/* Sequence Breadcrumbs (Move 1 → Move 2 → Move 3) */}
-          {recordedMoves.length > 0 && (
-            <div className="hidden lg:flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface text-[10px] font-mono text-muted border border-white/5">
-              {recordedMoves.map((m, idx) => (
-                <React.Fragment key={`rec_crumb_${idx}`}>
-                  {idx > 0 && <span>→</span>}
-                  <span
-                    className={cn(
-                      "font-bold",
-                      replayStepIdx === idx ? "text-primary font-black" : "text-foreground"
-                    )}
+                {/* 4. Playbook Scenario */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Playbook Scenario
+                  </label>
+                  <select
+                    value={selectedScenarioId}
+                    onChange={(e) => {
+                      const sc = OPPOSITION_SCENARIOS.find((s) => s.id === e.target.value);
+                      if (sc) handleApplyScenario(sc);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    Move {m.moveIndex}
-                  </span>
-                </React.Fragment>
-              ))}
-            </div>
-          )}
-
-          {/* Clear Moves */}
-          {recordedMoves.length > 0 && !isReplayingSequence && (
-            <button
-              onClick={handleClearSequence}
-              className="px-1.5 py-0.5 text-[10px] text-muted hover:text-rose-400 font-mono transition-colors"
-              title="Clear recorded sequence"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-
-        {/* Quantitative ML Overlays & 1-Click Playcard Export */}
-        <div className="flex items-center gap-2">
-          {/* xT Heatmap Surface Toggle */}
-          <button
-            onClick={() => setShowXtHeatmap((prev) => !prev)}
-            className={cn(
-              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border shadow-sm select-none",
-              showXtHeatmap
-                ? "bg-rose-500/20 text-rose-300 border-rose-500/40 ring-1 ring-rose-500/40"
-                : "bg-surface-2 text-muted border-white/10 hover:text-foreground"
-            )}
-            title="Toggle Karun Singh 12x8 Expected Threat (xT) Pitch Surface Grid"
-          >
-            {showXtHeatmap ? <EyeOff className="w-3.5 h-3.5 text-rose-400" /> : <Eye className="w-3.5 h-3.5 text-muted" />}
-            <span>xT Heatmap</span>
-          </button>
-
-          {/* Export Playcard Button */}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleExportPlaycard}
-            disabled={isExportingPlaycard}
-            className="text-xs font-black gap-1.5 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-md shadow-amber-400/20"
-            title="Download 1600x900 Tactical Playcard Briefing (.png)"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-950" />
-            <span>{isExportingPlaycard ? "Rendering..." : "Export Playcard"}</span>
-          </Button>
-        </div>
-
-        {/* Speed & Steps Timeline */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-muted font-medium">
-            <Clock className="w-3.5 h-3.5" />
-            <span>Speed:</span>
-            <button
-              onClick={() => setSpeed(1)}
-              className={cn(
-                "px-2 py-0.5 rounded text-[11px] font-bold border",
-                speed === 1 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
-              )}
-            >
-              1x
-            </button>
-            <button
-              onClick={() => setSpeed(2)}
-              className={cn(
-                "px-2 py-0.5 rounded text-[11px] font-bold border",
-                speed === 2 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
-              )}
-            >
-              2x
-            </button>
-          </div>
-
-          {/* Stepper Dots */}
-          <div className="flex items-center gap-1.5">
-            {steps.map((s, idx) => (
-              <button
-                key={`dot_${idx}`}
-                onClick={() => {
-                  setCurrentStepIdx(idx);
-                  setIsPlaying(false);
-                }}
-                className={cn(
-                  "w-3 h-3 rounded-full transition-all duration-200",
-                  currentStepIdx === idx
-                    ? "bg-primary scale-125 shadow-[0_0_8px_rgba(16,185,129,0.8)]"
-                    : "bg-white/20 hover:bg-white/40"
-                )}
-                title={`Jump to Step ${idx + 1}: ${s.phase}`}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Top-3 Ranked Passing Options Breakdown */}
-      {passingOptions.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-primary" />
-              Markov Pass Transition Options (Step {currentStepIdx + 1})
-            </h3>
-            <span className="text-[11px] text-muted font-mono">Calibrated Softmax Probabilities</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {passingOptions.map((opt) => {
-              const isGold = opt.arrowType === "solid_gold";
-              return (
-                <div
-                  key={`card_${opt.targetPlayerId || opt.rank}`}
-                  className={cn(
-                    "p-3 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-3",
-                    isGold
-                      ? "bg-amber-500/10 border-amber-400/40 shadow-[0_4px_16px_rgba(251,191,36,0.15)]"
-                      : "bg-surface border-white/10"
-                  )}
-                >
-                  <div className="flex items-center gap-2.5 overflow-hidden">
-                    <div
-                      className={cn(
-                        "w-7 h-7 rounded-full flex items-center justify-center font-black text-xs shrink-0",
-                        isGold ? "bg-amber-400 text-slate-950" : "bg-cyan-500/20 text-cyan-300 border border-cyan-400/40"
-                      )}
-                    >
-                      {opt.rank}
-                    </div>
-                    <div className="overflow-hidden">
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {opt.targetPlayer?.name || "Teammate"} ({opt.targetPlayer?.position || "MID"})
-                      </p>
-                      <p className="text-[11px] text-muted truncate">{opt.reason}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <p
-                      className={cn(
-                        "text-sm font-black font-mono",
-                        isGold ? "text-amber-400" : "text-cyan-300"
-                      )}
-                    >
-                      {opt.probability}%
-                    </p>
-                    <p className="text-[10px] text-muted">{opt.synergy}% fit</p>
-                  </div>
+                    {OPPOSITION_SCENARIOS.map((sc) => (
+                      <option key={sc.id} value={sc.id}>
+                        {sc.title}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
-      {/* ── Trained Tactical ML Models (Formation Fit & Individual Actions) ── */}
-      {(simData?.formationFitAnalysis || simData?.topIndividualActions) && (
-        <div className="rounded-2xl border border-white/10 bg-surface overflow-hidden shadow-lg p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
-                <Sparkles className="w-4 h-4 text-primary" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
-                    Trained Tactical ML Models
-                  </h3>
-                  <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-300 border-emerald-500/20 py-0 px-1.5 font-mono">
-                    Multi-Modal Embeddings
-                  </Badge>
-                  {simData?.modelCalibrationStatus?.calibrated && (
-                    <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 py-0 px-1.5 font-mono">
-                      Calibrated ({simData.modelCalibrationStatus.sampleCount || 1200} samples)
-                    </Badge>
-                  )}
+                {/* 5. Pass Delivery */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Pass Delivery
+                  </label>
+                  <select
+                    value={passTypeMode}
+                    onChange={(e) => setPassTypeMode(e.target.value as "auto" | "feet" | "through")}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    <option value="auto">Auto (Calculated)</option>
+                    <option value="feet">Pass to Feet</option>
+                    <option value="through">Through Ball</option>
+                  </select>
                 </div>
-                <p className="text-[11px] text-muted">
-                  Self-calibrating formation fit & high-value action recommendations.
-                </p>
-              </div>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Formation Fit Ranking */}
-            {simData?.formationFitAnalysis && simData.formationFitAnalysis.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-primary" />
-                    Ranked Formation Fit
-                  </span>
-                  <span className="text-[10px] font-mono text-muted">Tactical Archetype Match</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {simData.formationFitAnalysis.slice(0, 4).map((f) => (
-                    <div
-                      key={f.formation}
-                      className={cn(
-                        "p-2.5 rounded-xl border flex items-center justify-between gap-2",
-                        f.isRecommended
-                          ? "bg-emerald-500/10 border-emerald-400/40 shadow-sm"
-                          : "bg-surface-2 border-white/5"
-                      )}
-                    >
-                      <div className="overflow-hidden">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-black text-xs text-foreground">
-                            {f.formation}
-                          </span>
-                          {f.isRecommended && (
-                            <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/20 text-emerald-300">
-                              FIT
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-muted truncate">{f.archetype}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="font-mono font-black text-xs text-primary">
-                          {f.fitPercent}%
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Top Recommended Individual Actions */}
-            {simData?.topIndividualActions && simData.topIndividualActions.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5 text-amber-400" />
-                    High-Value Individual Actions
-                  </span>
-                  <span className="text-[10px] font-mono text-muted">Predicted +xT & Completion</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {simData.topIndividualActions.slice(0, 4).map((act) => (
-                    <div
-                      key={act.actionId}
-                      className="p-2.5 rounded-xl border bg-surface-2 border-white/5 flex items-center justify-between gap-2"
-                    >
-                      <div className="overflow-hidden">
-                        <p className="font-bold text-xs text-foreground truncate">{act.name}</p>
-                        <p className="text-[10px] text-muted truncate">{act.microCue}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="font-mono font-black text-xs text-amber-400">
-                          +{act.expectedThreatGain.toFixed(3)} xT
-                        </span>
-                        <p className="text-[10px] font-mono text-muted">{act.completionProbability}% comp</p>
-                      </div>
-                    </div>
-                  ))}
+                {/* 6. Manager Mindset */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Manager Mindset
+                  </label>
+                  <select
+                    value={selectedManager}
+                    onChange={(e) => {
+                      const mgr = TACTICAL_MANAGERS.find((m) => m.name === e.target.value);
+                      if (mgr) {
+                        setSelectedManager(mgr.name);
+                        setPlaystyle(mgr.defaultPlaystyle);
+                        fetchSimulation(scenarioMode, mgr.defaultPlaystyle, opponentShape, throwInZone, freeKickType);
+                      }
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    {TACTICAL_MANAGERS.map((mgr) => (
+                      <option key={mgr.name} value={mgr.name}>
+                        {mgr.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             )}
           </div>
         </div>
       )}
-
-      {/* Collapsible Neo4j Graph & Vector Trace Drawer */}
-      <div className="rounded-2xl border border-white/10 bg-surface overflow-hidden shadow-lg transition-all duration-300">
-        <button
-          onClick={() => setIsTraceDrawerOpen(!isTraceDrawerOpen)}
-          className="w-full p-3.5 flex items-center justify-between bg-surface-2 hover:bg-surface-2/80 transition-colors text-left"
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Network className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
-                  Neo4j Graph & Vector Trace
-                </h3>
-                <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 py-0 px-1.5 font-mono">
-                  {simData?.graphTrace?.elite_alignment?.alignment_pct ?? 88}% Alignment
-                </Badge>
-                {simData?.cached && (
-                  <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-400 border-amber-500/20 py-0 px-1.5 font-mono">
-                    LRU Cached
-                  </Badge>
-                )}
-              </div>
-              <p className="text-[11px] text-muted truncate max-w-[280px] sm:max-w-xl">
-                {simData?.graphTrace?.chain_label || "Multi-hop passing triangles & Cypher chemistry trace"}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-muted hidden sm:inline">
-              {isTraceDrawerOpen ? "Hide Trace" : "Inspect Graph Trace"}
-            </span>
-            {isTraceDrawerOpen ? (
-              <ChevronUp className="w-4 h-4 text-muted" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-muted" />
-            )}
-          </div>
-        </button>
-
-        {isTraceDrawerOpen && (
-          <div className="p-4 space-y-3 border-t border-white/10 bg-surface/95">
-            {/* Top Stat Pills */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
-                  <Database className="w-3.5 h-3.5 text-primary" />
-                  <span>Graph Triangles</span>
-                </div>
-                <p className="text-lg font-black font-mono text-foreground">
-                  {simData?.graphTrace?.passing_triangles?.length ?? 1} Traversed
-                </p>
-                <p className="text-[10px] text-muted truncate">
-                  Avg Chem: {simData?.graphTrace?.best_triangle ? (simData.graphTrace.best_triangle.avg_chemistry * 100).toFixed(0) : "85"}%
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
-                  <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Tactical Benchmark</span>
-                </div>
-                <p className="text-sm font-bold text-amber-400 truncate">
-                  {simData?.graphTrace?.elite_alignment?.system_name || "Tiki-Taka"} vs {simData?.graphTrace?.elite_alignment?.block_name || "4-4-2 Mid-Block"}
-                </p>
-                <p className="text-[10px] text-muted truncate">
-                  Exploits: {simData?.graphTrace?.elite_alignment?.exploits_zone || "Half-Space Overload"}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
-                  <Zap className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Cache Status</span>
-                </div>
-                <p className="text-sm font-black font-mono text-cyan-400">
-                  {pathwayPrefetchCache.current.size} Pathways Cached
-                </p>
-                <p className="text-[10px] text-muted">
-                  Promise.allSettled active
-                </p>
-              </div>
-            </div>
-
-            {/* Active Synergy Chain */}
-            {simData?.graphTrace?.chain_label && (
-              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>Active Graph Synergy Chain:</span>
-                </div>
-                <p className="text-xs font-mono text-foreground/90 bg-black/30 p-2 rounded-lg border border-white/5">
-                  {simData.graphTrace.chain_label}
-                </p>
-              </div>
-            )}
-
-            {/* Minimal Cypher Status Pill (No Raw Wall) */}
-            <div className="flex items-center justify-between p-3 rounded-xl bg-surface-2 border border-white/5 text-xs font-mono">
-              <span className="flex items-center gap-1.5 text-muted">
-                <Code2 className="w-3.5 h-3.5 text-primary" />
-                <span>Relate Graph Execution:</span>
-              </span>
-              <span className="text-emerald-400 font-bold">
-                ✓ 2-hop SYNERGIZES_WITH traversal verified ({simData?.executionMs || 14}ms)
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

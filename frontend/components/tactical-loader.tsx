@@ -45,7 +45,7 @@ interface TacticalLoaderProps {
 export const TacticalLoader = memo(function TacticalLoader({
   isLoading,
   delayMs = 150,
-  label = "Computing Tactical Graph...",
+  label = "Computing Tactics...",
   mode = "overlay",
   className,
 }: TacticalLoaderProps) {

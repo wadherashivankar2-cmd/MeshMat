@@ -251,7 +251,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
           <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-3 text-xs leading-relaxed text-muted">
             <p>
-              <strong className="text-foreground">MeshMat</strong> is a Relate Cypher graph engine computing 4-tier pathways, +xT telemetry, and tactical fixes.
+              <strong className="text-foreground">MeshMat</strong> is a tactical intelligence engine computing 4-tier pathways and strategic pitch fixes.
             </p>
 
             <div className="pt-2 flex items-center gap-3">

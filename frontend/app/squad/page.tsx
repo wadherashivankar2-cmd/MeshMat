@@ -490,7 +490,7 @@ export default function SquadPage() {
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
-        label="Syncing Tactical Layout with Relate Graph..."
+        label="Syncing Tactical Layout..."
       />
       {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
       <div
@@ -554,7 +554,7 @@ export default function SquadPage() {
             size="sm"
             onClick={() => fetchSquadData(currentTeamId)}
             className="gap-1 text-xs text-muted hover:text-white h-7 px-2"
-            title="Sync graph roster & layout"
+            title="Sync team roster & layout"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Sync</span>
