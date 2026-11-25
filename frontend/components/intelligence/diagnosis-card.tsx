@@ -209,7 +209,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                       <span className="w-5 h-5 rounded-full bg-primary-subtle text-primary font-mono font-bold text-[10px] flex items-center justify-center">
                         {r.player_number > 0 ? r.player_number : "?"}
                       </span>
-                      <span className="font-bold text-foreground text-xs">{r.player_name.split(" ")[0]}</span>
+                      <span className="font-bold text-foreground text-xs">{r.player_name ? r.player_name.split(" ")[0] : "?"}</span>
                       <span className="text-[10px] font-mono text-muted">{r.player_position}</span>
                     </div>
                   ))

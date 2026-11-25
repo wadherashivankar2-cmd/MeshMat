@@ -134,8 +134,8 @@ export const PitchSlot = memo(function PitchSlot({
                 isSelected
                   ? "border-primary ring-4 ring-primary/60 scale-105"
                   : isOver
-                  ? "border-accent ring-4 ring-accent/70 scale-110"
-                  : "group-hover:ring-2 group-hover:ring-white/50"
+                    ? "border-accent ring-4 ring-accent/70 scale-110"
+                    : "group-hover:ring-2 group-hover:ring-white/50"
               )}
             >
               <div className="flex flex-col items-center justify-center select-none pointer-events-none">
@@ -196,7 +196,7 @@ export const PitchSlot = memo(function PitchSlot({
                   : "bg-slate-950/90 text-white/95 border-white/25 group-hover:bg-slate-900 group-hover:border-emerald-400 group-hover:text-emerald-300"
               )}
             >
-              {assignedPlayer.name.split(" ")[0]}
+              {(assignedPlayer.name ? assignedPlayer.name.split(" ")[0] : "?")}
             </div>
           </div>
         ) : (
@@ -208,8 +208,8 @@ export const PitchSlot = memo(function PitchSlot({
                 isOver
                   ? "border-accent bg-accent/40 scale-115 ring-4 ring-accent/60 shadow-[0_0_24px_rgba(59,130,246,0.6)]"
                   : isSelected
-                  ? "border-primary bg-primary/35 scale-105 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
-                  : "border-white/60 bg-black/55 hover:border-emerald-400 hover:bg-black/75 shadow-xl hover:shadow-[0_0_20px_rgba(16,185,129,0.4)]"
+                    ? "border-primary bg-primary/35 scale-105 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
+                    : "border-white/60 bg-black/55 hover:border-emerald-400 hover:bg-black/75 shadow-xl hover:shadow-[0_0_20px_rgba(16,185,129,0.4)]"
               )}
               title={`Click to assign player to ${slot.label}`}
             >

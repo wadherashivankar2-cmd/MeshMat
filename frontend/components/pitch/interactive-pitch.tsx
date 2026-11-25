@@ -961,7 +961,7 @@ export function InteractivePitch({
 
                     {/* Player Name Tag Tooltip underneath */}
                     <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 px-2 py-0.5 rounded-md bg-slate-950/95 border border-white/20 backdrop-blur-md text-[9px] font-bold text-white whitespace-nowrap shadow-lg pointer-events-none group-hover:border-emerald-400 group-hover:text-emerald-300 transition-colors">
-                      {player.name.split(" ")[1] || player.name}
+                      {player.name ? (player.name.split(" ")[1] || player.name) : "?"}
                     </div>
                   </div>
                 );

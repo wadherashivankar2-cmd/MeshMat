@@ -2348,7 +2348,7 @@ export default function SimulatePage() {
                         <span>{p.number}</span>
                       </div>
                       <div className="mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
-                        {p.name.split(" ").pop()}
+                        {p.name ? p.name.split(" ").pop() : "?"}
                       </div>
                     </div>
                   </div>
