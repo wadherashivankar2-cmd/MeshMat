@@ -85,7 +85,7 @@ export default function HomePage() {
             </div>
 
             <p className="text-base sm:text-lg text-[#8B98A5] font-normal leading-relaxed max-w-md">
-              Build your squad, uncover shared team patterns, and test dynamic match passing sequences on an interactive pitch.
+              Tactical intelligence for football squads.
             </p>
 
             {/* ONE Primary Button: "Create Team" navigating to /squad */}

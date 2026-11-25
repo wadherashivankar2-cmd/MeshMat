@@ -171,7 +171,7 @@ export default function TrainingPage() {
               Training Grounds
             </h1>
             <p className="text-xs text-muted">
-              Structured sessions, squad readiness & attendance logs.
+              Sessions and attendance logs.
             </p>
           </div>
         </div>
@@ -431,7 +431,7 @@ export default function TrainingPage() {
                 <CheckCircle2 className="w-8 h-8 text-muted mx-auto" />
                 <p className="text-sm font-bold text-foreground">No completed sessions logged yet.</p>
                 <p className="text-xs text-muted">
-                  Mark sessions complete from Today or Upcoming to record squad attendance.
+                  Record squad attendance.
                 </p>
               </div>
             ) : (

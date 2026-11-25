@@ -1608,12 +1608,12 @@ export default function SimulatePage() {
         ballHolderId: targetId,
         passingOptions: ranked,
         pathways: freshPathways,
-        insight: `⚡ Interactive Pass: Ball transferred to ${targetPlayer.name} (#${targetPlayer.number}, ${targetPlayer.position}) — Recalculated tactical passing pathways radiating from new ball carrier.`,
+        insight: `Pass to ${targetPlayer.name}.`,
       }));
 
       setManualOptions(ranked);
       setManualInsight(
-        `⚡ Interactive Pass: Ball transferred to ${targetPlayer.name} (#${targetPlayer.number}, ${targetPlayer.position}) — Recalculated 14D Markov passing lanes.`
+        `Pass to ${targetPlayer.name}.`
       );
 
       // Record in Multi-Move Play Sequence Recorder if active
@@ -2508,7 +2508,10 @@ export default function SimulatePage() {
               <div className="flex items-center gap-2 overflow-hidden">
                 <Compass className="w-4 h-4 text-primary shrink-0" />
                 <p className="text-xs font-medium text-foreground/90 truncate">
-                  {manualInsight || currentStep?.insight || simData?.coachingExplanation || "Tactical progression active."}
+                  {(manualInsight || currentStep?.insight || simData?.coachingExplanation || "Tactical progression active.")
+                    .split(/\s+/)
+                    .slice(0, 5)
+                    .join(" ")}
                 </p>
               </div>
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
