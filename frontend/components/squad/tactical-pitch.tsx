@@ -467,7 +467,7 @@ export function TacticalPitch({
             ref={pitchRef}
             onDragOver={handlePitchDragOver}
             onDrop={handlePitchDrop}
-            className="relative w-full max-w-[1440px] max-h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border-2 border-white/40"
+            className="relative w-full max-w-none max-h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border-2 border-white/40"
             style={{
               aspectRatio: "16 / 9.8",
               backgroundColor: "var(--pitch-a)",

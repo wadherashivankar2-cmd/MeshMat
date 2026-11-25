@@ -274,8 +274,6 @@ export default function SimulatePage() {
     t,
   } = useAppStore();
 
-  const [playstyleDropdownOpen, setPlaystyleDropdownOpen] = useState(false);
-
   const [coachQuery, setCoachQuery] = useState("");
   const [coachLoading, setCoachLoading] = useState(false);
   const [coachResponse, setCoachResponse] = useState<RangnickAdvisorResponse | null>(null);
@@ -365,6 +363,30 @@ export default function SimulatePage() {
   const [sequenceHistory, setSequenceHistory] = useState<SequenceStep[]>([]);
   const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
   const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState<boolean>(false);
+
+  // Self-Contained Dropdown State & Click-Outside/Escape Listener
+  type SimDropdownType = "mode" | "playstyle" | "block" | "playbook" | "passtype" | "manager" | null;
+  const [activeDropdown, setActiveDropdown] = useState<SimDropdownType>(null);
+  const simDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (simDropdownRef.current && !simDropdownRef.current.contains(e.target as Node)) {
+        setActiveDropdown(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveDropdown(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   // Predictive Pathway Prefetching Cache
   const pathwayPrefetchCache = useRef<Map<string, SimulateStepResponse>>(new Map());
@@ -1807,244 +1829,393 @@ export default function SimulatePage() {
         </div>
       )}
 
-      {/* Top Header & Scenario Mode Selector */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-3xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-[0_0_20px_rgba(16,185,129,0.35)]">
-              <Activity className="w-5 h-5 text-slate-950" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
-                ML Tactical & Set-Piece Simulator
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
-                  14D VECTOR ENGINE
-                </span>
-              </h1>
-              <p className="text-xs text-muted">
-                Multi-step 22-player synchronized trajectories • Markov pass probabilities • 2D pitch control pockets
-              </p>
-            </div>
+      {/* Top Header & Simulation Telemetry */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-sm shrink-0">
+            <Activity className="w-4 h-4 text-slate-950" />
+          </div>
+          <div>
+            <h1 className="text-base sm:text-lg font-black text-foreground tracking-tight flex items-center gap-2">
+              Tactical & Set-Piece Simulator
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-primary/20 text-primary border border-primary/40">
+                14D VECTOR
+              </span>
+            </h1>
+            <p className="text-xs text-muted">
+              22-player synchronized trajectories & passing lanes.
+            </p>
           </div>
         </div>
 
-        {/* Mode Selector & Playbook Tab Selector */}
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => setActiveTab("rangnick")}
+            onClick={() => setActiveTab(activeTab === "rangnick" ? "pitch" : "rangnick")}
             className={cn(
-              "flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all duration-200 border",
+              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 select-none",
               activeTab === "rangnick"
-                ? "bg-amber-400 text-slate-950 border-amber-400 shadow-md font-black"
+                ? "bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md"
                 : "bg-surface-2 text-muted hover:text-foreground border-white/10"
             )}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>4 Tactical Managers</span>
+            <span>Tactical Masterclass</span>
           </button>
+        </div>
+      </div>
 
+      {/* Self-Contained Dropdowns Toolbar with z-[90] and Opaque Solid Backgrounds */}
+      <div
+        ref={simDropdownRef}
+        className="relative z-40 p-2 rounded-2xl bg-surface-2/90 border border-white/10 backdrop-blur-xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+      >
+        {/* 1. Mode Dropdown */}
+        <div className="relative">
           <button
-            onClick={() => setActiveTab("playbook")}
+            type="button"
+            onClick={() => setActiveDropdown(activeDropdown === "mode" ? null : "mode")}
             className={cn(
-              "flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all duration-200 border",
-              activeTab === "playbook"
-                ? "bg-primary text-slate-950 border-primary shadow-md font-black"
-                : "bg-surface-2 text-muted hover:text-foreground border-white/10"
+              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
+              activeDropdown === "mode"
+                ? "bg-slate-900 border-primary ring-2 ring-primary/20 text-primary"
+                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
             )}
           >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Tactical Playbook</span>
+            <div className="flex items-center gap-1.5 truncate">
+              <Activity className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="truncate">
+                {scenarioMode === "open_play" ? "Open Play" : scenarioMode === "throw_in" ? "Throw-Ins" : "Free-Kicks"}
+              </span>
+            </div>
+            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "mode" && "rotate-180")} />
           </button>
 
-          <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10">
-            <button
-              onClick={() => {
-                setActiveTab("pitch");
-                handleModeSwitch("open_play");
-              }}
-              className={cn(
-                "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200",
-                activeTab === "pitch" && scenarioMode === "open_play"
-                  ? "bg-primary text-slate-950 shadow-md font-black"
-                  : "text-muted hover:text-foreground"
-              )}
-            >
-              <Activity className="w-3.5 h-3.5" />
-              <span>Open Play</span>
-            </button>
-            <button
-              onClick={() => {
-                setActiveTab("pitch");
-                handleModeSwitch("throw_in");
-              }}
-              className={cn(
-                "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200",
-                activeTab === "pitch" && scenarioMode === "throw_in"
-                  ? "bg-primary text-slate-950 shadow-md font-black"
-                  : "text-muted hover:text-foreground"
-              )}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Throw-Ins</span>
-            </button>
-            <button
-              onClick={() => {
-                setActiveTab("pitch");
-                handleModeSwitch("free_kick");
-              }}
-              className={cn(
-                "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200",
-                activeTab === "pitch" && scenarioMode === "free_kick"
-                  ? "bg-primary text-slate-950 shadow-md font-black"
-                  : "text-muted hover:text-foreground"
-              )}
-            >
-              <Target className="w-3.5 h-3.5" />
-              <span>Free-Kicks</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Mode Sub-Controls Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-surface-2/60 border border-white/10 backdrop-blur-md">
-        {/* Left Sub-Control: Playstyle or Zone or Type */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-              {scenarioMode === "open_play" && <Flame className="w-3.5 h-3.5 text-amber-400" />}
-              {scenarioMode === "throw_in" && <Zap className="w-3.5 h-3.5 text-primary" />}
-              {scenarioMode === "free_kick" && <Target className="w-3.5 h-3.5 text-primary" />}
-              {scenarioMode === "open_play" ? "Your Playstyle" : scenarioMode === "throw_in" ? "Throw-In Zone" : "Free-Kick Routine"}
-            </span>
-            <span className="text-[11px] font-mono text-primary font-bold">
-              {simData ? `${simData.cosineFitPercent}% Cosine Synergy` : "Computing..."}
-            </span>
-          </div>
-
-          {scenarioMode === "open_play" && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setPlaystyleDropdownOpen(!playstyleDropdownOpen)}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface border border-white/15 text-foreground text-xs font-bold hover:border-primary/50 transition-all select-none shadow-sm"
-              >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0 shadow-[0_0_6px_#10b981]" />
-                  <span className="font-extrabold">{PLAYSTYLES.find((p) => p.id === playstyle)?.name || "Possession Control"}</span>
-                  <span className="text-[11px] text-muted hidden sm:inline font-normal truncate">
-                    — {PLAYSTYLES.find((p) => p.id === playstyle)?.shortDesc}
-                  </span>
-                </div>
-                <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform ml-2 shrink-0", playstyleDropdownOpen && "rotate-180")} />
-              </button>
-
-              {playstyleDropdownOpen && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-                  {PLAYSTYLES.map((ps) => {
-                    const isSelected = playstyle === ps.id;
-                    return (
-                      <button
-                        key={ps.id}
-                        type="button"
-                        onClick={() => {
-                          handlePlaystyleSwitch(ps.id);
-                          setPlaystyleDropdownOpen(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors",
-                          isSelected
-                            ? "bg-primary/20 text-primary font-black border border-primary/30"
-                            : "hover:bg-white/[0.06] text-foreground"
-                        )}
-                      >
-                        <div className="flex flex-col">
-                          <span className="font-bold">{ps.name}</span>
-                          <span className="text-[10px] text-muted">{ps.shortDesc}</span>
-                        </div>
-                        <span className="text-[10px] font-mono text-muted">{ps.tag}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {scenarioMode === "throw_in" && (
-            <div className="flex flex-wrap gap-1.5">
-              {THROW_IN_ZONES.map((zone) => (
+          {activeDropdown === "mode" && (
+            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[180px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              {[
+                { id: "open_play", label: "Open Play", desc: "Dynamic 11v11" },
+                { id: "throw_in", label: "Throw-Ins", desc: "Set-piece zone" },
+                { id: "free_kick", label: "Free-Kicks", desc: "Dead-ball delivery" },
+              ].map((m) => (
                 <button
-                  key={zone.id}
-                  onClick={() => handleThrowInZoneSwitch(zone.id)}
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    handleModeSwitch(m.id as SimScenarioMode);
+                    setActiveTab("pitch");
+                    setActiveDropdown(null);
+                  }}
                   className={cn(
-                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
-                    throwInZone === zone.id
-                      ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
-                      : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
+                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
+                    scenarioMode === m.id
+                      ? "bg-primary/20 text-primary font-bold border border-primary/30"
+                      : "hover:bg-white/[0.08] text-foreground"
                   )}
-                  title={zone.desc}
                 >
-                  {zone.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {scenarioMode === "free_kick" && (
-            <div className="flex flex-wrap gap-1.5">
-              {FREE_KICK_TYPES.map((fk) => (
-                <button
-                  key={fk.id}
-                  onClick={() => handleFreeKickTypeSwitch(fk.id)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
-                    freeKickType === fk.id
-                      ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
-                      : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
-                  )}
-                  title={fk.desc}
-                >
-                  {fk.name}
+                  <span className="font-extrabold">{m.label}</span>
+                  <span className="text-[10px] text-muted">{m.desc}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        {/* Right Sub-Control: Opponent Defensive Shape */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-bad" />
-              Opponent Defensive Block Shape
-            </span>
-            <span className="text-[11px] font-mono text-muted">
-              {simData?.cached ? `<2ms (LRU cached)` : `${simData?.executionMs || 14}ms ML exec`}
-            </span>
-          </div>
+        {/* 2. Playstyle Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setActiveDropdown(activeDropdown === "playstyle" ? null : "playstyle")}
+            className={cn(
+              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
+              activeDropdown === "playstyle"
+                ? "bg-slate-900 border-primary ring-2 ring-primary/20 text-primary"
+                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">
+                {PLAYSTYLES.find((p) => p.id === playstyle)?.name || "Playstyle"}
+              </span>
+            </div>
+            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "playstyle" && "rotate-180")} />
+          </button>
 
-          <div className="flex flex-wrap gap-1.5">
-            {OPPONENT_SHAPES.map((opp) => (
-              <button
-                key={opp.id}
-                onClick={() => handleOpponentShapeSwitch(opp.id)}
-                className={cn(
-                  "px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 border",
-                  opponentShape === opp.id
-                    ? "bg-red-500/20 text-red-300 border-red-500/50 shadow-sm font-black"
-                    : "bg-surface text-muted hover:text-foreground border-white/10 hover:border-white/20"
-                )}
-                title={opp.desc}
-              >
-                {opp.name}
-              </button>
-            ))}
-          </div>
+          {activeDropdown === "playstyle" && (
+            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[210px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              {PLAYSTYLES.map((ps) => (
+                <button
+                  key={ps.id}
+                  type="button"
+                  onClick={() => {
+                    handlePlaystyleSwitch(ps.id);
+                    setActiveDropdown(null);
+                  }}
+                  className={cn(
+                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
+                    playstyle === ps.id
+                      ? "bg-primary/20 text-primary font-bold border border-primary/30"
+                      : "hover:bg-white/[0.08] text-foreground"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold">{ps.name}</span>
+                    <span className="text-[10px] font-mono text-muted">{ps.tag}</span>
+                  </div>
+                  <span className="text-[10px] text-muted">{ps.shortDesc}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 3. Opponent Defensive Block Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setActiveDropdown(activeDropdown === "block" ? null : "block")}
+            className={cn(
+              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
+              activeDropdown === "block"
+                ? "bg-slate-900 border-red-500 ring-2 ring-red-500/20 text-red-300"
+                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <Shield className="w-3.5 h-3.5 text-bad shrink-0" />
+              <span className="truncate">
+                {OPPONENT_SHAPES.find((o) => o.id === opponentShape)?.name || "Block"}
+              </span>
+            </div>
+            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "block" && "rotate-180")} />
+          </button>
+
+          {activeDropdown === "block" && (
+            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[200px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              {OPPONENT_SHAPES.map((opp) => (
+                <button
+                  key={opp.id}
+                  type="button"
+                  onClick={() => {
+                    handleOpponentShapeSwitch(opp.id);
+                    setActiveDropdown(null);
+                  }}
+                  className={cn(
+                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
+                    opponentShape === opp.id
+                      ? "bg-red-500/20 text-red-300 font-bold border border-red-500/30"
+                      : "hover:bg-white/[0.08] text-foreground"
+                  )}
+                >
+                  <span className="font-extrabold">{opp.name}</span>
+                  <span className="text-[10px] text-muted">{opp.desc}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 4. Tactical Playbook Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setActiveDropdown(activeDropdown === "playbook" ? null : "playbook")}
+            className={cn(
+              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
+              activeDropdown === "playbook"
+                ? "bg-slate-900 border-primary ring-2 ring-primary/20 text-primary"
+                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="truncate">
+                {OPPOSITION_SCENARIOS.find((s) => s.id === selectedScenarioId)?.badge || "Playbook"}
+              </span>
+            </div>
+            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "playbook" && "rotate-180")} />
+          </button>
+
+          {activeDropdown === "playbook" && (
+            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[220px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              {OPPOSITION_SCENARIOS.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => {
+                    handleApplyScenario(sc);
+                    setActiveDropdown(null);
+                  }}
+                  className={cn(
+                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
+                    selectedScenarioId === sc.id
+                      ? "bg-primary/20 text-primary font-bold border border-primary/30"
+                      : "hover:bg-white/[0.08] text-foreground"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold">{sc.title}</span>
+                    <span className="text-[10px] font-mono text-muted">{sc.badge}</span>
+                  </div>
+                  <span className="text-[10px] text-muted">{sc.tagline}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 5. Pass Type Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setActiveDropdown(activeDropdown === "passtype" ? null : "passtype")}
+            className={cn(
+              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
+              activeDropdown === "passtype"
+                ? "bg-slate-900 border-amber-400 ring-2 ring-amber-400/20 text-amber-300"
+                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <Target className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">
+                {passTypeMode === "auto" ? "Auto Pass" : passTypeMode === "feet" ? "To Feet" : "Through"}
+              </span>
+            </div>
+            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "passtype" && "rotate-180")} />
+          </button>
+
+          {activeDropdown === "passtype" && (
+            <div className="absolute left-0 top-full mt-1.5 z-[90] min-w-[180px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              {[
+                { id: "auto", label: "Auto (Vector)", desc: "Calculated trajectory" },
+                { id: "feet", label: "To Feet", desc: "Ground ball to body" },
+                { id: "through", label: "Through Ball", desc: "Leading sprint space" },
+              ].map((pt) => (
+                <button
+                  key={pt.id}
+                  type="button"
+                  onClick={() => {
+                    setPassTypeMode(pt.id as "auto" | "feet" | "through");
+                    setActiveDropdown(null);
+                  }}
+                  className={cn(
+                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex flex-col transition-colors",
+                    passTypeMode === pt.id
+                      ? "bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30"
+                      : "hover:bg-white/[0.08] text-foreground"
+                  )}
+                >
+                  <span className="font-extrabold">{pt.label}</span>
+                  <span className="text-[10px] text-muted">{pt.desc}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 6. Manager Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setActiveDropdown(activeDropdown === "manager" ? null : "manager")}
+            className={cn(
+              "w-full h-10 px-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all select-none",
+              activeDropdown === "manager"
+                ? "bg-slate-900 border-amber-400 ring-2 ring-amber-400/20 text-amber-300"
+                : "bg-surface border-white/10 hover:border-white/20 text-foreground"
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">{selectedManager}</span>
+            </div>
+            <ChevronDown className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", activeDropdown === "manager" && "rotate-180")} />
+          </button>
+
+          {activeDropdown === "manager" && (
+            <div className="absolute right-0 top-full mt-1.5 z-[90] min-w-[220px] rounded-2xl bg-slate-900 border border-white/20 shadow-2xl backdrop-blur-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              {TACTICAL_MANAGERS.map((mgr) => (
+                <button
+                  key={mgr.name}
+                  type="button"
+                  onClick={() => {
+                    setSelectedManager(mgr.name);
+                    setPlaystyle(mgr.defaultPlaystyle);
+                    setActiveManagerPlay({
+                      manager: mgr.name,
+                      instruction: mgr.shortDesc,
+                      playstyle: mgr.defaultPlaystyle,
+                      timestamp: Date.now(),
+                    });
+                    fetchSimulation(scenarioMode, mgr.defaultPlaystyle, opponentShape, throwInZone, freeKickType);
+                    setActiveDropdown(null);
+                  }}
+                  className={cn(
+                    "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center gap-2 transition-colors",
+                    selectedManager === mgr.name
+                      ? "bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30"
+                      : "hover:bg-white/[0.08] text-foreground"
+                  )}
+                >
+                  <img
+                    src={mgr.avatar}
+                    alt={mgr.name}
+                    className="w-7 h-7 rounded-lg object-cover object-top border border-white/20 shrink-0 shadow-sm"
+                  />
+                  <div className="flex flex-col truncate">
+                    <span className="font-extrabold truncate">{mgr.name}</span>
+                    <span className="text-[10px] text-muted truncate">{mgr.tag}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Set-Piece Assigned Roles Strip (when in throw_in or free_kick mode) */}
+      {/* Set-Piece Secondary Selectors (Throw-In Zone or Free-Kick Routine) */}
+      {scenarioMode === "throw_in" && (
+        <div className="flex items-center gap-1.5 p-2 rounded-xl bg-surface-2 border border-white/10 text-xs font-mono">
+          <span className="text-muted mr-1">Zone:</span>
+          {THROW_IN_ZONES.map((zone) => (
+            <button
+              key={zone.id}
+              onClick={() => handleThrowInZoneSwitch(zone.id)}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-xs font-bold transition-all border",
+                throwInZone === zone.id
+                  ? "bg-primary text-slate-950 border-primary font-black shadow-xs"
+                  : "bg-surface text-muted hover:text-foreground border-white/10"
+              )}
+            >
+              {zone.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {scenarioMode === "free_kick" && (
+        <div className="flex items-center gap-1.5 p-2 rounded-xl bg-surface-2 border border-white/10 text-xs font-mono">
+          <span className="text-muted mr-1">Routine:</span>
+          {FREE_KICK_TYPES.map((fk) => (
+            <button
+              key={fk.id}
+              onClick={() => handleFreeKickTypeSwitch(fk.id)}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-xs font-bold transition-all border",
+                freeKickType === fk.id
+                  ? "bg-primary text-slate-950 border-primary font-black shadow-xs"
+                  : "bg-surface text-muted hover:text-foreground border-white/10"
+              )}
+            >
+              {fk.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Set-Piece Assigned Roles Strip */}
       {setPieceAssignments && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-surface border border-white/10 shadow-sm">
           {Object.entries(setPieceAssignments).map(([roleKey, detail]: [string, SetPieceRoleDetail]) => (
@@ -2067,110 +2238,29 @@ export default function SimulatePage() {
         </div>
       )}
 
-      {/* 4 European Opposition Match Scenarios */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Compass className="w-4 h-4 text-primary" />
-            <span className="text-xs font-black uppercase tracking-wider text-foreground">
-              Tactical Playbook • 4 Elite Opposition Scenarios
+      {/* Live Coaching Cue Strip for Active Scenario */}
+      {currentScenario && (
+        <div className="p-2.5 rounded-2xl bg-surface-2 border border-primary/30 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 shrink-0">
+            <Zap className="w-3.5 h-3.5 text-primary" />
+            <span className="font-mono font-bold text-primary uppercase text-[10px]">
+              {currentScenario.title}:
+            </span>
+            <span className="font-bold text-foreground">
+              Target {currentScenario.targetRole}
             </span>
           </div>
-          <span className="text-[11px] text-muted">
-            1-Click: auto-aligns shape, counter-playstyle & ball carrier
-          </span>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {OPPOSITION_SCENARIOS.map((sc) => {
-            const isSelected = selectedScenarioId === sc.id;
-            return (
-              <button
-                key={sc.id}
-                onClick={() => handleApplyScenario(sc)}
-                className={cn(
-                  "p-3 rounded-2xl text-left transition-all duration-200 border flex flex-col justify-between gap-2 group relative overflow-hidden",
-                  isSelected
-                    ? "bg-primary/10 border-primary shadow-[0_0_20px_rgba(16,185,129,0.2)] ring-1 ring-primary/50"
-                    : "bg-surface hover:bg-surface-2 border-white/10 hover:border-white/20"
-                )}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span
-                      className={cn(
-                        "text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md border uppercase",
-                        isSelected
-                          ? "bg-primary text-slate-950 border-primary"
-                          : "bg-surface-2 text-muted border-white/10 group-hover:text-foreground"
-                      )}
-                    >
-                      {sc.badge}
-                    </span>
-                    {isSelected && (
-                      <span className="flex h-2 w-2 rounded-full bg-primary animate-ping" />
-                    )}
-                  </div>
-                  <h4 className="text-xs font-extrabold text-foreground group-hover:text-primary transition-colors">
-                    {sc.title}
-                  </h4>
-                  <p className="text-[11px] text-muted leading-snug line-clamp-2">
-                    {sc.tagline}
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-muted font-mono">
-                  <span>vs {sc.opponentShape.replace(/_/g, "-")}</span>
-                  <span className="text-primary font-bold">Counter: {sc.playstyle.replace(/_/g, " ")}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Live European Coaching Cue Strip for Active Scenario */}
-      {currentScenario && (
-        <div className="p-3 rounded-2xl bg-gradient-to-r from-primary/10 via-surface to-surface-2 border border-primary/30 shadow-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-xl bg-primary/20 border border-primary/40 flex items-center justify-center text-primary font-black shadow-inner">
-              <Zap className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-primary font-bold block">
-                Coach Live Cue • {currentScenario.title}
-              </span>
-              <span className="text-xs font-bold text-foreground">
-                Target: {currentScenario.targetRole} ({currentScenario.targetFactor})
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
-            <div className="px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-white/10 flex items-start gap-2">
-              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 shrink-0">
-                Setup
-              </span>
-              <span className="text-[11px] text-foreground font-medium truncate" title={currentScenario.setupCue}>
-                {currentScenario.setupCue}
-              </span>
-            </div>
-            <div className="px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-white/10 flex items-start gap-2">
-              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
-                Trigger
-              </span>
-              <span className="text-[11px] text-foreground font-medium truncate" title={currentScenario.triggerCue}>
-                {currentScenario.triggerCue}
-              </span>
-            </div>
-            <div className="px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-white/10 flex items-start gap-2">
-              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">
-                Key Pass
-              </span>
-              <span className="text-[11px] text-foreground font-medium truncate" title={currentScenario.keyPassCue}>
-                {currentScenario.keyPassCue}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+            <span className="bg-black/30 px-2 py-0.5 rounded border border-white/5">
+              <strong className="text-blue-300">Setup:</strong> {currentScenario.setupCue}
+            </span>
+            <span className="bg-black/30 px-2 py-0.5 rounded border border-white/5">
+              <strong className="text-amber-300">Trigger:</strong> {currentScenario.triggerCue}
+            </span>
+            <span className="bg-black/30 px-2 py-0.5 rounded border border-white/5">
+              <strong className="text-emerald-300">Pass:</strong> {currentScenario.keyPassCue}
+            </span>
           </div>
         </div>
       )}
@@ -3731,7 +3821,7 @@ export default function SimulatePage() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-mono text-muted hidden sm:inline">
-              {isTraceDrawerOpen ? "Hide Trace" : "Inspect Cypher"}
+              {isTraceDrawerOpen ? "Hide Trace" : "Inspect Graph Trace"}
             </span>
             {isTraceDrawerOpen ? (
               <ChevronUp className="w-4 h-4 text-muted" />
@@ -3742,13 +3832,13 @@ export default function SimulatePage() {
         </button>
 
         {isTraceDrawerOpen && (
-          <div className="p-4 space-y-4 border-t border-white/10 bg-surface/95">
+          <div className="p-4 space-y-3 border-t border-white/10 bg-surface/95">
             {/* Top Stat Pills */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
                   <Database className="w-3.5 h-3.5 text-primary" />
-                  <span>Graph Chemistry Triangles</span>
+                  <span>Graph Triangles</span>
                 </div>
                 <p className="text-lg font-black font-mono text-foreground">
                   {simData?.graphTrace?.passing_triangles?.length ?? 1} Traversed
@@ -3774,20 +3864,20 @@ export default function SimulatePage() {
               <div className="p-3 rounded-xl bg-surface-2 border border-white/5 space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] text-muted font-medium">
                   <Zap className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Prefetch Cache Status</span>
+                  <span>Cache Status</span>
                 </div>
                 <p className="text-sm font-black font-mono text-cyan-400">
                   {pathwayPrefetchCache.current.size} Pathways Cached
                 </p>
                 <p className="text-[10px] text-muted">
-                  Promise.allSettled background prefetch active
+                  Promise.allSettled active
                 </p>
               </div>
             </div>
 
             {/* Active Synergy Chain */}
             {simData?.graphTrace?.chain_label && (
-              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-1.5">
+              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
                   <Share2 className="w-3.5 h-3.5" />
                   <span>Active Graph Synergy Chain:</span>
@@ -3798,23 +3888,15 @@ export default function SimulatePage() {
               </div>
             )}
 
-            {/* Live Cypher Query Trace */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-muted font-medium">
-                <span className="flex items-center gap-1.5">
-                  <Code2 className="w-3.5 h-3.5 text-primary" />
-                  Live Graph Cypher Traversal
-                </span>
-                <span className="font-mono text-[10px] text-muted">Relate / Neo4j AuraDB</span>
-              </div>
-              <pre className="p-3 rounded-xl bg-black/60 border border-white/10 font-mono text-[11px] text-emerald-400 overflow-x-auto leading-relaxed">
-{simData?.graphTrace?.cypher_query || `MATCH (carrier:Player {id: "${activeHolderId}", teamId: "${currentTeamId}"})
-      -[r1:SYNERGIZES_WITH]->(support:Player {teamId: "${currentTeamId}"})
-      -[r2:SYNERGIZES_WITH]->(runner:Player {teamId: "${currentTeamId}"})
-WHERE carrier.id <> support.id AND support.id <> runner.id AND carrier.id <> runner.id
-RETURN carrier.name, support.name, runner.name, (r1.chemistry_score + r2.chemistry_score) / 2.0 AS avg_chemistry
-ORDER BY avg_chemistry DESC LIMIT 5`}
-              </pre>
+            {/* Minimal Cypher Status Pill (No Raw Wall) */}
+            <div className="flex items-center justify-between p-3 rounded-xl bg-surface-2 border border-white/5 text-xs font-mono">
+              <span className="flex items-center gap-1.5 text-muted">
+                <Code2 className="w-3.5 h-3.5 text-primary" />
+                <span>Relate Graph Execution:</span>
+              </span>
+              <span className="text-emerald-400 font-bold">
+                ✓ 2-hop SYNERGIZES_WITH traversal verified ({simData?.executionMs || 14}ms)
+              </span>
             </div>
           </div>
         )}

@@ -74,8 +74,8 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen flex flex-col justify-between">
-      {/* Hero Section with Wide Container */}
-      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 pt-8 pb-14 space-y-10">
+      {/* Hero Section with Full-Width Container */}
+      <div className="w-full max-w-none px-3 sm:px-5 py-2.5 sm:py-3 space-y-8">
         {/* Active Session Notice Banner if already logged in */}
         {session?.team && (
           <motion.div
@@ -295,8 +295,8 @@ export default function HomePage() {
       </div>
 
       {/* Footer */}
-      <footer className="border-t border-border/60 py-6 px-4 text-center text-xs text-muted">
-        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-8">
+      <footer className="border-t border-border/60 py-4 px-3 sm:px-5 text-center text-xs text-muted">
+        <div className="w-full max-w-none flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>MeshMat &copy; 2026 — Built on Relate Embedded Graph</span>
           <div className="flex items-center gap-3 text-[11px] font-mono">
             <span>Cypher 25</span>

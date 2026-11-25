@@ -17,7 +17,6 @@ import {
   Github,
   Linkedin,
   Twitter,
-  ExternalLink,
   Moon,
   Sun,
   Sparkles,
@@ -255,38 +254,35 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <strong className="text-foreground">MeshMat</strong> is a Relate Cypher graph engine computing 4-tier pathways, +xT telemetry, and tactical fixes.
             </p>
 
-            <div className="pt-2 flex flex-wrap gap-2.5">
+            <div className="pt-2 flex items-center gap-3">
               <a
                 href="https://github.com/owner"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-foreground text-xs font-bold transition-colors"
+                aria-label="GitHub Profile"
+                className="group relative flex items-center justify-center w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/10 text-muted hover:text-amber-400 hover:border-amber-400 hover:ring-2 hover:ring-amber-400/30 hover:shadow-[0_0_20px_rgba(251,191,36,0.45)] hover:-translate-y-1 hover:scale-105 transition-all duration-200"
               >
-                <Github className="w-3.5 h-3.5" />
-                <span>GitHub</span>
-                <ExternalLink className="w-3 h-3 text-muted" />
+                <Github className="w-4 h-4 transition-transform group-hover:scale-110" />
               </a>
 
               <a
                 href="https://www.linkedin.com/in/MeshMat Author-564480321/"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-foreground text-xs font-bold transition-colors"
+                aria-label="LinkedIn Profile"
+                className="group relative flex items-center justify-center w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/10 text-muted hover:text-amber-400 hover:border-amber-400 hover:ring-2 hover:ring-amber-400/30 hover:shadow-[0_0_20px_rgba(251,191,36,0.45)] hover:-translate-y-1 hover:scale-105 transition-all duration-200"
               >
-                <Linkedin className="w-3.5 h-3.5 text-[#0A66C2]" />
-                <span>LinkedIn</span>
-                <ExternalLink className="w-3 h-3 text-muted" />
+                <Linkedin className="w-4 h-4 transition-transform group-hover:scale-110" />
               </a>
 
               <a
                 href="https://x.com/profile"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-foreground text-xs font-bold transition-colors"
+                aria-label="X Profile"
+                className="group relative flex items-center justify-center w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/10 text-muted hover:text-amber-400 hover:border-amber-400 hover:ring-2 hover:ring-amber-400/30 hover:shadow-[0_0_20px_rgba(251,191,36,0.45)] hover:-translate-y-1 hover:scale-105 transition-all duration-200"
               >
-                <span className="font-mono font-bold text-xs">𝕏</span>
-                <span>@profile</span>
-                <ExternalLink className="w-3 h-3 text-muted" />
+                <span className="font-mono font-bold text-sm transition-transform group-hover:scale-110">𝕏</span>
               </a>
             </div>
           </div>
