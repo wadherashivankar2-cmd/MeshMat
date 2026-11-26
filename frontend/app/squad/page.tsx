@@ -859,7 +859,44 @@ export default function SquadPage() {
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
         onPlayerAdded={(newPlayer) => {
-          setRoster((prev) => [...prev, newPlayer]);
+          const normalized = normalizePlayer(newPlayer, roster.length) as unknown as PlayerRosterItem;
+          // Find first empty slot matching player's position (never create a floating token)
+          const posUpper = (normalized.position || "").toUpperCase();
+          const matchingSlot = placedSlots.find((s) => {
+            if (pitchAssignments[s.id]) return false;
+            const sl = s.label.toUpperCase();
+            if (sl === posUpper) return true;
+            if (sl === "CB" && (posUpper === "LCB" || posUpper === "RCB" || posUpper === "CB")) return true;
+            if (sl === "ST" && (posUpper === "LST" || posUpper === "RST" || posUpper === "CF" || posUpper === "ST")) return true;
+            if (sl === "CM" && (posUpper === "LCM" || posUpper === "RCM" || posUpper === "CM")) return true;
+            if (sl === "DM" && (posUpper === "LDM" || posUpper === "RDM" || posUpper === "DM" || posUpper === "CDM")) return true;
+            if ((sl === "CAM" || sl === "AM") && (posUpper === "AM" || posUpper === "CAM" || posUpper === "LAM" || posUpper === "RAM")) return true;
+            return getPositionGroup(sl) === getPositionGroup(posUpper);
+          });
+
+          if (matchingSlot) {
+            const assignedPlayer: PlayerRosterItem = {
+              ...normalized,
+              status: "starter",
+              playing: true,
+              slotId: matchingSlot.id,
+            };
+            const nextRoster = [...roster, assignedPlayer];
+            const nextAssignments = { ...pitchAssignments, [matchingSlot.id]: assignedPlayer };
+            setRoster(nextRoster);
+            setPitchAssignments(nextAssignments);
+            persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments);
+          } else {
+            const benchPlayer: PlayerRosterItem = {
+              ...normalized,
+              status: "bench",
+              playing: false,
+              slotId: null,
+            };
+            const nextRoster = [...roster, benchPlayer];
+            setRoster(nextRoster);
+            persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments);
+          }
         }}
       />
     </div>

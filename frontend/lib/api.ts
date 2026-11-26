@@ -547,7 +547,35 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
     } as unknown as T;
   }
 
-  // 4. Squad / Roster - Starts empty on first load
+  // 4. Squad / Roster / Players
+  if (norm.includes("/players") && (options.method === "POST" || options.method === "PATCH")) {
+    let body: any = {};
+    try {
+      if (options.body && typeof options.body === "string") {
+        body = JSON.parse(options.body);
+      }
+    } catch {}
+    const idMatch = endpoint.match(/\/players\/([^/?]+)/);
+    const playerId = idMatch?.[1] || `ply_${Date.now().toString(36)}`;
+    const player = {
+      id: playerId,
+      name: (body.name || "Player").trim(),
+      number: Number(body.number) || 16,
+      position: (body.position || "CM").trim().toUpperCase(),
+      status: body.status || "bench",
+      playing: body.playing !== undefined ? Boolean(body.playing) : true,
+      reportCount: 0,
+      preferredFoot: body.preferredFoot || "Right",
+      canAlsoPlay: Array.isArray(body.canAlsoPlay) ? body.canAlsoPlay : [],
+      avatarUrl: body.avatarUrl || undefined,
+      strengths: Array.isArray(body.strengths) ? body.strengths : [],
+      weaknesses: Array.isArray(body.weaknesses) ? body.weaknesses : [],
+      leadershipRole: body.leadershipRole || "none",
+      significantFactor: body.significantFactor || undefined,
+    };
+    return { status: "ok", player } as unknown as T;
+  }
+
   if (norm.includes("/squad/roster") || norm.includes("/roster") || norm.includes("/squad/layout") || norm.includes("/squad")) {
     return {
       status: "ok",
