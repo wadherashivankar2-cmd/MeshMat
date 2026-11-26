@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useLayoutEffect, useEffect, useCallback } from "react";
-import { getTranslations, MergedDictionary } from "./i18n";
+import { getTranslations, loadTranslations, MergedDictionary } from "./i18n";
 import { DEFAULT_LANGUAGE, getStoredLanguage, setStoredLanguage, findLanguage } from "./languages";
 import {
   readV2Store,
@@ -250,7 +250,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  // Synchronize document dir (RTL vs LTR) and lang attribute safely
+  // Synchronize document dir (RTL vs LTR), lang attribute, and dynamic locale bundle
+  const [t, setT] = useState<MergedDictionary>(() => getTranslations(DEFAULT_LANGUAGE.name));
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const opt = findLanguage(language);
@@ -258,6 +260,15 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.setAttribute("dir", opt.rtl ? "rtl" : "ltr");
       document.documentElement.setAttribute("lang", opt.code);
     }
+    let cancelled = false;
+    loadTranslations(language).then((dict) => {
+      if (!cancelled) {
+        setT(() => dict);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [language]);
 
   const setLanguage = useCallback(
@@ -399,8 +410,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     },
     [persistStore]
   );
-
-  const t = getTranslations(language);
 
   return (
     <AppStoreContext.Provider

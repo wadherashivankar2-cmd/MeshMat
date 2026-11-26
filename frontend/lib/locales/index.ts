@@ -1,165 +1,88 @@
 /**
- * MeshMat Locales Hub
+ * MeshMat Locales Hub (Lazy / Dynamic Loading)
  *
- * Core packs: EN, DE, HI, ES, FR, PT, IT, NL, JA, KO, AR, TR, RU, PL, ID, ZH.
- * All 105+ global languages cleanly fallback to EN for any missing key.
+ * Only EN is bundled synchronously as the canonical fallback.
+ * All 15 additional full translation packs load dynamically on demand via import(),
+ * keeping initial First Load JS minimal.
  */
 
 import { en, TranslationKey } from "./en";
-import { de } from "./de";
-import { hi } from "./hi";
-import { es } from "./es";
-import { fr } from "./fr";
-import { pt } from "./pt";
-import { it } from "./it";
-import { nl } from "./nl";
-import { ja } from "./ja";
-import { ko } from "./ko";
-import { ar } from "./ar";
-import { tr } from "./tr";
-import { ru } from "./ru";
-import { pl } from "./pl";
-import { id } from "./id";
-import { zh } from "./zh";
 
-export { en, de, hi, es, fr, pt, it, nl, ja, ko, ar, tr, ru, pl, id, zh };
+export { en };
 export type { TranslationKey };
 
-export const LOCALES: Record<string, Record<string, string>> = {
-  // English
+const LOADED_LOCALES: Record<string, Record<string, string>> = {
   en,
-  English: en,
+};
 
-  // German
-  de,
-  German: de,
-  Deutsch: de,
+function resolveLocaleCode(languageName?: string | null): string {
+  if (!languageName) return "en";
+  const l = languageName.trim().toLowerCase();
+  if (l === "en" || l === "english") return "en";
+  if (l === "de" || l.includes("german") || l.includes("deutsch")) return "de";
+  if (l === "hi" || l.includes("hindi") || l.includes("हिन्दी")) return "hi";
+  if (l === "es" || l.includes("spanish") || l.includes("español") || l.includes("espanol")) return "es";
+  if (l === "fr" || l.includes("french") || l.includes("français") || l.includes("francais")) return "fr";
+  if (l === "pt" || l.includes("portuguese") || l.includes("português") || l.includes("portugues")) return "pt";
+  if (l === "it" || l.includes("italian") || l.includes("italiano")) return "it";
+  if (l === "nl" || l.includes("dutch") || l.includes("nederlands")) return "nl";
+  if (l === "ja" || l.includes("japanese") || l.includes("日本語")) return "ja";
+  if (l === "ko" || l.includes("korean") || l.includes("한국어")) return "ko";
+  if (l === "ar" || l.includes("arabic") || l.includes("العربية")) return "ar";
+  if (l === "tr" || l.includes("turkish") || l.includes("türkçe") || l.includes("turkce")) return "tr";
+  if (l === "ru" || l.includes("russian") || l.includes("русский")) return "ru";
+  if (l === "pl" || l.includes("polish") || l.includes("polski")) return "pl";
+  if (l === "id" || l.includes("indonesian") || l.includes("bahasa indonesia")) return "id";
+  if (l === "zh" || l.includes("chinese (simplified)") || l.includes("中文 (简体)") || l === "chinese" || l === "中文") return "zh";
+  return "en";
+}
 
-  // Hindi
-  hi,
-  Hindi: hi,
-  "हिन्दी": hi,
-
-  // Spanish
-  es,
-  Spanish: es,
-  Español: es,
-  Espanol: es,
-
-  // French
-  fr,
-  French: fr,
-  Français: fr,
-  Francais: fr,
-
-  // Portuguese
-  pt,
-  Portuguese: pt,
-  Português: pt,
-  Portugues: pt,
-
-  // Italian
-  it,
-  Italian: it,
-  Italiano: it,
-
-  // Dutch
-  nl,
-  Dutch: nl,
-  Nederlands: nl,
-
-  // Japanese
-  ja,
-  Japanese: ja,
-  "日本語": ja,
-
-  // Korean
-  ko,
-  Korean: ko,
-  "한국어": ko,
-
-  // Arabic
-  ar,
-  Arabic: ar,
-  "العربية": ar,
-
-  // Turkish
-  tr,
-  Turkish: tr,
-  Türkçe: tr,
-  Turkce: tr,
-
-  // Russian
-  ru,
-  Russian: ru,
-  Русский: ru,
-
-  // Polish
-  pl,
-  Polish: pl,
-  Polski: pl,
-
-  // Indonesian
-  id,
-  Indonesian: id,
-  "Bahasa Indonesia": id,
-
-  // Chinese
-  zh,
-  Chinese: zh,
-  "Chinese (Simplified)": zh,
-  "中文 (简体)": zh,
-  "中文": zh,
+const LOCALE_LOADERS: Record<string, () => Promise<Record<string, string>>> = {
+  de: () => import("./de").then((m) => m.de),
+  hi: () => import("./hi").then((m) => m.hi),
+  es: () => import("./es").then((m) => m.es),
+  fr: () => import("./fr").then((m) => m.fr),
+  pt: () => import("./pt").then((m) => m.pt),
+  it: () => import("./it").then((m) => m.it),
+  nl: () => import("./nl").then((m) => m.nl),
+  ja: () => import("./ja").then((m) => m.ja),
+  ko: () => import("./ko").then((m) => m.ko),
+  ar: () => import("./ar").then((m) => m.ar),
+  tr: () => import("./tr").then((m) => m.tr),
+  ru: () => import("./ru").then((m) => m.ru),
+  pl: () => import("./pl").then((m) => m.pl),
+  id: () => import("./id").then((m) => m.id),
+  zh: () => import("./zh").then((m) => m.zh),
 };
 
 /**
- * Returns a complete dictionary for the given language.
+ * Dynamically loads the locale pack if not already cached.
+ */
+export async function loadLocaleDictionary(
+  languageName?: string | null
+): Promise<Record<TranslationKey, string>> {
+  const code = resolveLocaleCode(languageName);
+  if (code !== "en" && !LOADED_LOCALES[code] && LOCALE_LOADERS[code]) {
+    try {
+      const dict = await LOCALE_LOADERS[code]();
+      LOADED_LOCALES[code] = dict;
+    } catch {
+      // Fallback safely to English
+    }
+  }
+  return getLocaleDictionary(languageName);
+}
+
+/**
+ * Returns a complete dictionary for the given language synchronously from cache.
  * Any missing key strictly falls back to the English source string.
  */
 export function getLocaleDictionary(languageName?: string | null): Record<TranslationKey, string> {
   const base: Record<string, string> = { ...en };
-  if (!languageName) return base as Record<TranslationKey, string>;
+  const code = resolveLocaleCode(languageName);
+  const selectedLocale = LOADED_LOCALES[code];
 
-  const langNormalized = languageName.trim();
-  const langLower = langNormalized.toLowerCase();
-
-  let selectedLocale: Record<string, string> | undefined = LOCALES[langNormalized] || LOCALES[langLower];
-
-  if (!selectedLocale) {
-    if (langLower.includes("german") || langLower.includes("deutsch") || langLower === "de") {
-      selectedLocale = de;
-    } else if (langLower.includes("hindi") || langLower.includes("हिन्दी") || langLower === "hi") {
-      selectedLocale = hi;
-    } else if (langLower.includes("spanish") || langLower.includes("español") || langLower.includes("es") || langLower.includes("espanol")) {
-      selectedLocale = es;
-    } else if (langLower.includes("french") || langLower.includes("français") || langLower.includes("fr") || langLower.includes("francais")) {
-      selectedLocale = fr;
-    } else if (langLower.includes("portuguese") || langLower.includes("português") || langLower.includes("pt") || langLower.includes("portugues")) {
-      selectedLocale = pt;
-    } else if (langLower.includes("italian") || langLower.includes("italiano") || langLower === "it") {
-      selectedLocale = it;
-    } else if (langLower.includes("dutch") || langLower.includes("nederlands") || langLower === "nl") {
-      selectedLocale = nl;
-    } else if (langLower.includes("japanese") || langLower.includes("日本語") || langLower === "ja") {
-      selectedLocale = ja;
-    } else if (langLower.includes("korean") || langLower.includes("한국어") || langLower === "ko") {
-      selectedLocale = ko;
-    } else if (langLower.includes("arabic") || langLower.includes("العربية") || langLower === "ar") {
-      selectedLocale = ar;
-    } else if (langLower.includes("turkish") || langLower.includes("türkçe") || langLower.includes("turkce") || langLower === "tr") {
-      selectedLocale = tr;
-    } else if (langLower.includes("russian") || langLower.includes("русский") || langLower === "ru") {
-      selectedLocale = ru;
-    } else if (langLower.includes("polish") || langLower.includes("polski") || langLower === "pl") {
-      selectedLocale = pl;
-    } else if (langLower.includes("indonesian") || langLower.includes("bahasa indonesia") || langLower === "id") {
-      selectedLocale = id;
-    } else if (langLower.includes("chinese") || langLower.includes("mandarin") || langLower.includes("中文") || langLower === "zh") {
-      selectedLocale = zh;
-    }
-  }
-
-  if (selectedLocale) {
+  if (selectedLocale && code !== "en") {
     for (const [k, v] of Object.entries(selectedLocale)) {
       if (v) {
         base[k] = v;
