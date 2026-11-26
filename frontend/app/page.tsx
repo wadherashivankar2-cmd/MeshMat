@@ -11,7 +11,7 @@ import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { api } from "@/lib/api";
-import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
+import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
 
 const containerVariants = {
@@ -56,39 +56,39 @@ export default function HomePage() {
     api.wakeupPing();
   }, []);
 
-  // One-click Launch Demo XI flow
+  // One-click Launch Demo XI flow (replaces roster with exact 13 seed players: 11 starters + 2 bench)
   const handleLaunchDemoXI = async () => {
     setFullscreenLoading(true);
     try {
       await loginDemo("Demo Coach");
       setActiveTeamId("team_demo");
-      const seededMap = [
-        { slotId: "pos_1", playerId: "ply_dax", label: "GK", x: 10, y: 50 },
-        { slotId: "pos_2", playerId: "ply_vel", label: "LB", x: 28, y: 18 },
-        { slotId: "pos_3", playerId: "ply_tano", label: "LCB", x: 26, y: 38 },
-        { slotId: "pos_4", playerId: "ply_zed", label: "RCB", x: 26, y: 62 },
-        { slotId: "pos_5", playerId: "ply_rin", label: "RB", x: 28, y: 82 },
-        { slotId: "pos_6", playerId: "ply_kiro", label: "DM", x: 44, y: 50 },
-        { slotId: "pos_7", playerId: "ply_mika", label: "CM", x: 55, y: 36 },
-        { slotId: "pos_8", playerId: "ply_oro", label: "AM", x: 62, y: 64 },
-        { slotId: "pos_9", playerId: "ply_lio", label: "LW", x: 75, y: 20 },
-        { slotId: "pos_10", playerId: "ply_juno", label: "RW", x: 75, y: 80 },
-        { slotId: "pos_11", playerId: "ply_bex", label: "ST", x: 84, y: 50 },
-      ];
+      const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
+      const normalizedStarters = SAMPLE_NEUTRAL_XI.map((p, idx) =>
+        normalizePlayer(
+          {
+            ...p,
+            x: p.pitchX ?? 50,
+            y: p.pitchY ?? 50,
+          },
+          idx
+        )
+      );
+      const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
       setStoredSquad({
         formationId: "4-3-3",
         formationName: "4-3-3 Attack",
-        players: SAMPLE_NEUTRAL_XI.map((p, idx) =>
-          normalizePlayer(
-            {
-              ...p,
-              x: seededMap[idx]?.x ?? p.pitchX ?? 50,
-              y: seededMap[idx]?.y ?? p.pitchY ?? 50,
-            },
-            idx
-          )
-        ),
+        captainId: "ply_04",
+        viceCaptainId: "ply_03",
+        players: normalizedStarters,
+        roster: normalizedRoster,
       });
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("meshmat:squad-roster:team_demo", JSON.stringify(allSeeds));
+          localStorage.removeItem("meshmat:squad-layout:team_demo");
+          localStorage.removeItem(`meshmat:squad-layout:team_demo_${region}`);
+        } catch {}
+      }
       router.push("/squad");
     } catch {
       setFullscreenLoading(false);

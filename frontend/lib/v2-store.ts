@@ -1,6 +1,23 @@
 export const V2_STORE_KEY = "meshmat:v2:store";
 export const STORE_SCHEMA_VERSION = 2;
 
+const OLD_NEUTRAL_IDS = new Set([
+  "ply_dax", "ply_vel", "ply_tano", "ply_zed", "ply_kiro",
+  "ply_oro", "ply_mika", "ply_lio", "ply_juno", "ply_bex", "ply_rin",
+]);
+
+const OLD_NEUTRAL_NAMES = new Set([
+  "dax", "vel", "tano", "zed", "kiro", "oro", "mika", "lio", "juno", "bex", "rin",
+]);
+
+export function isOldNeutralPlayer(p: any): boolean {
+  if (!p || typeof p !== "object") return false;
+  const id = typeof p.id === "string" ? p.id.trim().toLowerCase() : "";
+  const playerId = typeof p.playerId === "string" ? p.playerId.trim().toLowerCase() : "";
+  const name = typeof p.name === "string" ? p.name.trim().toLowerCase() : "";
+  return OLD_NEUTRAL_IDS.has(id) || OLD_NEUTRAL_IDS.has(playerId) || OLD_NEUTRAL_NAMES.has(name);
+}
+
 /**
  * Standard Normalized Player Type across MeshMat
  */
@@ -235,6 +252,41 @@ export function readV2Store(): MeshMatV2Store {
     const legacyTheme = localStorage.getItem("meshmat_theme") as "dark" | "light" | "vibrant" | null;
     const effectiveTheme = parsed.theme || (legacyTheme && ["dark", "light", "vibrant"].includes(legacyTheme) ? legacyTheme : "dark");
 
+    // One-time migration: remove any saved player from the old neutral list
+    let neutralCleaned = false;
+    if (parsed.squad) {
+      if (Array.isArray(parsed.squad.players)) {
+        const filtered = parsed.squad.players.filter((p: any) => !isOldNeutralPlayer(p));
+        if (filtered.length !== parsed.squad.players.length) {
+          parsed.squad.players = filtered;
+          neutralCleaned = true;
+        }
+      }
+      if (Array.isArray(parsed.squad.roster)) {
+        const filtered = parsed.squad.roster.filter((p: any) => !isOldNeutralPlayer(p));
+        if (filtered.length !== parsed.squad.roster.length) {
+          parsed.squad.roster = filtered;
+          neutralCleaned = true;
+        }
+      }
+      if (typeof parsed.squad.captainId === "string" && OLD_NEUTRAL_IDS.has(parsed.squad.captainId.toLowerCase())) {
+        parsed.squad.captainId = null;
+        neutralCleaned = true;
+      }
+      if (typeof parsed.squad.viceCaptainId === "string" && OLD_NEUTRAL_IDS.has(parsed.squad.viceCaptainId.toLowerCase())) {
+        parsed.squad.viceCaptainId = null;
+        neutralCleaned = true;
+      }
+    }
+    if (typeof parsed.captainId === "string" && OLD_NEUTRAL_IDS.has(parsed.captainId.toLowerCase())) {
+      parsed.captainId = null;
+      neutralCleaned = true;
+    }
+    if (typeof parsed.viceCaptainId === "string" && OLD_NEUTRAL_IDS.has(parsed.viceCaptainId.toLowerCase())) {
+      parsed.viceCaptainId = null;
+      neutralCleaned = true;
+    }
+
     // Version check: if store version is older than STORE_SCHEMA_VERSION, migrate
     if (!parsed.version || parsed.version < STORE_SCHEMA_VERSION) {
       const migrated: MeshMatV2Store = {
@@ -274,6 +326,10 @@ export function readV2Store(): MeshMatV2Store {
     }
 
     if (!parsed.theme) parsed.theme = effectiveTheme;
+
+    if (neutralCleaned) {
+      localStorage.setItem(V2_STORE_KEY, JSON.stringify(parsed));
+    }
 
     return parsed;
   } catch {

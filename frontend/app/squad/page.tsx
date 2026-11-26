@@ -7,7 +7,7 @@ import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formation
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
-import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer } from "@/lib/v2-store";
+import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer } from "@/lib/v2-store";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -206,7 +206,8 @@ export default function SquadPage() {
       fId: string,
       fName: string,
       slots: FormationSlot[],
-      assignments: Record<string, PlayerRosterItem>
+      assignments: Record<string, PlayerRosterItem>,
+      rosterOverride?: PlayerRosterItem[]
     ) => {
       const slotAssignments: SlotAssignment[] = slots.map((s) => ({
         slotId: s.id,
@@ -223,14 +224,13 @@ export default function SquadPage() {
         timestamp: Date.now(),
       };
 
+      const effectiveRoster = rosterOverride ?? roster;
+
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(`${SQUAD_STORAGE_KEY_PREFIX}${tId}`, JSON.stringify(storageData));
           localStorage.setItem(`${SQUAD_STORAGE_KEY_PREFIX}${tId}_${region}`, JSON.stringify(storageData));
-          const playersList = Object.values(assignments).filter(Boolean);
-          if (playersList.length > 0) {
-            localStorage.setItem(`meshmat:squad-roster:${tId}`, JSON.stringify(playersList));
-          }
+          localStorage.setItem(`meshmat:squad-roster:${tId}`, JSON.stringify(effectiveRoster));
           // Shared v2 store sync
           setStoredSquad({
             formationId: fId,
@@ -246,7 +246,7 @@ export default function SquadPage() {
                 i
               );
             }).filter((p) => !!assignments[p.slotId || ""]),
-            roster: roster.map((p, i) => normalizePlayer(p, i)),
+            roster: effectiveRoster.map((p, i) => normalizePlayer(p, i)),
           });
         } catch (e) { }
       }
@@ -264,7 +264,7 @@ export default function SquadPage() {
           setSyncing(false);
         });
     },
-    [region]
+    [region, roster, currentCaptain?.id, currentViceCaptain?.id]
   );
 
   const fetchSquadData = async (targetTeamId: string) => {
@@ -273,19 +273,31 @@ export default function SquadPage() {
     try {
       // Fetch full squad (roster + graph-persisted layout)
       const res = await api.getSquad(targetTeamId);
-      const fetchedRoster = res.roster || [];
+      const fetchedRoster = (res.roster || []).filter((p) => !isOldNeutralPlayer(p));
+      const storedSquad = getStoredSquad();
+      const storedRoster = (storedSquad?.roster || []).filter((p) => !isOldNeutralPlayer(p)) as unknown as PlayerRosterItem[];
+
       let localRoster: PlayerRosterItem[] = [];
       if (typeof window !== "undefined") {
         try {
           const rawR = localStorage.getItem(`meshmat:squad-roster:${targetTeamId}`);
-          if (rawR) localRoster = JSON.parse(rawR);
+          if (rawR) {
+            const parsedR = JSON.parse(rawR);
+            if (Array.isArray(parsedR)) {
+              localRoster = parsedR.filter((p) => !isOldNeutralPlayer(p));
+            }
+          }
         } catch { }
       }
-      const effectiveRoster = fetchedRoster.length > 0 ? fetchedRoster : localRoster;
-      setRoster(effectiveRoster);
+
+      const effectiveRoster =
+        fetchedRoster.length > 0
+          ? fetchedRoster
+          : storedRoster.length > 0
+          ? storedRoster
+          : localRoster;
 
       // 1. Priority A: Hydrate from unified store (meshmat:v2:store) or saved layout
-      const storedSquad = getStoredSquad();
       const localLayout =
         (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0)
           ? {
@@ -300,7 +312,8 @@ export default function SquadPage() {
               })),
             }
           : getSavedLayoutFromStorage(`${targetTeamId}_${region}`) || getSavedLayoutFromStorage(targetTeamId);
-      if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0) {
+
+      if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0 && effectiveRoster.length > 0) {
         const restoredSlots: FormationSlot[] = localLayout.slotAssignments.map((sa) => ({
           id: sa.slotId,
           label: sa.label || "POS",
@@ -312,9 +325,7 @@ export default function SquadPage() {
         const restoredAssignments: Record<string, PlayerRosterItem> = {};
         for (const sa of localLayout.slotAssignments) {
           if (sa.playerId) {
-            const p =
-              effectiveRoster.find((ply) => ply.id === sa.playerId) ||
-              SAMPLE_NEUTRAL_XI.find((ply) => ply.id === sa.playerId);
+            const p = effectiveRoster.find((ply) => ply.id === sa.playerId);
             if (p) {
               restoredAssignments[sa.slotId] = p;
             }
@@ -325,23 +336,36 @@ export default function SquadPage() {
         const restoredFName =
           localLayout.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
 
+        setRoster(effectiveRoster);
         setPlacedSlots(restoredSlots);
         setFormationId(restoredFId);
         setFormationName(restoredFName);
         setPitchAssignments(restoredAssignments);
-        if (effectiveRoster.length === 0) {
-          setRoster(Object.values(restoredAssignments));
-        }
         setLoading(false);
         return;
       }
 
-      // 2. Priority B: Starts with an empty XI (no pre-seeded starters)
+      // 2. Priority B: Fresh browser / empty store -> seed exact 13 players (11 pitch, 2 bench)
       const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }));
+      const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES].map((p) => ({ ...p }));
+      const initialRoster = effectiveRoster.length > 0 ? effectiveRoster : allSeeds;
+      const initialAssignments = mapPlayersToSlotsByPosition(
+        defaultSlots,
+        initialRoster.slice(0, 11)
+      );
+      setRoster(initialRoster);
       setPlacedSlots(defaultSlots);
       setFormationId(DEFAULT_FORMATION_ID);
       setFormationName(FORMATIONS[DEFAULT_FORMATION_ID].name);
-      setPitchAssignments({});
+      setPitchAssignments(initialAssignments);
+      persistSquadLayout(
+        targetTeamId,
+        DEFAULT_FORMATION_ID,
+        FORMATIONS[DEFAULT_FORMATION_ID].name,
+        defaultSlots,
+        initialAssignments,
+        initialRoster
+      );
     } catch (err: any) {
       setError(err.message || "Failed to load squad.");
     } finally {
@@ -349,18 +373,13 @@ export default function SquadPage() {
     }
   };
 
-  // Seed sample neutral XI on click, mapped to active formation slots by position
+  // Seed XI: REPLACES the roster with the exact 13 seed players (11 starters + 2 bench)
   const handleSeedXI = () => {
-    const sourcePlayers = roster.length >= 11 ? roster.slice(0, 11) : SAMPLE_NEUTRAL_XI;
-    const seededMap = mapPlayersToSlotsByPosition(placedSlots, sourcePlayers);
-    const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
-    setRoster((prev) => {
-      const existingIds = new Set(prev.map((p) => p.id));
-      const newItems = allSeeds.filter((p) => !existingIds.has(p.id));
-      return [...prev, ...newItems];
-    });
+    const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES].map((p) => ({ ...p }));
+    const seededMap = mapPlayersToSlotsByPosition(placedSlots, SAMPLE_NEUTRAL_XI);
+    setRoster(allSeeds);
     setPitchAssignments(seededMap);
-    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, seededMap);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, seededMap, allSeeds);
   };
 
   useEffect(() => {
