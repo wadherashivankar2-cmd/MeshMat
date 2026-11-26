@@ -116,7 +116,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-[calc(100dvh-56px)] lg:h-[calc(100dvh-56px)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
+    <div className="min-h-[calc(100dvh-62px)] lg:h-[calc(100dvh-62px)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
       {/* Faint radial emerald glow */}
       <div
         className="pointer-events-none absolute -top-32 left-1/4 w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"

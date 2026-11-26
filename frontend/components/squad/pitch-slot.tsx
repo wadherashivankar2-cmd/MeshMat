@@ -116,6 +116,10 @@ export const PitchSlot = memo(function PitchSlot({
       <div
         draggable={!!assignedPlayer}
         onDragStart={handleDragStart}
+        onDragEnter={(e) => {
+          e.preventDefault();
+          setIsOver(true);
+        }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
