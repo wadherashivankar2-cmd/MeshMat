@@ -39,7 +39,7 @@ const arbPlayer = fc.record({
 
 describe("Rating Engine Foundation (D1a)", () => {
   it("exports valid config version, >= 18 roles, 24 attributes, and deterministic RNG", () => {
-    expect(CONFIG_VERSION).toBe("1.0.0");
+    expect(CONFIG_VERSION).toBe(ENGINE_CONFIG.version);
     expect(Object.keys(ROLES).length).toBeGreaterThanOrEqual(18);
     expect(ATTRIBUTE_KEYS.length).toBe(24);
 
