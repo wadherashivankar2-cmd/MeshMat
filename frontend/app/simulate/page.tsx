@@ -345,6 +345,7 @@ export default function SimulatePage() {
         if (stored.selectedScenarioId) setSelectedScenarioId(stored.selectedScenarioId);
         if (stored.passTypeMode) setPassTypeMode(stored.passTypeMode as "auto" | "feet" | "through");
         if (stored.selectedManager) setSelectedManager(stored.selectedManager);
+        if (stored.activeManagerPlay) setActiveManagerPlay(stored.activeManagerPlay);
         if (stored.throwInZone) setThrowInZone(stored.throwInZone as ThrowInZone);
         if (stored.freeKickType) setFreeKickType(stored.freeKickType as FreeKickType);
         if (stored.lastRun) setSimData(stored.lastRun);
@@ -699,32 +700,52 @@ export default function SimulatePage() {
   };
 
   // Ball & Player coordinates for current step (or interactive step override)
+  // Own XI always renders from the squad store, with step/manager play positions applied on top
   const activeUserPlayers = useMemo(() => {
-    if (interactiveStep?.userPlayers && interactiveStep.userPlayers.length > 0) {
-      return interactiveStep.userPlayers;
-    }
-    if (currentStep?.userPlayers && currentStep.userPlayers.length > 0) {
-      return currentStep.userPlayers;
-    }
     const stored = getStoredSquad();
-    if (stored && stored.players.length > 0) {
-      return stored.players.map((p, idx) => ({
-        id: p.id,
-        name: p.name,
-        number: p.number,
-        position: p.position,
-        x: p.x,
-        y: p.y,
-        role: p.position,
-        isBallHolder: idx === 5 || p.id === "ply_kiro",
-        tacticalRole: p.significantFactor || "Playmaker",
-        significantFactor: p.significantFactor || "Anchor",
-        leadershipRole: p.leadershipRole,
-        avatarUrl: p.avatarUrl,
-      }));
+    const basePlayers =
+      stored && stored.players.length > 0
+        ? stored.players.map((p, idx) => ({
+            id: p.id,
+            name: p.name,
+            number: p.number,
+            position: p.position,
+            x: p.x,
+            y: p.y,
+            role: p.position,
+            isBallHolder: idx === 5 || p.id === "ply_kiro",
+            tacticalRole: p.significantFactor || "Playmaker",
+            significantFactor: p.significantFactor || "Anchor",
+            leadershipRole: p.leadershipRole,
+            avatarUrl: p.avatarUrl,
+          }))
+        : [];
+
+    const stepPlayers =
+      interactiveStep?.userPlayers && interactiveStep.userPlayers.length > 0
+        ? interactiveStep.userPlayers
+        : currentStep?.userPlayers && currentStep.userPlayers.length > 0
+          ? currentStep.userPlayers
+          : null;
+
+    if (basePlayers.length > 0) {
+      if (!stepPlayers) return basePlayers;
+      return basePlayers.map((bp, idx) => {
+        const match =
+          stepPlayers.find((sp) => sp.id === bp.id) ||
+          (stepPlayers.length === basePlayers.length ? stepPlayers[idx] : undefined);
+        if (!match) return bp;
+        return {
+          ...bp,
+          x: typeof match.x === "number" ? match.x : bp.x,
+          y: typeof match.y === "number" ? match.y : bp.y,
+          isBallHolder: (match as any).isBallHolder ?? bp.isBallHolder,
+        };
+      });
     }
-    return [];
-  }, [interactiveStep?.userPlayers, currentStep?.userPlayers]);
+
+    return stepPlayers || [];
+  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty]);
 
   const opponentPlayers = useMemo(() => {
     if (interactiveStep?.opponentPlayers && interactiveStep.opponentPlayers.length > 0) {
@@ -871,7 +892,12 @@ export default function SimulatePage() {
       timestamp: Date.now(),
     };
     setActiveManagerPlay(playPayload);
-    persistSimulateSetting({ activeManagerPlay: playPayload });
+    persistSimulateSetting({
+      selectedManager,
+      playstyle: targetStyle,
+      opponentShape: targetOpp,
+      activeManagerPlay: playPayload,
+    });
 
     const candidate =
       activeUserPlayers.find((p) => p.number === targetNum) ||
@@ -2106,25 +2132,25 @@ export default function SimulatePage() {
         <div className="flex flex-col lg:flex-row gap-4 items-start w-full min-h-[calc(100vh-140px)]">
           {/* LEFT: Pitch Canvas Container (fills available height, 105:68, never cropped) */}
           <div className="flex-1 w-full flex flex-col items-center justify-center min-w-0">
-            {/* Persistent Active Manager Directive Banner */}
+            {/* Persistent Active Manager Directive Banner (compact) */}
             {currentActiveManager && (
-              <div className="w-full mb-3 p-3 sm:p-3.5 rounded-2xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+              <div className="w-full mb-2 px-3 py-1.5 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src={TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg"}
                     alt={currentActiveManager.manager}
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover object-top border border-amber-400/50 shadow-md shrink-0"
+                    className="w-8 h-8 rounded-lg object-cover object-top border border-amber-400/50 shadow-sm shrink-0"
                   />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-amber-400 uppercase tracking-wider">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider truncate">
                         {currentActiveManager.manager}
                       </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">
                         {currentActiveManager.playstyle.toUpperCase().replace("_", " ")}
                       </span>
                     </div>
-                    <p className="text-xs text-foreground/80 font-medium mt-0.5 line-clamp-1">
+                    <p className="text-[11px] text-foreground/80 font-medium truncate">
                       {currentActiveManager.instruction}
                     </p>
                   </div>
@@ -2135,9 +2161,9 @@ export default function SimulatePage() {
                     variant="primary"
                     size="sm"
                     onClick={() => handleRunCoachPlay()}
-                    className="text-xs font-black px-4 py-2 h-8 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1.5"
+                    className="text-[11px] font-black px-3 py-1 h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <Play className="w-3 h-3 fill-current" />
                     <span>Run This on Play</span>
                   </Button>
                 </div>
@@ -2145,7 +2171,7 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Controls Bar on Top of Pitch */}
-            <div className="w-full flex items-center justify-between mb-3 px-3 py-2 rounded-2xl bg-surface border border-white/10">
+            <div className="w-full flex items-center justify-between mb-2 px-3 py-1.5 rounded-xl bg-surface border border-white/10">
               <div className="flex items-center gap-2">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
@@ -2204,11 +2230,10 @@ export default function SimulatePage() {
 
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio */}
             <div
-              className="relative w-full rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
+              className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
               style={{
                 aspectRatio: "105 / 68",
-                maxHeight: "calc(100vh - 210px)",
-                width: "100%",
+                width: "min(100%, calc((100vh - 200px) * 105 / 68))",
               }}
               ref={pitchRef}
               onPointerMove={handlePitchPointerMove}

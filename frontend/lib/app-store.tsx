@@ -231,7 +231,19 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           trainingLogs,
           ...overrides,
         };
-        localStorage.setItem(UNIFIED_STORE_KEY, JSON.stringify(currentData));
+        const existing = readV2Store();
+        const nextSim = {
+          ...(existing.simulate || {}),
+          ...(overrides?.simulatorSettings?.selectedManager ? { selectedManager: overrides.simulatorSettings.selectedManager } : {}),
+          ...(overrides?.simulatorSettings?.playstyle ? { playstyle: overrides.simulatorSettings.playstyle } : {}),
+          ...(overrides?.simulatorSettings?.opponentShape ? { opponentShape: overrides.simulatorSettings.opponentShape } : {}),
+          ...(overrides?.simulatorSettings?.scenarioMode ? { scenarioMode: overrides.simulatorSettings.scenarioMode } : {}),
+          ...(overrides?.activeManagerPlay !== undefined ? { activeManagerPlay: overrides.activeManagerPlay } : {}),
+        };
+        writeV2Store({
+          ...currentData,
+          simulate: nextSim,
+        } as any);
       } catch {}
     },
     [
