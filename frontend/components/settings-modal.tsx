@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
@@ -22,6 +24,7 @@ import {
   Sun,
   Sparkles,
   Zap,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +34,8 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
+  const router = useRouter();
+  const { session, logout } = useAuth();
   const {
     language,
     setLanguage,
@@ -292,7 +297,24 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </div>
 
         {/* Footer Action */}
-        <div className="pt-2 flex justify-end">
+        <div className="pt-2 flex items-center justify-between gap-3">
+          {session?.team ? (
+            <Button
+              variant="outline"
+              size="md"
+              onClick={async () => {
+                await logout();
+                onClose();
+                router.push("/");
+              }}
+              className="px-4 font-bold text-xs rounded-xl border-red-500/40 text-red-400 hover:bg-red-500/10 hover:border-red-400 gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Leave team</span>
+            </Button>
+          ) : (
+            <div />
+          )}
           <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-xs rounded-xl">
             {t["btn.done"] || t.btnDone || "Done"}
           </Button>

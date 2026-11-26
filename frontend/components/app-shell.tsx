@@ -657,8 +657,8 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        {/* MAIN CONTENT AREA: 16px desktop padding (md:p-4), 12px mobile padding (p-3), fluid width, no max-width */}
-        <main className="flex-1 w-full min-w-0 p-3 md:p-4 max-w-none overflow-x-hidden">
+        {/* MAIN CONTENT AREA: Flush on Home (/) for full-height hero; padded on workspace routes */}
+        <main className={cn("flex-1 w-full min-w-0 max-w-none overflow-x-hidden", pathname === "/" ? "p-0" : "p-3 md:p-4")}>
           {children}
         </main>
       </div>

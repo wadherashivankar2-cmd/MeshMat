@@ -116,182 +116,178 @@ export default function HomePage() {
   };
 
   return (
-    <main className="min-h-[calc(100vh-56px)] relative overflow-hidden bg-background text-foreground flex flex-col justify-center">
-      {/* Faint radial emerald glow at the top */}
+    <main className="min-h-[calc(100vh-56px)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
+      {/* Faint radial emerald glow */}
       <div
-        className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.14),transparent_70%)] blur-3xl -z-10"
+        className="pointer-events-none absolute -top-32 left-1/4 w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
         aria-hidden="true"
       />
 
-      {/* Main Container: max-w-7xl, vertically centered within viewport */}
+      {/* Main Split Hero: Left vertically centered text, Right full-height ~50% photo panel */}
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-5 relative z-10 flex flex-col justify-center"
+        className="flex-1 w-full grid grid-cols-1 lg:grid-cols-2 items-stretch relative z-10"
       >
-        {/* HERO SECTION: 2-column grid (45% text / 55% cover image) */}
+        {/* Left Column: Vertically centered, larger type */}
         <motion.section
           variants={itemVariants}
-          className="grid grid-cols-1 lg:grid-cols-[45fr_55fr] gap-6 lg:gap-8 items-center"
+          className="flex flex-col justify-center items-start space-y-5 text-left px-6 sm:px-10 lg:px-16 py-8 lg:py-10 relative z-10"
         >
-          {/* Left Column */}
-          <div className="flex flex-col items-start space-y-4 text-left">
-            <div className="space-y-1">
-              <h1 className="text-left font-black tracking-tight leading-[1.05] text-[clamp(2.5rem,5vw,4.5rem)] text-foreground">
-                {t["home.heroTitle"] ? (
-                  <>
-                    {t["home.heroTitle"].split(",")[0]},
-                    <br />
-                    <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                      {t["home.heroTitle"].split(",")[1]?.trim() || "simplified."}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    Football tactics,
-                    <br />
-                    <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                      simplified.
-                    </span>
-                  </>
-                )}
-              </h1>
-            </div>
-
-            <p className="text-sm sm:text-base text-[#8B98A5] font-normal leading-relaxed max-w-md">
-              {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
-            </p>
-
-            {/* Primary Actions: Launch Demo XI, Create Team */}
-            <div className="w-full pt-1 space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
-                {/* 1. Launch Demo XI button */}
-                <button
-                  type="button"
-                  onClick={handleLaunchDemoXI}
-                  className="h-[52px] px-7 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
-                >
-                  <Sparkles className="w-4 h-4 fill-slate-950" />
-                  <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
-                </button>
-
-                {/* 2. Create Team button */}
-                <button
-                  type="button"
-                  onClick={() => setCreateModalOpen(true)}
-                  className="h-[52px] px-7 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-emerald-400/60 text-foreground font-bold text-[16px] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
-                >
-                  <Users className="w-4 h-4 text-emerald-400" />
-                  <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
-                </button>
-              </div>
-
-              {/* 3. Join with Code: one row with 52px-tall uppercase monospace input and 52px Join button */}
-              <form onSubmit={handleInlineJoin} className="w-full flex items-center gap-2.5">
-                <input
-                  type="text"
-                  maxLength={6}
-                  placeholder="6-character code"
-                  value={joinCode}
-                  onChange={(e) => {
-                    setJoinCode(e.target.value.toUpperCase());
-                    setJoinError(null);
-                  }}
-                  className="h-[52px] w-48 sm:w-52 px-4 rounded-xl bg-[#0F141B] border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
-                />
-                <button
-                  type="submit"
-                  disabled={joinLoading || joinCode.trim().length === 0}
-                  className="h-[52px] px-7 rounded-xl bg-surface-2 hover:bg-white/[0.1] border border-white/15 hover:border-primary text-foreground text-[16px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0"
-                >
-                  <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </form>
-              <p className="text-[11px] text-muted pl-1">Codes work on this device.</p>
-              {joinError && (
-                <p className="text-[11px] text-red-400 font-medium pl-1">{joinError}</p>
+          <div className="space-y-1">
+            <h1 className="text-left font-black tracking-tight leading-[1.03] text-[clamp(2.75rem,5.2vw,4.75rem)] text-foreground">
+              {t["home.heroTitle"] ? (
+                <>
+                  {t["home.heroTitle"].split(",")[0]},
+                  <br />
+                  <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                    {t["home.heroTitle"].split(",")[1]?.trim() || "simplified."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  Football tactics,
+                  <br />
+                  <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                    simplified.
+                  </span>
+                </>
               )}
-            </div>
+            </h1>
           </div>
 
-          {/* Right Column: Cover image (~55% width on desktop, 4/3 aspect, rounded-2xl) */}
-          <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[#0F141B]">
-            {!imgError ? (
-              <Image
-                src="/images/cover.jpg"
-                alt="Tactical pitch cover"
-                fill
-                priority
-                className="object-cover"
-                onError={() => setImgError(true)}
+          <p className="text-base sm:text-lg text-[#8B98A5] font-normal leading-relaxed max-w-lg">
+            {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
+          </p>
+
+          {/* Primary Actions: Launch Demo XI, Create Team */}
+          <div className="w-full pt-1 space-y-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleLaunchDemoXI}
+                className="h-[52px] px-7 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-4 h-4 fill-slate-950" />
+                <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(true)}
+                className="h-[52px] px-7 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-emerald-400/60 text-foreground font-bold text-[16px] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+              >
+                <Users className="w-4 h-4 text-emerald-400" />
+                <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
+              </button>
+            </div>
+
+            {/* Join with Code: one row with 52px-tall uppercase monospace input and 52px Join button */}
+            <form onSubmit={handleInlineJoin} className="w-full flex items-center gap-2.5">
+              <input
+                type="text"
+                maxLength={6}
+                placeholder="6-character code"
+                value={joinCode}
+                onChange={(e) => {
+                  setJoinCode(e.target.value.toUpperCase());
+                  setJoinError(null);
+                }}
+                className="h-[52px] w-48 sm:w-52 px-4 rounded-xl bg-[#0F141B] border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
               />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-emerald-950 via-slate-900 to-[#0F141B] flex items-center justify-center">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg">
-                  M
-                </div>
-              </div>
+              <button
+                type="submit"
+                disabled={joinLoading || joinCode.trim().length === 0}
+                className="h-[52px] px-7 rounded-xl bg-surface-2 hover:bg-white/[0.1] border border-white/15 hover:border-primary text-foreground text-[16px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0"
+              >
+                <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+            <p className="text-[11px] text-muted pl-1">Codes work on this device.</p>
+            {joinError && (
+              <p className="text-[11px] text-red-400 font-medium pl-1">{joinError}</p>
             )}
           </div>
         </motion.section>
 
-        {/* 3-STEP ROW: Compact inside the same viewport */}
-        <motion.section variants={itemVariants} className="w-full">
-          <div className="w-full max-w-4xl mx-auto p-3 sm:p-4 rounded-2xl bg-[#0F141B]/90 border border-white/10 shadow-xl backdrop-blur-md">
-            <div className="relative grid grid-cols-3 gap-4">
-              {/* Thin connecting line across step indicators */}
-              <div
-                className="absolute top-4 left-[16.6%] right-[16.6%] h-[1px] bg-white/15 z-0"
-                aria-hidden="true"
-              />
-
-              <div className="relative z-10 flex flex-col items-center text-center space-y-2">
-                <div className="w-8 h-8 rounded-full bg-[#0F141B] border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shadow-md">
-                  1
-                </div>
-                <div>
-                  <span className="block text-xs sm:text-sm font-bold text-foreground">
-                    {t["home.stepRoles"] || "Assign Roles"}
-                  </span>
-                  <span className="hidden sm:block text-[11px] text-[#8B98A5] mt-0.5">
-                    {t["home.stepRolesDesc"] || "Field starting XI"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="relative z-10 flex flex-col items-center text-center space-y-2">
-                <div className="w-8 h-8 rounded-full bg-[#0F141B] border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shadow-md">
-                  2
-                </div>
-                <div>
-                  <span className="block text-xs sm:text-sm font-bold text-foreground">
-                    {t["home.stepManager"] || "Pick Manager"}
-                  </span>
-                  <span className="hidden sm:block text-[11px] text-[#8B98A5] mt-0.5">
-                    {t["home.stepManagerDesc"] || "Match philosophy"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="relative z-10 flex flex-col items-center text-center space-y-2">
-                <div className="w-8 h-8 rounded-full bg-[#0F141B] border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shadow-md">
-                  3
-                </div>
-                <div>
-                  <span className="block text-xs sm:text-sm font-bold text-foreground">
-                    {t["home.stepSimulate"] || "Simulate Tactics"}
-                  </span>
-                  <span className="hidden sm:block text-[11px] text-[#8B98A5] mt-0.5">
-                    {t["home.stepSimulateDesc"] || "Test passing sequences"}
-                  </span>
-                </div>
+        {/* Right Column: Full-height ~50% width panel with object-cover and soft gradient edge */}
+        <div className="relative min-h-[280px] lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
+          {!imgError ? (
+            <Image
+              src="/images/cover.jpg"
+              alt="Tactical pitch cover"
+              fill
+              priority
+              className="object-cover"
+              onError={() => setImgError(true)}
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-emerald-950 via-slate-900 to-[#0F141B] flex items-center justify-center">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg">
+                M
               </div>
             </div>
-          </div>
-        </motion.section>
+          )}
+          {/* Soft gradient edge blending left into background and bottom into strip */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/35 to-transparent hidden lg:block"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background/80 to-transparent"
+            aria-hidden="true"
+          />
+        </div>
       </motion.div>
+
+      {/* 3-STEP STRIP AT THE BOTTOM OF THE HERO */}
+      <section className="w-full border-t border-white/10 bg-[#0F141B]/95 backdrop-blur-md px-6 sm:px-10 lg:px-16 py-3.5 relative z-20 shrink-0">
+        <div className="max-w-7xl mx-auto grid grid-cols-3 gap-4 items-center">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
+              1
+            </div>
+            <div className="min-w-0">
+              <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
+                {t["home.stepRoles"] || "Assign Roles"}
+              </span>
+              <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                {t["home.stepRolesDesc"] || "Field starting XI"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
+              2
+            </div>
+            <div className="min-w-0">
+              <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
+                {t["home.stepManager"] || "Pick Manager"}
+              </span>
+              <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                {t["home.stepManagerDesc"] || "Match philosophy"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
+              3
+            </div>
+            <div className="min-w-0">
+              <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
+                {t["home.stepSimulate"] || "Simulate Tactics"}
+              </span>
+              <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                {t["home.stepSimulateDesc"] || "Test passing sequences"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Modals & Loaders */}
       <CreateTeamModal
