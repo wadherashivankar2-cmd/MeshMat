@@ -116,7 +116,7 @@ export default function HomePage() {
   };
 
   return (
-    <main className="min-h-[calc(100vh-56px)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
+    <div className="min-h-[calc(100dvh-56px)] lg:h-[calc(100dvh-56px)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
       {/* Faint radial emerald glow */}
       <div
         className="pointer-events-none absolute -top-32 left-1/4 w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
@@ -128,12 +128,12 @@ export default function HomePage() {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 w-full grid grid-cols-1 lg:grid-cols-2 items-stretch relative z-10"
+        className="flex-1 min-h-0 w-full grid grid-cols-1 lg:grid-cols-2 items-stretch relative z-10"
       >
         {/* Left Column: Vertically centered, larger type */}
         <motion.section
           variants={itemVariants}
-          className="flex flex-col justify-center items-start space-y-5 text-left px-6 sm:px-10 lg:px-16 py-8 lg:py-10 relative z-10"
+          className="flex flex-col justify-center items-start space-y-4 text-left px-6 sm:px-10 lg:px-16 py-6 lg:py-6 relative z-10 min-h-0"
         >
           <div className="space-y-1">
             <h1 className="text-left font-black tracking-tight leading-[1.03] text-[clamp(2.75rem,5.2vw,4.75rem)] text-foreground">
@@ -243,7 +243,7 @@ export default function HomePage() {
       </motion.div>
 
       {/* 3-STEP STRIP AT THE BOTTOM OF THE HERO */}
-      <section className="w-full border-t border-white/10 bg-[#0F141B]/95 backdrop-blur-md px-6 sm:px-10 lg:px-16 py-3.5 relative z-20 shrink-0">
+      <section className="w-full border-t border-white/10 bg-[#0F141B]/95 backdrop-blur-md px-6 sm:px-10 lg:px-16 py-2.5 relative z-20 shrink-0">
         <div className="max-w-7xl mx-auto grid grid-cols-3 gap-4 items-center">
           <div className="flex items-center gap-3">
             <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
@@ -305,6 +305,6 @@ export default function HomePage() {
         mode="fullscreen"
         delayMs={0}
       />
-    </main>
+    </div>
   );
 }

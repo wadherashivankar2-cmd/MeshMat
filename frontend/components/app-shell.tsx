@@ -64,7 +64,6 @@ export function AppShell({ children }: AppShellProps) {
   const [langButtonCoords, setLangButtonCoords] = useState<{ top: number; left: number; right: number; bottom: number; width: number } | null>(null);
   const [mounted, setMounted] = useState(false);
 
-  const desktopLangButtonRef = useRef<HTMLButtonElement>(null);
   const topBarLangButtonRef = useRef<HTMLButtonElement>(null);
   const langPopoverRef = useRef<HTMLDivElement>(null);
 
@@ -104,8 +103,6 @@ export function AppShell({ children }: AppShellProps) {
       if (
         langPopoverRef.current &&
         !langPopoverRef.current.contains(target) &&
-        desktopLangButtonRef.current &&
-        !desktopLangButtonRef.current.contains(target) &&
         topBarLangButtonRef.current &&
         !topBarLangButtonRef.current.contains(target)
       ) {
@@ -231,57 +228,27 @@ export function AppShell({ children }: AppShellProps) {
               : "none",
           }}
         >
-          {/* ZONE 1: TOP (Logo + Toggle) */}
-          {!isCollapsed ? (
-            /* EXPANDED TOP HEADER */
-            <div className="h-16 flex items-center justify-between px-4 border-b border-white/10 shrink-0">
-              <Link
-                href="/"
-                className="flex items-center gap-3 group overflow-hidden"
-                title="MeshMat Home"
-              >
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] shrink-0 group-hover:scale-105 transition-transform">
-                  M
-                </div>
-                <div className="flex items-center gap-1.5 truncate">
-                  <span className="font-extrabold text-base tracking-tight text-foreground">
-                    MeshMat
-                  </span>
-                </div>
-              </Link>
-
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
-                title="Collapse sidebar (76px)"
-                aria-label="Collapse sidebar"
-              >
-                <PanelLeftClose className="w-4 h-4 text-foreground/80" />
-              </button>
-            </div>
-          ) : (
-            /* COLLAPSED TOP HEADER: Logo centered, toggle button below logo */
-            <div className="py-3 px-2 flex flex-col items-center gap-2 border-b border-white/10 shrink-0 group">
-              <Link
-                href="/"
-                className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-base shadow-[0_4px_14px_rgba(16,185,129,0.35)] hover:scale-105 transition-transform shrink-0"
-                title="MeshMat Home"
-              >
-                M
-              </Link>
-
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
-                title="Expand sidebar (264px)"
-                aria-label="Expand sidebar"
-              >
+          {/* ZONE 1: TOP (Collapse Toggle only) */}
+          <div
+            className={cn(
+              "h-12 flex items-center border-b border-white/10 shrink-0",
+              isCollapsed ? "justify-center px-2" : "justify-end px-3"
+            )}
+          >
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
+              title={isCollapsed ? "Expand sidebar (264px)" : "Collapse sidebar (76px)"}
+              aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              {isCollapsed ? (
                 <PanelLeftOpen className="w-4 h-4 text-foreground/80" />
-              </button>
-            </div>
-          )}
+              ) : (
+                <PanelLeftClose className="w-4 h-4 text-foreground/80" />
+              )}
+            </button>
+          </div>
 
           {/* ZONE 2: MIDDLE (Navigation list, scrolls if needed) */}
           <nav className="flex-1 py-3 px-2.5 space-y-1.5 overflow-y-auto custom-scrollbar">
@@ -320,60 +287,6 @@ export function AppShell({ children }: AppShellProps) {
               );
             })}
           </nav>
-
-          {/* ZONE 3: BOTTOM (Language + Settings, always fully visible, padding 12px) */}
-          <div className="p-3 border-t border-white/10 shrink-0 space-y-2">
-            {/* Language Selector Button */}
-            <button
-              ref={desktopLangButtonRef}
-              type="button"
-              onClick={(e) => openLanguagePopover(e.currentTarget)}
-              title={`Language: ${currentLangOption.label}`}
-              aria-label="Select language"
-              className={cn(
-                "flex items-center h-[44px] rounded-[12px] border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground",
-                isCollapsed
-                  ? "justify-center w-[48px] mx-auto"
-                  : "justify-between w-full px-3 text-xs font-semibold"
-              )}
-            >
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <Globe className="w-5 h-5 text-amber-400 shrink-0" />
-                {!isCollapsed && (
-                  <span className="truncate text-[13px] text-foreground font-medium">
-                    {currentLangOption.nativeName}
-                  </span>
-                )}
-              </div>
-              {!isCollapsed && (
-                <ChevronDown
-                  className={cn(
-                    "w-3.5 h-3.5 text-muted shrink-0 transition-transform",
-                    languageMenuOpen && "rotate-180"
-                  )}
-                />
-              )}
-            </button>
-
-            {/* Settings Trigger Button */}
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              title="Settings & Calibration"
-              aria-label="Open settings"
-              className={cn(
-                "flex items-center h-[44px] rounded-[12px] border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground",
-                isCollapsed
-                  ? "justify-center w-[48px] mx-auto"
-                  : "gap-2.5 w-full px-3 text-xs font-semibold"
-              )}
-            >
-              <Settings className="w-5 h-5 text-foreground/80 shrink-0 hover:rotate-45 transition-transform" />
-              {!isCollapsed && (
-                <span className="truncate text-[13px]">{t["nav.settings"] || t.navSettings || "Settings"}</span>
-              )}
-            </button>
-          </div>
         </aside>
       )}
 
@@ -475,22 +388,8 @@ export function AppShell({ children }: AppShellProps) {
               transition={{ duration: 0.25, ease: "easeInOut" }}
               className="fixed inset-y-0 left-0 z-50 w-72 bg-surface border-r border-white/10 shadow-2xl flex flex-col md:hidden p-3.5"
             >
-              {/* Drawer Top Header: Logo + Close button */}
-              <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
-                <Link
-                  href="/"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5"
-                >
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm">
-                    M
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-extrabold text-base text-foreground">
-                      MeshMat
-                    </span>
-                  </div>
-                </Link>
+              {/* Drawer Top Header: Close button */}
+              <div className="flex items-center justify-end pb-3 border-b border-white/10 mb-3">
                 <button
                   onClick={() => setMobileOpen(false)}
                   className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-white/10 transition-colors"
@@ -529,35 +428,6 @@ export function AppShell({ children }: AppShellProps) {
                   );
                 })}
               </nav>
-
-              {/* Drawer Bottom Controls */}
-              <div className="pt-3 border-t border-white/10 space-y-2">
-                <button
-                  type="button"
-                  onClick={(e) => openLanguagePopover(e.currentTarget)}
-                  className="flex items-center justify-between w-full h-[44px] px-3 rounded-[12px] border border-white/10 bg-surface-2 text-xs font-semibold text-muted hover:text-foreground transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Globe className="w-5 h-5 text-amber-400" />
-                    <span className="text-[13px] text-foreground font-medium">
-                      {currentLangOption.nativeName}
-                    </span>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-muted" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    setSettingsOpen(true);
-                  }}
-                  className="flex items-center gap-2.5 w-full h-[44px] px-3 rounded-[12px] text-xs font-semibold text-muted hover:text-foreground hover:bg-white/[0.06] border border-white/10 transition-colors"
-                >
-                  <Settings className="w-5 h-5 text-foreground/80 shrink-0" />
-                  <span className="text-[13px]">{t["nav.settings"] || t.navSettings || "Settings"}</span>
-                </button>
-              </div>
             </motion.aside>
           </>
         )}
