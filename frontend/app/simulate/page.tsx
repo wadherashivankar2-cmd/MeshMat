@@ -14,6 +14,7 @@ import {
   getStoredRegion,
 } from "@/lib/v2-store";
 import { getOpponent11 } from "@/lib/opponent-shapes";
+import { computeSynchronizedStep, computePassPathways, placePillWithoutOverlap } from "@/lib/sync-movement";
 import {
   api,
   PlayerRosterItem,
@@ -611,27 +612,51 @@ export default function SimulatePage() {
   const steps = simData?.steps || [];
   const currentStep: SimStep | null = steps[currentStepIdx] || steps[0] || null;
 
-  // Real-time animation timer: ~600ms per pass + 150ms pause between passes
+  const playRef = useRef({
+    executePassStep: null as null | ((fromId: string, toId: string, mode: "pass" | "through_ball", drop?: { x: number; y: number }, pw?: TacticalPathway) => void),
+    activePathways: [] as TacticalPathway[],
+    activeHolderId: undefined as string | undefined,
+    lastPasserId: null as string | null,
+    playCount: 0,
+  });
+
+  // Real-time synchronized pass animation timer: 600ms flight + 150ms pause between passes
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (isPlaying && steps.length > 0) {
-      setIsAnimatingPass(true);
-      timer = setInterval(() => {
-        setIsAnimatingPass(true);
-        setCurrentStepIdx((prev) => {
-          if (prev >= steps.length - 1) {
-            setIsPlaying(false);
-            setIsAnimatingPass(false);
-            return prev;
-          }
-          return prev + 1;
-        });
-      }, 750 / speed);
-    } else {
-      setIsAnimatingPass(false);
+    if (!isPlaying) {
+      playRef.current.playCount = 0;
+      return;
     }
-    return () => clearInterval(timer);
-  }, [isPlaying, steps.length, speed]);
+
+    const runNextPlayPass = () => {
+      const { executePassStep: exec, activePathways: pws, activeHolderId: fromId, lastPasserId } = playRef.current;
+      if (!exec || !fromId || pws.length === 0 || playRef.current.playCount >= 4) {
+        setIsPlaying(false);
+        return;
+      }
+      const preferred =
+        pws.find((pw) => pw.to_player_id !== lastPasserId && (pw.risk_level === "fair" || pw.risk_level === "risky")) ||
+        pws.find((pw) => pw.to_player_id !== lastPasserId) ||
+        pws[0];
+      if (!preferred || preferred.to_player_id === fromId) {
+        setIsPlaying(false);
+        return;
+      }
+      playRef.current.lastPasserId = fromId;
+      playRef.current.playCount += 1;
+      setCurrentStepIdx((prev) => prev + 1);
+      exec(fromId, preferred.to_player_id, preferred.pass_mode, undefined, preferred);
+      if (playRef.current.playCount >= 4) {
+        setTimeout(() => setIsPlaying(false), 650 / speed);
+      }
+    };
+
+    const initialTimer = setTimeout(runNextPlayPass, 40);
+    const interval = setInterval(runNextPlayPass, 750 / speed);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [isPlaying, speed]);
 
   const clearManualPass = useCallback(() => {
     pathwayPrefetchCache.current.clear();
@@ -945,81 +970,19 @@ export default function SimulatePage() {
     setCurrentStepIdx(0);
   };
 
-  // 4-Tier Tactical Pathways for active ball carrier
+  // 4-Tier Tactical Pathways for active ball carrier (always recomputed from live 22 positions)
   const activePathways: TacticalPathway[] = useMemo(() => {
-    const list =
-      interactiveStep?.pathways ??
-      (manualOptions && manualOptions.length === 0
-        ? []
-        : currentStep?.pathways || simData?.initialPathways || []);
-
-    const matching = (list || []).filter((pw) => pw.from_player_id === activeHolderId);
-    if (matching.length > 0) return matching;
-
-    // Guaranteed fallbacks: ensure passing lines and % pills show once players exist
-    if (activeUserPlayers.length >= 2 && ballHolder) {
-      const otherPlayers = activeUserPlayers.filter((p) => p.id !== ballHolder.id);
-      const targetFair = otherPlayers[0];
-      const targetRisky = otherPlayers[1] || otherPlayers[0];
-      const targetDef = otherPlayers[otherPlayers.length - 1];
-
-      const fallbacks: TacticalPathway[] = [];
-      if (targetDef) {
-        fallbacks.push({
-          id: `pw_def_${ballHolder.id}`,
-          from_player_id: ballHolder.id,
-          to_player_id: targetDef.id,
-          target_player: targetDef,
-          pass_mode: "pass",
-          risk_level: "defensive",
-          target_coords: { x: targetDef.x, y: targetDef.y },
-          success_prob: 94,
-          cosine_fit: 0.92,
-          tactical_reason: `Defensive • Safe Reset to ${targetDef.name}`,
-          label: `Safe to ${targetDef.name}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        });
-      }
-      if (targetFair) {
-        fallbacks.push({
-          id: `pw_fair_${ballHolder.id}`,
-          from_player_id: ballHolder.id,
-          to_player_id: targetFair.id,
-          target_player: targetFair,
-          pass_mode: "pass",
-          risk_level: "fair",
-          target_coords: { x: targetFair.x, y: targetFair.y },
-          success_prob: 88,
-          cosine_fit: 0.85,
-          tactical_reason: `Fair • Release to ${targetFair.name}`,
-          label: `Release to ${targetFair.name}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        });
-      }
-      if (targetRisky && targetRisky.id !== targetFair?.id) {
-        fallbacks.push({
-          id: `pw_risky_${ballHolder.id}`,
-          from_player_id: ballHolder.id,
-          to_player_id: targetRisky.id,
-          target_player: targetRisky,
-          pass_mode: "through_ball",
-          risk_level: "risky",
-          target_coords: { x: targetRisky.x, y: targetRisky.y },
-          success_prob: 74,
-          cosine_fit: 0.78,
-          tactical_reason: `Risky • Penetration to ${targetRisky.name}`,
-          label: `Through-ball to ${targetRisky.name}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        });
-      }
-      return fallbacks;
+    if (interactiveStep?.pathways && interactiveStep.pathways.length > 0) {
+      return interactiveStep.pathways;
     }
-
+    if (manualOptions && manualOptions.length === 0) {
+      return [];
+    }
+    if (activeUserPlayers.length >= 2 && ballHolder) {
+      return computePassPathways(activeUserPlayers, opponentPlayers, ballHolder.id);
+    }
     return [];
-  }, [interactiveStep?.pathways, manualOptions, currentStep?.pathways, simData?.initialPathways, activeHolderId, activeUserPlayers, ballHolder]);
+  }, [interactiveStep?.pathways, manualOptions, activeUserPlayers, opponentPlayers, ballHolder]);
 
   // 1-Click Shareable Tactical Playcard Export (Native HTML5 Canvas 1600x900)
   const handleExportPlaycard = useCallback(async () => {
@@ -1707,173 +1670,104 @@ export default function SimulatePage() {
     [ballHolder, activeUserPlayers, isRecordingPlay]
   );
 
-  // Predictive Pathway Prefetching: background warm top pathways with Promise.allSettled
-  useEffect(() => {
-    if (!activePathways || activePathways.length === 0 || !activeHolderId) return;
-
-    const uncachedPathways = activePathways.filter((pw) => {
-      const cacheKey = `${currentTeamId}:${pw.from_player_id}:${pw.to_player_id}:${pw.pass_mode}:${playstyle}:${opponentShape}`;
-      return !pathwayPrefetchCache.current.has(cacheKey);
-    });
-
-    if (uncachedPathways.length === 0) return;
-
-    let isMounted = true;
-    const prefetchPromises = uncachedPathways.map(async (pw) => {
-      const cacheKey = `${currentTeamId}:${pw.from_player_id}:${pw.to_player_id}:${pw.pass_mode}:${playstyle}:${opponentShape}`;
-      const res = await api.simulateStep(currentTeamId, {
-        fromPlayerId: pw.from_player_id,
-        toPlayerId: pw.to_player_id,
-        passMode: pw.pass_mode,
-        dropCoords: pw.target_coords,
-        playstyle,
-        opponentShape,
-        currentUserPlayers: activeUserPlayers,
-        currentOppPlayers: opponentPlayers,
-      });
-      return { cacheKey, res };
-    });
-
-    Promise.allSettled(prefetchPromises).then((results) => {
-      if (!isMounted) return;
-      results.forEach((r) => {
-        if (r.status === "fulfilled" && r.value) {
-          pathwayPrefetchCache.current.set(r.value.cacheKey, r.value.res);
-        }
-      });
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [activePathways, activeHolderId, currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers]);
-
-  // Micro-Optimized Graph + Vector + Pitch-Control Step Execution
+  // Rule-based synchronized movement step execution (no ML, no API)
   const executePassStep = useCallback(
-    async (
+    (
       fromId: string,
       toId: string,
       passMode: "pass" | "through_ball",
-      dropCoords?: { x: number; y: number },
+      _dropCoords?: { x: number; y: number },
       pathwayContext?: TacticalPathway
     ) => {
       if (!toId || fromId === toId) return;
 
-      // 1. CRITICAL FIX: Immediately erase all previous passing arrows and pills from Player A,
-      // and immediately set ball carrier to Player B!
-      const immediateTarget = activeUserPlayers.find((p) => p.id === toId);
-      const immediateTargetPos = immediateTarget
-        ? { x: immediateTarget.x + 1.8, y: immediateTarget.y + 2.0 }
-        : (dropCoords || { x: 50, y: 50 });
+      const stored = getStoredSquad();
+      const userAnchors =
+        stored && stored.players.length > 0
+          ? stored.players.map((p) => ({ id: p.id, x: p.x, y: p.y }))
+          : activeUserPlayers.map((p) => ({ id: p.id, x: p.x, y: p.y }));
+      const oppAnchors = getOpponent11(opponentShape).map((o) => ({ id: o.id, x: o.x, y: o.y }));
 
-      setInteractiveStep((prev) => ({
-        userPlayers: prev?.userPlayers || activeUserPlayers,
-        opponentPlayers: prev?.opponentPlayers || opponentPlayers,
-        ballPos: immediateTargetPos,
-        ballHolderId: toId,
-        passingOptions: [], // IMMEDIATELY ERASED
-        pathways: [],       // IMMEDIATELY ERASED
-        insight: `⚡ Ball transferred to ${immediateTarget?.name || "teammate"} — Recalculating tactical passing pathways...`,
-      }));
-      setManualHolderId(toId);
-      setManualBallPos(immediateTargetPos);
-      setManualOptions([]);
+      const syncOut = computeSynchronizedStep({
+        userPlayers: activeUserPlayers,
+        opponentPlayers,
+        userAnchors,
+        oppAnchors,
+        fromId,
+        toId,
+        passMode,
+        playstyle,
+      });
+
+      const newStepData = {
+        userPlayers: syncOut.userPlayers,
+        opponentPlayers: syncOut.opponentPlayers,
+        ballPos: syncOut.ballPos,
+        ballHolderId: syncOut.ballHolderId,
+        passingOptions: [],
+        pathways: syncOut.pathways,
+        insight: syncOut.insight,
+      };
+
+      setInteractiveStep(newStepData);
+      setManualHolderId(syncOut.ballHolderId);
+      setManualBallPos(syncOut.ballPos);
+      setManualOptions(null);
+      setManualInsight(syncOut.insight);
       setSelectedPasserId(null);
-      setSelectedPathwayId(null);
-
-      setStepLoading(true);
+      setSelectedPathwayId(pathwayContext?.id || null);
       setIsAnimatingPass(true);
-      try {
-        const cacheKey = `${currentTeamId}:${fromId}:${toId}:${passMode}:${playstyle}:${opponentShape}`;
-        let res: SimulateStepResponse;
+      setTimeout(() => setIsAnimatingPass(false), 600);
 
-        if (pathwayPrefetchCache.current.has(cacheKey)) {
-          res = pathwayPrefetchCache.current.get(cacheKey)!;
-        } else {
-          res = await api.simulateStep(currentTeamId, {
-            fromPlayerId: fromId,
-            toPlayerId: toId,
-            passMode,
-            dropCoords,
-            playstyle,
-            opponentShape,
-            currentUserPlayers: activeUserPlayers,
-            currentOppPlayers: opponentPlayers,
-          });
-          pathwayPrefetchCache.current.set(cacheKey, res);
-        }
+      const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
+      const pTo = syncOut.userPlayers.find((p) => p.id === toId) || syncOut.userPlayers[0];
 
-        const newStepData = {
-          userPlayers: res.userPlayers,
-          opponentPlayers: res.opponentPlayers,
-          ballPos: res.ballPos,
-          ballHolderId: res.toPlayerId,
-          passingOptions: res.passingOptions,
-          pathways: res.pathways || [],
-          insight: res.insight,
-        };
+      const node: SequenceStep = {
+        stepIndex: sequenceHistory.length + 1,
+        fromPlayer: pFrom,
+        toPlayer: pTo,
+        passMode,
+        pathwayId: pathwayContext?.id,
+        riskLevel: pathwayContext?.risk_level,
+        userPlayers: syncOut.userPlayers,
+        opponentPlayers: syncOut.opponentPlayers,
+        ballPos: syncOut.ballPos,
+        ballHolderId: syncOut.ballHolderId,
+        pathways: syncOut.pathways,
+        insight: syncOut.insight,
+      };
 
-        setInteractiveStep(newStepData);
-        setManualHolderId(res.toPlayerId);
-        setManualBallPos({ x: res.ballPos.x, y: res.ballPos.y });
-        setManualOptions(res.passingOptions);
-        setManualInsight(res.insight);
-        setSelectedPasserId(null);
-        setSelectedPathwayId(pathwayContext?.id || null);
+      setSequenceHistory((prev) => [...prev, node]);
 
-        // Record step in sequence history
-        const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
-        const pTo = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
-
-        const node: SequenceStep = {
-          stepIndex: sequenceHistory.length + 1,
-          fromPlayer: pFrom,
-          toPlayer: pTo,
-          passMode,
-          pathwayId: pathwayContext?.id,
-          riskLevel: pathwayContext?.risk_level,
-          userPlayers: res.userPlayers,
-          opponentPlayers: res.opponentPlayers,
-          ballPos: res.ballPos,
-          ballHolderId: res.toPlayerId,
-          pathways: res.pathways || [],
-          insight: res.insight,
-        };
-
-        setSequenceHistory((prev) => [...prev, node]);
-
-        // Record in Multi-Move Play Sequence Recorder if active
-        if (isRecordingPlay) {
-          setRecordedMoves((prev) => {
-            if (prev.length >= 5) return prev;
-            return [
-              ...prev,
-              {
-                moveIndex: prev.length + 1,
-                fromName: pFrom?.name || "Player",
-                toName: pTo?.name || "Player",
-                fromId,
-                toId,
-                userPlayers: res.userPlayers,
-                opponentPlayers: res.opponentPlayers,
-                ballPos: res.ballPos,
-                ballHolderId: res.toPlayerId,
-                insight: res.insight,
-              },
-            ];
-          });
-        }
-      } catch (err) {
-        handleLocalPassToPlayer(toId);
-      } finally {
-        setStepLoading(false);
-        setTimeout(() => {
-          setIsAnimatingPass(false);
-        }, 700);
+      if (isRecordingPlay) {
+        setRecordedMoves((prev) => {
+          if (prev.length >= 5) return prev;
+          return [
+            ...prev,
+            {
+              moveIndex: prev.length + 1,
+              fromName: pFrom?.name || "Player",
+              toName: pTo?.name || "Player",
+              fromId,
+              toId,
+              userPlayers: syncOut.userPlayers,
+              opponentPlayers: syncOut.opponentPlayers,
+              ballPos: syncOut.ballPos,
+              ballHolderId: syncOut.ballHolderId,
+              insight: syncOut.insight,
+            },
+          ];
+        });
       }
     },
-    [currentTeamId, playstyle, opponentShape, activeUserPlayers, opponentPlayers, sequenceHistory.length, isRecordingPlay, handleLocalPassToPlayer]
+    [playstyle, opponentShape, activeUserPlayers, opponentPlayers, sequenceHistory.length, isRecordingPlay]
   );
+
+  useEffect(() => {
+    playRef.current.executePassStep = executePassStep;
+    playRef.current.activePathways = activePathways;
+    playRef.current.activeHolderId = activeHolderId;
+  }, [executePassStep, activePathways, activeHolderId]);
 
   // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
   const handlePlayerClick = useCallback(
@@ -2361,85 +2255,91 @@ export default function SimulatePage() {
 
                 {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
                 {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
-                  activePathways.map((pathway, pIdx) => {
-                    const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
-                    const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
-                    if (!from || !target) return null;
+                  (() => {
+                    const allTokens = [
+                      ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
+                      ...opponentPlayers.map((o) => ({ x: o.x, y: o.y })),
+                    ];
+                    const placedPills: Array<{ x: number; y: number }> = [];
 
-                    const dx = target.x - from.x;
-                    const dy = target.y - from.y;
-                    const dist = Math.hypot(dx, dy);
-                    if (dist < 4.0) return null;
+                    return activePathways.map((pathway, pIdx) => {
+                      const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+                      const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
+                      if (!from || !target) return null;
 
-                    // Pass lines end at token edges, not centers (token radius ~3.6)
-                    const ux = dx / dist;
-                    const uy = dy / dist;
-                    const x1 = from.x + ux * 3.6;
-                    const y1 = from.y + uy * 3.6;
-                    const x2 = target.x - ux * 3.6;
-                    const y2 = target.y - uy * 3.6;
+                      const dx = target.x - from.x;
+                      const dy = target.y - from.y;
+                      const dist = Math.hypot(dx, dy);
+                      if (dist < 4.0) return null;
 
-                    const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
-                      defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(4,47,35,0.95)" },
-                      fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.95)" },
-                      risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.95)" },
-                      super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.95)" },
-                    };
-                    const c = colorMap[pathway.risk_level] || colorMap.fair;
-                    const isSelected = selectedPathwayId === pathway.id;
+                      // Pass lines end at token edges, not centers (token radius ~3.6)
+                      const ux = dx / dist;
+                      const uy = dy / dist;
+                      const x1 = from.x + ux * 3.6;
+                      const y1 = from.y + uy * 3.6;
+                      const x2 = target.x - ux * 3.6;
+                      const y2 = target.y - uy * 3.6;
 
-                    // Offset perpendicular to the line with collision avoidance
-                    const perpX = -uy;
-                    const perpY = ux;
-                    const sign = pIdx % 2 === 0 ? 1 : -1;
-                    const perpDist = 2.4;
-                    const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
-                    const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
+                      const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
+                        defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(4,47,35,0.95)" },
+                        fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.95)" },
+                        risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.95)" },
+                        super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.95)" },
+                      };
+                      const c = colorMap[pathway.risk_level] || colorMap.fair;
+                      const isSelected = selectedPathwayId === pathway.id;
 
-                    const pillW = 6.8;
-                    const pillH = 2.8;
+                      const sign = pIdx % 2 === 0 ? 1 : -1;
+                      const pillPos = placePillWithoutOverlap(x1, y1, x2, y2, allTokens, placedPills, sign);
+                      placedPills.push(pillPos);
+                      const midX = pillPos.x;
+                      const midY = pillPos.y;
 
-                    return (
-                      <g
-                        key={`pathway_${pathway.id}`}
-                        onClick={() => handleSelectPathway(pathway)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        {/* Hit target */}
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
-                        <line
-                          x1={x1} y1={y1}
-                          x2={x2} y2={y2}
-                          stroke={c.stroke}
-                          strokeWidth={isSelected ? "1.4" : "0.9"}
-                          strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
-                          markerEnd={c.marker}
-                          filter={c.filter}
-                          opacity={isSelected ? 1 : 0.9}
-                        />
-                        {/* Percentage only pill */}
-                        <rect
-                          x={midX - pillW / 2} y={midY - pillH / 2}
-                          width={pillW} height={pillH}
-                          rx={pillH / 2} ry={pillH / 2}
-                          fill={c.bg}
-                          stroke={c.stroke}
-                          strokeWidth="0.3"
-                          className="shadow-sm"
-                        />
-                        <text
-                          x={midX} y={midY + 0.6}
-                          fill={c.text}
-                          fontSize="1.6"
-                          fontWeight="bold"
-                          textAnchor="middle"
-                          className="font-mono select-none"
+                      const pillW = 6.8;
+                      const pillH = 2.8;
+
+                      return (
+                        <g
+                          key={`pathway_${pathway.id}`}
+                          onClick={() => handleSelectPathway(pathway)}
+                          style={{ cursor: "pointer" }}
                         >
-                          {pathway.success_prob}%
-                        </text>
-                      </g>
-                    );
-                  })
+                          {/* Hit target */}
+                          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
+                          <line
+                            x1={x1} y1={y1}
+                            x2={x2} y2={y2}
+                            stroke={c.stroke}
+                            strokeWidth={isSelected ? "1.4" : "0.9"}
+                            strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
+                            markerEnd={c.marker}
+                            filter={c.filter}
+                            opacity={isSelected ? 1 : 0.9}
+                          />
+                          {/* Percentage only pill */}
+                          <rect
+                            x={midX - pillW / 2} y={midY - pillH / 2}
+                            width={pillW} height={pillH}
+                            rx={pillH / 2} ry={pillH / 2}
+                            fill={c.bg}
+                            stroke={c.stroke}
+                            strokeWidth="0.3"
+                            className="shadow-sm"
+                          />
+                          <text
+                            x={midX} y={midY + 0.6}
+                            fill={c.text}
+                            fontSize="1.6"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                            className="font-mono select-none"
+                          >
+                            {pathway.success_prob}%
+                          </text>
+                        </g>
+                      );
+                    });
+                  })()
                 }
 
                 {/* Legacy Passing Options Arrows */}
@@ -2611,11 +2511,12 @@ export default function SimulatePage() {
                 return (
                   <div
                     key={`user_${p.id}`}
-                    className="absolute z-20 transition-transform duration-500 ease-out cursor-pointer group select-none"
+                    className="absolute z-20 cursor-pointer group select-none"
                     style={{
                       left: `${p.x}%`,
                       top: `${p.y}%`,
                       transform: "translate3d(-50%, -50%, 0)",
+                      transition: "left 600ms ease-in-out, top 600ms ease-in-out",
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2676,11 +2577,12 @@ export default function SimulatePage() {
               {opponentPlayers.map((opp) => (
                 <div
                   key={`opp_${opp.id}`}
-                  className="absolute z-10 transition-transform duration-500 ease-out pointer-events-none"
+                  className="absolute z-10 pointer-events-none"
                   style={{
                     left: `${opp.x}%`,
                     top: `${opp.y}%`,
                     transform: "translate3d(-50%, -50%, 0)",
+                    transition: "left 600ms ease-in-out, top 600ms ease-in-out",
                   }}
                 >
                   <div className="relative flex flex-col items-center">
