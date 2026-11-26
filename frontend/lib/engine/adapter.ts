@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { clampAttribute } from "./attributes";
-import type { PitchPlayer } from "./actions";
+import { rateAction, type PitchPlayer } from "./actions";
 import { ENGINE_CONFIG } from "./config";
 import { getFormationEffects } from "./formation";
 import { resolvePlaystyle } from "./playstyle";
 import { getPositionBaseline } from "./positions";
-import { evaluateAllLanes, type LaneEvaluationItem } from "./probability";
+import {
+  evaluateAllLanes,
+  evaluatePass,
+  type LaneEvaluationItem,
+  type PassEvaluation,
+} from "./probability";
+import { mulberry32, resolveEvent } from "./rng";
 import {
   ATTRIBUTE_KEYS,
   type AttributeKey,
@@ -481,4 +487,186 @@ export function evaluateSimulateLanes(
     .slice(0, limit);
 
   return { value: sorted, warnings };
+}
+
+export function deriveStepSeed(playSeed: number, stepIndex: number): number {
+  const s = Number.isFinite(playSeed) ? Math.floor(playSeed) >>> 0 : 42;
+  const idx = Number.isFinite(stepIndex) ? Math.floor(stepIndex) >>> 0 : 0;
+  return (((s * 2654435761) ^ (idx * 2246822519)) >>> 0) || 1;
+}
+
+export interface InterceptorResult {
+  id: string;
+  name: string;
+  number: number;
+  xPct: number;
+  yPct: number;
+  onLane: boolean;
+}
+
+function pointToSeg(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): { dist: number; t: number } {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-6) return { dist: Math.hypot(px - ax, py - ay), t: 0 };
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  return { dist: Math.hypot(px - (ax + t * dx), py - (ay + t * dy)), t };
+}
+
+export function findLaneInterceptor(
+  passer: PitchPlayer,
+  receiver: PitchPlayer,
+  defenders: Array<{ pitchPlayer: PitchPlayer; number: number; xPct: number; yPct: number }>,
+  squadFormation: string
+): InterceptorResult | null {
+  if (defenders.length === 0) return null;
+  const formFx = getFormationEffects(squadFormation);
+  const laneHalfWidth = (5 + formFx.value.width * 3) / 2;
+
+  const onLaneCandidates: Array<{
+    def: (typeof defenders)[number];
+    rating: number;
+    dist: number;
+  }> = [];
+  const fallbackCandidates: Array<{
+    def: (typeof defenders)[number];
+    dist: number;
+  }> = [];
+
+  for (const d of defenders) {
+    const seg = pointToSeg(
+      d.pitchPlayer.x,
+      d.pitchPlayer.y,
+      passer.x,
+      passer.y,
+      receiver.x,
+      receiver.y
+    );
+    if (seg.t > 0.05 && seg.t < 0.95 && seg.dist <= laneHalfWidth) {
+      const rate = rateAction(d.pitchPlayer, "interception");
+      onLaneCandidates.push({ def: d, rating: rate.value.rating, dist: seg.dist });
+    } else {
+      fallbackCandidates.push({ def: d, dist: seg.dist });
+    }
+  }
+
+  if (onLaneCandidates.length > 0) {
+    onLaneCandidates.sort((a, b) => {
+      if (Math.abs(b.rating - a.rating) > 1e-9) return b.rating - a.rating;
+      return a.def.number - b.def.number;
+    });
+    const best = onLaneCandidates[0].def;
+    return {
+      id: best.pitchPlayer.player.id,
+      name: best.pitchPlayer.player.name,
+      number: best.number,
+      xPct: best.xPct,
+      yPct: best.yPct,
+      onLane: true,
+    };
+  }
+
+  fallbackCandidates.sort((a, b) => {
+    if (Math.abs(a.dist - b.dist) > 1e-9) return a.dist - b.dist;
+    return a.def.number - b.def.number;
+  });
+  const fb = fallbackCandidates[0].def;
+  return {
+    id: fb.pitchPlayer.player.id,
+    name: fb.pitchPlayer.player.name,
+    number: fb.number,
+    xPct: fb.xPct,
+    yPct: fb.yPct,
+    onLane: false,
+  };
+}
+
+export interface ResolvePassAttemptInput {
+  userPlayers: unknown[];
+  opponentPlayers: Array<{ id: string; name?: string; number?: number; x: number; y: number; position?: string; role?: string }>;
+  fromId: string;
+  toId: string;
+  passType: "pass" | "throughBall";
+  squadFormation: string;
+  opponentStrength: OpponentStrength | string;
+  selectedManager: string;
+  playstyle: string;
+  passRisk: string;
+  tempo: string;
+  playSeed: number;
+  stepIndex: number;
+}
+
+export interface ResolvePassAttemptResult {
+  success: boolean;
+  evaluation: PassEvaluation;
+  roll: number;
+  interceptor: InterceptorResult | null;
+}
+
+export function resolvePassAttempt(
+  input: ResolvePassAttemptInput
+): EngineResult<ResolvePassAttemptResult> {
+  const warnings: string[] = [];
+  const userTeamRes = toEngineTeam(input.userPlayers, { isOpponent: false });
+  const oppTeamRes = toEngineTeam(input.opponentPlayers, {
+    isOpponent: true,
+    opponentStrength: input.opponentStrength,
+  });
+  warnings.push(...userTeamRes.warnings, ...oppTeamRes.warnings);
+
+  const passer = userTeamRes.value.find((p) => p.player.id === input.fromId) || userTeamRes.value[0];
+  const receiver = userTeamRes.value.find((p) => p.player.id === input.toId) || userTeamRes.value[1];
+
+  const primaryRes = mapManagerToPlaystyle(input.selectedManager);
+  const secondaryRes = mapTacticalStyleToPlaystyle(input.playstyle);
+  const riskRes = mapPassRisk(input.passRisk);
+  const tempoRes = mapTempo(input.tempo);
+  const formRes = mapSquadFormation(input.squadFormation);
+
+  const evalRes = evaluatePass(passer, receiver, oppTeamRes.value, {
+    passType: input.passType,
+    formation: formRes.value,
+    playstyle: primaryRes.value,
+    secondaryPlaystyle: secondaryRes.value,
+    secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
+    riskAppetite: riskRes.value,
+    tempo: tempoRes.value,
+  });
+  warnings.push(...evalRes.warnings);
+
+  const rng = mulberry32(deriveStepSeed(input.playSeed, input.stepIndex));
+  const eventRes = resolveEvent(evalRes.value.successProbability, rng);
+  warnings.push(...eventRes.warnings);
+
+  let interceptor: InterceptorResult | null = null;
+  if (!eventRes.value.success) {
+    const oppMeta = oppTeamRes.value.map((pp, idx) => {
+      const raw = input.opponentPlayers[idx];
+      return {
+        pitchPlayer: pp,
+        number: typeof raw?.number === "number" ? raw.number : idx + 1,
+        xPct: typeof raw?.x === "number" ? raw.x : 50,
+        yPct: typeof raw?.y === "number" ? raw.y : 50,
+      };
+    });
+    interceptor = findLaneInterceptor(passer, receiver, oppMeta, formRes.value);
+  }
+
+  return {
+    value: {
+      success: eventRes.value.success,
+      evaluation: evalRes.value,
+      roll: eventRes.value.roll,
+      interceptor,
+    },
+    warnings,
+  };
 }

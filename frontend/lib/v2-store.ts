@@ -130,6 +130,8 @@ export const OpponentStrengthSchema = z
   .enum(["Weak", "Average", "Strong", "Elite"])
   .default("Average");
 
+export const PlaySeedSchema = z.number().int().positive().default(42);
+
 export type OpponentStrengthPreset = z.infer<typeof OpponentStrengthSchema>;
 
 export interface SimulateStoreData {
@@ -139,6 +141,7 @@ export interface SimulateStoreData {
   scenarioMode?: string;
   opponentShape?: string;
   opponentStrength?: OpponentStrengthPreset;
+  playSeed?: number;
   selectedScenarioId?: string;
   throwInZone?: string;
   freeKickType?: string;
@@ -470,9 +473,11 @@ export function getStoredSimulateData(): SimulateStoreData {
   const store = readV2Store();
   const sim = store.simulate || {};
   const parsedStrength = OpponentStrengthSchema.safeParse(sim.opponentStrength);
+  const parsedSeed = PlaySeedSchema.safeParse(sim.playSeed);
   return {
     ...sim,
     opponentStrength: parsedStrength.success ? parsedStrength.data : "Average",
+    playSeed: parsedSeed.success ? parsedSeed.data : 42,
   };
 }
 

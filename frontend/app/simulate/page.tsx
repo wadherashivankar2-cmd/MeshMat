@@ -17,6 +17,7 @@ import {
 import {
   OPPONENT_STRENGTHS,
   evaluateSimulateLanes,
+  resolvePassAttempt,
   toPitchMetres,
   type RiskTier,
   type ReasonFactor,
@@ -353,6 +354,7 @@ export default function SimulatePage() {
         if (stored.scenarioMode) setScenarioMode(stored.scenarioMode as SimScenarioMode);
         if (stored.opponentShape) setOpponentShape(stored.opponentShape as OpponentShape);
         if (stored.opponentStrength) setOpponentStrength(stored.opponentStrength);
+        if (typeof stored.playSeed === "number") setPlaySeed(stored.playSeed);
         if (stored.selectedScenarioId) setSelectedScenarioId(stored.selectedScenarioId);
         if (stored.passTypeMode) setPassTypeMode(stored.passTypeMode as "auto" | "feet" | "through");
         if (stored.selectedManager) setSelectedManager(stored.selectedManager);
@@ -434,7 +436,9 @@ export default function SimulatePage() {
   const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState<boolean>(false);
   const [hoveredLaneId, setHoveredLaneId] = useState<string | null>(null);
   const [pinnedLaneId, setPinnedLaneId] = useState<string | null>(null);
-  const [simSeed] = useState<number>(1);
+  const [playSeed, setPlaySeed] = useState<number>(42);
+  const [isPlayEnded, setIsPlayEnded] = useState<boolean>(false);
+  const [interceptionBanner, setInterceptionBanner] = useState<{ name: string; interceptorId: string } | null>(null);
 
   // Self-Contained Dropdown State & Click-Outside/Escape Listener
   type SimDropdownType = "mode" | "playstyle" | "block" | "playbook" | "passtype" | "manager" | null;
@@ -740,11 +744,22 @@ export default function SimulatePage() {
     clearManualPass();
     setCurrentStepIdx(0);
     setIsPlaying(false);
+    setIsPlayEnded(false);
+    setInterceptionBanner(null);
     setIsShooting(false);
     setShotBallTarget(null);
     setGkSaveTarget(null);
     setShotResult(null);
+    setOwnScore(0);
+    setOppScore(0);
   }, [clearManualPass]);
+
+  const handleNewSeed = useCallback(() => {
+    const nextSeed = Math.floor(Math.random() * 999999) + 1;
+    setPlaySeed(nextSeed);
+    persistSimulateSetting({ playSeed: nextSeed });
+    handleReset();
+  }, [persistSimulateSetting, handleReset]);
 
   // Keyboard shortcuts: Space = Play/Pause, ArrowRight = Next, ArrowLeft = Prev
   useEffect(() => {
@@ -1255,7 +1270,7 @@ export default function SimulatePage() {
     passRisk,
     tempo,
     passTypeMode,
-    simSeed,
+    playSeed,
   ]);
 
   const activePathways: TacticalPathway[] = laneEvalMemo.pathways;
@@ -2013,7 +2028,7 @@ export default function SimulatePage() {
     [ballHolder, activeUserPlayers, isRecordingPlay]
   );
 
-  // Rule-based synchronized movement step execution (no ML, no API)
+  // Rule-based synchronized movement step execution with deterministic engine resolution
   const executePassStep = useCallback(
     (
       fromId: string,
@@ -2022,7 +2037,39 @@ export default function SimulatePage() {
       _dropCoords?: { x: number; y: number },
       pathwayContext?: TacticalPathway
     ) => {
-      if (!toId || fromId === toId) return;
+      if (!toId || fromId === toId || isPlayEnded) return;
+
+      const resolved = resolvePassAttempt({
+        userPlayers: activeUserPlayers,
+        opponentPlayers,
+        fromId,
+        toId,
+        passType: passMode === "through_ball" ? "throughBall" : "pass",
+        squadFormation: squadFormationId,
+        opponentStrength,
+        selectedManager,
+        playstyle,
+        passRisk,
+        tempo,
+        playSeed,
+        stepIndex: sequenceHistory.length,
+      });
+
+      if (!resolved.value.success && resolved.value.interceptor) {
+        const ic = resolved.value.interceptor;
+        setManualBallPos({ x: ic.xPct, y: ic.yPct });
+        setSelectedPasserId(null);
+        setSelectedPathwayId(null);
+        setIsAnimatingPass(true);
+        setIsPlaying(false);
+        setIsPlayEnded(true);
+        setInterceptionBanner({ name: ic.name, interceptorId: ic.id });
+        setManualInsight(
+          (t["simulate.interceptedBy"] || "Intercepted by {name}").replace("{name}", ic.name)
+        );
+        setTimeout(() => setIsAnimatingPass(false), 600);
+        return;
+      }
 
       const stored = getStoredSquad();
       const userAnchors =
@@ -2103,7 +2150,22 @@ export default function SimulatePage() {
         });
       }
     },
-    [playstyle, opponentShape, activeUserPlayers, opponentPlayers, sequenceHistory.length, isRecordingPlay]
+    [
+      isPlayEnded,
+      playstyle,
+      opponentShape,
+      opponentStrength,
+      squadFormationId,
+      selectedManager,
+      passRisk,
+      tempo,
+      playSeed,
+      activeUserPlayers,
+      opponentPlayers,
+      sequenceHistory.length,
+      isRecordingPlay,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -2477,6 +2539,17 @@ export default function SimulatePage() {
                   <RotateCcw className="w-3 h-3" />
                   <span>Replay</span>
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNewSeed}
+                  disabled={isPlaying}
+                  data-testid="new-seed-btn"
+                  title={`Seed: ${playSeed}`}
+                  className="h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                >
+                  <span>{t["simulate.newSeed"] || "New seed"}</span>
+                </Button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -2617,7 +2690,7 @@ export default function SimulatePage() {
                   <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
                   {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-                  {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
+                  {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
                     (() => {
                       const allTokens = [
                         ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
@@ -2949,6 +3022,21 @@ export default function SimulatePage() {
                         </li>
                       ))}
                     </ul>
+                  </div>
+                )}
+
+                {/* Interception Banner */}
+                {interceptionBanner && (
+                  <div
+                    data-testid="interception-banner"
+                    className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md bg-rose-500/95 text-white border-rose-200 flex items-center gap-2"
+                  >
+                    <span>
+                      {(t["simulate.interceptedBy"] || "Intercepted by {name}").replace(
+                        "{name}",
+                        interceptionBanner.name
+                      )}
+                    </span>
                   </div>
                 )}
 
