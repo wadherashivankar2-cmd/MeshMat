@@ -123,22 +123,22 @@ export default function HomePage() {
         aria-hidden="true"
       />
 
-      {/* Main Container: Full container width with 32px vertical gaps */}
+      {/* Main Container: max-w-7xl, vertically centered within viewport */}
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8 relative z-10 flex flex-col justify-between"
+        className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-5 relative z-10 flex flex-col justify-center"
       >
-        {/* HERO SECTION: 2-column grid across full container (about 40% text / 60% cover image) */}
+        {/* HERO SECTION: 2-column grid (45% text / 55% cover image) */}
         <motion.section
           variants={itemVariants}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center"
+          className="grid grid-cols-1 lg:grid-cols-[45fr_55fr] gap-6 lg:gap-8 items-center"
         >
-          {/* Left Column (about 40% on desktop) */}
-          <div className="lg:col-span-5 flex flex-col items-start space-y-4 text-left">
+          {/* Left Column */}
+          <div className="flex flex-col items-start space-y-4 text-left">
             <div className="space-y-1">
-              <h1 className="text-left font-black tracking-tight leading-[1.06] text-[clamp(2.2rem,4vw,3.5rem)] text-foreground">
+              <h1 className="text-left font-black tracking-tight leading-[1.05] text-[clamp(2.5rem,5vw,4.5rem)] text-foreground">
                 {t["home.heroTitle"] ? (
                   <>
                     {t["home.heroTitle"].split(",")[0]},
@@ -163,14 +163,14 @@ export default function HomePage() {
               {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
             </p>
 
-            {/* Three actions side by side: Launch Demo XI, Create Team, Join with Code */}
+            {/* Primary Actions: Launch Demo XI, Create Team */}
             <div className="w-full pt-1 space-y-3">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
                 {/* 1. Launch Demo XI button */}
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-1.5 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-[52px] px-7 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
@@ -180,33 +180,33 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="h-11 px-4 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-emerald-400/60 text-foreground font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-[52px] px-7 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-emerald-400/60 text-foreground font-bold text-[16px] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Users className="w-4 h-4 text-emerald-400" />
                   <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
                 </button>
               </div>
 
-              {/* 3. Join with Code: inline 6-character input with a Join button right in the card */}
-              <form onSubmit={handleInlineJoin} className="w-full max-w-sm flex items-center gap-2">
+              {/* 3. Join with Code: one row with 52px-tall uppercase monospace input and 52px Join button */}
+              <form onSubmit={handleInlineJoin} className="w-full flex items-center gap-2.5">
                 <input
                   type="text"
                   maxLength={6}
-                  placeholder={t["home.codePlaceholder"] || "Code"}
+                  placeholder="6-character code"
                   value={joinCode}
                   onChange={(e) => {
                     setJoinCode(e.target.value.toUpperCase());
                     setJoinError(null);
                   }}
-                  className="h-10 w-32 px-3 rounded-xl bg-[#0F141B] border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-xs uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
+                  className="h-[52px] w-48 sm:w-52 px-4 rounded-xl bg-[#0F141B] border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
                 />
                 <button
                   type="submit"
                   disabled={joinLoading || joinCode.trim().length === 0}
-                  className="h-10 px-3.5 rounded-xl bg-surface-2 hover:bg-white/[0.1] border border-white/15 hover:border-primary text-foreground text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
+                  className="h-[52px] px-7 rounded-xl bg-surface-2 hover:bg-white/[0.1] border border-white/15 hover:border-primary text-foreground text-[16px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0"
                 >
                   <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
               <p className="text-[11px] text-muted pl-1">Codes work on this device.</p>
@@ -216,8 +216,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right Column: Larger cover image (about 60% width on desktop, 4/3 aspect, rounded-2xl) */}
-          <div className="lg:col-span-7 relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[#0F141B]">
+          {/* Right Column: Cover image (~55% width on desktop, 4/3 aspect, rounded-2xl) */}
+          <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[#0F141B]">
             {!imgError ? (
               <Image
                 src="/images/cover.jpg"
@@ -237,9 +237,9 @@ export default function HomePage() {
           </div>
         </motion.section>
 
-        {/* 3-STEP ROW: Positioned below the hero, 32px vertical gap */}
-        <motion.section variants={itemVariants} className="w-full pt-2">
-          <div className="w-full max-w-4xl mx-auto p-4 sm:p-5 rounded-2xl bg-[#0F141B]/90 border border-white/10 shadow-xl backdrop-blur-md">
+        {/* 3-STEP ROW: Compact inside the same viewport */}
+        <motion.section variants={itemVariants} className="w-full">
+          <div className="w-full max-w-4xl mx-auto p-3 sm:p-4 rounded-2xl bg-[#0F141B]/90 border border-white/10 shadow-xl backdrop-blur-md">
             <div className="relative grid grid-cols-3 gap-4">
               {/* Thin connecting line across step indicators */}
               <div
