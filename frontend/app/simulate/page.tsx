@@ -465,6 +465,33 @@ export default function SimulatePage() {
   const [manualInsight, setManualInsight] = useState<string | null>(null);
 
   const pitchRef = useRef<HTMLDivElement>(null);
+  const ballOuterRef = useRef<HTMLDivElement>(null);
+  const ballSvgRef = useRef<SVGSVGElement>(null);
+  const ballAngleRef = useRef<number>(0);
+
+  // Rotate inline SVG football proportionally to its movement speed (no per-frame React re-render)
+  useEffect(() => {
+    let rafId = 0;
+    let prevX: number | null = null;
+    let prevY: number | null = null;
+    const tick = () => {
+      if (ballOuterRef.current && ballSvgRef.current) {
+        const rect = ballOuterRef.current.getBoundingClientRect();
+        if (prevX !== null && prevY !== null) {
+          const dist = Math.hypot(rect.left - prevX, rect.top - prevY);
+          if (dist > 0.05) {
+            ballAngleRef.current = (ballAngleRef.current + dist * 4.2) % 360;
+            ballSvgRef.current.style.transform = `rotate(${ballAngleRef.current.toFixed(1)}deg)`;
+          }
+        }
+        prevX = rect.left;
+        prevY = rect.top;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
 
   // Auto-Hydrate squad if visited directly and verify squad populated
   useEffect(() => {
@@ -2502,8 +2529,9 @@ export default function SimulatePage() {
                 )}
               </svg>
 
-              {/* Animated & Draggable Ball (2x larger, white with dark ring, soft shadow, trail) */}
+              {/* Animated & Draggable Inline SVG Football (40px, speed-proportional rotation) */}
               <div
+                ref={ballOuterRef}
                 className="absolute z-40 select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto"
                 style={{
                   left: `${ballPos.x}%`,
@@ -2521,10 +2549,56 @@ export default function SimulatePage() {
                   {(isPlaying || isAnimatingPass || isReturning) && (
                     <div className="absolute -inset-2.5 rounded-full bg-emerald-400/40 blur-[4px] animate-pulse pointer-events-none" />
                   )}
-                  <div className="w-10 h-10 rounded-full bg-white border-2 border-slate-950 shadow-[0_4px_16px_rgba(0,0,0,0.6)] flex items-center justify-center relative overflow-hidden transition-transform duration-150 hover:scale-105 active:scale-95">
-                    <div className="w-3.5 h-3.5 bg-slate-950 rotate-45 rounded-[2px]" />
-                    <div className="absolute inset-1 rounded-full border border-slate-300 pointer-events-none" />
-                  </div>
+                  <svg
+                    ref={ballSvgRef}
+                    width="40"
+                    height="40"
+                    viewBox="0 0 40 40"
+                    className="w-10 h-10 transition-transform duration-150 hover:scale-105 active:scale-95"
+                    style={{ filter: "drop-shadow(0 4px 8px rgba(0, 0, 0, 0.58))" }}
+                  >
+                    <defs>
+                      <radialGradient id="football-shade" cx="35%" cy="30%" r="70%">
+                        <stop offset="0%" stopColor="#ffffff" />
+                        <stop offset="58%" stopColor="#f1f5f9" />
+                        <stop offset="86%" stopColor="#cbd5e1" />
+                        <stop offset="100%" stopColor="#94a3b8" />
+                      </radialGradient>
+                      <clipPath id="football-clip">
+                        <circle cx="20" cy="20" r="18.2" />
+                      </clipPath>
+                    </defs>
+                    {/* White sphere with soft radial shading */}
+                    <circle cx="20" cy="20" r="18.2" fill="url(#football-shade)" />
+                    {/* Clipped seams & pentagons */}
+                    <g clipPath="url(#football-clip)">
+                      {/* Seams joining center pentagon to outer partial pentagons */}
+                      <line x1="20" y1="13.8" x2="20" y2="6.5" stroke="#334155" strokeWidth="1.15" />
+                      <line x1="25.9" y1="18.1" x2="32.8" y2="15.8" stroke="#334155" strokeWidth="1.15" />
+                      <line x1="23.6" y1="25.0" x2="27.9" y2="30.9" stroke="#334155" strokeWidth="1.15" />
+                      <line x1="16.4" y1="25.0" x2="12.1" y2="30.9" stroke="#334155" strokeWidth="1.15" />
+                      <line x1="14.1" y1="18.1" x2="7.2" y2="15.8" stroke="#334155" strokeWidth="1.15" />
+                      {/* Secondary outer seams */}
+                      <line x1="15.2" y1="4.8" x2="8.4" y2="9.2" stroke="#475569" strokeWidth="0.9" />
+                      <line x1="24.8" y1="4.8" x2="31.6" y2="9.2" stroke="#475569" strokeWidth="0.9" />
+                      <line x1="35.6" y1="20.6" x2="33.4" y2="28.4" stroke="#475569" strokeWidth="0.9" />
+                      <line x1="24.5" y1="35.2" x2="15.5" y2="35.2" stroke="#475569" strokeWidth="0.9" />
+                      <line x1="4.4" y1="20.6" x2="6.6" y2="28.4" stroke="#475569" strokeWidth="0.9" />
+                      {/* Center black pentagon */}
+                      <polygon
+                        points="20,13.8 25.9,18.1 23.6,25.0 16.4,25.0 14.1,18.1"
+                        fill="#0f172a"
+                      />
+                      {/* Partial outer black pentagons */}
+                      <polygon points="20,6.5 24.8,4.8 23.2,0.5 16.8,0.5 15.2,4.8" fill="#0f172a" />
+                      <polygon points="32.8,15.8 36.8,13.2 39.2,17.8 35.6,20.6 33.4,19.0" fill="#0f172a" />
+                      <polygon points="27.9,30.9 33.4,28.4 35.5,33.5 30.2,37.8 24.5,35.2" fill="#0f172a" />
+                      <polygon points="12.1,30.9 15.5,35.2 9.8,37.8 4.5,33.5 6.6,28.4" fill="#0f172a" />
+                      <polygon points="7.2,15.8 6.6,19.0 4.4,20.6 0.8,17.8 3.2,13.2" fill="#0f172a" />
+                    </g>
+                    {/* Thin dark outline */}
+                    <circle cx="20" cy="20" r="18.2" fill="none" stroke="#0f172a" strokeWidth="1.35" />
+                  </svg>
                 </div>
               </div>
 
