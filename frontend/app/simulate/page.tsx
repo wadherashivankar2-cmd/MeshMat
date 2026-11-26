@@ -466,6 +466,8 @@ export default function SimulatePage() {
   const [manualInsight, setManualInsight] = useState<string | null>(null);
 
   const pitchRef = useRef<HTMLDivElement>(null);
+  const simPitchWrapperRef = useRef<HTMLDivElement>(null);
+  const [simPitchSize, setSimPitchSize] = useState<{ width: number; height: number } | null>(null);
   const ballOuterRef = useRef<HTMLDivElement>(null);
   const ballSvgRef = useRef<SVGSVGElement>(null);
   const ballAngleRef = useRef<number>(0);
@@ -611,6 +613,26 @@ export default function SimulatePage() {
   // Step synchronization
   const steps = simData?.steps || [];
   const currentStep: SimStep | null = steps[currentStepIdx] || steps[0] || null;
+
+  useEffect(() => {
+    const el = simPitchWrapperRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const ratio = 105 / 68;
+      if (w / h > ratio) {
+        setSimPitchSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
+      } else {
+        setSimPitchSize({ width: Math.floor(w), height: Math.floor(w / ratio) });
+      }
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loading, steps.length]);
 
   const playRef = useRef({
     executePassStep: null as null | ((fromId: string, toId: string, mode: "pass" | "through_ball", drop?: { x: number; y: number }, pw?: TacticalPathway) => void),
@@ -2050,9 +2072,9 @@ export default function SimulatePage() {
         </div>
       ) : (
         /* 2-Column Responsive Layout: Left Pitch, Right 280px Collapsible Control Panel */
-        <div className="flex flex-col lg:flex-row gap-4 items-start w-full min-h-[calc(100vh-140px)]">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch w-full lg:h-[calc(100dvh-5.5rem)] lg:overflow-hidden">
           {/* LEFT: Pitch Canvas Container (fills available height, 105:68, never cropped) */}
-          <div className="flex-1 w-full flex flex-col items-center justify-center min-w-0">
+          <div className="flex-1 w-full flex flex-col items-center min-w-0 min-h-0">
             {/* Persistent Active Manager Directive Banner (compact) */}
             {currentActiveManager && (
               <div className="w-full mb-2 px-3 py-1.5 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
@@ -2149,18 +2171,30 @@ export default function SimulatePage() {
               </div>
             </div>
 
-            {/* Pitch Container with exact 105:68 FIFA Aspect Ratio */}
+            {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
             <div
-              className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
-              style={{
-                aspectRatio: "105 / 68",
-                width: "min(100%, calc((100vh - 200px) * 105 / 68))",
-              }}
-              ref={pitchRef}
-              onPointerMove={handlePitchPointerMove}
-              onPointerUp={handlePitchPointerUp}
-              onPointerCancel={handlePitchPointerUp}
+              ref={simPitchWrapperRef}
+              className="flex-1 min-h-0 w-full flex items-center justify-center relative"
             >
+              <div
+                className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
+                style={
+                  simPitchSize
+                    ? {
+                        width: `${simPitchSize.width}px`,
+                        height: `${simPitchSize.height}px`,
+                      }
+                    : {
+                        aspectRatio: "105 / 68",
+                        width: "100%",
+                        maxHeight: "100%",
+                      }
+                }
+                ref={pitchRef}
+                onPointerMove={handlePitchPointerMove}
+                onPointerUp={handlePitchPointerUp}
+                onPointerCancel={handlePitchPointerUp}
+              >
               {/* Turf Mowing Stripes */}
               <div
                 className="absolute inset-0 opacity-20 pointer-events-none"
@@ -2596,9 +2630,10 @@ export default function SimulatePage() {
                 </div>
               ))}
             </div>
+            </div>
 
             {/* Coaching Insight Strip */}
-            <div className="w-full mt-3 px-4 py-2.5 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full shrink-0 mt-2 px-3 py-2 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
                 <Compass className="w-4 h-4 text-primary shrink-0" />
                 <p className="text-xs font-medium text-foreground/90 truncate">
@@ -2617,7 +2652,7 @@ export default function SimulatePage() {
           {/* RIGHT: 280px Collapsible Control Panel with 6 Dropdowns as Compact Stacked Selects */}
           <div
             className={cn(
-              "shrink-0 transition-all duration-200 border rounded-2xl bg-surface p-4 flex flex-col gap-3 shadow-xl",
+              "shrink-0 transition-all duration-200 border rounded-2xl bg-surface p-4 flex flex-col gap-3 shadow-xl lg:h-full lg:overflow-y-auto",
               controlPanelCollapsed ? "w-full lg:w-14 items-center" : "w-full lg:w-[280px]"
             )}
           >

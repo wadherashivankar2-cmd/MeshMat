@@ -648,7 +648,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col px-0 py-2.5 sm:py-3 gap-3">
+    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-5.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col px-0 py-1 gap-2">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
@@ -863,9 +863,9 @@ export default function SquadPage() {
       )}
 
       {/* PITCH & SIDE PANEL LAYOUT */}
-      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-4 items-stretch overflow-hidden">
-        {/* Pitch Container with 16px padding (p-4), keeps 105:68, fits viewport, never cropped */}
-        <div className="flex-1 min-h-0 flex items-center justify-center p-4 rounded-2xl bg-[#0F141B] border border-white/[0.07] overflow-hidden relative shadow-2xl">
+      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-3 items-stretch overflow-hidden">
+        {/* Pitch Container: zero margin inside stadium card, fills full available height */}
+        <div className="flex-1 min-h-0 flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
           <TacticalPitch
             roster={roster}
             pitchAssignments={pitchAssignments}
@@ -891,8 +891,8 @@ export default function SquadPage() {
           />
         </div>
 
-        {/* Side Panel: Formation picker, Seed XI button, Clear button */}
-        <aside className="w-full lg:w-[280px] shrink-0 flex flex-col justify-between p-4 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-xl overflow-y-auto space-y-4">
+        {/* Side Panel: 240px wide on desktop */}
+        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-3 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-xl overflow-y-auto space-y-3">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
               <div>

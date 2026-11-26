@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
   ChevronDown,
+  ChevronUp,
   Check,
   Users,
   UserPlus,
@@ -168,6 +169,29 @@ export function TacticalPitch({
     externalFormationName || FORMATIONS[DEFAULT_FORMATION_ID].name
   );
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
+  const [benchOpen, setBenchOpen] = useState(false);
+  const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
+  const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const el = pitchBoxContainerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const ratio = 105 / 68;
+      if (w / h > ratio) {
+        setPitchBoxSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
+      } else {
+        setPitchBoxSize({ width: Math.floor(w), height: Math.floor(w / ratio) });
+      }
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (externalFormationId) {
@@ -435,22 +459,30 @@ export function TacticalPitch({
           </div>
         </div>
 
-        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - One 105:68 box, centered and as large as card allows */}
+        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - One 105:68 box sized by real free space */}
         <div
+          ref={pitchBoxContainerRef}
           className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-0"
-          style={{ containerType: "size" }}
         >
           <div
             ref={pitchRef}
             onDragOver={handlePitchDragOver}
             onDrop={handlePitchDrop}
             className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
-            style={{
-              aspectRatio: "105 / 68",
-              width: "min(100cqw, calc(100cqh * 105 / 68))",
-              height: "min(100cqh, calc(100cqw * 68 / 105))",
-              backgroundColor: "var(--pitch-a)",
-            }}
+            style={
+              pitchBoxSize
+                ? {
+                    width: `${pitchBoxSize.width}px`,
+                    height: `${pitchBoxSize.height}px`,
+                    backgroundColor: "var(--pitch-a)",
+                  }
+                : {
+                    aspectRatio: "105 / 68",
+                    width: "100%",
+                    maxHeight: "100%",
+                    backgroundColor: "var(--pitch-a)",
+                  }
+            }
           >
             {/* SVG Pitch Markings - FIFA Standard 105 x 68 Coordinate Box */}
             <svg
@@ -609,7 +641,7 @@ export function TacticalPitch({
             }
           }}
           className={cn(
-            "relative z-20 w-full min-h-[96px] px-3.5 py-2.5 bg-slate-950/92 backdrop-blur-2xl border-t transition-all flex flex-col justify-between gap-1.5 shadow-2xl",
+            "relative z-30 w-full shrink-0 px-3 py-1.5 bg-slate-950/92 backdrop-blur-2xl border-t transition-all flex flex-col justify-center shadow-2xl",
             isBenchDragOver
               ? "border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/50 shadow-[0_-5px_30px_rgba(251,191,36,0.3)]"
               : "border-white/20"
@@ -617,39 +649,19 @@ export function TacticalPitch({
         >
           {/* Glowing Drop-to-Bench Highlight Overlay */}
           {isBenchDragOver && (
-            <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/85 border-2 border-dashed border-amber-400 rounded-xl backdrop-blur-md shadow-[0_0_30px_rgba(251,191,36,0.35)] animate-pulse pointer-events-none">
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400/20 text-amber-300 font-mono font-bold text-sm border border-amber-400/50">
-                <ArrowDownToLine className="w-5 h-5 text-amber-400" />
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/85 border-2 border-dashed border-amber-400 rounded-xl backdrop-blur-md shadow-[0_0_30px_rgba(251,191,36,0.35)] animate-pulse pointer-events-none">
+              <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amber-400/20 text-amber-300 font-mono font-bold text-xs border border-amber-400/50">
+                <ArrowDownToLine className="w-4 h-4 text-amber-400" />
                 <span>Drop here to move to Bench</span>
               </div>
             </div>
           )}
 
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-amber-400" />
-              <span className="text-xs font-mono font-black uppercase text-foreground tracking-wider">
-                Substitute Bench
-              </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                {unassignedPlayers.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenAddPlayerModal}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-xl border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-xs font-bold text-muted hover:text-white transition-all shrink-0"
-            >
-              <UserPlus className="w-3.5 h-3.5 text-amber-400" />
-              <span>+ Add Player</span>
-            </button>
-          </div>
-
-          {/* 4-Box Position-Grouped Bench Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[210px] overflow-y-auto pr-0.5 custom-scrollbar">
-            {[
+          {(() => {
+            const benchGroups = [
               {
                 key: "gk",
+                short: "GK",
                 title: "Goalkeepers",
                 icon: Shield,
                 border: "border-amber-500/25",
@@ -660,6 +672,7 @@ export function TacticalPitch({
               },
               {
                 key: "def",
+                short: "DEF",
                 title: "Defenders",
                 icon: Shield,
                 border: "border-sky-500/25",
@@ -672,6 +685,7 @@ export function TacticalPitch({
               },
               {
                 key: "mid",
+                short: "MID",
                 title: "Midfielders",
                 icon: Layers,
                 border: "border-emerald-500/25",
@@ -686,6 +700,7 @@ export function TacticalPitch({
               },
               {
                 key: "fwd",
+                short: "FWD",
                 title: "Attackers",
                 icon: Sparkles,
                 border: "border-rose-500/25",
@@ -703,106 +718,162 @@ export function TacticalPitch({
                   );
                 }),
               },
-            ].map((group) => {
-              const GroupIcon = group.icon;
-              return (
-                <div
-                  key={group.key}
-                  className={cn(
-                    "rounded-[16px] border bg-slate-900/75 backdrop-blur-xl p-2.5 flex flex-col gap-2",
-                    group.border
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
-                      <span className="text-xs font-bold text-foreground">{group.title}</span>
-                    </div>
-                    <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
-                      {group.players.length}
+            ];
+
+            return (
+              <>
+                {/* Thin Collapsed Bar showing the 4 group counts */}
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <button
+                    type="button"
+                    onClick={() => setBenchOpen((prev) => !prev)}
+                    className="flex items-center gap-2 text-left hover:text-amber-300 transition-colors cursor-pointer"
+                    aria-expanded={benchOpen}
+                    title={benchOpen ? "Collapse bench drawer" : "Expand bench drawer"}
+                  >
+                    {benchOpen ? (
+                      <ChevronDown className="w-4 h-4 text-amber-400 shrink-0" />
+                    ) : (
+                      <ChevronUp className="w-4 h-4 text-amber-400 shrink-0" />
+                    )}
+                    <Users className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="text-xs font-mono font-black uppercase text-foreground tracking-wider">
+                      Bench ({unassignedPlayers.length})
                     </span>
-                  </div>
-
-                  {group.players.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {group.players.map((player) => (
-                        <div
-                          key={player.id}
-                          draggable
-                          onDragStart={(e) => handleBenchDragStart(e, player)}
-                          onClick={() => setCardPlayer({ player, slotLabel: "Bench" })}
-                          className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-grab active:cursor-grabbing select-none"
-                          title={`Drag ${player.name} onto pitch or click to inspect`}
+                    <div className="hidden sm:flex items-center gap-1.5 ml-1">
+                      {benchGroups.map((g) => (
+                        <span
+                          key={g.key}
+                          className={cn(
+                            "px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold border",
+                            g.badge
+                          )}
                         >
-                          <div className="relative shrink-0">
-                            <div
-                              className={cn(
-                                "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
-                                player.leadershipRole === "captain"
-                                  ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
-                                  : player.leadershipRole === "vice_captain"
-                                    ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
-                                    : "border-white/25",
-                                getAvatarColorClass(player.name || player.id)
-                              )}
-                            >
-                              {player.avatarUrl ? (
-                                <img
-                                  src={player.avatarUrl}
-                                  alt={player.name}
-                                  className="w-full h-full object-cover object-top"
-                                />
-                              ) : (
-                                <span>{getPlayerInitials(player.name)}</span>
-                              )}
-                            </div>
-                            {player.leadershipRole === "captain" && (
-                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
-                                C
-                              </span>
-                            )}
-                            {player.leadershipRole === "vice_captain" && (
-                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
-                                VC
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
-                                {player.name}
-                              </span>
-                              <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
-                                #{player.number}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
-                                {player.position}
-                              </span>
-                              {player.leadershipRole === "captain" && (
-                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
-                                  C
-                                </span>
-                              )}
-                              {player.leadershipRole === "vice_captain" && (
-                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
-                                  VC
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
+                          {g.short} {g.players.length}
+                        </span>
                       ))}
                     </div>
-                  ) : (
-                    <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
-                  )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenAddPlayerModal}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-[11px] font-bold text-muted hover:text-white transition-all shrink-0 cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-amber-400" />
+                    <span>+ Add Player</span>
+                  </button>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Expanded Overlay over the lower pitch edge */}
+                {benchOpen && (
+                  <div className="absolute bottom-full inset-x-0 z-30 bg-slate-950/95 backdrop-blur-2xl border-t border-amber-400/30 p-3 shadow-[0_-15px_40px_rgba(0,0,0,0.85)]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
+                      {benchGroups.map((group) => {
+                        const GroupIcon = group.icon;
+                        return (
+                          <div
+                            key={group.key}
+                            className={cn(
+                              "rounded-[16px] border bg-slate-900/75 backdrop-blur-xl p-2.5 flex flex-col gap-2",
+                              group.border
+                            )}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
+                                <span className="text-xs font-bold text-foreground">{group.title}</span>
+                              </div>
+                              <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
+                                {group.players.length}
+                              </span>
+                            </div>
+
+                            {group.players.length > 0 ? (
+                              <div className="grid grid-cols-1 gap-1.5">
+                                {group.players.map((player) => (
+                                  <div
+                                    key={player.id}
+                                    draggable
+                                    onDragStart={(e) => handleBenchDragStart(e, player)}
+                                    onClick={() => setCardPlayer({ player, slotLabel: "Bench" })}
+                                    className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-grab active:cursor-grabbing select-none"
+                                    title={`Drag ${player.name} onto pitch or click to inspect`}
+                                  >
+                                    <div className="relative shrink-0">
+                                      <div
+                                        className={cn(
+                                          "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
+                                          player.leadershipRole === "captain"
+                                            ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
+                                            : player.leadershipRole === "vice_captain"
+                                              ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
+                                              : "border-white/25",
+                                          getAvatarColorClass(player.name || player.id)
+                                        )}
+                                      >
+                                        {player.avatarUrl ? (
+                                          <img
+                                            src={player.avatarUrl}
+                                            alt={player.name}
+                                            className="w-full h-full object-cover object-top"
+                                          />
+                                        ) : (
+                                          <span>{getPlayerInitials(player.name)}</span>
+                                        )}
+                                      </div>
+                                      {player.leadershipRole === "captain" && (
+                                        <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
+                                          C
+                                        </span>
+                                      )}
+                                      {player.leadershipRole === "vice_captain" && (
+                                        <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
+                                          VC
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                                          {player.name}
+                                        </span>
+                                        <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
+                                          #{player.number}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 mt-0.5">
+                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
+                                          {player.position}
+                                        </span>
+                                        {player.leadershipRole === "captain" && (
+                                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
+                                            C
+                                          </span>
+                                        )}
+                                        {player.leadershipRole === "vice_captain" && (
+                                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
+                                            VC
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 
