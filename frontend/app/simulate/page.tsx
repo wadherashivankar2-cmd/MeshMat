@@ -2463,15 +2463,21 @@ export default function SimulatePage() {
                 )}
               </svg>
 
-              {/* Animated & Draggable Inline SVG Football (40px, speed-proportional rotation) */}
+              {/* Animated & Draggable Inline SVG Football (22px, at holder's feet, below name label in z-order) */}
               <div
                 ref={ballOuterRef}
-                className="absolute z-40 select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto"
+                className={cn(
+                  "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto",
+                  isDraggingBall || isAnimatingPass || isReturning ? "z-40" : "z-[15]"
+                )}
                 style={{
                   left: `${ballPos.x}%`,
                   top: `${ballPos.y}%`,
-                  transform: "translate3d(-50%, -50%, 0)",
-                  transition: isDraggingBall ? "none" : "left 600ms ease-in-out, top 600ms ease-in-out",
+                  transform:
+                    isDraggingBall || isAnimatingPass || isReturning
+                      ? "translate3d(-50%, -50%, 0)"
+                      : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
+                  transition: isDraggingBall ? "none" : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
                 }}
                 onPointerDown={handleBallPointerDown}
                 onPointerMove={handleBallPointerMove}
@@ -2481,15 +2487,15 @@ export default function SimulatePage() {
               >
                 <div className="relative flex items-center justify-center">
                   {(isPlaying || isAnimatingPass || isReturning) && (
-                    <div className="absolute -inset-2.5 rounded-full bg-emerald-400/40 blur-[4px] animate-pulse pointer-events-none" />
+                    <div className="absolute -inset-2 rounded-full bg-emerald-400/40 blur-[4px] animate-pulse pointer-events-none" />
                   )}
                   <svg
                     ref={ballSvgRef}
-                    width="40"
-                    height="40"
+                    width="22"
+                    height="22"
                     viewBox="0 0 40 40"
-                    className="w-10 h-10 transition-transform duration-150 hover:scale-105 active:scale-95"
-                    style={{ filter: "drop-shadow(0 4px 8px rgba(0, 0, 0, 0.58))" }}
+                    className="w-[22px] h-[22px] transition-transform duration-150 hover:scale-105 active:scale-95"
+                    style={{ filter: "drop-shadow(0 3px 6px rgba(0, 0, 0, 0.58))" }}
                   >
                     <defs>
                       <radialGradient id="football-shade" cx="35%" cy="30%" r="70%">
@@ -2570,16 +2576,13 @@ export default function SimulatePage() {
                       <div className="relative">
                         <div
                           className={cn(
-                            "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
-                            p.leadershipRole === "captain"
-                              ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_16px_rgba(251,191,36,0.85)]"
-                              : p.leadershipRole === "vice_captain"
-                                ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_14px_rgba(255,255,255,0.75)]"
-                                : hasBall
-                                  ? "bg-amber-400 border-white shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-110"
-                                  : isHoveredTarget
-                                    ? "bg-amber-300 border-white shadow-[0_0_20px_rgba(251,191,36,1)] scale-125 ring-4 ring-amber-400/80 animate-pulse"
-                                    : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
+                            "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
+                            "border-[3px] border-[#22D3EE] shadow-[0_0_12px_rgba(34,211,238,0.55)]",
+                            hasBall
+                              ? "bg-amber-400 scale-110"
+                              : isHoveredTarget
+                                ? "bg-amber-300 scale-125 ring-4 ring-amber-400/80 animate-pulse"
+                                : "bg-emerald-400"
                           )}
                         >
                           {p.avatarUrl ? (
@@ -2599,7 +2602,7 @@ export default function SimulatePage() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
+                      <div className="relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
                         {p.name ? p.name.split(" ").pop() : "?"}
                       </div>
                     </div>
@@ -2620,7 +2623,7 @@ export default function SimulatePage() {
                   }}
                 >
                   <div className="relative flex flex-col items-center">
-                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-white/60 bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-md">
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]">
                       <span>{opp.number}</span>
                     </div>
                     <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
@@ -2632,7 +2635,7 @@ export default function SimulatePage() {
             </div>
             </div>
 
-            {/* Coaching Insight Strip */}
+            {/* Coaching Insight Strip + Team Ring Legend */}
             <div className="w-full shrink-0 mt-2 px-3 py-2 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
                 <Compass className="w-4 h-4 text-primary shrink-0" />
@@ -2643,9 +2646,21 @@ export default function SimulatePage() {
                     .join(" ")}
                 </p>
               </div>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
-                {currentStep?.phase || "Buildup"}
-              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-muted">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#22D3EE] shadow-[0_0_6px_rgba(34,211,238,0.8)]" />
+                    <span>Own</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#FBBF24] shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
+                    <span>Opp</span>
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
+                  {currentStep?.phase || "Buildup"}
+                </span>
+              </div>
             </div>
           </div>
 
