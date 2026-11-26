@@ -207,7 +207,14 @@ export const en = {
   "btn.save": "Save",
   "btn.delete": "Delete",
   "btn.retry": "Retry",
-  "btn.loading": "Loading..."
+  "btn.loading": "Loading...",
+  "simulate.shoot": "Shoot",
+  "simulate.goal": "Goal!",
+  "simulate.saved": "Saved",
+  "simulate.blocked": "Blocked",
+  "simulate.offTarget": "Off Target",
+  "simulate.own": "Own",
+  "simulate.opp": "Opp"
 } as const;
 
 export type TranslationKey = keyof typeof en;

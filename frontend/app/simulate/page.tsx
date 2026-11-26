@@ -468,6 +468,19 @@ export default function SimulatePage() {
   const pitchRef = useRef<HTMLDivElement>(null);
   const simPitchWrapperRef = useRef<HTMLDivElement>(null);
   const [simPitchSize, setSimPitchSize] = useState<{ width: number; height: number } | null>(null);
+
+  // Shooting state (Part 6)
+  const [ownScore, setOwnScore] = useState(0);
+  const [oppScore, setOppScore] = useState(0);
+  const [isShooting, setIsShooting] = useState(false);
+  const [shotBallTarget, setShotBallTarget] = useState<{ x: number; y: number } | null>(null);
+  const [gkSaveTarget, setGkSaveTarget] = useState<{ x: number; y: number } | null>(null);
+  const [shotResult, setShotResult] = useState<{
+    outcome: "goal" | "saved" | "blocked" | "off_target";
+    chance: number;
+  } | null>(null);
+  const [shotCount, setShotCount] = useState(0);
+  const [hoveredGoal, setHoveredGoal] = useState(false);
   const ballOuterRef = useRef<HTMLDivElement>(null);
   const ballSvgRef = useRef<SVGSVGElement>(null);
   const ballAngleRef = useRef<number>(0);
@@ -714,6 +727,10 @@ export default function SimulatePage() {
     clearManualPass();
     setCurrentStepIdx(0);
     setIsPlaying(false);
+    setIsShooting(false);
+    setShotBallTarget(null);
+    setGkSaveTarget(null);
+    setShotResult(null);
   }, [clearManualPass]);
 
   // Keyboard shortcuts: Space = Play/Pause, ArrowRight = Next, ArrowLeft = Prev
@@ -780,19 +797,19 @@ export default function SimulatePage() {
     const basePlayers =
       stored && stored.players.length > 0
         ? stored.players.map((p, idx) => ({
-            id: p.id,
-            name: p.name,
-            number: p.number,
-            position: p.position,
-            x: p.x,
-            y: p.y,
-            role: p.position,
-            isBallHolder: idx === 5 || p.id === "ply_kiro",
-            tacticalRole: p.significantFactor || "Playmaker",
-            significantFactor: p.significantFactor || "Anchor",
-            leadershipRole: p.leadershipRole,
-            avatarUrl: p.avatarUrl,
-          }))
+          id: p.id,
+          name: p.name,
+          number: p.number,
+          position: p.position,
+          x: p.x,
+          y: p.y,
+          role: p.position,
+          isBallHolder: idx === 5 || p.id === "ply_kiro",
+          tacticalRole: p.significantFactor || "Playmaker",
+          significantFactor: p.significantFactor || "Anchor",
+          leadershipRole: p.leadershipRole,
+          avatarUrl: p.avatarUrl,
+        }))
         : [];
 
     const stepPlayers =
@@ -822,14 +839,19 @@ export default function SimulatePage() {
   }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty]);
 
   const opponentPlayers = useMemo(() => {
-    if (interactiveStep?.opponentPlayers && interactiveStep.opponentPlayers.length > 0) {
-      return interactiveStep.opponentPlayers;
-    }
-    if (currentStep?.opponentPlayers && currentStep.opponentPlayers.length > 0) {
-      return currentStep.opponentPlayers;
-    }
-    return getOpponent11(opponentShape);
-  }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape]);
+    const base =
+      interactiveStep?.opponentPlayers && interactiveStep.opponentPlayers.length > 0
+        ? interactiveStep.opponentPlayers
+        : currentStep?.opponentPlayers && currentStep.opponentPlayers.length > 0
+          ? currentStep.opponentPlayers
+          : getOpponent11(opponentShape);
+    if (!gkSaveTarget) return base;
+    return base.map((opp, idx) =>
+      idx === 0 || opp.position === "GK"
+        ? { ...opp, x: gkSaveTarget.x, y: gkSaveTarget.y }
+        : opp
+    );
+  }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape, gkSaveTarget]);
   const rawPassingOptions = interactiveStep?.passingOptions || currentStep?.passingOptions || [];
 
   const activeHolderId =
@@ -840,6 +862,100 @@ export default function SimulatePage() {
     activeUserPlayers[0]?.id;
 
   const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
+
+  // Shot eligibility & logistic chance calculation (Part 6)
+  const shotMetrics = useMemo(() => {
+    if (!ballHolder) return null;
+    const xm = (ballHolder.x / 100) * 105;
+    const ym = (ballHolder.y / 100) * 68;
+    const distM = Math.hypot(105 - xm, 34 - ym);
+    // Attacking third (x >= 66.67%) and within 28 metres of goal
+    if (ballHolder.x < 66.67 || distM > 28) return null;
+
+    // Angle subtended by posts (105, 30.34) and (105, 37.66)
+    const v1x = 105 - xm;
+    const v1y = 30.34 - ym;
+    const v2x = 105 - xm;
+    const v2y = 37.66 - ym;
+    const mag1 = Math.hypot(v1x, v1y) || 0.001;
+    const mag2 = Math.hypot(v2x, v2y) || 0.001;
+    const cosTheta = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (mag1 * mag2)));
+    const angleDeg = Math.acos(cosTheta) * (180 / Math.PI);
+
+    // Count opponents inside shot cone (triangle from shooter to posts with 1.2m buffer)
+    const blockers: SimPlayerCoordinates[] = [];
+    for (const opp of opponentPlayers) {
+      const oxm = (opp.x / 100) * 105;
+      const oym = (opp.y / 100) * 68;
+      if (oxm <= xm || oxm > 105) continue;
+      const t = (oxm - xm) / Math.max(0.01, 105 - xm);
+      const minY = ym + (30.34 - ym) * t - 1.2;
+      const maxY = ym + (37.66 - ym) * t + 1.2;
+      if (oym >= minY && oym <= maxY) {
+        blockers.push(opp);
+      }
+    }
+
+    const z = 0.85 - 0.14 * distM + 0.045 * angleDeg - 0.55 * blockers.length;
+    const chance = Math.round(Math.max(5, Math.min(92, 100 / (1 + Math.exp(-z)))));
+    return {
+      distM,
+      angleDeg,
+      opponentsInCone: blockers.length,
+      blockers,
+      chance,
+    };
+  }, [ballHolder, opponentPlayers]);
+
+  const handleTakeShot = useCallback(() => {
+    if (!ballHolder || !shotMetrics || isShooting) return;
+    setIsPlaying(false);
+    setIsShooting(true);
+    setShotResult(null);
+
+    // Deterministic seeded PRNG draw
+    let seed =
+      Math.round(ballHolder.x * 37 + ballHolder.y * 17) +
+      currentStepIdx * 101 +
+      shotCount * 53 +
+      ballHolder.number * 13;
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const roll = (seed / 4294967296) * 100;
+
+    const { chance, blockers } = shotMetrics;
+    const targetGoalY = 47 + ((seed % 7) - 3) * 0.8;
+
+    let outcome: "goal" | "saved" | "blocked" | "off_target";
+    let targetCoords = { x: 99.5, y: targetGoalY };
+
+    const outfieldBlockers = blockers.filter((b) => b.position !== "GK");
+    if (roll < chance) {
+      outcome = "goal";
+      targetCoords = { x: 99.5, y: targetGoalY };
+    } else if (outfieldBlockers.length > 0 && roll < chance + (100 - chance) * 0.35) {
+      outcome = "blocked";
+      const blk = outfieldBlockers[0];
+      targetCoords = { x: blk.x, y: blk.y };
+    } else if (roll < chance + (100 - chance) * 0.78) {
+      outcome = "saved";
+      targetCoords = { x: 97, y: targetGoalY };
+      setGkSaveTarget({ x: 97, y: targetGoalY });
+    } else {
+      outcome = "off_target";
+      targetCoords = { x: 99.5, y: seed % 2 === 0 ? 41.5 : 58.5 };
+    }
+
+    setShotBallTarget(targetCoords);
+    setShotCount((c) => c + 1);
+
+    setTimeout(() => {
+      setIsShooting(false);
+      setShotResult({ outcome, chance });
+      if (outcome === "goal") {
+        setOwnScore((s) => s + 1);
+      }
+    }, 500);
+  }, [ballHolder, shotMetrics, isShooting, currentStepIdx, shotCount]);
 
   const handleApplyScenario = useCallback(
     (sc: OppositionScenario) => {
@@ -1934,22 +2050,31 @@ export default function SimulatePage() {
 
       if (closestTeammate) {
         setHoveredTargetId(closestTeammate.id);
+        setHoveredGoal(false);
         setThroughTargetId(null);
         setDragPos({ x: closestTeammate.x, y: closestTeammate.y });
+      } else if (shotMetrics && px >= 92 && py >= 40 && py <= 60) {
+        setHoveredTargetId(null);
+        setHoveredGoal(true);
+        setThroughTargetId(null);
+        setDragPos({ x: 98.5, y: 50 });
       } else {
         setHoveredTargetId(null);
+        setHoveredGoal(false);
         setThroughTargetId(null);
         setDragPos({ x: px, y: py });
       }
     },
-    [selectedPasserId, ballHolder, activeUserPlayers]
+    [selectedPasserId, ballHolder, activeUserPlayers, shotMetrics]
   );
 
   const finishBallDrag = useCallback(() => {
     setIsDraggingBall(false);
     const fromId = selectedPasserId || ballHolder?.id;
 
-    if (hoveredTargetId && fromId && ballHolder) {
+    if (hoveredGoal && shotMetrics) {
+      handleTakeShot();
+    } else if (hoveredTargetId && fromId && ballHolder) {
       executePassStep(fromId, hoveredTargetId, "pass");
     } else {
       // Return to holder animated with ease-in-out
@@ -1960,9 +2085,10 @@ export default function SimulatePage() {
     }
 
     setHoveredTargetId(null);
+    setHoveredGoal(false);
     setThroughTargetId(null);
     setDragPos(null);
-  }, [selectedPasserId, ballHolder, hoveredTargetId, executePassStep]);
+  }, [selectedPasserId, ballHolder, hoveredTargetId, hoveredGoal, shotMetrics, handleTakeShot, executePassStep]);
 
   const handleBallPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -1999,14 +2125,15 @@ export default function SimulatePage() {
     finishBallDrag();
   };
 
-  // Ball position: anchored beside active ball carrier feet when not dragging
+  // Ball position: anchored beside active ball carrier feet when not dragging/shooting
   const ballPos =
     isDraggingBall && dragPos
       ? dragPos
-      : manualBallPos ||
-      (ballHolder
-        ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
-        : currentStep?.ballPos || { x: 50, y: 50 });
+      : shotBallTarget ||
+        manualBallPos ||
+        (ballHolder
+          ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
+          : currentStep?.ballPos || { x: 50, y: 50 });
 
   const userPlayers = activeUserPlayers;
   const passingOptions = manualOptions || rawPassingOptions;
@@ -2145,6 +2272,17 @@ export default function SimulatePage() {
               </div>
 
               <div className="flex items-center gap-2">
+                {/* Small Score Counter */}
+                <div
+                  data-testid="score-counter"
+                  className="px-2.5 py-1 rounded-lg bg-surface-2 border border-white/10 text-[11px] font-mono font-black flex items-center gap-1.5"
+                >
+                  <span className="text-[#22D3EE]">{t["simulate.own"] || "Own"}</span>
+                  <span className="text-foreground">{ownScore}</span>
+                  <span className="text-muted">-</span>
+                  <span className="text-foreground">{oppScore}</span>
+                  <span className="text-[#FBBF24]">{t["simulate.opp"] || "Opp"}</span>
+                </div>
                 <span className="text-[11px] font-mono text-muted">
                   Step {currentStepIdx + 1} of {steps.length || 1}
                 </span>
@@ -2444,9 +2582,9 @@ export default function SimulatePage() {
                       y1={ballHolder.y}
                       x2={dragPos.x}
                       y2={dragPos.y}
-                      stroke="#fbbf24"
+                      stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
                       strokeWidth="1.2"
-                      strokeDasharray={hoveredTargetId ? undefined : "2,1.5"}
+                      strokeDasharray={hoveredTargetId || hoveredGoal ? undefined : "2,1.5"}
                       markerEnd="url(#arrow-gold)"
                       filter="url(#gold-glow)"
                     />
@@ -2454,30 +2592,128 @@ export default function SimulatePage() {
                       cx={dragPos.x}
                       cy={dragPos.y}
                       r="3.2"
-                      fill="rgba(251,191,36,0.3)"
-                      stroke="#fbbf24"
+                      fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
+                      stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
                       strokeWidth="0.8"
                       className="animate-pulse"
                     />
                   </g>
                 )}
+
+                {/* Shoot Option: Goal-ward white dashed lane + chance pill (Part 6) */}
+                {shotMetrics && ballHolder && !isShooting && !shotBallTarget && (
+                  <g
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleTakeShot();
+                    }}
+                    className="cursor-pointer"
+                    data-testid="shoot-option"
+                  >
+                    <line
+                      x1={ballHolder.x}
+                      y1={ballHolder.y}
+                      x2={98.2}
+                      y2={50}
+                      stroke="#ffffff"
+                      strokeWidth="1.05"
+                      strokeDasharray="2.2,1.4"
+                      opacity={0.95}
+                    />
+                    {/* Goal Icon at target */}
+                    <g transform="translate(95.5, 47)">
+                      <rect
+                        x="0"
+                        y="0"
+                        width="4"
+                        height="6"
+                        rx="0.6"
+                        fill="rgba(15,23,42,0.85)"
+                        stroke="#ffffff"
+                        strokeWidth="0.5"
+                      />
+                      <line x1="1.3" y1="0" x2="1.3" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                      <line x1="2.7" y1="0" x2="2.7" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                    </g>
+                    {/* Chance Pill */}
+                    {(() => {
+                      const mx = (ballHolder.x + 98.2) / 2;
+                      const my = (ballHolder.y + 50) / 2;
+                      return (
+                        <g>
+                          <rect
+                            x={mx - 8.5}
+                            y={my - 2.3}
+                            width="17"
+                            height="4.6"
+                            rx="2.3"
+                            fill="rgba(15, 23, 42, 0.95)"
+                            stroke="#ffffff"
+                            strokeWidth="0.45"
+                          />
+                          <text
+                            x={mx}
+                            y={my + 0.75}
+                            fill="#ffffff"
+                            fontSize="2.1"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                            className="font-mono select-none"
+                          >
+                            {(t["simulate.shoot"] || "Shoot")} {shotMetrics.chance}%
+                          </text>
+                        </g>
+                      );
+                    })()}
+                  </g>
+                )}
               </svg>
+
+              {/* Short Shot Result Banner (Part 6) */}
+              {shotResult && (
+                <div
+                  data-testid="shot-result-banner"
+                  className={cn(
+                    "absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95",
+                    shotResult.outcome === "goal"
+                      ? "bg-emerald-500/95 text-slate-950 border-emerald-200"
+                      : shotResult.outcome === "saved"
+                        ? "bg-amber-400/95 text-slate-950 border-amber-200"
+                        : "bg-slate-900/95 text-white border-white/30"
+                  )}
+                >
+                  <span>
+                    {shotResult.outcome === "goal"
+                      ? t["simulate.goal"] || "Goal!"
+                      : shotResult.outcome === "saved"
+                        ? t["simulate.saved"] || "Saved"
+                        : shotResult.outcome === "blocked"
+                          ? t["simulate.blocked"] || "Blocked"
+                          : t["simulate.offTarget"] || "Off Target"}
+                  </span>
+                  <span className="opacity-75">({shotResult.chance}%)</span>
+                </div>
+              )}
 
               {/* Animated & Draggable Inline SVG Football (22px, at holder's feet, below name label in z-order) */}
               <div
                 ref={ballOuterRef}
                 className={cn(
                   "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto",
-                  isDraggingBall || isAnimatingPass || isReturning ? "z-40" : "z-[15]"
+                  isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[15]"
                 )}
                 style={{
                   left: `${ballPos.x}%`,
                   top: `${ballPos.y}%`,
                   transform:
-                    isDraggingBall || isAnimatingPass || isReturning
+                    isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget
                       ? "translate3d(-50%, -50%, 0)"
                       : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
-                  transition: isDraggingBall ? "none" : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
+                  transition: isDraggingBall
+                    ? "none"
+                    : isShooting || shotBallTarget
+                      ? "left 500ms ease-out, top 500ms ease-out, transform 200ms ease-out"
+                      : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
                 }}
                 onPointerDown={handleBallPointerDown}
                 onPointerMove={handleBallPointerMove}
