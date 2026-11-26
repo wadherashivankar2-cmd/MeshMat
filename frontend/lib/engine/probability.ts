@@ -1,0 +1,504 @@
+import {
+  rateAction,
+  resolvePitchPlayerZone,
+  type PitchPlayer,
+} from "./actions";
+import { ENGINE_CONFIG } from "./config";
+import { getFormationEffects } from "./formation";
+import { getPlaystyleEffects } from "./playstyle";
+import type { EngineResult, Playstyle } from "./types";
+
+export type RiskTier = "Defensive" | "Fair" | "Risky" | "Super Risky";
+
+export interface ReasonFactor {
+  key: string;
+  signedImpact: number;
+  params: Record<string, string | number>;
+}
+
+export interface PassContext {
+  passType?: "pass" | "throughBall" | "longBall" | "cross";
+  formation?: string;
+  playstyle?: Playstyle | string;
+  laneWidthM?: number;
+}
+
+export interface PassEvaluation {
+  successProbability: number;
+  interceptionProbability: number;
+  riskTier: RiskTier;
+  unlocked: boolean;
+  distanceM: number;
+  laneWidthM: number;
+  defendersInLane: number;
+  offside: boolean;
+  reasons: ReasonFactor[];
+}
+
+export interface ShotContext {
+  formation?: string;
+  playstyle?: Playstyle | string;
+  isPenalty?: boolean;
+}
+
+export interface ShotEvaluation {
+  successProbability: number;
+  saveProbability: number;
+  riskTier: RiskTier;
+  unlocked: boolean;
+  distanceM: number;
+  angleRad: number;
+  defendersInCone: number;
+  reasons: ReasonFactor[];
+}
+
+export interface LaneEvaluationItem {
+  targetId: string;
+  passType: "pass" | "throughBall" | "longBall" | "cross";
+  evaluation: PassEvaluation;
+}
+
+function clampProb(p: number): number {
+  return Math.max(
+    ENGINE_CONFIG.probability.minProb,
+    Math.min(ENGINE_CONFIG.probability.maxProb, p)
+  );
+}
+
+function logistic(x: number, x0: number): number {
+  const z = -ENGINE_CONFIG.probability.logisticK * (x - x0);
+  return 1 / (1 + Math.exp(z));
+}
+
+export function classifyRiskTier(successProbability: number): RiskTier {
+  const t = ENGINE_CONFIG.probability.riskThresholds;
+  if (successProbability >= t.defensiveMin) return "Defensive";
+  if (successProbability >= t.fairMin) return "Fair";
+  if (successProbability >= t.riskyMin) return "Risky";
+  return "Super Risky";
+}
+
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): { dist: number; t: number } {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-6) {
+    return { dist: Math.hypot(px - ax, py - ay), t: 0 };
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  const projX = ax + t * dx;
+  const projY = ay + t * dy;
+  return { dist: Math.hypot(px - projX, py - projY), t };
+}
+
+function topReasons(factors: ReasonFactor[]): ReasonFactor[] {
+  return [...factors]
+    .sort((a, b) => Math.abs(b.signedImpact) - Math.abs(a.signedImpact))
+    .slice(0, 3);
+}
+
+export function evaluatePass(
+  passerInput: PitchPlayer | unknown,
+  receiverInput: PitchPlayer | unknown,
+  defendersInput: PitchPlayer[] | unknown,
+  context: PassContext = {}
+): EngineResult<PassEvaluation> {
+  const warnings: string[] = [];
+  const pCfg = ENGINE_CONFIG.probability;
+
+  const passerLoc = resolvePitchPlayerZone(passerInput);
+  const recvLoc = resolvePitchPlayerZone(receiverInput);
+  warnings.push(...passerLoc.warnings, ...recvLoc.warnings);
+
+  const distM = Math.hypot(recvLoc.x - passerLoc.x, recvLoc.y - passerLoc.y);
+  const requestedType = context.passType ?? "pass";
+  const actionType =
+    requestedType === "throughBall" ||
+    requestedType === "longBall" ||
+    requestedType === "cross"
+      ? requestedType
+      : distM > pCfg.mediumPassMaxM
+        ? "longBall"
+        : "pass";
+
+  const passerRate = rateAction(passerInput, actionType, receiverInput);
+  warnings.push(...passerRate.warnings);
+
+  const formFx = getFormationEffects(context.formation ?? "4-4-2");
+  const styleFx = getPlaystyleEffects(context.playstyle ?? "possession");
+  if (context.formation !== undefined) warnings.push(...formFx.warnings);
+  if (context.playstyle !== undefined) warnings.push(...styleFx.warnings);
+
+  const laneWidthM =
+    typeof context.laneWidthM === "number" &&
+    Number.isFinite(context.laneWidthM) &&
+    context.laneWidthM > 0
+      ? context.laneWidthM
+      : 5 + formFx.value.width * 3;
+  const laneHalfWidth = laneWidthM / 2;
+
+  const defenders = Array.isArray(defendersInput) ? defendersInput : [];
+  if (!Array.isArray(defendersInput) && defendersInput !== undefined) {
+    warnings.push("Invalid defenders array; treated as empty.");
+  }
+
+  let nearestToPasser = Infinity;
+  let nearestToReceiver = Infinity;
+  let defendersInLane = 0;
+  let laneInterceptionSum = 0;
+  let maxDefenderX = 0;
+  let recoveringDefPaceSum = 0;
+  let recoveringDefCount = 0;
+
+  for (const def of defenders) {
+    const defLoc = resolvePitchPlayerZone(def);
+    warnings.push(...defLoc.warnings);
+    if (defLoc.x > maxDefenderX) maxDefenderX = defLoc.x;
+
+    const dPasser = Math.hypot(defLoc.x - passerLoc.x, defLoc.y - passerLoc.y);
+    if (dPasser < nearestToPasser) nearestToPasser = dPasser;
+
+    const dRecv = Math.hypot(defLoc.x - recvLoc.x, defLoc.y - recvLoc.y);
+    if (dRecv < nearestToReceiver) nearestToReceiver = dRecv;
+
+    const seg = pointToSegmentDist(
+      defLoc.x,
+      defLoc.y,
+      passerLoc.x,
+      passerLoc.y,
+      recvLoc.x,
+      recvLoc.y
+    );
+    if (seg.t > 0.05 && seg.t < 0.95 && seg.dist <= laneHalfWidth) {
+      defendersInLane += 1;
+      const defRate = rateAction(def, "interception");
+      warnings.push(...defRate.warnings);
+      laneInterceptionSum += defRate.value.rating;
+    }
+
+    if (defLoc.x >= recvLoc.x - 10) {
+      const defRate = rateAction(def, "interception");
+      recoveringDefPaceSum += defRate.value.actorAttributes.pace;
+      recoveringDefCount += 1;
+    }
+  }
+
+  const avgDefIntercept =
+    defendersInLane > 0 ? laneInterceptionSum / defendersInLane : 65;
+
+  // Skill terms (normalized around 68 baseline)
+  const passerSkillImpact = (passerRate.value.rating - 68) / 35;
+  const recvAttrs = passerRate.value.receiverAttributes;
+  const recvSkillImpact = recvAttrs
+    ? ((recvAttrs.firstTouch * 0.6 + recvAttrs.positioning * 0.4) - 68) / 55
+    : 0;
+
+  // Defender pressure on passer (mitigated by pressureTolerance)
+  const rawPressure =
+    nearestToPasser < pCfg.pressureRadiusM
+      ? (1 - nearestToPasser / pCfg.pressureRadiusM) * pCfg.pressureMaxPenalty
+      : 0;
+  const tolScale = Math.max(
+    0.55,
+    1 - passerRate.value.pressureTolerance * 0.03
+  );
+  const pressurePenalty = rawPressure * tolScale;
+
+  // Receiver marking pressure
+  const markingPenalty =
+    nearestToReceiver < pCfg.pressureRadiusM
+      ? (1 - nearestToReceiver / pCfg.pressureRadiusM) * (pCfg.pressureMaxPenalty * 0.55)
+      : 0;
+
+  // Lane defenders & interception skill penalty (monotonic: more defenders or higher interceptions -> lower x)
+  const lanePenalty =
+    defendersInLane *
+    (pCfg.defenderInLanePenalty + Math.max(0, avgDefIntercept - 55) * 0.003);
+
+  // Distance & lane width
+  const distPenalty = distM * pCfg.distancePenaltyPerM;
+  const widthBonus = (laneWidthM - 5) * pCfg.laneWidthBonusPerM;
+
+  // Through-ball pace duel & offside
+  let paceDuelImpact = 0;
+  let offside = false;
+  if (actionType === "throughBall") {
+    const recvPace = recvAttrs ? recvAttrs.pace : 70;
+    const defPace =
+      recoveringDefCount > 0 ? recoveringDefPaceSum / recoveringDefCount : 68;
+    paceDuelImpact = (recvPace - defPace) / 45;
+
+    if (
+      defenders.length > 0 &&
+      recvLoc.x > maxDefenderX &&
+      recvLoc.x > passerLoc.x &&
+      recvLoc.x > ENGINE_CONFIG.pitch.lengthM / 2
+    ) {
+      offside = true;
+    }
+  }
+  const offsideImpact = offside ? -pCfg.offsidePenalty : 0;
+
+  // Team context
+  const contextImpact =
+    formFx.value.linkUpBonus * 0.5 +
+    (styleFx.value.riskAppetite - 0.5) * -0.05 +
+    (styleFx.value.tempo - 0.5) * -0.03;
+
+  const baseX0 =
+    actionType === "throughBall"
+      ? pCfg.throughBallBaseX0
+      : actionType === "longBall"
+        ? pCfg.longBallBaseX0
+        : actionType === "cross"
+          ? pCfg.crossBaseX0
+          : distM <= pCfg.shortPassMaxM
+            ? pCfg.shortPassBaseX0
+            : pCfg.mediumPassBaseX0;
+
+  const netX =
+    passerSkillImpact +
+    recvSkillImpact +
+    paceDuelImpact +
+    widthBonus +
+    contextImpact -
+    pressurePenalty -
+    markingPenalty -
+    lanePenalty -
+    distPenalty +
+    offsideImpact;
+
+  const rawProb = logistic(netX, baseX0);
+  const successProbability = clampProb(rawProb);
+
+  const rawIntercept =
+    (1 - successProbability) *
+    Math.min(
+      0.95,
+      pCfg.interceptionBaseShare + defendersInLane * pCfg.interceptionDefenderBoost
+    );
+  const interceptionProbability = clampProb(
+    Math.min(1 - successProbability, rawIntercept)
+  );
+
+  // Unlock rules
+  const unlockOffset =
+    formFx.value.laneUnlockThresholdOffset + styleFx.value.laneUnlockOffset;
+  const minLaneProb = Math.max(0.1, pCfg.unlockThresholds.baseLaneProbMin + unlockOffset);
+
+  let unlocked = successProbability >= minLaneProb && !offside;
+  if (actionType === "throughBall") {
+    const visionOk =
+      passerRate.value.actorAttributes.vision >=
+      pCfg.unlockThresholds.throughBallVision;
+    const paceOk =
+      (recvAttrs?.pace ?? 0) >= pCfg.unlockThresholds.throughBallReceiverPace;
+    unlocked = unlocked && visionOk && paceOk;
+  } else if (actionType === "longBall") {
+    const longPassOk =
+      passerRate.value.actorAttributes.longPassing >=
+      pCfg.unlockThresholds.longBallLongPassing;
+    unlocked = unlocked && longPassOk;
+  }
+
+  const reasons = topReasons([
+    {
+      key: "engine.reason.passerSkill",
+      signedImpact: Number(passerSkillImpact.toFixed(3)),
+      params: { rating: Math.round(passerRate.value.rating) },
+    },
+    {
+      key: "engine.reason.laneDefenders",
+      signedImpact: Number((-lanePenalty).toFixed(3)),
+      params: { count: defendersInLane },
+    },
+    {
+      key: "engine.reason.defenderPressure",
+      signedImpact: Number((-pressurePenalty).toFixed(3)),
+      params: { distanceM: Number.isFinite(nearestToPasser) ? Math.round(nearestToPasser) : 99 },
+    },
+    {
+      key: "engine.reason.distance",
+      signedImpact: Number((-distPenalty).toFixed(3)),
+      params: { distanceM: Math.round(distM) },
+    },
+    {
+      key: "engine.reason.receiverControl",
+      signedImpact: Number((recvSkillImpact - markingPenalty).toFixed(3)),
+      params: { firstTouch: Math.round(recvAttrs?.firstTouch ?? 65) },
+    },
+    ...(actionType === "throughBall"
+      ? [
+          {
+            key: "engine.reason.paceDuel",
+            signedImpact: Number(paceDuelImpact.toFixed(3)),
+            params: { pace: Math.round(recvAttrs?.pace ?? 70) },
+          },
+        ]
+      : []),
+    ...(offside
+      ? [
+          {
+            key: "engine.reason.offsideRisk",
+            signedImpact: Number(offsideImpact.toFixed(3)),
+            params: { offside: 1 },
+          },
+        ]
+      : []),
+  ]);
+
+  return {
+    value: {
+      successProbability,
+      interceptionProbability,
+      riskTier: classifyRiskTier(successProbability),
+      unlocked,
+      distanceM: distM,
+      laneWidthM,
+      defendersInLane,
+      offside,
+      reasons,
+    },
+    warnings,
+  };
+}
+
+export function evaluateShot(
+  shooterInput: PitchPlayer | unknown,
+  goalkeeperInput: PitchPlayer | unknown,
+  defendersInput: PitchPlayer[] | unknown,
+  context: ShotContext = {}
+): EngineResult<ShotEvaluation> {
+  const warnings: string[] = [];
+  const pCfg = ENGINE_CONFIG.probability;
+  const goalX = ENGINE_CONFIG.pitch.lengthM;
+  const goalY = ENGINE_CONFIG.pitch.widthM / 2;
+  const halfGoal = pCfg.goalWidthM / 2;
+
+  const shooterLoc = resolvePitchPlayerZone(shooterInput);
+  warnings.push(...shooterLoc.warnings);
+
+  const shooterRate = rateAction(shooterInput, "shot");
+  const gkRate = rateAction(goalkeeperInput, "save");
+  warnings.push(...shooterRate.warnings, ...gkRate.warnings);
+
+  const isPenalty = Boolean(context.isPenalty);
+  const distM = isPenalty
+    ? 11
+    : Math.hypot(goalX - shooterLoc.x, goalY - shooterLoc.y);
+
+  // Angle subtended by the two goalposts
+  const dx = Math.max(0.5, goalX - (isPenalty ? goalX - 11 : shooterLoc.x));
+  const dyTop = goalY - halfGoal - (isPenalty ? goalY : shooterLoc.y);
+  const dyBot = goalY + halfGoal - (isPenalty ? goalY : shooterLoc.y);
+  const a1 = Math.atan2(dyTop, dx);
+  const a2 = Math.atan2(dyBot, dx);
+  const angleRad = Math.abs(a2 - a1);
+
+  const defenders = isPenalty
+    ? []
+    : Array.isArray(defendersInput)
+      ? defendersInput
+      : [];
+
+  let defendersInCone = 0;
+  for (const def of defenders) {
+    const defLoc = resolvePitchPlayerZone(def);
+    warnings.push(...defLoc.warnings);
+    const seg = pointToSegmentDist(
+      defLoc.x,
+      defLoc.y,
+      shooterLoc.x,
+      shooterLoc.y,
+      goalX,
+      goalY
+    );
+    if (seg.t > 0.02 && seg.t < 0.98 && seg.dist <= 2.2) {
+      defendersInCone += 1;
+    }
+  }
+
+  const shooterImpact = (shooterRate.value.rating - 68) / 35;
+  const gkImpact = ((gkRate.value.rating - 68) / 35) * pCfg.gkSaveWeight;
+  const distPenalty = isPenalty ? 0 : distM * pCfg.shotDistancePenaltyPerM;
+  const angleBonus = isPenalty ? 0.25 : Math.min(0.45, angleRad * 0.45);
+  const conePenalty = defendersInCone * pCfg.shotDefenderPenalty;
+
+  const netX = shooterImpact + angleBonus - gkImpact - distPenalty - conePenalty;
+  const baseX0 = isPenalty ? pCfg.penaltyBaseX0 : pCfg.shotBaseX0;
+
+  const successProbability = clampProb(logistic(netX, baseX0));
+  const saveProbability = clampProb(1 - successProbability);
+
+  const reasons = topReasons([
+    {
+      key: "engine.reason.finishingSkill",
+      signedImpact: Number(shooterImpact.toFixed(3)),
+      params: { rating: Math.round(shooterRate.value.rating) },
+    },
+    {
+      key: "engine.reason.gkSave",
+      signedImpact: Number((-gkImpact).toFixed(3)),
+      params: { gkRating: Math.round(gkRate.value.rating) },
+    },
+    {
+      key: "engine.reason.shotDistance",
+      signedImpact: Number((-distPenalty).toFixed(3)),
+      params: { distanceM: Math.round(distM) },
+    },
+    {
+      key: "engine.reason.shotAngle",
+      signedImpact: Number(angleBonus.toFixed(3)),
+      params: { angleDeg: Math.round((angleRad * 180) / Math.PI) },
+    },
+    {
+      key: "engine.reason.defendersInCone",
+      signedImpact: Number((-conePenalty).toFixed(3)),
+      params: { count: defendersInCone },
+    },
+  ]);
+
+  return {
+    value: {
+      successProbability,
+      saveProbability,
+      riskTier: classifyRiskTier(successProbability),
+      unlocked: isPenalty || distM <= 35,
+      distanceM: distM,
+      angleRad,
+      defendersInCone,
+      reasons,
+    },
+    warnings,
+  };
+}
+
+export function evaluateAllLanes(
+  ballHolder: PitchPlayer,
+  teammates: PitchPlayer[],
+  defenders: PitchPlayer[],
+  context: PassContext = {}
+): EngineResult<LaneEvaluationItem[]> {
+  const warnings: string[] = [];
+  const items: LaneEvaluationItem[] = [];
+
+  for (const mate of teammates) {
+    if (mate.player.id === ballHolder.player.id) continue;
+    const res = evaluatePass(ballHolder, mate, defenders, context);
+    warnings.push(...res.warnings);
+    items.push({
+      targetId: mate.player.id,
+      passType: context.passType ?? "pass",
+      evaluation: res.value,
+    });
+  }
+
+  return { value: items, warnings };
+}
