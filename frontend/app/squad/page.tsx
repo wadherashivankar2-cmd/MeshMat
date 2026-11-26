@@ -41,6 +41,65 @@ function getSavedLayoutFromStorage(tId: string): SavedLayoutStorage | null {
   return null;
 }
 
+function getPositionGroup(pos: string): "gk" | "def" | "mid" | "fwd" {
+  const p = pos.toUpperCase();
+  if (p.includes("GK")) return "gk";
+  if (["CB", "LCB", "RCB", "LB", "RB", "WB", "LWB", "RWB"].some((k) => p.includes(k))) return "def";
+  if (["DM", "LDM", "RDM", "CM", "LCM", "RCM", "AM", "CAM", "LAM", "RAM", "LM", "RM"].some((k) => p.includes(k))) return "mid";
+  return "fwd";
+}
+
+function mapPlayersToSlotsByPosition(
+  slots: FormationSlot[],
+  players: PlayerRosterItem[]
+): Record<string, PlayerRosterItem> {
+  const result: Record<string, PlayerRosterItem> = {};
+  const remaining = [...players];
+
+  const takeMatch = (predicate: (p: PlayerRosterItem) => boolean): PlayerRosterItem | null => {
+    const idx = remaining.findIndex(predicate);
+    if (idx === -1) return null;
+    const [picked] = remaining.splice(idx, 1);
+    return picked;
+  };
+
+  // Pass 1: Exact position or secondary position match
+  for (const slot of slots) {
+    const sl = slot.label.toUpperCase();
+    const match = takeMatch((p) => {
+      const pos = p.position.toUpperCase();
+      if (pos === sl) return true;
+      if (sl === "CB" && (pos === "LCB" || pos === "RCB" || pos === "CB")) return true;
+      if (sl === "ST" && (pos === "LST" || pos === "RST" || pos === "CF" || pos === "ST")) return true;
+      if (sl === "CM" && (pos === "LCM" || pos === "RCM" || pos === "CM")) return true;
+      if (sl === "DM" && (pos === "LDM" || pos === "RDM" || pos === "DM" || pos === "CDM")) return true;
+      if (sl === "CAM" || sl === "AM") {
+        if (pos === "AM" || pos === "CAM" || pos === "LAM" || pos === "RAM") return true;
+      }
+      if (Array.isArray(p.canAlsoPlay) && p.canAlsoPlay.some((c) => c.toUpperCase() === sl)) return true;
+      return false;
+    });
+    if (match) result[slot.id] = { ...match, slotId: slot.id };
+  }
+
+  // Pass 2: Same position group (GK, DEF, MID, FWD)
+  for (const slot of slots) {
+    if (result[slot.id]) continue;
+    const targetGroup = getPositionGroup(slot.label);
+    const match = takeMatch((p) => getPositionGroup(p.position) === targetGroup);
+    if (match) result[slot.id] = { ...match, slotId: slot.id };
+  }
+
+  // Pass 3: Fill any remaining open slots
+  for (const slot of slots) {
+    if (result[slot.id] || remaining.length === 0) continue;
+    const nextPlayer = remaining.shift()!;
+    result[slot.id] = { ...nextPlayer, slotId: slot.id };
+  }
+
+  return result;
+}
+
 export default function SquadPage() {
   const { session } = useAuth();
   const { region, setCaptainId, setViceCaptainId, t } = useAppStore();
@@ -279,21 +338,14 @@ export default function SquadPage() {
     }
   };
 
-  // Seed sample neutral XI on click
+  // Seed sample neutral XI on click, mapped to active formation slots by position
   const handleSeedXI = () => {
-    const seededMap: Record<string, PlayerRosterItem> = {};
-    placedSlots.forEach((slot, index) => {
-      if (index < SAMPLE_NEUTRAL_XI.length) {
-        seededMap[slot.id] = {
-          ...SAMPLE_NEUTRAL_XI[index],
-          slotId: slot.id,
-        };
-      }
-    });
+    const sourcePlayers = roster.length >= 11 ? roster.slice(0, 11) : SAMPLE_NEUTRAL_XI;
+    const seededMap = mapPlayersToSlotsByPosition(placedSlots, sourcePlayers);
     setRoster((prev) => {
       const existingIds = new Set(prev.map((p) => p.id));
       const newItems = SAMPLE_NEUTRAL_XI.filter((p) => !existingIds.has(p.id));
-      return [...prev, ...newItems];
+      return prev.length >= 11 ? prev : [...prev, ...newItems];
     });
     setPitchAssignments(seededMap);
     persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, seededMap);
@@ -307,35 +359,18 @@ export default function SquadPage() {
     ? ["owner", "coach", "captain", "vice_captain"].includes(session.member.role.toLowerCase() as any)
     : false;
 
-  // Handle formation preset selection (e.g. 4-3-3, 3-5-2, 4-2-3-1, etc.)
+  // Handle formation preset selection: re-slot current fielded players by position
   const handleFormationSelect = (newFormationId: string, newSlots: FormationSlot[]) => {
     const fName = FORMATIONS[newFormationId]?.name || newFormationId;
     setFormationId(newFormationId);
     setFormationName(fName);
     setPlacedSlots(newSlots);
 
-    // Adapt existing pitch assignments to new formation slots
-    const nextAssignments: Record<string, PlayerRosterItem> = {};
-    const unassigned = [...roster];
-
-    // Preserve players whose slot IDs match directly
-    for (const slot of newSlots) {
-      if (pitchAssignments[slot.id]) {
-        nextAssignments[slot.id] = pitchAssignments[slot.id];
-        const idx = unassigned.findIndex((p) => p.id === pitchAssignments[slot.id].id);
-        if (idx !== -1) unassigned.splice(idx, 1);
-      }
-    }
-
-    // For any unassigned slots in the new formation, map remaining fielded players
-    const remainingAssigned = Object.values(pitchAssignments).filter(
-      (p) => !Object.values(nextAssignments).some((np) => np.id === p.id)
-    );
-    for (const slot of newSlots) {
-      if (!nextAssignments[slot.id] && remainingAssigned.length > 0) {
-        nextAssignments[slot.id] = remainingAssigned.shift()!;
-      }
-    }
+    const currentFielded = Object.values(pitchAssignments).filter(Boolean);
+    const nextAssignments =
+      currentFielded.length > 0
+        ? mapPlayersToSlotsByPosition(newSlots, currentFielded)
+        : {};
 
     setPitchAssignments(nextAssignments);
     persistSquadLayout(currentTeamId, newFormationId, fName, newSlots, nextAssignments);

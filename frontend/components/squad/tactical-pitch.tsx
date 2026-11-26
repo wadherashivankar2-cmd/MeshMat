@@ -248,8 +248,8 @@ export function TacticalPitch({
     const rect = pitchRef.current.getBoundingClientRect();
     const rawX = ((e.clientX - rect.left) / rect.width) * 100;
     const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    const dropX = Math.max(6, Math.min(94, Math.round(rawX * 10) / 10));
-    const dropY = Math.max(6, Math.min(94, Math.round(rawY * 10) / 10));
+    let dropX = Math.max(5, Math.min(95, Math.round(rawX * 10) / 10));
+    let dropY = Math.max(5, Math.min(95, Math.round(rawY * 10) / 10));
 
     try {
       const dataStr = e.dataTransfer.getData("application/json");
@@ -289,6 +289,18 @@ export function TacticalPitch({
           // Dropped on another slot -> swap the two slots cleanly
           onSwapSlots(sourceSlotId, closestSlot.id);
         } else {
+          // Enforce minimum spacing (9%) from all other slots so tokens never overlap
+          for (const other of placedSlots) {
+            if (other.id === sourceSlotId) continue;
+            const dx = dropX - other.x;
+            const dy = dropY - other.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 9) {
+              const angle = d > 0.01 ? Math.atan2(dy, dx) : 0;
+              dropX = Math.max(5, Math.min(95, Math.round((other.x + Math.cos(angle) * 9.5) * 10) / 10));
+              dropY = Math.max(5, Math.min(95, Math.round((other.y + Math.sin(angle) * 9.5) * 10) / 10));
+            }
+          }
           // Free-form repositioning of slot to open pitch coordinates
           const roleInfo = inferTacticalRole(dropX, dropY);
           setPlacedSlots((prev) => {
@@ -352,65 +364,8 @@ export function TacticalPitch({
         <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
 
-        {/* COMPACT FLOATING GLASS HUD TOP BAR */}
-        <div className="relative z-20 p-2 sm:p-3 flex items-center justify-between gap-2.5">
-          {/* Left: Dynamic Formation Picker Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setFormationPickerOpen(!formationPickerOpen)}
-              className="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/20 bg-slate-950/85 hover:bg-slate-900 text-foreground transition-all duration-200 text-xs sm:text-sm font-bold shadow-xl backdrop-blur-xl hover:border-emerald-400/70"
-              aria-expanded={formationPickerOpen}
-              title="Click to choose preset template or drag tokens freely"
-            >
-              <Layers className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-400 font-mono tracking-tight font-black">
-                {displayFormationName}
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-            </button>
-
-            {/* Formations Dropdown Menu */}
-            {formationPickerOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setFormationPickerOpen(false)} />
-                <div className="absolute left-0 mt-2 w-80 max-h-80 overflow-y-auto rounded-2xl border border-white/20 bg-slate-950/95 shadow-2xl p-2.5 z-50 backdrop-blur-2xl animate-in fade-in-0 zoom-in-95">
-                  <div className="px-3 py-1.5 text-xs font-mono uppercase text-muted border-b border-white/10 mb-2 font-bold tracking-wider flex items-center justify-between">
-                    <span>29 Formation Presets</span>
-                    <span className="text-[10px] text-emerald-400 font-normal">Free drag active</span>
-                  </div>
-                  {Object.entries(formationsByCategory).map(([cat, list]) => (
-                    <div key={cat} className="mb-2.5">
-                      <span className="text-[11px] uppercase font-mono text-emerald-400/90 px-2.5 block font-bold mb-1">
-                        {cat}
-                      </span>
-                      <div className="space-y-0.5">
-                        {list.map((f) => {
-                          const isCurrent = f.id === activeFormationId;
-                          return (
-                            <button
-                              key={f.id}
-                              onClick={() => handleSelectPresetFormation(f.id)}
-                              className={cn(
-                                "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition-all",
-                                isCurrent
-                                  ? "bg-primary text-slate-950 font-black shadow-md"
-                                  : "text-foreground hover:bg-white/10"
-                              )}
-                            >
-                              <span>{f.name}</span>
-                              {isCurrent && <Check className="w-3.5 h-3.5 text-slate-950" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
+        {/* COMPACT FLOATING GLASS HUD TOP BAR (Single formation control lives in side panel) */}
+        <div className="relative z-20 p-2 sm:p-3 flex items-center justify-end gap-2.5">
           {/* Right HUD: XI Counter, Auto-Fill, Clear, Add Player */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
@@ -480,15 +435,20 @@ export function TacticalPitch({
           </div>
         </div>
 
-        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - Fits viewport 105:68, fills container with no extra margin around pitch lines */}
-        <div className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-0">
+        {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - One 105:68 box, centered and as large as card allows */}
+        <div
+          className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-0"
+          style={{ containerType: "size" }}
+        >
           <div
             ref={pitchRef}
             onDragOver={handlePitchDragOver}
             onDrop={handlePitchDrop}
-            className="relative w-full h-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
+            className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
             style={{
               aspectRatio: "105 / 68",
+              width: "min(100cqw, calc(100cqh * 105 / 68))",
+              height: "min(100cqh, calc(100cqw * 68 / 105))",
               backgroundColor: "var(--pitch-a)",
             }}
           >

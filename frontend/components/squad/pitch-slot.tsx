@@ -102,8 +102,8 @@ export const PitchSlot = memo(function PitchSlot({
     );
   };
 
-  const clampedX = Math.max(6, Math.min(94, slot.x));
-  const clampedY = Math.max(6, Math.min(94, slot.y));
+  const clampedX = Math.max(5, Math.min(95, slot.x));
+  const clampedY = Math.max(5, Math.min(95, slot.y));
 
   return (
     <div

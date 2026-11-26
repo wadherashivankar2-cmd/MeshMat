@@ -83,6 +83,26 @@ export const FORMATIONS: Record<string, Formation> = {
     ],
   },
 
+  "4-1-2-3": {
+    id: "4-1-2-3",
+    name: "4-1-2-3DM Wide",
+    category: "4 at the back",
+    description: "Single holding DM shielding twin 8s and a fluid front three.",
+    slots: [
+      { id: "gk", label: "GK", role: "Goalkeeper", x: 10, y: 50 },
+      { id: "lb", label: "LB", role: "Left Back", x: 28, y: 16 },
+      { id: "lcb", label: "CB", role: "Left Centre Back", x: 26, y: 38 },
+      { id: "rcb", label: "CB", role: "Right Centre Back", x: 26, y: 62 },
+      { id: "rb", label: "RB", role: "Right Back", x: 28, y: 84 },
+      { id: "dm", label: "DM", role: "Defensive Midfielder", x: 42, y: 50 },
+      { id: "lcm", label: "CM", role: "Left Central Midfielder", x: 56, y: 30 },
+      { id: "rcm", label: "CM", role: "Right Central Midfielder", x: 56, y: 70 },
+      { id: "lw", label: "LW", role: "Left Winger", x: 78, y: 18 },
+      { id: "st", label: "ST", role: "Striker", x: 85, y: 50 },
+      { id: "rw", label: "RW", role: "Right Winger", x: 78, y: 82 },
+    ],
+  },
+
   "4-3-3-holding": {
     id: "4-3-3-holding",
     name: "4-3-3 Holding (Pivot)",
