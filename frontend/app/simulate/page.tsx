@@ -2281,14 +2281,17 @@ export default function SimulatePage() {
               </div>
             )}
 
-            {/* Play, Pause, Replay Controls Bar on Top of Pitch */}
-            <div className="w-full flex items-center justify-between mb-2 px-3 py-1.5 rounded-xl bg-surface border border-white/10">
+            {/* Play, Pause, Replay Floating Glassmorphic Controls Dock */}
+            <div className="w-full shrink-0 flex items-center justify-between mb-2 px-3 py-1.5 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
               <div className="flex items-center gap-2">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
                   size="sm"
                   onClick={() => setIsPlaying(!isPlaying)}
-                  className="h-8 text-xs font-black min-w-[90px] gap-1.5"
+                  className={cn(
+                    "h-8 text-xs font-black min-w-[90px] gap-1.5 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
+                    isPlaying && "ring-2 ring-emerald-400/50 bg-emerald-500/20 text-white border-emerald-400/70"
+                  )}
                 >
                   {isPlaying ? (
                     <>
@@ -2353,7 +2356,7 @@ export default function SimulatePage() {
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
             <div
               ref={simPitchWrapperRef}
-              className="flex-1 min-h-0 w-full flex items-center justify-center relative"
+              className="flex-1 min-h-[540px] w-full flex items-center justify-center relative"
             >
               <div
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
@@ -2409,23 +2412,23 @@ export default function SimulatePage() {
                 style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}
               >
                 <defs>
-                  <marker id="arrow-gold" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 1 L 8 4 L 0 7 L 2 4 Z" fill="#fbbf24" />
+                  <marker id="arrow-gold" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#fbbf24" />
                   </marker>
-                  <marker id="arrow-cyan" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 1 L 8 4 L 0 7 L 2 4 Z" fill="#22d3ee" />
+                  <marker id="arrow-cyan" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22d3ee" />
                   </marker>
-                  <marker id="arrow-defensive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 1 L 8 4 L 0 7 L 2 4 Z" fill="#38bdf8" />
+                  <marker id="arrow-defensive" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#38bdf8" />
                   </marker>
-                  <marker id="arrow-fair" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 1 L 8 4 L 0 7 L 2 4 Z" fill="#22c55e" />
+                  <marker id="arrow-fair" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22c55e" />
                   </marker>
-                  <marker id="arrow-risky" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 1 L 8 4 L 0 7 L 2 4 Z" fill="#ef4444" />
+                  <marker id="arrow-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
                   </marker>
-                  <marker id="arrow-super-risky" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 1 L 8 4 L 0 7 L 2 4 Z" fill="#ef4444" />
+                  <marker id="arrow-super-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
                   </marker>
                 </defs>
 
@@ -2510,7 +2513,7 @@ export default function SimulatePage() {
                               x1={x1} y1={y1}
                               x2={x2} y2={y2}
                               stroke={c.stroke}
-                              strokeWidth={isSelected ? 2 : 1.5}
+                              strokeWidth={isSelected ? 1.5 : 1.1}
                               vectorEffect="non-scaling-stroke"
                               strokeDasharray={pathway.pass_mode === "through_ball" ? "4 3" : undefined}
                               markerEnd={c.marker}
@@ -2576,7 +2579,7 @@ export default function SimulatePage() {
                             x1={x1} y1={y1}
                             x2={x2} y2={y2}
                             stroke={strokeColor}
-                            strokeWidth={isGold ? 2 : 1.5}
+                            strokeWidth={isGold ? 1.5 : 1.1}
                             vectorEffect="non-scaling-stroke"
                             strokeDasharray={isGold ? undefined : "4 3"}
                             markerEnd={isGold ? "url(#arrow-fair)" : "url(#arrow-defensive)"}

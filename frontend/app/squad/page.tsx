@@ -871,7 +871,7 @@ export default function SquadPage() {
       {/* PITCH & SIDE PANEL LAYOUT */}
       <div className="w-full flex flex-col lg:flex-row gap-3 items-stretch">
         {/* Pitch Container: zero margin inside stadium card, fills viewport height while allowing bench scroll below */}
-        <div className="flex-1 min-h-[460px] lg:min-h-[calc(100dvh-12.5rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
+        <div className="flex-1 min-h-[540px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
           <TacticalPitch
             roster={roster}
             pitchAssignments={pitchAssignments}
@@ -940,7 +940,7 @@ export default function SquadPage() {
               <button
                 type="button"
                 onClick={handleSeedXI}
-                className="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-xs shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full h-11 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-xs border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Sparkles className="w-4 h-4 fill-slate-950" />
                 <span>Seed XI</span>
@@ -950,7 +950,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleBenchAll}
                 disabled={Object.keys(pitchAssignments).length === 0}
-                className="w-full h-10 px-4 rounded-xl border border-white/[0.1] bg-surface-2 hover:bg-white/[0.08] text-foreground font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full h-10 px-4 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-amber-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5 text-amber-400" />
                 <span>Bench All</span>
@@ -960,7 +960,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleClearPitch}
                 disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
-                className="w-full h-10 px-4 rounded-xl border border-white/[0.07] bg-transparent hover:bg-white/[0.06] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full h-10 px-4 rounded-2xl border border-white/15 bg-surface/85 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.06] hover:border-red-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>

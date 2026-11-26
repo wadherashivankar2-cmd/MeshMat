@@ -11,17 +11,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", loading = false, disabled, children, ...props }, ref) => {
     const variantStyles = {
       primary:
-        "bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black border border-emerald-400/40 shadow-[0_4px_16px_rgba(16,185,129,0.25)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.35)] hover:from-emerald-400 hover:to-teal-400",
+        "bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.28)] backdrop-blur-md hover:border-emerald-300 hover:shadow-[0_8px_24px_rgba(16,185,129,0.42)] hover:from-emerald-400 hover:to-teal-400",
       secondary:
-        "bg-surface-2 text-foreground border border-white/[0.07] shadow-sm backdrop-blur-xl hover:border-primary/40 hover:bg-white/[0.06]",
+        "bg-surface-2/90 text-foreground border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:border-emerald-400/70 hover:bg-white/[0.08] hover:shadow-[0_8px_22px_rgba(16,185,129,0.18)]",
       outline:
-        "border border-white/[0.07] bg-surface text-foreground shadow-sm hover:border-primary/40 hover:bg-white/[0.06]",
+        "border border-white/15 bg-surface/90 text-foreground shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:border-emerald-400/70 hover:bg-white/[0.08] hover:shadow-[0_8px_22px_rgba(16,185,129,0.18)]",
       ghost:
-        "bg-transparent text-muted hover:text-foreground hover:bg-emerald-500/10 hover:text-emerald-300 border border-transparent active:bg-surface-2",
+        "bg-transparent text-muted hover:text-emerald-300 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-400/40 active:bg-surface-2",
       danger:
-        "bg-bad/20 text-bad border border-bad/50 hover:bg-bad/30 hover:border-bad shadow-[0_8px_20px_rgba(239,68,68,0.25)] active:translate-y-[1px]",
+        "bg-bad/20 text-bad border border-bad/50 shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-bad/30 hover:border-bad hover:shadow-[0_8px_22px_rgba(239,68,68,0.3)]",
       accent:
-        "bg-accent text-white font-bold hover:opacity-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_26px_rgba(59,130,246,0.35)] hover:border-amber-300/80 hover:shadow-[0_12px_30px_-4px_rgba(59,130,246,0.4)] border border-sky-400/50",
+        "bg-accent text-white font-bold shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:border-amber-400/70 hover:shadow-[0_8px_24px_rgba(59,130,246,0.4)] border border-sky-400/50",
     }[variant];
 
     const sizeStyles = {

@@ -117,7 +117,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-[calc(100dvh-62px)] lg:h-[calc(100dvh-62px)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
+    <div className="min-h-[calc(100vh-3.5rem)] lg:h-[calc(100vh-3.5rem)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
       {/* Faint radial emerald glow */}
       <div
         className="pointer-events-none absolute -top-32 left-1/4 w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
@@ -168,7 +168,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleLaunchDemoXI}
-                className="h-[52px] px-7 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                className="h-[52px] px-7 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] border border-emerald-300/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.35)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.5)] active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
               >
                 <Sparkles className="w-4 h-4 fill-slate-950" />
                 <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
@@ -177,7 +177,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setCreateModalOpen(true)}
-                className="h-[52px] px-7 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-emerald-400/60 text-foreground font-bold text-[16px] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                className="h-[52px] px-7 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[16px] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
               >
                 <Users className="w-4 h-4 text-emerald-400" />
                 <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
@@ -195,12 +195,12 @@ export default function HomePage() {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-[52px] w-48 sm:w-52 px-4 rounded-xl bg-[#0F141B] border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
+                className="h-[52px] w-48 sm:w-52 px-4 rounded-2xl bg-[#0F141B]/90 backdrop-blur-md border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/40 shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
               />
               <button
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length === 0}
-                className="h-[52px] px-7 rounded-xl bg-surface-2 hover:bg-white/[0.1] border border-white/15 hover:border-primary text-foreground text-[16px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0"
+                className="h-[52px] px-7 rounded-2xl bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.1] border border-white/15 hover:border-emerald-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -239,7 +239,12 @@ export default function HomePage() {
             } as const;
             const activeF = formations[previewFormation];
             return (
-              <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F141B]/85 backdrop-blur-md p-3 shadow-lg space-y-2">
+              <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F141B]/85 backdrop-blur-md p-3 shadow-[0_8px_28px_rgba(0,0,0,0.45)] space-y-2">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10 text-[10px] font-mono text-muted">
+                  <span className="text-emerald-400 font-bold uppercase tracking-wider">11v11</span>
+                  <span>105×68m</span>
+                  <span className="text-cyan-400 font-bold">Cypher Engine</span>
+                </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
                     Formation &amp; Pass Preview
@@ -250,10 +255,10 @@ export default function HomePage() {
                         key={f}
                         type="button"
                         onClick={() => setPreviewFormation(f)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-all duration-150 cursor-pointer ${
                           previewFormation === f
-                            ? "bg-emerald-500 text-slate-950"
-                            : "bg-white/5 text-muted hover:text-foreground border border-white/10"
+                            ? "bg-emerald-500/20 text-white border border-emerald-400/70 ring-2 ring-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)]"
+                            : "bg-white/5 text-muted hover:text-foreground border border-white/10 hover:border-emerald-400/50"
                         }`}
                       >
                         {f}
