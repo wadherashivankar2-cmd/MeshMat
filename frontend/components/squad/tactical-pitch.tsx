@@ -734,25 +734,37 @@ export function TacticalPitch({
                           className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-grab active:cursor-grabbing select-none"
                           title={`Drag ${player.name} onto pitch or click to inspect`}
                         >
-                          <div
-                            className={cn(
-                              "w-9 h-9 rounded-full shrink-0 relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border",
-                              player.leadershipRole === "captain"
-                                ? "border-amber-400 ring-2 ring-amber-400/60"
-                                : player.leadershipRole === "vice_captain"
-                                  ? "border-slate-200 ring-2 ring-slate-200/60"
-                                  : "border-white/25",
-                              getAvatarColorClass(player.name || player.id)
+                          <div className="relative shrink-0">
+                            <div
+                              className={cn(
+                                "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
+                                player.leadershipRole === "captain"
+                                  ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
+                                  : player.leadershipRole === "vice_captain"
+                                    ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
+                                    : "border-white/25",
+                                getAvatarColorClass(player.name || player.id)
+                              )}
+                            >
+                              {player.avatarUrl ? (
+                                <img
+                                  src={player.avatarUrl}
+                                  alt={player.name}
+                                  className="w-full h-full object-cover object-top"
+                                />
+                              ) : (
+                                <span>{getPlayerInitials(player.name)}</span>
+                              )}
+                            </div>
+                            {player.leadershipRole === "captain" && (
+                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
+                                C
+                              </span>
                             )}
-                          >
-                            {player.avatarUrl ? (
-                              <img
-                                src={player.avatarUrl}
-                                alt={player.name}
-                                className="w-full h-full object-cover object-top"
-                              />
-                            ) : (
-                              <span>{getPlayerInitials(player.name)}</span>
+                            {player.leadershipRole === "vice_captain" && (
+                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
+                                VC
+                              </span>
                             )}
                           </div>
 

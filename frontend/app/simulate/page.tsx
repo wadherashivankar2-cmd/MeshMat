@@ -720,6 +720,7 @@ export default function SimulatePage() {
         tacticalRole: p.significantFactor || "Playmaker",
         significantFactor: p.significantFactor || "Anchor",
         leadershipRole: p.leadershipRole,
+        avatarUrl: p.avatarUrl,
       }));
     }
     return [];
@@ -2532,17 +2533,37 @@ export default function SimulatePage() {
                       {isHoveredTarget && (
                         <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 animate-ping opacity-90 pointer-events-none" />
                       )}
-                      <div
-                        className={cn(
-                          "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110",
-                          hasBall
-                            ? "bg-amber-400 border-white shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-110"
-                            : isHoveredTarget
-                              ? "bg-amber-300 border-white shadow-[0_0_20px_rgba(251,191,36,1)] scale-125 ring-4 ring-amber-400/80 animate-pulse"
-                              : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
+                      <div className="relative">
+                        <div
+                          className={cn(
+                            "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 shadow-lg border-2 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
+                            p.leadershipRole === "captain"
+                              ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_16px_rgba(251,191,36,0.85)]"
+                              : p.leadershipRole === "vice_captain"
+                                ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_14px_rgba(255,255,255,0.75)]"
+                                : hasBall
+                                  ? "bg-amber-400 border-white shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-110"
+                                  : isHoveredTarget
+                                    ? "bg-amber-300 border-white shadow-[0_0_20px_rgba(251,191,36,1)] scale-125 ring-4 ring-amber-400/80 animate-pulse"
+                                    : "bg-emerald-400 border-white/90 shadow-[0_2px_8px_rgba(16,185,129,0.5)]"
+                          )}
+                        >
+                          {p.avatarUrl ? (
+                            <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover object-top" />
+                          ) : (
+                            <span>{p.number}</span>
+                          )}
+                        </div>
+                        {p.leadershipRole === "captain" && (
+                          <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-30">
+                            C
+                          </span>
                         )}
-                      >
-                        <span>{p.number}</span>
+                        {p.leadershipRole === "vice_captain" && (
+                          <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
+                            VC
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
                         {p.name ? p.name.split(" ").pop() : "?"}

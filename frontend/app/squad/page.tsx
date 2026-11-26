@@ -155,8 +155,10 @@ export default function SquadPage() {
 
       if (role === "captain") {
         setCaptainId(playerId);
+        if (currentViceCaptain?.id === playerId) setViceCaptainId(null);
       } else if (role === "vice_captain") {
         setViceCaptainId(playerId);
+        if (currentCaptain?.id === playerId) setCaptainId(null);
       }
 
       // Optimistic update across roster
@@ -756,8 +758,21 @@ export default function SquadPage() {
             )}
             title="Drag onto fielded player or click then tap player"
           >
-            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-600 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.8)] border border-amber-200">
-              C
+            <div className="relative shrink-0">
+              {currentCaptain?.avatarUrl ? (
+                <img
+                  src={currentCaptain.avatarUrl}
+                  alt={currentCaptain.name}
+                  className="w-8 h-8 rounded-full object-cover object-top border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-600 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.8)] border border-amber-200">
+                  C
+                </div>
+              )}
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] flex items-center justify-center border border-amber-200 ring-1 ring-slate-950">
+                C
+              </span>
             </div>
             <div className="flex flex-col">
               <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 leading-tight">
@@ -784,8 +799,21 @@ export default function SquadPage() {
             )}
             title="Drag onto fielded player or click then tap player"
           >
-            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-[10px] flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
-              VC
+            <div className="relative shrink-0">
+              {currentViceCaptain?.avatarUrl ? (
+                <img
+                  src={currentViceCaptain.avatarUrl}
+                  alt={currentViceCaptain.name}
+                  className="w-8 h-8 rounded-full object-cover object-top border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-[10px] flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
+                  VC
+                </div>
+              )}
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white text-slate-950 font-black text-[8px] flex items-center justify-center border border-white ring-1 ring-slate-950">
+                VC
+              </span>
             </div>
             <div className="flex flex-col">
               <span className="text-[9px] font-black uppercase tracking-wider text-slate-300 leading-tight">

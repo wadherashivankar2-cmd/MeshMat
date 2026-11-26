@@ -128,52 +128,58 @@ export const PitchSlot = memo(function PitchSlot({
         {assignedPlayer ? (
           /* ASSIGNED PLAYER TOKEN */
           <div className="flex flex-col items-center">
-            {/* Jersey Disc or Photo with Position Ring & Metallic Glow */}
-            <div
-              className={cn(
-                "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200 overflow-hidden",
-                getAvatarColorClass(assignedPlayer.name || assignedPlayer.id),
-                posColorMap.ring,
-                isSelected
-                  ? "border-primary ring-4 ring-primary/60 scale-105"
-                  : isOver
-                    ? "border-accent ring-4 ring-accent/70 scale-110"
-                    : "group-hover:ring-2 group-hover:ring-white/50"
-              )}
-            >
-              {assignedPlayer.avatarUrl ? (
-                <img
-                  src={assignedPlayer.avatarUrl}
-                  alt={assignedPlayer.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center select-none pointer-events-none">
-                  <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
-                    {getPlayerInitials(assignedPlayer.name)}
-                  </span>
-                </div>
-              )}
-              {/* Jersey number corner pill badge */}
-              <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
-                #{assignedPlayer.number}
-              </span>
+            {/* Jersey Disc or Photo with Position Ring & Captain/VC Glow */}
+            <div className="relative">
+              <div
+                className={cn(
+                  "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200 overflow-hidden",
+                  getAvatarColorClass(assignedPlayer.name || assignedPlayer.id),
+                  assignedPlayer.leadershipRole === "captain"
+                    ? "border-amber-300 ring-4 ring-amber-400/90 shadow-[0_0_22px_rgba(251,191,36,0.75)]"
+                    : assignedPlayer.leadershipRole === "vice_captain"
+                      ? "border-white ring-4 ring-slate-200/90 shadow-[0_0_20px_rgba(226,232,240,0.7)]"
+                      : posColorMap.ring,
+                  isSelected
+                    ? "border-primary ring-4 ring-primary/60 scale-105"
+                    : isOver
+                      ? "border-accent ring-4 ring-accent/70 scale-110"
+                      : "group-hover:ring-2 group-hover:ring-white/50"
+                )}
+              >
+                {assignedPlayer.avatarUrl ? (
+                  <img
+                    src={assignedPlayer.avatarUrl}
+                    alt={assignedPlayer.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center select-none pointer-events-none">
+                    <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
+                      {getPlayerInitials(assignedPlayer.name)}
+                    </span>
+                  </div>
+                )}
+                {/* Jersey number corner pill badge */}
+                <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
+                  #{assignedPlayer.number}
+                </span>
+              </div>
 
-              {/* Position badge tab */}
+              {/* Position badge tab (top-left) */}
               <span
                 className={cn(
-                  "absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-mono font-black uppercase shadow-lg border border-black/40 z-10",
+                  "absolute -top-1.5 -left-1 px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-mono font-black uppercase shadow-lg border border-black/40 z-10",
                   posColorMap.badge
                 )}
               >
                 {slot.label}
               </span>
 
-              {/* Leadership Role Armband Badge (C / VC) with high-contrast dark ring */}
+              {/* 22px Circular Captain (C) / Vice-Captain (VC) Badge on top-right with glow */}
               {assignedPlayer.leadershipRole === "captain" && (
                 <span
                   title="Team Captain (C)"
-                  className="absolute -top-1.5 -left-1 px-1.5 py-0.2 rounded text-[10px] sm:text-xs font-mono font-black bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-500 text-slate-950 uppercase shadow-[0_0_14px_rgba(251,191,36,0.85)] border border-amber-200 ring-2 ring-slate-950 z-20"
+                  className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_14px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-20"
                 >
                   C
                 </span>
@@ -181,7 +187,7 @@ export const PitchSlot = memo(function PitchSlot({
               {assignedPlayer.leadershipRole === "vice_captain" && (
                 <span
                   title="Vice-Captain (VC)"
-                  className="absolute -top-1.5 -left-1 px-1.5 py-0.2 rounded text-[9px] sm:text-[10px] font-mono font-black bg-gradient-to-r from-slate-100 via-white to-slate-300 text-slate-950 uppercase shadow-[0_0_12px_rgba(255,255,255,0.75)] border border-white ring-2 ring-slate-950 z-20"
+                  className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_14px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-20"
                 >
                   VC
                 </span>

@@ -608,6 +608,7 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
         tacticalRole: p.significantFactor || "Playmaker",
         significantFactor: p.significantFactor || "Anchor",
         leadershipRole: p.leadershipRole,
+        avatarUrl: p.avatarUrl,
       };
     });
 
