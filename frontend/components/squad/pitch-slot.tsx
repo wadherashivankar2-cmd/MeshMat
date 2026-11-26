@@ -141,11 +141,19 @@ export const PitchSlot = memo(function PitchSlot({
                     : "group-hover:ring-2 group-hover:ring-white/50"
               )}
             >
-              <div className="flex flex-col items-center justify-center select-none pointer-events-none">
-                <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
-                  {getPlayerInitials(assignedPlayer.name)}
-                </span>
-              </div>
+              {assignedPlayer.avatarUrl ? (
+                <img
+                  src={assignedPlayer.avatarUrl}
+                  alt={assignedPlayer.name}
+                  className="w-full h-full object-cover object-top"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center select-none pointer-events-none">
+                  <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
+                    {getPlayerInitials(assignedPlayer.name)}
+                  </span>
+                </div>
+              )}
               {/* Jersey number corner pill badge */}
               <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
                 #{assignedPlayer.number}

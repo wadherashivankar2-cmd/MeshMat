@@ -131,17 +131,17 @@ def run_simulation(
 
     # Fallback or complete roster if empty or incomplete (< 11 players)
     DEFAULT_STARTER_TEMPLATE = [
-        {"id": "ply_01", "name": "Lev Yashin", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Sweeper Keeper", "avatarUrl": "/images/Lev%20Yashinjpg.jpg"},
-        {"id": "ply_05", "name": "Ashley Cole", "number": 3, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Box-to-Box Engine", "avatarUrl": "/images/Ashley%20Cole.jpg"},
-        {"id": "ply_04", "name": "Jaap Stam", "number": 6, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Ball-Playing CB", "avatarUrl": "/images/Jaap%20Stam.jpg"},
-        {"id": "ply_03", "name": "Thiago Silva", "number": 2, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Press Resistant", "avatarUrl": "/images/Thiago%20Silvajpg.jpg"},
-        {"id": "ply_02", "name": "Benjamin Pavard", "number": 5, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Inverted Fullback", "avatarUrl": "/images/Benjamin%20Pavard.jpg"},
-        {"id": "ply_06", "name": "Angelo Stiller", "number": 13, "position": "DM", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Deep-Lying Playmaker", "avatarUrl": "/images/Angelo%20Stiller.jpg"},
-        {"id": "ply_10", "name": "Santi Cazorla", "number": 19, "position": "AM", "playing": True, "preferredFoot": "Both", "leadershipRole": "none", "significantFactor": "Two-Footed Maestro", "avatarUrl": "/images/Santi%20Cazorla.jpg"},
-        {"id": "ply_08", "name": "Ji-Sung Park", "number": 7, "position": "CM", "playing": True, "preferredFoot": "Both", "leadershipRole": "none", "significantFactor": "Pressing Engine", "avatarUrl": "/images/ji-sung%20park.jpg"},
-        {"id": "ply_11", "name": "Christian Pulisic", "number": 10, "position": "LW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "avatarUrl": "/images/Christian%20Pulisic.jpg"},
-        {"id": "ply_07", "name": "Sébastien Haller", "number": 22, "position": "RW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Target Man", "avatarUrl": "/images/Sebastian%20Haller.jpg"},
-        {"id": "ply_09", "name": "Edinson Cavani", "number": 21, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "avatarUrl": "/images/%2321%20Edinson%20Cavani.jpg"},
+        {"id": "ply_01", "name": "Lev Yashin", "number": 1, "position": "GK", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Sweeper Keeper", "avatarUrl": "/images/lev-yashin.jpg"},
+        {"id": "ply_05", "name": "Ashley Cole", "number": 3, "position": "LB", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Box-to-Box Engine", "avatarUrl": "/images/ashley-cole.jpg"},
+        {"id": "ply_04", "name": "Jaap Stam", "number": 6, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "captain", "significantFactor": "Ball-Playing CB", "avatarUrl": "/images/jaap-stam.jpg"},
+        {"id": "ply_03", "name": "Thiago Silva", "number": 2, "position": "CB", "playing": True, "preferredFoot": "Right", "leadershipRole": "vice_captain", "significantFactor": "Press Resistant", "avatarUrl": "/images/thiago-silva.jpg"},
+        {"id": "ply_02", "name": "Benjamin Pavard", "number": 5, "position": "RB", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Inverted Fullback", "avatarUrl": "/images/benjamin-pavard.jpg"},
+        {"id": "ply_06", "name": "Angelo Stiller", "number": 13, "position": "DM", "playing": True, "preferredFoot": "Left", "leadershipRole": "none", "significantFactor": "Deep-Lying Playmaker", "avatarUrl": "/images/angelo-stiller.jpg"},
+        {"id": "ply_10", "name": "Santi Cazorla", "number": 19, "position": "AM", "playing": True, "preferredFoot": "Both", "leadershipRole": "none", "significantFactor": "Two-Footed Maestro", "avatarUrl": "/images/santi-cazorla.jpg"},
+        {"id": "ply_08", "name": "Ji-Sung Park", "number": 7, "position": "CM", "playing": True, "preferredFoot": "Both", "leadershipRole": "none", "significantFactor": "Pressing Engine", "avatarUrl": "/images/ji-sung-park.jpg"},
+        {"id": "ply_11", "name": "Christian Pulisic", "number": 10, "position": "LW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Speedster", "avatarUrl": "/images/christian-pulisic.jpg"},
+        {"id": "ply_07", "name": "Sébastien Haller", "number": 22, "position": "RW", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Target Man", "avatarUrl": "/images/sebastian-haller.jpg"},
+        {"id": "ply_09", "name": "Edinson Cavani", "number": 21, "position": "ST", "playing": True, "preferredFoot": "Right", "leadershipRole": "none", "significantFactor": "Clinical Finisher", "avatarUrl": "/images/edinson-cavani.jpg"},
     ]
 
     fielded_players = [dict(p) for p in (players or []) if p.get("playing", True)]
@@ -373,22 +373,22 @@ MANAGER_PERSONAS = {
     "Brian Clough": {
         "title": "Legendary Master of Simplicity & Direct Decisive Football",
         "philosophy": "Pragmatic, direct, no nonsense. Pass the ball to the green shirts, dominate personal duels, and hit transitions with crisp decisive purpose.",
-        "avatar": "/images/Brian%20Clough.jpg",
+        "avatar": "/images/brian-clough.jpg",
     },
     "Pep Guardiola": {
         "title": "Architect of Positional Play & Tiki-Taka Triangles",
         "philosophy": "Strict positional play, 15-pass build-up rule, half-space overloads, third-man runs, and total control of pitch geometry.",
-        "avatar": "/images/Pep%20Guardiola.jpg",
+        "avatar": "/images/pep-guardiola.jpg",
     },
     "José Mourinho": {
         "title": "Master of Defensive Compactness & Lethal Vertical Transitions",
         "philosophy": "Mid/low block solidarity, zero unforced errors, baiting the opponent into central traps, and ruthless vertical space exploitation.",
-        "avatar": "/images/Jose%20Mourinho.jpg",
+        "avatar": "/images/jose-mourinho.jpg",
     },
     "Ralf Rangnick": {
         "title": "Head of Global Tactical Intelligence & Gegenpressing",
         "philosophy": "6-second counter-press rule, high defensive lines, vertical ball-hunting, and 10-second transition strikes.",
-        "avatar": "/images/Ralf%20Rangnick.jpg",
+        "avatar": "/images/ralf-rangnick.jpg",
     },
 }
 

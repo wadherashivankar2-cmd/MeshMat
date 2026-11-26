@@ -6,7 +6,7 @@ import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { useAppStore } from "@/lib/app-store";
-import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
+import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer } from "@/lib/v2-store";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
@@ -342,10 +342,11 @@ export default function SquadPage() {
   const handleSeedXI = () => {
     const sourcePlayers = roster.length >= 11 ? roster.slice(0, 11) : SAMPLE_NEUTRAL_XI;
     const seededMap = mapPlayersToSlotsByPosition(placedSlots, sourcePlayers);
+    const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
     setRoster((prev) => {
       const existingIds = new Set(prev.map((p) => p.id));
-      const newItems = SAMPLE_NEUTRAL_XI.filter((p) => !existingIds.has(p.id));
-      return prev.length >= 11 ? prev : [...prev, ...newItems];
+      const newItems = allSeeds.filter((p) => !existingIds.has(p.id));
+      return [...prev, ...newItems];
     });
     setPitchAssignments(seededMap);
     persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, seededMap);

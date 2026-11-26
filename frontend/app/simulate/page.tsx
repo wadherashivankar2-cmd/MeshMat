@@ -118,7 +118,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Balanced Mode & Pragmatic Simplicity",
     shortDesc: "Direct, no-nonsense simplicity & decisive purposeful transitions",
     defaultPlaystyle: "counter_attack",
-    avatar: "/images/Brian%20Clough.jpg",
+    avatar: "/images/brian-clough.jpg",
     tag: "Balanced & Direct",
   },
   {
@@ -126,7 +126,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Possession Control & Tiki-Taka",
     shortDesc: "Positional play, third-man triangles & half-space overloads",
     defaultPlaystyle: "tiki_taka",
-    avatar: "/images/Pep%20Guardiola.jpg",
+    avatar: "/images/pep-guardiola.jpg",
     tag: "Tiki-Taka Triangles",
   },
   {
@@ -134,7 +134,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Counter-Attack & Low Block",
     shortDesc: "Compact mid/low block, vertical transition traps & ruthless space exploitation",
     defaultPlaystyle: "low_block",
-    avatar: "/images/Jose%20Mourinho.jpg",
+    avatar: "/images/jose-mourinho.jpg",
     tag: "Low Block & Break",
   },
   {
@@ -142,7 +142,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Gegenpressing Architect",
     shortDesc: "6-second counter-press rule, vertical ball-hunting & high defensive line",
     defaultPlaystyle: "gegenpressing",
-    avatar: "/images/Ralf%20Rangnick.jpg",
+    avatar: "/images/ralf-rangnick.jpg",
     tag: "6s Gegenpress",
   },
 ];
@@ -2110,7 +2110,7 @@ export default function SimulatePage() {
               <div className="w-full mb-3 p-3 sm:p-3.5 rounded-2xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
-                    src={TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/Brian%20Clough.jpg"}
+                    src={TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg"}
                     alt={currentActiveManager.manager}
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover object-top border border-amber-400/50 shadow-md shrink-0"
                   />
