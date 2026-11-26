@@ -3,10 +3,13 @@ import { ATTRIBUTE_KEYS, PLAYSTYLES, type AttributeKey, type Playstyle } from ".
 
 export const CONFIG_VERSION = "1.0.0";
 
-const AttributeDeltaMapSchema = z.record(
-  z.enum(ATTRIBUTE_KEYS),
-  z.number().min(-30).max(30)
-);
+const AttributeDeltaMapSchema = z
+  .object(
+    Object.fromEntries(
+      ATTRIBUTE_KEYS.map((k) => [k, z.number().min(-30).max(30).optional()])
+    ) as Record<AttributeKey, z.ZodOptional<z.ZodNumber>>
+  )
+  .strict();
 
 const RoleConfigSchema = z.object({
   boosts: AttributeDeltaMapSchema,
