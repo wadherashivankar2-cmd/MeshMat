@@ -169,7 +169,7 @@ export function TacticalPitch({
     externalFormationName || FORMATIONS[DEFAULT_FORMATION_ID].name
   );
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
-  const [benchOpen, setBenchOpen] = useState(false);
+  const [benchOpen, setBenchOpen] = useState(true);
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -662,7 +662,7 @@ export function TacticalPitch({
               {
                 key: "gk",
                 short: "GK",
-                title: "Goalkeepers",
+                title: "Goalkeepers (GK)",
                 icon: Shield,
                 border: "border-amber-500/25",
                 accentText: "text-amber-300",
@@ -673,7 +673,7 @@ export function TacticalPitch({
               {
                 key: "def",
                 short: "DEF",
-                title: "Defenders",
+                title: "Defenders (CB / FB)",
                 icon: Shield,
                 border: "border-sky-500/25",
                 accentText: "text-sky-300",
@@ -686,22 +686,22 @@ export function TacticalPitch({
               {
                 key: "mid",
                 short: "MID",
-                title: "Midfielders",
+                title: "Midfielders (MF)",
                 icon: Layers,
                 border: "border-emerald-500/25",
                 accentText: "text-emerald-300",
                 badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
                 empty: "No midfielders on bench.",
                 players: unassignedPlayers.filter((p) =>
-                  ["DM", "LDM", "RDM", "CDM", "CM", "LCM", "RCM", "AM", "CAM", "LAM", "RAM", "LM", "RM"].some((k) =>
+                  ["DM", "LDM", "RDM", "CDM", "CM", "LCM", "RCM", "AM", "CAM", "LAM", "RAM", "LM", "RM", "MF"].some((k) =>
                     p.position.toUpperCase().includes(k)
                   )
                 ),
               },
               {
                 key: "fwd",
-                short: "FWD",
-                title: "Attackers",
+                short: "ATT",
+                title: "Attackers (ATT)",
                 icon: Sparkles,
                 border: "border-rose-500/25",
                 accentText: "text-rose-300",
@@ -712,13 +712,29 @@ export function TacticalPitch({
                   return (
                     !pos.includes("GK") &&
                     !["CB", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "WB"].some((k) => pos.includes(k)) &&
-                    !["DM", "LDM", "RDM", "CDM", "CM", "LCM", "RCM", "AM", "CAM", "LAM", "RAM", "LM", "RM"].some((k) =>
+                    !["DM", "LDM", "RDM", "CDM", "CM", "LCM", "RCM", "AM", "CAM", "LAM", "RAM", "LM", "RM", "MF"].some((k) =>
                       pos.includes(k)
                     )
                   );
                 }),
               },
             ];
+
+            const handleOneClickAssign = (player: PlayerRosterItem) => {
+              if (activeArmbandAssignRole) {
+                onAssignArmband?.(player.id, activeArmbandAssignRole);
+                return;
+              }
+              const openSlots = placedSlots.filter((s) => !pitchAssignments[s.id]);
+              if (openSlots.length > 0) {
+                const posUpper = player.position.toUpperCase();
+                const exact = openSlots.find((s) => s.label.toUpperCase() === posUpper);
+                const targetSlot = exact || openSlots[0];
+                onAssignPlayerToSlot(targetSlot.id, player);
+              } else {
+                setCardPlayer({ player, slotLabel: "Bench" });
+              }
+            };
 
             return (
               <>
@@ -765,9 +781,9 @@ export function TacticalPitch({
                   </button>
                 </div>
 
-                {/* Expanded Overlay over the lower pitch edge */}
+                {/* Always-visible Scrollable 4-Section Bench Roster below the pitch */}
                 {benchOpen && (
-                  <div className="absolute bottom-full inset-x-0 z-30 bg-slate-950/95 backdrop-blur-2xl border-t border-amber-400/30 p-3 shadow-[0_-15px_40px_rgba(0,0,0,0.85)]">
+                  <div className="mt-2 pt-2 border-t border-white/10">
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
                       {benchGroups.map((group) => {
                         const GroupIcon = group.icon;
@@ -812,15 +828,9 @@ export function TacticalPitch({
                                         }
                                       } catch {}
                                     }}
-                                    onClick={() => {
-                                      if (activeArmbandAssignRole) {
-                                        onAssignArmband?.(player.id, activeArmbandAssignRole);
-                                      } else {
-                                        setCardPlayer({ player, slotLabel: "Bench" });
-                                      }
-                                    }}
-                                    className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-grab active:cursor-grabbing select-none"
-                                    title={`Drag ${player.name} onto pitch or click to inspect`}
+                                    onClick={() => handleOneClickAssign(player)}
+                                    className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-pointer select-none"
+                                    title={`Click to assign ${player.name} to pitch or drag onto slot`}
                                   >
                                     <div className="relative shrink-0">
                                       <div

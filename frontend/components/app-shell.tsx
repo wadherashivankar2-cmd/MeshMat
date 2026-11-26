@@ -51,7 +51,7 @@ export function AppShell({ children }: AppShellProps) {
   const { session, hydrated: authHydrated } = useAuth();
   const { language, setLanguage, region, setRegion, t } = useAppStore();
 
-  const hasTeam = Boolean(session?.team);
+  const hasTeam = Boolean(authHydrated && session?.team);
 
   // Render sidebar at server default (expanded: false) to prevent hydration mismatch
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);

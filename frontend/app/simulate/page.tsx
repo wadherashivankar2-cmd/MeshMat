@@ -794,7 +794,7 @@ export default function SimulatePage() {
   // Own XI always renders from the squad store, with step/manager play positions applied on top
   const activeUserPlayers = useMemo(() => {
     const stored = getStoredSquad();
-    const basePlayers =
+    const rawBase =
       stored && stored.players.length > 0
         ? stored.players.map((p, idx) => ({
           id: p.id,
@@ -804,13 +804,54 @@ export default function SimulatePage() {
           x: p.x,
           y: p.y,
           role: p.position,
-          isBallHolder: idx === 5 || p.id === "ply_kiro",
+          isBallHolder: idx === 5 || p.id === "ply_06",
           tacticalRole: p.significantFactor || "Playmaker",
           significantFactor: p.significantFactor || "Anchor",
           leadershipRole: p.leadershipRole,
           avatarUrl: p.avatarUrl,
         }))
         : [];
+
+    // Ensure balanced 11v11: fill remaining home formation slots cleanly if < 11 players are placed
+    const fallbackFormationSlots = [
+      { id: "sim_gk", label: "GK", number: 1, x: 10, y: 50 },
+      { id: "sim_lb", label: "LB", number: 3, x: 28, y: 18 },
+      { id: "sim_lcb", label: "CB", number: 4, x: 24, y: 38 },
+      { id: "sim_rcb", label: "CB", number: 5, x: 24, y: 62 },
+      { id: "sim_rb", label: "RB", number: 2, x: 28, y: 82 },
+      { id: "sim_dm", label: "DM", number: 6, x: 42, y: 50 },
+      { id: "sim_lcm", label: "CM", number: 8, x: 56, y: 36 },
+      { id: "sim_rcm", label: "CM", number: 10, x: 56, y: 64 },
+      { id: "sim_lw", label: "LW", number: 11, x: 72, y: 18 },
+      { id: "sim_rw", label: "RW", number: 7, x: 72, y: 82 },
+      { id: "sim_st", label: "ST", number: 9, x: 82, y: 50 },
+    ];
+    const basePlayers = [...rawBase];
+    if (basePlayers.length < 11) {
+      const usedNumbers = new Set(basePlayers.map((p) => p.number));
+      for (const slot of fallbackFormationSlots) {
+        if (basePlayers.length >= 11) break;
+        const alreadyNear = basePlayers.some((p) => Math.hypot(p.x - slot.x, p.y - slot.y) < 8);
+        if (alreadyNear) continue;
+        let num = slot.number;
+        while (usedNumbers.has(num)) num++;
+        usedNumbers.add(num);
+        basePlayers.push({
+          id: slot.id,
+          name: `${slot.label} #${num}`,
+          number: num,
+          position: slot.label,
+          x: slot.x,
+          y: slot.y,
+          role: slot.label,
+          isBallHolder: basePlayers.length === 5,
+          tacticalRole: "Support",
+          significantFactor: "Anchor",
+          leadershipRole: "none",
+          avatarUrl: undefined,
+        });
+      }
+    }
 
     const stepPlayers =
       interactiveStep?.userPlayers && interactiveStep.userPlayers.length > 0
@@ -2130,10 +2171,10 @@ export default function SimulatePage() {
     isDraggingBall && dragPos
       ? dragPos
       : shotBallTarget ||
-        manualBallPos ||
-        (ballHolder
-          ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
-          : currentStep?.ballPos || { x: 50, y: 50 });
+      manualBallPos ||
+      (ballHolder
+        ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
+        : currentStep?.ballPos || { x: 50, y: 50 });
 
   const userPlayers = activeUserPlayers;
   const passingOptions = manualOptions || rawPassingOptions;
@@ -2319,47 +2360,43 @@ export default function SimulatePage() {
                 style={
                   simPitchSize
                     ? {
-                        width: `${simPitchSize.width}px`,
-                        height: `${simPitchSize.height}px`,
-                      }
+                      width: `${simPitchSize.width}px`,
+                      height: `${simPitchSize.height}px`,
+                    }
                     : {
-                        aspectRatio: "105 / 68",
-                        width: "100%",
-                        maxHeight: "100%",
-                      }
+                      aspectRatio: "105 / 68",
+                      width: "100%",
+                      maxHeight: "100%",
+                    }
                 }
                 ref={pitchRef}
                 onPointerMove={handlePitchPointerMove}
                 onPointerUp={handlePitchPointerUp}
                 onPointerCancel={handlePitchPointerUp}
               >
-              {/* Turf Mowing Stripes */}
-              <div
-                className="absolute inset-0 opacity-20 pointer-events-none"
-                style={{
-                  backgroundImage:
-                    "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
-                }}
-              />
+                {/* Turf Mowing Stripes */}
+                <div
+                  className="absolute inset-0 opacity-20 pointer-events-none"
+                  style={{
+                    backgroundImage:
+                      "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
+                  }}
+                />
 
-              {/* Legend along the pitch's bottom edge (2x larger, 14px labels, 28px line samples, bottom-left) */}
+              {/* Legend along the pitch's bottom edge */}
               <div className="absolute bottom-3 left-3 z-30 pointer-events-none select-none">
-                <div className="flex items-center gap-4 px-4 py-2 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-white/15 text-[14px] font-mono shadow-2xl">
-                  <div className="flex items-center gap-2">
-                    <span className="w-[28px] h-1 rounded-full bg-[#10b981] inline-block shadow-[0_0_8px_#10b981]" />
-                    <span className="text-emerald-300 font-bold">{t["simulate.defensive"] || "Defensive"}</span>
+                <div className="flex items-center gap-4 px-3.5 py-1.5 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-white/15 text-xs font-mono shadow-2xl">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-5 h-1 rounded-full bg-[#22c55e] inline-block shadow-[0_0_8px_#22c55e]" />
+                    <span className="text-[#22c55e] font-bold">{t["simulate.optimal"] || "Optimal"}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-[28px] h-1 rounded-full bg-[#06b6d4] inline-block shadow-[0_0_8px_#06b6d4]" />
-                    <span className="text-cyan-300 font-bold">{t["simulate.fair"] || "Fair"}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-5 h-1 rounded-full bg-[#38bdf8] inline-block shadow-[0_0_8px_#38bdf8]" />
+                    <span className="text-[#38bdf8] font-bold">{t["simulate.defensive"] || "Defensive"}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-[28px] h-1 rounded-full bg-[#f59e0b] inline-block shadow-[0_0_8px_#f59e0b]" />
-                    <span className="text-amber-300 font-bold">{t["simulate.risky"] || "Risky"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-[28px] h-1 rounded-full bg-[#f43f5e] inline-block shadow-[0_0_8px_#f43f5e]" />
-                    <span className="text-rose-300 font-bold">{t["simulate.superRisky"] || "Super Risky"}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-5 h-1 rounded-full bg-[#ef4444] inline-block shadow-[0_0_8px_#ef4444]" />
+                    <span className="text-[#ef4444] font-bold">{t["simulate.risky"] || "Risky"}</span>
                   </div>
                 </div>
               </div>
@@ -2372,328 +2409,328 @@ export default function SimulatePage() {
                 style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}
               >
                 <defs>
-                  <marker id="arrow-gold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                  <marker id="arrow-gold" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
                     <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#fbbf24" />
                   </marker>
-                  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
                     <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#22d3ee" />
                   </marker>
-                  <marker id="arrow-defensive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#10b981" />
+                  <marker id="arrow-defensive" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#38bdf8" />
                   </marker>
-                  <marker id="arrow-fair" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#06b6d4" />
+                  <marker id="arrow-fair" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#22c55e" />
                   </marker>
-                  <marker id="arrow-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f59e0b" />
+                  <marker id="arrow-risky" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#ef4444" />
                   </marker>
-                  <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#f43f5e" />
+                  <marker id="arrow-super-risky" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 L 2.5 5 Z" fill="#ef4444" />
                   </marker>
                   <filter id="gold-glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="0.6" floodColor="#fbbf24" floodOpacity="0.8" />
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.5" floodColor="#fbbf24" floodOpacity="0.8" />
                   </filter>
                   <filter id="glow-defensive" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#10b981" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.5" floodColor="#38bdf8" floodOpacity="0.85" />
                   </filter>
                   <filter id="glow-fair" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#06b6d4" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.5" floodColor="#22c55e" floodOpacity="0.85" />
                   </filter>
                   <filter id="glow-risky" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f59e0b" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.5" floodColor="#ef4444" floodOpacity="0.85" />
                   </filter>
                   <filter id="glow-super-risky" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="0.7" floodColor="#f43f5e" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.5" floodColor="#ef4444" floodOpacity="0.85" />
                   </filter>
                 </defs>
 
-                {/* Pitch Border */}
-                <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                {/* Halfway Line */}
-                <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                {/* Center Circle */}
-                <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+                  {/* Pitch Border */}
+                  <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  {/* Halfway Line */}
+                  <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  {/* Center Circle */}
+                  <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
 
-                {/* Left Penalty Box */}
-                <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+                  {/* Left Penalty Box */}
+                  <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-                {/* Right Penalty Box */}
-                <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+                  {/* Right Penalty Box */}
+                  <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                  <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-                {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-                {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
-                  (() => {
-                    const allTokens = [
-                      ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
-                      ...opponentPlayers.map((o) => ({ x: o.x, y: o.y })),
-                    ];
-                    const placedPills: Array<{ x: number; y: number }> = [];
+                  {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
+                  {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass &&
+                    (() => {
+                      const allTokens = [
+                        ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
+                        ...opponentPlayers.map((o) => ({ x: o.x, y: o.y })),
+                      ];
+                      const placedPills: Array<{ x: number; y: number }> = [];
 
-                    return activePathways.map((pathway, pIdx) => {
-                      const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
-                      const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
-                      if (!from || !target) return null;
+                      return activePathways.map((pathway, pIdx) => {
+                        const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+                        const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
+                        if (!from || !target) return null;
 
-                      const dx = target.x - from.x;
-                      const dy = target.y - from.y;
+                        const dx = target.x - from.x;
+                        const dy = target.y - from.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 4.0) return null;
+
+                        // Pass lines end at token edges, not centers (token radius ~3.6)
+                        const ux = dx / dist;
+                        const uy = dy / dist;
+                        const x1 = from.x + ux * 3.6;
+                        const y1 = from.y + uy * 3.6;
+                        const x2 = target.x - ux * 3.6;
+                        const y2 = target.y - uy * 3.6;
+
+                        const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
+                          defensive: { stroke: "#38bdf8", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#38bdf8", bg: "rgba(8,47,73,0.95)" },
+                          fair: { stroke: "#22c55e", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#22c55e", bg: "rgba(5,46,22,0.95)" },
+                          risky: { stroke: "#ef4444", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
+                          super_risky: { stroke: "#ef4444", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
+                        };
+                        const c = colorMap[pathway.risk_level] || colorMap.fair;
+                        const isSelected = selectedPathwayId === pathway.id;
+
+                        const sign = pIdx % 2 === 0 ? 1 : -1;
+                        const pillPos = placePillWithoutOverlap(x1, y1, x2, y2, allTokens, placedPills, sign);
+                        placedPills.push(pillPos);
+                        const midX = pillPos.x;
+                        const midY = pillPos.y;
+
+                        const pillW = 6.8;
+                        const pillH = 2.8;
+
+                        return (
+                          <g
+                            key={`pathway_${pathway.id}`}
+                            onClick={() => handleSelectPathway(pathway)}
+                            style={{ cursor: "pointer" }}
+                          >
+                            {/* Hit target */}
+                            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
+                            <line
+                              x1={x1} y1={y1}
+                              x2={x2} y2={y2}
+                              stroke={c.stroke}
+                              strokeWidth={isSelected ? "1.75" : "1.1"}
+                              strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
+                              markerEnd={c.marker}
+                              filter={c.filter}
+                              opacity={isSelected ? 1 : 0.9}
+                            />
+                            {/* Percentage only pill */}
+                            <rect
+                              x={midX - pillW / 2} y={midY - pillH / 2}
+                              width={pillW} height={pillH}
+                              rx={pillH / 2} ry={pillH / 2}
+                              fill={c.bg}
+                              stroke={c.stroke}
+                              strokeWidth="0.3"
+                              className="shadow-sm"
+                            />
+                            <text
+                              x={midX} y={midY + 0.6}
+                              fill={c.text}
+                              fontSize="1.6"
+                              fontWeight="bold"
+                              textAnchor="middle"
+                              className="font-mono select-none"
+                            >
+                              {pathway.success_prob}%
+                            </text>
+                          </g>
+                        );
+                      });
+                    })()
+                  }
+
+                  {/* Legacy Passing Options Arrows */}
+                  {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
+                    passingOptions.map((opt, oIdx) => {
+                      const target = opt.targetPlayer;
+                      if (!target) return null;
+                      const dx = target.x - ballHolder.x;
+                      const dy = target.y - ballHolder.y;
                       const dist = Math.hypot(dx, dy);
                       if (dist < 4.0) return null;
 
-                      // Pass lines end at token edges, not centers (token radius ~3.6)
                       const ux = dx / dist;
                       const uy = dy / dist;
-                      const x1 = from.x + ux * 3.6;
-                      const y1 = from.y + uy * 3.6;
+                      const x1 = ballHolder.x + ux * 3.6;
+                      const y1 = ballHolder.y + uy * 3.6;
                       const x2 = target.x - ux * 3.6;
                       const y2 = target.y - uy * 3.6;
 
-                      const colorMap: Record<string, { stroke: string; marker: string; filter: string; text: string; bg: string }> = {
-                        defensive: { stroke: "#10b981", marker: "url(#arrow-defensive)", filter: "url(#glow-defensive)", text: "#34d399", bg: "rgba(4,47,35,0.95)" },
-                        fair: { stroke: "#06b6d4", marker: "url(#arrow-fair)", filter: "url(#glow-fair)", text: "#38bdf8", bg: "rgba(8,51,68,0.95)" },
-                        risky: { stroke: "#f59e0b", marker: "url(#arrow-risky)", filter: "url(#glow-risky)", text: "#fbbf24", bg: "rgba(69,26,3,0.95)" },
-                        super_risky: { stroke: "#f43f5e", marker: "url(#arrow-super-risky)", filter: "url(#glow-super-risky)", text: "#fb7185", bg: "rgba(76,5,25,0.95)" },
-                      };
-                      const c = colorMap[pathway.risk_level] || colorMap.fair;
-                      const isSelected = selectedPathwayId === pathway.id;
-
-                      const sign = pIdx % 2 === 0 ? 1 : -1;
-                      const pillPos = placePillWithoutOverlap(x1, y1, x2, y2, allTokens, placedPills, sign);
-                      placedPills.push(pillPos);
-                      const midX = pillPos.x;
-                      const midY = pillPos.y;
-
-                      const pillW = 6.8;
-                      const pillH = 2.8;
+                      const isGold = opt.arrowType === "solid_gold";
+                      const strokeColor = isGold ? "#22c55e" : "#38bdf8";
+                      const perpX = -uy;
+                      const perpY = ux;
+                      const sign = oIdx % 2 === 0 ? 1 : -1;
+                      const perpDist = 2.4;
+                      const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
+                      const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
 
                       return (
-                        <g
-                          key={`pathway_${pathway.id}`}
-                          onClick={() => handleSelectPathway(pathway)}
-                          style={{ cursor: "pointer" }}
-                        >
-                          {/* Hit target */}
-                          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
+                        <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
                           <line
                             x1={x1} y1={y1}
                             x2={x2} y2={y2}
-                            stroke={c.stroke}
-                            strokeWidth={isSelected ? "1.4" : "0.9"}
-                            strokeDasharray={pathway.pass_mode === "through_ball" ? "2.2,1.4" : undefined}
-                            markerEnd={c.marker}
-                            filter={c.filter}
-                            opacity={isSelected ? 1 : 0.9}
+                            stroke={strokeColor}
+                            strokeWidth={isGold ? "1.75" : "1.1"}
+                            strokeDasharray={isGold ? undefined : "1.8,1.2"}
+                            markerEnd={isGold ? "url(#arrow-fair)" : "url(#arrow-defensive)"}
+                            filter={isGold ? "url(#glow-fair)" : undefined}
+                            opacity={isGold ? 0.95 : 0.75}
                           />
-                          {/* Percentage only pill */}
                           <rect
-                            x={midX - pillW / 2} y={midY - pillH / 2}
-                            width={pillW} height={pillH}
-                            rx={pillH / 2} ry={pillH / 2}
-                            fill={c.bg}
-                            stroke={c.stroke}
-                            strokeWidth="0.3"
-                            className="shadow-sm"
+                            x={midX - 3.2} y={midY - 1.4}
+                            width="6.4" height="2.8"
+                            rx="1.4" ry="1.4"
+                            fill="rgba(15, 23, 42, 0.9)"
+                            stroke={strokeColor}
+                            strokeWidth="0.25"
                           />
                           <text
                             x={midX} y={midY + 0.6}
-                            fill={c.text}
-                            fontSize="1.6"
+                            fill={strokeColor}
+                            fontSize="1.8"
                             fontWeight="bold"
                             textAnchor="middle"
                             className="font-mono select-none"
                           >
-                            {pathway.success_prob}%
+                            {opt.probability}%
                           </text>
                         </g>
                       );
-                    });
-                  })()
-                }
+                    })}
 
-                {/* Legacy Passing Options Arrows */}
-                {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
-                  passingOptions.map((opt, oIdx) => {
-                    const target = opt.targetPlayer;
-                    if (!target) return null;
-                    const dx = target.x - ballHolder.x;
-                    const dy = target.y - ballHolder.y;
-                    const dist = Math.hypot(dx, dy);
-                    if (dist < 4.0) return null;
-
-                    const ux = dx / dist;
-                    const uy = dy / dist;
-                    const x1 = ballHolder.x + ux * 3.6;
-                    const y1 = ballHolder.y + uy * 3.6;
-                    const x2 = target.x - ux * 3.6;
-                    const y2 = target.y - uy * 3.6;
-
-                    const isGold = opt.arrowType === "solid_gold";
-                    const strokeColor = isGold ? "#fbbf24" : "#22d3ee";
-                    const perpX = -uy;
-                    const perpY = ux;
-                    const sign = oIdx % 2 === 0 ? 1 : -1;
-                    const perpDist = 2.4;
-                    const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
-                    const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
-
-                    return (
-                      <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
-                        <line
-                          x1={x1} y1={y1}
-                          x2={x2} y2={y2}
-                          stroke={strokeColor}
-                          strokeWidth={isGold ? "0.9" : "0.55"}
-                          strokeDasharray={isGold ? undefined : "1.8,1.2"}
-                          markerEnd={isGold ? "url(#arrow-gold)" : "url(#arrow-cyan)"}
-                          filter={isGold ? "url(#gold-glow)" : undefined}
-                          opacity={isGold ? 0.95 : 0.75}
-                        />
-                        <rect
-                          x={midX - 3.2} y={midY - 1.4}
-                          width="6.4" height="2.8"
-                          rx="1.4" ry="1.4"
-                          fill="rgba(15, 23, 42, 0.9)"
-                          stroke={strokeColor}
-                          strokeWidth="0.25"
-                        />
-                        <text
-                          x={midX} y={midY + 0.6}
-                          fill={strokeColor}
-                          fontSize="1.8"
-                          fontWeight="bold"
-                          textAnchor="middle"
-                          className="font-mono select-none"
-                        >
-                          {opt.probability}%
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                {/* Aiming Line while dragging ball */}
-                {isDraggingBall && ballHolder && dragPos && (
-                  <g>
-                    <line
-                      x1={ballHolder.x}
-                      y1={ballHolder.y}
-                      x2={dragPos.x}
-                      y2={dragPos.y}
-                      stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
-                      strokeWidth="1.2"
-                      strokeDasharray={hoveredTargetId || hoveredGoal ? undefined : "2,1.5"}
-                      markerEnd="url(#arrow-gold)"
-                      filter="url(#gold-glow)"
-                    />
-                    <circle
-                      cx={dragPos.x}
-                      cy={dragPos.y}
-                      r="3.2"
-                      fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
-                      stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
-                      strokeWidth="0.8"
-                      className="animate-pulse"
-                    />
-                  </g>
-                )}
-
-                {/* Shoot Option: Goal-ward white dashed lane + chance pill (Part 6) */}
-                {shotMetrics && ballHolder && !isShooting && !shotBallTarget && (
-                  <g
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleTakeShot();
-                    }}
-                    className="cursor-pointer"
-                    data-testid="shoot-option"
-                  >
-                    <line
-                      x1={ballHolder.x}
-                      y1={ballHolder.y}
-                      x2={98.2}
-                      y2={50}
-                      stroke="#ffffff"
-                      strokeWidth="1.05"
-                      strokeDasharray="2.2,1.4"
-                      opacity={0.95}
-                    />
-                    {/* Goal Icon at target */}
-                    <g transform="translate(95.5, 47)">
-                      <rect
-                        x="0"
-                        y="0"
-                        width="4"
-                        height="6"
-                        rx="0.6"
-                        fill="rgba(15,23,42,0.85)"
-                        stroke="#ffffff"
-                        strokeWidth="0.5"
+                  {/* Aiming Line while dragging ball */}
+                  {isDraggingBall && ballHolder && dragPos && (
+                    <g>
+                      <line
+                        x1={ballHolder.x}
+                        y1={ballHolder.y}
+                        x2={dragPos.x}
+                        y2={dragPos.y}
+                        stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
+                        strokeWidth="1.2"
+                        strokeDasharray={hoveredTargetId || hoveredGoal ? undefined : "2,1.5"}
+                        markerEnd="url(#arrow-gold)"
+                        filter="url(#gold-glow)"
                       />
-                      <line x1="1.3" y1="0" x2="1.3" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
-                      <line x1="2.7" y1="0" x2="2.7" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                      <circle
+                        cx={dragPos.x}
+                        cy={dragPos.y}
+                        r="3.2"
+                        fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
+                        stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
+                        strokeWidth="0.8"
+                        className="animate-pulse"
+                      />
                     </g>
-                    {/* Chance Pill */}
-                    {(() => {
-                      const mx = (ballHolder.x + 98.2) / 2;
-                      const my = (ballHolder.y + 50) / 2;
-                      return (
-                        <g>
-                          <rect
-                            x={mx - 8.5}
-                            y={my - 2.3}
-                            width="17"
-                            height="4.6"
-                            rx="2.3"
-                            fill="rgba(15, 23, 42, 0.95)"
-                            stroke="#ffffff"
-                            strokeWidth="0.45"
-                          />
-                          <text
-                            x={mx}
-                            y={my + 0.75}
-                            fill="#ffffff"
-                            fontSize="2.1"
-                            fontWeight="bold"
-                            textAnchor="middle"
-                            className="font-mono select-none"
-                          >
-                            {(t["simulate.shoot"] || "Shoot")} {shotMetrics.chance}%
-                          </text>
-                        </g>
-                      );
-                    })()}
-                  </g>
-                )}
-              </svg>
-
-              {/* Short Shot Result Banner (Part 6) */}
-              {shotResult && (
-                <div
-                  data-testid="shot-result-banner"
-                  className={cn(
-                    "absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95",
-                    shotResult.outcome === "goal"
-                      ? "bg-emerald-500/95 text-slate-950 border-emerald-200"
-                      : shotResult.outcome === "saved"
-                        ? "bg-amber-400/95 text-slate-950 border-amber-200"
-                        : "bg-slate-900/95 text-white border-white/30"
                   )}
-                >
-                  <span>
-                    {shotResult.outcome === "goal"
-                      ? t["simulate.goal"] || "Goal!"
-                      : shotResult.outcome === "saved"
-                        ? t["simulate.saved"] || "Saved"
-                        : shotResult.outcome === "blocked"
-                          ? t["simulate.blocked"] || "Blocked"
-                          : t["simulate.offTarget"] || "Off Target"}
-                  </span>
-                  <span className="opacity-75">({shotResult.chance}%)</span>
-                </div>
-              )}
+
+                  {/* Shoot Option: Goal-ward white dashed lane + chance pill (Part 6) */}
+                  {shotMetrics && ballHolder && !isShooting && !shotBallTarget && (
+                    <g
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleTakeShot();
+                      }}
+                      className="cursor-pointer"
+                      data-testid="shoot-option"
+                    >
+                      <line
+                        x1={ballHolder.x}
+                        y1={ballHolder.y}
+                        x2={98.2}
+                        y2={50}
+                        stroke="#ffffff"
+                        strokeWidth="1.05"
+                        strokeDasharray="2.2,1.4"
+                        opacity={0.95}
+                      />
+                      {/* Goal Icon at target */}
+                      <g transform="translate(95.5, 47)">
+                        <rect
+                          x="0"
+                          y="0"
+                          width="4"
+                          height="6"
+                          rx="0.6"
+                          fill="rgba(15,23,42,0.85)"
+                          stroke="#ffffff"
+                          strokeWidth="0.5"
+                        />
+                        <line x1="1.3" y1="0" x2="1.3" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                        <line x1="2.7" y1="0" x2="2.7" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                      </g>
+                      {/* Chance Pill */}
+                      {(() => {
+                        const mx = (ballHolder.x + 98.2) / 2;
+                        const my = (ballHolder.y + 50) / 2;
+                        return (
+                          <g>
+                            <rect
+                              x={mx - 8.5}
+                              y={my - 2.3}
+                              width="17"
+                              height="4.6"
+                              rx="2.3"
+                              fill="rgba(15, 23, 42, 0.95)"
+                              stroke="#ffffff"
+                              strokeWidth="0.45"
+                            />
+                            <text
+                              x={mx}
+                              y={my + 0.75}
+                              fill="#ffffff"
+                              fontSize="2.1"
+                              fontWeight="bold"
+                              textAnchor="middle"
+                              className="font-mono select-none"
+                            >
+                              {(t["simulate.shoot"] || "Shoot")} {shotMetrics.chance}%
+                            </text>
+                          </g>
+                        );
+                      })()}
+                    </g>
+                  )}
+                </svg>
+
+                {/* Short Shot Result Banner (Part 6) */}
+                {shotResult && (
+                  <div
+                    data-testid="shot-result-banner"
+                    className={cn(
+                      "absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95",
+                      shotResult.outcome === "goal"
+                        ? "bg-emerald-500/95 text-slate-950 border-emerald-200"
+                        : shotResult.outcome === "saved"
+                          ? "bg-amber-400/95 text-slate-950 border-amber-200"
+                          : "bg-slate-900/95 text-white border-white/30"
+                    )}
+                  >
+                    <span>
+                      {shotResult.outcome === "goal"
+                        ? t["simulate.goal"] || "Goal!"
+                        : shotResult.outcome === "saved"
+                          ? t["simulate.saved"] || "Saved"
+                          : shotResult.outcome === "blocked"
+                            ? t["simulate.blocked"] || "Blocked"
+                            : t["simulate.offTarget"] || "Off Target"}
+                    </span>
+                    <span className="opacity-75">({shotResult.chance}%)</span>
+                  </div>
+                )}
 
               {/* Animated & Draggable Inline SVG Football (22px, at holder's feet, below name label in z-order) */}
               <div
@@ -2722,58 +2759,47 @@ export default function SimulatePage() {
                 title="Drag to pass"
               >
                 <div className="relative flex items-center justify-center">
-                  {(isPlaying || isAnimatingPass || isReturning) && (
-                    <div className="absolute -inset-2 rounded-full bg-emerald-400/40 blur-[4px] animate-pulse pointer-events-none" />
-                  )}
+                  <div
+                    className={cn(
+                      "absolute -inset-1.5 rounded-full pointer-events-none transition-opacity",
+                      isPlaying || isAnimatingPass || isReturning
+                        ? "bg-emerald-300/65 blur-[4px] animate-pulse opacity-100"
+                        : "bg-white/35 blur-[2px] opacity-85"
+                    )}
+                  />
                   <svg
                     ref={ballSvgRef}
                     width="22"
                     height="22"
-                    viewBox="0 0 40 40"
+                    viewBox="0 0 24 24"
                     className="w-[22px] h-[22px] transition-transform duration-150 hover:scale-105 active:scale-95"
-                    style={{ filter: "drop-shadow(0 3px 6px rgba(0, 0, 0, 0.58))" }}
+                    style={{ filter: "drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7))" }}
                   >
                     <defs>
                       <radialGradient id="football-shade" cx="35%" cy="30%" r="70%">
                         <stop offset="0%" stopColor="#ffffff" />
-                        <stop offset="58%" stopColor="#f1f5f9" />
-                        <stop offset="86%" stopColor="#cbd5e1" />
-                        <stop offset="100%" stopColor="#94a3b8" />
+                        <stop offset="65%" stopColor="#f8fafc" />
+                        <stop offset="100%" stopColor="#cbd5e1" />
                       </radialGradient>
                       <clipPath id="football-clip">
-                        <circle cx="20" cy="20" r="18.2" />
+                        <circle cx="12" cy="12" r="8" />
                       </clipPath>
                     </defs>
-                    {/* White sphere with soft radial shading */}
-                    <circle cx="20" cy="20" r="18.2" fill="url(#football-shade)" />
-                    {/* Clipped seams & pentagons */}
+                    <circle cx="12" cy="12" r="8" fill="url(#football-shade)" />
                     <g clipPath="url(#football-clip)">
-                      {/* Seams joining center pentagon to outer partial pentagons */}
-                      <line x1="20" y1="13.8" x2="20" y2="6.5" stroke="#334155" strokeWidth="1.15" />
-                      <line x1="25.9" y1="18.1" x2="32.8" y2="15.8" stroke="#334155" strokeWidth="1.15" />
-                      <line x1="23.6" y1="25.0" x2="27.9" y2="30.9" stroke="#334155" strokeWidth="1.15" />
-                      <line x1="16.4" y1="25.0" x2="12.1" y2="30.9" stroke="#334155" strokeWidth="1.15" />
-                      <line x1="14.1" y1="18.1" x2="7.2" y2="15.8" stroke="#334155" strokeWidth="1.15" />
-                      {/* Secondary outer seams */}
-                      <line x1="15.2" y1="4.8" x2="8.4" y2="9.2" stroke="#475569" strokeWidth="0.9" />
-                      <line x1="24.8" y1="4.8" x2="31.6" y2="9.2" stroke="#475569" strokeWidth="0.9" />
-                      <line x1="35.6" y1="20.6" x2="33.4" y2="28.4" stroke="#475569" strokeWidth="0.9" />
-                      <line x1="24.5" y1="35.2" x2="15.5" y2="35.2" stroke="#475569" strokeWidth="0.9" />
-                      <line x1="4.4" y1="20.6" x2="6.6" y2="28.4" stroke="#475569" strokeWidth="0.9" />
-                      {/* Center black pentagon */}
-                      <polygon
-                        points="20,13.8 25.9,18.1 23.6,25.0 16.4,25.0 14.1,18.1"
-                        fill="#0f172a"
-                      />
-                      {/* Partial outer black pentagons */}
-                      <polygon points="20,6.5 24.8,4.8 23.2,0.5 16.8,0.5 15.2,4.8" fill="#0f172a" />
-                      <polygon points="32.8,15.8 36.8,13.2 39.2,17.8 35.6,20.6 33.4,19.0" fill="#0f172a" />
-                      <polygon points="27.9,30.9 33.4,28.4 35.5,33.5 30.2,37.8 24.5,35.2" fill="#0f172a" />
-                      <polygon points="12.1,30.9 15.5,35.2 9.8,37.8 4.5,33.5 6.6,28.4" fill="#0f172a" />
-                      <polygon points="7.2,15.8 6.6,19.0 4.4,20.6 0.8,17.8 3.2,13.2" fill="#0f172a" />
+                      <line x1="12" y1="8.8" x2="12" y2="4.5" stroke="#0f172a" strokeWidth="0.9" />
+                      <line x1="15" y1="11" x2="19.2" y2="9.6" stroke="#0f172a" strokeWidth="0.9" />
+                      <line x1="13.9" y1="14.6" x2="16.4" y2="18.2" stroke="#0f172a" strokeWidth="0.9" />
+                      <line x1="10.1" y1="14.6" x2="7.6" y2="18.2" stroke="#0f172a" strokeWidth="0.9" />
+                      <line x1="9" y1="11" x2="4.8" y2="9.6" stroke="#0f172a" strokeWidth="0.9" />
+                      <polygon points="12,8.8 15,11 13.9,14.6 10.1,14.6 9,11" fill="#0f172a" />
+                      <polygon points="12,4.5 14.5,3.4 13.5,1 10.5,1 9.5,3.4" fill="#0f172a" />
+                      <polygon points="19.2,9.6 21.4,8.2 22.5,11 20.4,12.8" fill="#0f172a" />
+                      <polygon points="16.4,18.2 19.6,17 20.5,19.8 17.6,21.8" fill="#0f172a" />
+                      <polygon points="7.6,18.2 6.4,21.8 3.5,19.8 4.4,17" fill="#0f172a" />
+                      <polygon points="4.8,9.6 3.6,12.8 1.5,11 2.6,8.2" fill="#0f172a" />
                     </g>
-                    {/* Thin dark outline */}
-                    <circle cx="20" cy="20" r="18.2" fill="none" stroke="#0f172a" strokeWidth="1.35" />
+                    <circle cx="12" cy="12" r="8" fill="none" stroke="#0f172a" strokeWidth="1.2" />
                   </svg>
                 </div>
               </div>
@@ -2785,90 +2811,90 @@ export default function SimulatePage() {
                 const isSelectedPasser = p.id === selectedPasserId;
 
                 return (
+                    <div
+                      key={`user_${p.id}`}
+                      className="absolute z-20 cursor-pointer group select-none"
+                      style={{
+                        left: `${p.x}%`,
+                        top: `${p.y}%`,
+                        transform: "translate3d(-50%, -50%, 0)",
+                        transition: "left 600ms ease-in-out, top 600ms ease-in-out",
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePlayerClick(p.id);
+                      }}
+                    >
+                      <div className="relative flex flex-col items-center">
+                        {hasBall && (
+                          <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
+                        )}
+                        {isSelectedPasser && (
+                          <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 animate-pulse ring-2 ring-amber-400/50 pointer-events-none" />
+                        )}
+                        {isHoveredTarget && (
+                          <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 animate-ping opacity-90 pointer-events-none" />
+                        )}
+                        <div className="relative">
+                          <div
+                            className={cn(
+                              "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
+                              "border-[3px] border-[#22D3EE] shadow-[0_0_12px_rgba(34,211,238,0.55)]",
+                              hasBall
+                                ? "bg-amber-400 scale-110"
+                                : isHoveredTarget
+                                  ? "bg-amber-300 scale-125 ring-4 ring-amber-400/80 animate-pulse"
+                                  : "bg-emerald-400"
+                            )}
+                          >
+                            {p.avatarUrl ? (
+                              <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover object-top" />
+                            ) : (
+                              <span>{p.number}</span>
+                            )}
+                          </div>
+                          {p.leadershipRole === "captain" && (
+                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-30">
+                              C
+                            </span>
+                          )}
+                          {p.leadershipRole === "vice_captain" && (
+                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
+                              VC
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
+                          {p.name ? p.name.split(" ").pop() : "?"}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* 11 Opponent Players */}
+                {opponentPlayers.map((opp) => (
                   <div
-                    key={`user_${p.id}`}
-                    className="absolute z-20 cursor-pointer group select-none"
+                    key={`opp_${opp.id}`}
+                    className="absolute z-10 pointer-events-none"
                     style={{
-                      left: `${p.x}%`,
-                      top: `${p.y}%`,
+                      left: `${opp.x}%`,
+                      top: `${opp.y}%`,
                       transform: "translate3d(-50%, -50%, 0)",
                       transition: "left 600ms ease-in-out, top 600ms ease-in-out",
                     }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePlayerClick(p.id);
-                    }}
                   >
                     <div className="relative flex flex-col items-center">
-                      {hasBall && (
-                        <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
-                      )}
-                      {isSelectedPasser && (
-                        <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 animate-pulse ring-2 ring-amber-400/50 pointer-events-none" />
-                      )}
-                      {isHoveredTarget && (
-                        <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 animate-ping opacity-90 pointer-events-none" />
-                      )}
-                      <div className="relative">
-                        <div
-                          className={cn(
-                            "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
-                            "border-[3px] border-[#22D3EE] shadow-[0_0_12px_rgba(34,211,238,0.55)]",
-                            hasBall
-                              ? "bg-amber-400 scale-110"
-                              : isHoveredTarget
-                                ? "bg-amber-300 scale-125 ring-4 ring-amber-400/80 animate-pulse"
-                                : "bg-emerald-400"
-                          )}
-                        >
-                          {p.avatarUrl ? (
-                            <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover object-top" />
-                          ) : (
-                            <span>{p.number}</span>
-                          )}
-                        </div>
-                        {p.leadershipRole === "captain" && (
-                          <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-30">
-                            C
-                          </span>
-                        )}
-                        {p.leadershipRole === "vice_captain" && (
-                          <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
-                            VC
-                          </span>
-                        )}
+                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]">
+                        <span>{opp.number}</span>
                       </div>
-                      <div className="relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
-                        {p.name ? p.name.split(" ").pop() : "?"}
+                      <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                        {opp.name}
                       </div>
                     </div>
                   </div>
-                );
-              })}
-
-              {/* 11 Opponent Players */}
-              {opponentPlayers.map((opp) => (
-                <div
-                  key={`opp_${opp.id}`}
-                  className="absolute z-10 pointer-events-none"
-                  style={{
-                    left: `${opp.x}%`,
-                    top: `${opp.y}%`,
-                    transform: "translate3d(-50%, -50%, 0)",
-                    transition: "left 600ms ease-in-out, top 600ms ease-in-out",
-                  }}
-                >
-                  <div className="relative flex flex-col items-center">
-                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]">
-                      <span>{opp.number}</span>
-                    </div>
-                    <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
-                      {opp.name}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
             </div>
 
             {/* Coaching Insight Strip + Team Ring Legend */}

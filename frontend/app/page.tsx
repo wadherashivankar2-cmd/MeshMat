@@ -50,6 +50,7 @@ export default function HomePage() {
   const [joinCode, setJoinCode] = useState("");
   const [joinLoading, setJoinLoading] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [previewFormation, setPreviewFormation] = useState<"4-3-3" | "4-2-3-1" | "3-5-2">("4-3-3");
 
   // Non-blocking wakeup ping for cold-start backends
   useEffect(() => {
@@ -87,7 +88,7 @@ export default function HomePage() {
           localStorage.setItem("meshmat:squad-roster:team_demo", JSON.stringify(allSeeds));
           localStorage.removeItem("meshmat:squad-layout:team_demo");
           localStorage.removeItem(`meshmat:squad-layout:team_demo_${region}`);
-        } catch {}
+        } catch { }
       }
       router.push("/squad");
     } catch {
@@ -210,6 +211,97 @@ export default function HomePage() {
               <p className="text-[11px] text-red-400 font-medium pl-1">{joinError}</p>
             )}
           </div>
+
+          {/* Sleek Minimal Interactive Formation & Pass-Lane Preview Card */}
+          {(() => {
+            const formations = {
+              "4-3-3": {
+                nodes: [
+                  [8, 34], [26, 12], [24, 26], [24, 42], [26, 56],
+                  [45, 34], [58, 22], [58, 46], [78, 13], [78, 55], [86, 34],
+                ],
+                lanes: [[5, 6, "#22c55e"], [5, 7, "#38bdf8"], [6, 8, "#22c55e"], [7, 10, "#ef4444"]],
+              },
+              "4-2-3-1": {
+                nodes: [
+                  [8, 34], [25, 12], [23, 26], [23, 42], [25, 56],
+                  [42, 25], [42, 43], [64, 15], [64, 34], [64, 53], [86, 34],
+                ],
+                lanes: [[5, 8, "#22c55e"], [6, 9, "#38bdf8"], [8, 10, "#22c55e"], [7, 10, "#ef4444"]],
+              },
+              "3-5-2": {
+                nodes: [
+                  [8, 34], [25, 18], [23, 34], [25, 50],
+                  [48, 10], [44, 26], [44, 42], [48, 58], [62, 34], [83, 25], [83, 43],
+                ],
+                lanes: [[5, 8, "#22c55e"], [6, 7, "#38bdf8"], [8, 9, "#22c55e"], [8, 10, "#ef4444"]],
+              },
+            } as const;
+            const activeF = formations[previewFormation];
+            return (
+              <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F141B]/85 backdrop-blur-md p-3 shadow-lg space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+                    Formation &amp; Pass Preview
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {(["4-3-3", "4-2-3-1", "3-5-2"] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setPreviewFormation(f)}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                          previewFormation === f
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-white/5 text-muted hover:text-foreground border border-white/10"
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <svg
+                  viewBox="0 0 105 68"
+                  className="w-full h-28 rounded-xl border border-emerald-500/25 bg-[#12301d]"
+                >
+                  <rect x="2" y="2" width="101" height="64" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.6" />
+                  <line x1="52.5" y1="2" x2="52.5" y2="66" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
+                  <circle cx="52.5" cy="34" r="9.15" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
+                  <rect x="2" y="16" width="15" height="36" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
+                  <rect x="88" y="16" width="15" height="36" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
+                  {activeF.lanes.map(([fromIdx, toIdx, color], idx) => {
+                    const [x1, y1] = activeF.nodes[fromIdx];
+                    const [x2, y2] = activeF.nodes[toIdx];
+                    return (
+                      <line
+                        key={idx}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={color}
+                        strokeWidth="1.2"
+                        strokeDasharray="3 2"
+                        className="animate-pulse"
+                      />
+                    );
+                  })}
+                  {activeF.nodes.map(([nx, ny], idx) => (
+                    <circle
+                      key={idx}
+                      cx={nx}
+                      cy={ny}
+                      r="2.4"
+                      fill="#10b981"
+                      stroke="#22d3ee"
+                      strokeWidth="0.7"
+                    />
+                  ))}
+                </svg>
+              </div>
+            );
+          })()}
         </motion.section>
 
         {/* Right Column: Full-height ~50% width panel with object-cover and soft gradient edge */}

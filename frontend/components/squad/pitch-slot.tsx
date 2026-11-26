@@ -163,11 +163,12 @@ export const PitchSlot = memo(function PitchSlot({
                     </span>
                   </div>
                 )}
-                {/* Jersey number corner pill badge */}
-                <span className="absolute bottom-0 left-0 px-1.5 py-0.2 rounded-tr-lg text-[9px] sm:text-[10px] font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
-                  #{assignedPlayer.number}
-                </span>
               </div>
+
+              {/* Crisp, bold, high-contrast Jersey Number Badge */}
+              <span className="absolute -bottom-1 -right-1 z-20 px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-mono font-black bg-slate-950 text-amber-300 border border-amber-400/85 shadow-[0_2px_6px_rgba(0,0,0,0.95)] leading-none">
+                #{assignedPlayer.number}
+              </span>
 
               {/* Position badge tab (top-left) */}
               <span

@@ -365,27 +365,13 @@ export default function SquadPage() {
         return;
       }
 
-      // 2. Priority B: Fresh browser / empty store -> seed exact 13 players (11 pitch, 2 bench)
+      // 2. Priority B: Empty start on team creation (never auto-seed without explicit Seed XI / Launch Demo XI)
       const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }));
-      const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES].map((p) => ({ ...p }));
-      const initialRoster = effectiveRoster.length > 0 ? effectiveRoster : allSeeds;
-      const initialAssignments = mapPlayersToSlotsByPosition(
-        defaultSlots,
-        initialRoster.slice(0, 11)
-      );
-      setRoster(initialRoster);
+      setRoster(effectiveRoster);
       setPlacedSlots(defaultSlots);
       setFormationId(DEFAULT_FORMATION_ID);
       setFormationName(FORMATIONS[DEFAULT_FORMATION_ID].name);
-      setPitchAssignments(initialAssignments);
-      persistSquadLayout(
-        targetTeamId,
-        DEFAULT_FORMATION_ID,
-        FORMATIONS[DEFAULT_FORMATION_ID].name,
-        defaultSlots,
-        initialAssignments,
-        initialRoster
-      );
+      setPitchAssignments({});
     } catch (err: any) {
       setError(err.message || "Failed to load squad.");
     } finally {
@@ -668,7 +654,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-5.5rem)] lg:overflow-hidden overflow-y-auto flex flex-col px-0 py-1 gap-2">
+    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] overflow-y-auto flex flex-col px-0 py-1 gap-2">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
@@ -883,9 +869,9 @@ export default function SquadPage() {
       )}
 
       {/* PITCH & SIDE PANEL LAYOUT */}
-      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-3 items-stretch overflow-hidden">
-        {/* Pitch Container: zero margin inside stadium card, fills full available height */}
-        <div className="flex-1 min-h-0 flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
+      <div className="w-full flex flex-col lg:flex-row gap-3 items-stretch">
+        {/* Pitch Container: zero margin inside stadium card, fills viewport height while allowing bench scroll below */}
+        <div className="flex-1 min-h-[460px] lg:min-h-[calc(100dvh-12.5rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
           <TacticalPitch
             roster={roster}
             pitchAssignments={pitchAssignments}

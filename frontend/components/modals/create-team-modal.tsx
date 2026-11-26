@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Copy, Check, ShieldAlert, ArrowRight, Sparkles, Globe } from "lucide-react";
 import { LanguageSelector } from "@/components/language-selector";
 import { api } from "@/lib/api";
+import { clearStoredSquad } from "@/lib/v2-store";
 
 const COUNTRIES = [
   { id: "India", label: "India", flag: "🇮🇳" },
@@ -67,6 +68,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
         localStorage.setItem("meshmat_selected_region", country);
       }
       api.setTeamRegion(country).catch(() => {});
+      clearStoredSquad();
       const res = await createTeam(teamName.trim(), ownerName.trim());
       setCreatedInfo(res);
     } catch (err: any) {
