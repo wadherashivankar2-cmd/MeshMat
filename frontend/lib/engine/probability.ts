@@ -242,11 +242,16 @@ export function evaluatePass(
   );
   const pressurePenalty = rawPressure * tolScale;
 
-  // Receiver marking pressure
-  const markingPenalty =
+  // Receiver marking pressure (mitigated by receiver's pressureTolerance)
+  const rawMarking =
     nearestToReceiver < pCfg.pressureRadiusM
       ? (1 - nearestToReceiver / pCfg.pressureRadiusM) * (pCfg.pressureMaxPenalty * 0.55)
       : 0;
+  const recvTolScale = Math.max(
+    0.55,
+    1 - (passerRate.value.receiverPressureTolerance ?? 0) * 0.03
+  );
+  const markingPenalty = rawMarking * recvTolScale;
 
   // Lane defenders & interception skill penalty (monotonic: more defenders or higher interceptions -> lower x)
   const lanePenalty =

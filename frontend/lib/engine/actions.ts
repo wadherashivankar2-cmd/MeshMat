@@ -35,6 +35,7 @@ export interface ActionRatingValue {
   rating: number; // 1..99
   actorAttributes: AttributeMap;
   receiverAttributes?: AttributeMap;
+  receiverPressureTolerance?: number;
   pressureTolerance: number;
   zone: Zone;
 }
@@ -136,6 +137,7 @@ export function rateAction(
   warnings.push(...actorEff.warnings);
 
   let receiverAttrs: AttributeMap | undefined;
+  let receiverPressureTolerance: number | undefined;
   if (receiverInput !== undefined) {
     const isPitchRecv =
       receiverInput !== null &&
@@ -156,6 +158,7 @@ export function rateAction(
     const recvEff = effectiveAttributes(recvPlayer, recvLoc.zone);
     warnings.push(...recvEff.warnings);
     receiverAttrs = recvEff.value.attributes;
+    receiverPressureTolerance = recvEff.value.pressureTolerance;
   }
 
   const weights = ENGINE_CONFIG.actionWeights[action] ?? {};
@@ -186,6 +189,7 @@ export function rateAction(
       rating,
       actorAttributes: actorEff.value.attributes,
       receiverAttributes: receiverAttrs,
+      receiverPressureTolerance,
       pressureTolerance: actorEff.value.pressureTolerance,
       zone: actorLoc.zone,
     },
