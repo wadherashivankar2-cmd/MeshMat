@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,26 +12,16 @@ import {
   Sparkles,
   PanelLeftClose,
   PanelLeftOpen,
-  ChevronLeft,
-  ChevronRight,
   Menu,
   X,
   Settings,
-  Globe,
-  Search,
-  Check,
-  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
-import { api } from "@/lib/api";
-import { LANGUAGES, LanguageOption, setStoredLanguage } from "@/lib/languages";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { CountrySelector } from "@/components/country-selector";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 interface AppShellProps {
@@ -49,7 +38,7 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { session, hydrated: authHydrated } = useAuth();
-  const { language, setLanguage, region, setRegion, t } = useAppStore();
+  const { t } = useAppStore();
 
   const hasTeam = Boolean(authHydrated && session?.team);
 
@@ -59,13 +48,7 @@ export function AppShell({ children }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
-  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-  const [languageSearch, setLanguageSearch] = useState("");
-  const [langButtonCoords, setLangButtonCoords] = useState<{ top: number; left: number; right: number; bottom: number; width: number } | null>(null);
   const [mounted, setMounted] = useState(false);
-
-  const topBarLangButtonRef = useRef<HTMLButtonElement>(null);
-  const langPopoverRef = useRef<HTMLDivElement>(null);
 
   // Direct URL guard: wait for hydration before redirecting visits to /squad, /simulate, /training, /improve with no team
   useEffect(() => {
@@ -94,36 +77,6 @@ export function AppShell({ children }: AppShellProps) {
     setMounted(true);
   }, []);
 
-  // Close language popover on click outside or Escape
-  useEffect(() => {
-    if (!languageMenuOpen) return;
-
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        langPopoverRef.current &&
-        !langPopoverRef.current.contains(target) &&
-        topBarLangButtonRef.current &&
-        !topBarLangButtonRef.current.contains(target)
-      ) {
-        setLanguageMenuOpen(false);
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setLanguageMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [languageMenuOpen]);
-
   const toggleSidebar = () => {
     setIsCollapsed((prev) => {
       const next = !prev;
@@ -134,34 +87,6 @@ export function AppShell({ children }: AppShellProps) {
       }
       return next;
     });
-  };
-
-  const openLanguagePopover = (buttonEl: HTMLButtonElement) => {
-    const rect = buttonEl.getBoundingClientRect();
-    setLangButtonCoords({
-      top: rect.top,
-      left: rect.left,
-      right: rect.right,
-      bottom: rect.bottom,
-      width: rect.width,
-    });
-    setLanguageMenuOpen((prev) => !prev);
-    setLanguageSearch("");
-  };
-
-  const handleSelectLanguage = (langOption: LanguageOption) => {
-    setLanguage(langOption.name);
-    setStoredLanguage(langOption.name);
-    try {
-      window.dispatchEvent(
-        new CustomEvent("meshmat:language_changed", {
-          detail: { language: langOption.name },
-        })
-      );
-    } catch {
-      // Ignore dispatch errors
-    }
-    setLanguageMenuOpen(false);
   };
 
   const navItems = [
@@ -187,28 +112,6 @@ export function AppShell({ children }: AppShellProps) {
     if (path.startsWith("/improve")) return t["title.improve"] || t.titleImprove || "Improve";
     return "MeshMat";
   };
-
-  // Find active language display item
-  const currentLangOption =
-    LANGUAGES.find(
-      (l) =>
-        l.name.toLowerCase() === language.toLowerCase() ||
-        l.id.toLowerCase() === language.toLowerCase()
-    ) || LANGUAGES[0];
-
-  // Filtered languages for popover
-  const filteredLanguages = LANGUAGES.filter((l) => {
-    if (!languageSearch.trim()) return true;
-    const q = languageSearch.toLowerCase().trim();
-    return (
-      l.name.toLowerCase().includes(q) ||
-      l.englishName.toLowerCase().includes(q) ||
-      l.nativeName.toLowerCase().includes(q) ||
-      l.label.toLowerCase().includes(q) ||
-      l.id.toLowerCase().includes(q) ||
-      l.code.toLowerCase().includes(q)
-    );
-  });
 
   // Single variable controlling all three width dimensions together
   const sidebarWidth = isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
@@ -299,82 +202,6 @@ export function AppShell({ children }: AppShellProps) {
           </nav>
         </aside>
       )}
-
-      {/* PORTAL-BASED LANGUAGE SELECTION POPOVER (Positioned to the right of rail in portal) */}
-      {mounted &&
-        languageMenuOpen &&
-        langButtonCoords &&
-        createPortal(
-          <div
-            ref={langPopoverRef}
-            style={{
-              position: "fixed",
-              top: isCollapsed
-                ? Math.max(16, Math.min(langButtonCoords.top - 120, window.innerHeight - 380))
-                : Math.max(16, langButtonCoords.top - 340),
-              left: isCollapsed ? langButtonCoords.right + 12 : langButtonCoords.left,
-              width: isCollapsed ? 280 : Math.max(250, langButtonCoords.width),
-              zIndex: 99999,
-            }}
-            className="rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-2.5 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150 text-foreground"
-          >
-            <div className="flex items-center justify-between px-1 pb-1 border-b border-white/10">
-              <span className="text-xs font-bold text-muted uppercase tracking-wider font-mono">
-                {t["nav.selectLanguage"] || "Select Language"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setLanguageMenuOpen(false)}
-                className="text-muted hover:text-foreground p-1 rounded-md"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted" />
-              <input
-                type="text"
-                autoFocus
-                placeholder={t["nav.searchLanguages"] || "Search languages..."}
-                value={languageSearch}
-                onChange={(e) => setLanguageSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
-              />
-            </div>
-
-            {/* Scrollable Language List */}
-            <div className="overflow-y-auto max-h-64 space-y-0.5 custom-scrollbar pr-0.5">
-              {filteredLanguages.map((langOpt) => {
-                const isSelected =
-                  langOpt.name.toLowerCase() === language.toLowerCase();
-                return (
-                  <button
-                    key={langOpt.id}
-                    type="button"
-                    onClick={() => handleSelectLanguage(langOpt)}
-                    className={cn(
-                      "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition-colors",
-                      isSelected
-                        ? "bg-amber-400/20 text-amber-300 font-bold border border-amber-400/40"
-                        : "hover:bg-white/[0.06] text-foreground"
-                    )}
-                  >
-                    <span className="truncate">
-                      <span className="font-bold">{langOpt.nativeName}</span>{" "}
-                      <span className="text-[11px] text-muted">
-                        ({langOpt.name})
-                      </span>
-                    </span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>,
-          document.body
-        )}
 
       {/* 2. MOBILE SLIDE-OVER DRAWER (slide-in from left with smooth animation) */}
       <AnimatePresence>
@@ -482,35 +309,8 @@ export function AppShell({ children }: AppShellProps) {
             )}
           </div>
 
-          {/* Right Controls */}
+          {/* Right Controls: Theme toggle, Enter Team / active team badge, Settings gear */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Language Selector */}
-            <button
-              ref={topBarLangButtonRef}
-              type="button"
-              onClick={(e) => openLanguagePopover(e.currentTarget)}
-              title={`Language: ${currentLangOption.label}`}
-              aria-label="Select language"
-              className="h-9 px-2.5 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors duration-150 text-muted hover:text-foreground flex items-center gap-1.5 text-xs font-semibold"
-            >
-              <Globe className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="hidden sm:inline text-xs font-medium text-foreground">
-                {currentLangOption.nativeName}
-              </span>
-              <ChevronDown className="w-3 h-3 text-muted" />
-            </button>
-
-            {/* Country selector with flag */}
-            <CountrySelector
-              value={region}
-              onChange={(c) => {
-                setRegion(c);
-                api.setTeamRegion(c).catch(() => { });
-              }}
-              compact
-              hideSublines
-            />
-
             {/* Theme toggle */}
             <ThemeSwitcher />
 
@@ -521,7 +321,7 @@ export function AppShell({ children }: AppShellProps) {
               onClick={() => setJoinTeamModalOpen(true)}
               className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm h-9"
             >
-              <span>{t["nav.enterTeam"] || "Enter Team"}</span>
+              <span>{hasTeam && session?.team?.name ? session.team.name : (t["nav.enterTeam"] || "Enter Team")}</span>
             </Button>
 
             {/* Settings gear */}
@@ -530,7 +330,7 @@ export function AppShell({ children }: AppShellProps) {
               onClick={() => setSettingsOpen(true)}
               title="Settings & Calibration"
               aria-label="Open settings"
-              className="w-9 h-9 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0"
+              className="w-9 h-9 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
             >
               <Settings className="w-4 h-4 text-foreground/80 hover:rotate-45 transition-transform" />
             </button>

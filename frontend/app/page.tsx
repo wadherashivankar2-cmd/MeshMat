@@ -188,8 +188,8 @@ export default function HomePage() {
             <form onSubmit={handleInlineJoin} className="w-full flex items-center gap-2.5">
               <input
                 type="text"
-                maxLength={6}
-                placeholder="6-character code"
+                maxLength={8}
+                placeholder="4-8 char code"
                 value={joinCode}
                 onChange={(e) => {
                   setJoinCode(e.target.value.toUpperCase());
@@ -199,8 +199,11 @@ export default function HomePage() {
               />
               <button
                 type="submit"
-                disabled={joinLoading || joinCode.trim().length === 0}
-                className="h-[52px] px-7 rounded-2xl bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.1] border border-white/15 hover:border-emerald-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0"
+                disabled={joinLoading || joinCode.trim().length < 4}
+                className={`h-[52px] px-7 rounded-2xl backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] border text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
+                    ? "bg-emerald-500/20 border-emerald-400/80 text-emerald-200 shadow-[0_6px_20px_rgba(16,185,129,0.28)] hover:bg-emerald-500/30 hover:-translate-y-0.5 active:scale-[0.98]"
+                    : "bg-surface-2/90 border-white/15 text-foreground hover:bg-white/[0.1] hover:border-emerald-400/70"
+                  }`}
               >
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -243,7 +246,7 @@ export default function HomePage() {
                 <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10 text-[10px] font-mono text-muted">
                   <span className="text-emerald-400 font-bold uppercase tracking-wider">11v11</span>
                   <span>105×68m</span>
-                  <span className="text-cyan-400 font-bold">Cypher Engine</span>
+                  <span className="text-cyan-400 font-bold">Live Vectors</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
@@ -255,11 +258,10 @@ export default function HomePage() {
                         key={f}
                         type="button"
                         onClick={() => setPreviewFormation(f)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-all duration-150 cursor-pointer ${
-                          previewFormation === f
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-all duration-150 cursor-pointer ${previewFormation === f
                             ? "bg-emerald-500/20 text-white border border-emerald-400/70 ring-2 ring-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)]"
                             : "bg-white/5 text-muted hover:text-foreground border border-white/10 hover:border-emerald-400/50"
-                        }`}
+                          }`}
                       >
                         {f}
                       </button>

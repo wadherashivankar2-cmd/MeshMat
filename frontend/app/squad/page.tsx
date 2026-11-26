@@ -204,13 +204,13 @@ export default function SquadPage() {
               roster: nextRoster.map((p, i) => normalizePlayer(p, i)),
             });
           }
-        } catch {}
+        } catch { }
       }
 
       // Persist to backend asynchronously
       try {
         await api.updatePlayer(playerId, { leadershipRole: role });
-      } catch {}
+      } catch { }
     },
     [roster, pitchAssignments, currentTeamId]
   );
@@ -314,33 +314,52 @@ export default function SquadPage() {
         fetchedRoster.length > 0
           ? fetchedRoster
           : storedRoster.length > 0
-          ? storedRoster
-          : localRoster;
+            ? storedRoster
+            : localRoster;
 
       // 1. Priority A: Hydrate from unified store (meshmat:v2:store) or saved layout
       const localLayout =
         (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0)
           ? {
-              formationId: storedSquad.formationId,
-              formationName: storedSquad.formationName,
-              slotAssignments: storedSquad.players.map((p) => ({
-                slotId: p.slotId || `pos_${p.number}`,
-                playerId: p.id,
-                x: p.x,
-                y: p.y,
-                label: p.position || p.slotLabel,
-              })),
-            }
+            formationId: storedSquad.formationId,
+            formationName: storedSquad.formationName,
+            slotAssignments: storedSquad.players.map((p) => ({
+              slotId: p.slotId || `pos_${p.number}`,
+              playerId: p.id,
+              x: p.x,
+              y: p.y,
+              label: p.position || p.slotLabel,
+            })),
+          }
           : getSavedLayoutFromStorage(`${targetTeamId}_${region}`) || getSavedLayoutFromStorage(targetTeamId);
 
       if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0 && effectiveRoster.length > 0) {
-        const restoredSlots: FormationSlot[] = localLayout.slotAssignments.map((sa) => ({
-          id: sa.slotId,
-          label: sa.label || "POS",
-          role: inferTacticalRole(sa.x, sa.y).role,
-          x: sa.x,
-          y: sa.y,
-        }));
+        const restoredFId = localLayout.formationId || DEFAULT_FORMATION_ID;
+        const restoredFName =
+          localLayout.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
+        const baseSlots = (FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]).slots.map((s) => ({ ...s }));
+
+        const restoredSlots: FormationSlot[] =
+          localLayout.slotAssignments.length >= 11
+            ? localLayout.slotAssignments.map((sa) => ({
+              id: sa.slotId,
+              label: sa.label || "POS",
+              role: inferTacticalRole(sa.x, sa.y).role,
+              x: sa.x,
+              y: sa.y,
+            }))
+            : baseSlots.map((bs) => {
+              const saved = localLayout.slotAssignments.find((sa) => sa.slotId === bs.id);
+              return saved
+                ? {
+                  id: saved.slotId,
+                  label: saved.label || bs.label,
+                  role: inferTacticalRole(saved.x, saved.y).role,
+                  x: saved.x,
+                  y: saved.y,
+                }
+                : bs;
+            });
 
         const restoredAssignments: Record<string, PlayerRosterItem> = {};
         for (const sa of localLayout.slotAssignments) {
@@ -351,10 +370,6 @@ export default function SquadPage() {
             }
           }
         }
-
-        const restoredFId = localLayout.formationId || DEFAULT_FORMATION_ID;
-        const restoredFName =
-          localLayout.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
 
         setRoster(effectiveRoster);
         setPlacedSlots(restoredSlots);
@@ -572,7 +587,7 @@ export default function SquadPage() {
       try {
         localStorage.removeItem(`${SQUAD_STORAGE_KEY_PREFIX}${currentTeamId}`);
         localStorage.removeItem(`${SQUAD_STORAGE_KEY_PREFIX}${currentTeamId}_${region}`);
-      } catch {}
+      } catch { }
     }
   };
 

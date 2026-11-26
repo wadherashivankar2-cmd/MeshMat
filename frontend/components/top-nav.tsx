@@ -7,7 +7,6 @@ import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { ThemeSwitcher } from "./theme-switcher";
 import { DemoRoleSwitcher } from "./demo-role-switcher";
-import { LanguageSelector } from "./language-selector";
 import { SettingsModal } from "./settings-modal";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -85,18 +84,13 @@ export function TopNav() {
             </nav>
           )}
 
-          {/* Right Action Controls: Role switcher, Language, Theme, Auth, and Pinned Settings */}
+          {/* Right Action Controls: Role switcher, Theme, Auth, and Pinned Settings */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {hasActiveSession && session?.team?.is_demo && (
               <div className="hidden lg:block shrink-0">
                 <DemoRoleSwitcher />
               </div>
             )}
-
-            {/* Quick Language Badge */}
-            <div className="shrink-0">
-              <LanguageSelector variant="badge" />
-            </div>
 
             {/* Quick Theme Switcher */}
             <div className="hidden xs:block shrink-0">
