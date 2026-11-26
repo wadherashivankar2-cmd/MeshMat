@@ -91,7 +91,7 @@ export default function HomePage() {
       });
       router.push("/squad");
     } catch {
-      router.push("/squad");
+      setFullscreenLoading(false);
     }
   };
 

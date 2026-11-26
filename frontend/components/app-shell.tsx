@@ -48,7 +48,7 @@ const useIsomorphicLayoutEffect =
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, hydrated: authHydrated } = useAuth();
   const { language, setLanguage, region, setRegion, t } = useAppStore();
 
   const hasTeam = Boolean(session?.team);
@@ -68,9 +68,9 @@ export function AppShell({ children }: AppShellProps) {
   const topBarLangButtonRef = useRef<HTMLButtonElement>(null);
   const langPopoverRef = useRef<HTMLDivElement>(null);
 
-  // Direct URL guard: visits to /squad, /simulate, /training, /improve with no team redirect to Home
+  // Direct URL guard: wait for hydration before redirecting visits to /squad, /simulate, /training, /improve with no team
   useEffect(() => {
-    if (mounted && !hasTeam) {
+    if (mounted && authHydrated && !hasTeam) {
       if (
         pathname.startsWith("/squad") ||
         pathname.startsWith("/simulate") ||
@@ -80,7 +80,7 @@ export function AppShell({ children }: AppShellProps) {
         router.replace("/");
       }
     }
-  }, [mounted, hasTeam, pathname, router]);
+  }, [mounted, authHydrated, hasTeam, pathname, router]);
 
   // Synchronize state before first browser paint
   useIsomorphicLayoutEffect(() => {
