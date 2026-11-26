@@ -2,7 +2,7 @@ import { z } from "zod";
 import { clampAttribute } from "./attributes";
 import { rateAction, type PitchPlayer } from "./actions";
 import { ENGINE_CONFIG } from "./config";
-import { getFormationEffects } from "./formation";
+import { getFormationEffects, teamRating } from "./formation";
 import { resolvePlaystyle } from "./playstyle";
 import { getPositionBaseline } from "./positions";
 import {
@@ -791,5 +791,66 @@ export function resolveShotAttempt(
       blocker,
     },
     warnings: [...evalRes.warnings, ...eventRes.warnings],
+  };
+}
+
+export interface TeamStripRatings {
+  passing: number;
+  press: number;
+  finishing: number;
+  defence: number;
+}
+
+export function computeTeamRatingsStrip(input: {
+  userPlayers: unknown[];
+  opponentPlayers: unknown[];
+  opponentStrength: OpponentStrength | string;
+}): EngineResult<{ own: TeamStripRatings; opp: TeamStripRatings }> {
+  const userTeam = toEngineTeam(input.userPlayers, { isOpponent: false });
+  const oppTeam = toEngineTeam(input.opponentPlayers, {
+    isOpponent: true,
+    opponentStrength: input.opponentStrength,
+  });
+
+  const ownPlayers = userTeam.value.map((p) => p.player);
+  const oppPlayers = oppTeam.value.map((p) => p.player);
+
+  const ownPass = teamRating(ownPlayers, "pass");
+  const ownPress = teamRating(ownPlayers, "press");
+  const ownFin = teamRating(ownPlayers, "shot");
+  const ownDef = teamRating(ownPlayers, "tackle");
+
+  const oppPass = teamRating(oppPlayers, "pass");
+  const oppPress = teamRating(oppPlayers, "press");
+  const oppFin = teamRating(oppPlayers, "shot");
+  const oppDef = teamRating(oppPlayers, "tackle");
+
+  return {
+    value: {
+      own: {
+        passing: Math.round(ownPass.value * 100),
+        press: Math.round(ownPress.value * 100),
+        finishing: Math.round(ownFin.value * 100),
+        defence: Math.round(ownDef.value * 100),
+      },
+      opp: {
+        passing: Math.round(oppPass.value * 100),
+        press: Math.round(oppPress.value * 100),
+        finishing: Math.round(oppFin.value * 100),
+        defence: Math.round(oppDef.value * 100),
+      },
+    },
+    warnings: [
+      ...userTeam.warnings,
+      ...oppTeam.warnings,
+      ...ownPass.warnings,
+      ...ownPress.warnings,
+      ...ownFin.warnings,
+      ...ownDef.warnings,
+      ...oppPass.warnings,
+      ...oppPress.warnings,
+      ...oppFin.warnings,
+      ...oppDef.warnings,
+    ],
   };
 }

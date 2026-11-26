@@ -16,6 +16,7 @@ import {
 } from "@/lib/v2-store";
 import {
   OPPONENT_STRENGTHS,
+  computeTeamRatingsStrip,
   evaluateSimulateLanes,
   evaluateSimulateShot,
   resolvePassAttempt,
@@ -1192,6 +1193,16 @@ export default function SimulatePage() {
   const squadFormationId = useMemo(() => {
     return getStoredSquad()?.formationId || DEFAULT_FORMATION_ID;
   }, [activeUserPlayers]);
+
+  const ratingsStrip = useMemo(() => {
+    return computeTeamRatingsStrip({
+      userPlayers: activeUserPlayers,
+      opponentPlayers,
+      opponentStrength,
+    }).value;
+    // Re-evaluate whenever squad, formation, playstyle, or opponent strength changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUserPlayers, opponentPlayers, opponentStrength, squadFormationId, playstyle]);
 
   const laneEvalMemo = useMemo(() => {
     if (
@@ -2590,6 +2601,44 @@ export default function SimulatePage() {
                   </button>
                 </div>
               </div>
+            </div>
+
+            {/* Team Ratings Strip (Own vs Opp, 4 compact bars 0-100, tabular numbers) */}
+            <div
+              data-testid="ratings-strip"
+              className="w-full shrink-0 mb-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] font-mono tabular-nums"
+            >
+              {(
+                [
+                  { label: t["simulate.own"] || "Own", color: "#22D3EE", data: ratingsStrip.own },
+                  { label: t["simulate.opp"] || "Opp", color: "#FBBF24", data: ratingsStrip.opp },
+                ] as const
+              ).map((side) => (
+                <div key={side.label} className="flex items-center gap-3 flex-1 min-w-[260px]">
+                  <span className="font-black uppercase w-7 shrink-0" style={{ color: side.color }}>
+                    {side.label}
+                  </span>
+                  {(
+                    [
+                      { key: t["simulate.passing"] || "Passing", val: side.data.passing },
+                      { key: t["simulate.press"] || "Press", val: side.data.press },
+                      { key: t["simulate.finishing"] || "Finishing", val: side.data.finishing },
+                      { key: t["simulate.defence"] || "Defence", val: side.data.defence },
+                    ] as const
+                  ).map((bar) => (
+                    <div key={bar.key} className="flex items-center gap-1.5 flex-1 min-w-[54px]">
+                      <span className="text-muted truncate">{bar.key}</span>
+                      <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden min-w-[20px]">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{ width: `${bar.val}%`, backgroundColor: side.color }}
+                        />
+                      </div>
+                      <span className="font-bold text-foreground w-5 text-right">{bar.val}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
 
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
