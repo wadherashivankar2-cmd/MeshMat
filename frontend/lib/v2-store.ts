@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const V2_STORE_KEY = "meshmat:v2:store";
 export const STORE_SCHEMA_VERSION = 2;
 
@@ -124,12 +126,19 @@ export interface RecordedMove {
   insight?: string;
 }
 
+export const OpponentStrengthSchema = z
+  .enum(["Weak", "Average", "Strong", "Elite"])
+  .default("Average");
+
+export type OpponentStrengthPreset = z.infer<typeof OpponentStrengthSchema>;
+
 export interface SimulateStoreData {
   playstyle?: string;
   passRisk?: string;
   tempo?: string;
   scenarioMode?: string;
   opponentShape?: string;
+  opponentStrength?: OpponentStrengthPreset;
   selectedScenarioId?: string;
   throwInZone?: string;
   freeKickType?: string;
@@ -459,7 +468,12 @@ export function setStoredTrainingSessions(sessions: TrainingSession[]): void {
 
 export function getStoredSimulateData(): SimulateStoreData {
   const store = readV2Store();
-  return store.simulate || {};
+  const sim = store.simulate || {};
+  const parsedStrength = OpponentStrengthSchema.safeParse(sim.opponentStrength);
+  return {
+    ...sim,
+    opponentStrength: parsedStrength.success ? parsedStrength.data : "Average",
+  };
 }
 
 export function setStoredSimulateData(sim: Partial<SimulateStoreData>): void {

@@ -20,6 +20,10 @@ export interface PassContext {
   passType?: "pass" | "throughBall" | "longBall" | "cross";
   formation?: string;
   playstyle?: Playstyle | string;
+  secondaryPlaystyle?: Playstyle | string;
+  secondaryPlaystyleWeight?: number;
+  riskAppetite?: number;
+  tempo?: number;
   laneWidthM?: number;
 }
 
@@ -136,6 +140,33 @@ export function evaluatePass(
   if (context.formation !== undefined) warnings.push(...formFx.warnings);
   if (context.playstyle !== undefined) warnings.push(...styleFx.warnings);
 
+  let effectiveRiskAppetite = styleFx.value.riskAppetite;
+  let effectiveTempo = styleFx.value.tempo;
+  let effectiveLaneUnlockOffset = styleFx.value.laneUnlockOffset;
+
+  if (context.secondaryPlaystyle !== undefined) {
+    const secFx = getPlaystyleEffects(context.secondaryPlaystyle);
+    warnings.push(...secFx.warnings);
+    const rawW =
+      typeof context.secondaryPlaystyleWeight === "number" &&
+      Number.isFinite(context.secondaryPlaystyleWeight)
+        ? Math.max(0, Math.min(1, context.secondaryPlaystyleWeight))
+        : ENGINE_CONFIG.adapter.secondaryPlaystyleWeight;
+    const primaryW = 1 - rawW;
+    effectiveRiskAppetite =
+      styleFx.value.riskAppetite * primaryW + secFx.value.riskAppetite * rawW;
+    effectiveTempo = styleFx.value.tempo * primaryW + secFx.value.tempo * rawW;
+    effectiveLaneUnlockOffset =
+      styleFx.value.laneUnlockOffset * primaryW + secFx.value.laneUnlockOffset * rawW;
+  }
+
+  if (typeof context.riskAppetite === "number" && Number.isFinite(context.riskAppetite)) {
+    effectiveRiskAppetite = Math.max(0, Math.min(1, context.riskAppetite));
+  }
+  if (typeof context.tempo === "number" && Number.isFinite(context.tempo)) {
+    effectiveTempo = Math.max(0, Math.min(1, context.tempo));
+  }
+
   const laneWidthM =
     typeof context.laneWidthM === "number" &&
     Number.isFinite(context.laneWidthM) &&
@@ -249,8 +280,8 @@ export function evaluatePass(
   // Team context
   const contextImpact =
     formFx.value.linkUpBonus * 0.5 +
-    (styleFx.value.riskAppetite - 0.5) * -0.05 +
-    (styleFx.value.tempo - 0.5) * -0.03;
+    (effectiveRiskAppetite - 0.5) * -0.05 +
+    (effectiveTempo - 0.5) * -0.03;
 
   const baseX0 =
     actionType === "throughBall"
@@ -290,7 +321,7 @@ export function evaluatePass(
 
   // Unlock rules
   const unlockOffset =
-    formFx.value.laneUnlockThresholdOffset + styleFx.value.laneUnlockOffset;
+    formFx.value.laneUnlockThresholdOffset + effectiveLaneUnlockOffset;
   const minLaneProb = Math.max(0.1, pCfg.unlockThresholds.baseLaneProbMin + unlockOffset);
 
   let unlocked = successProbability >= minLaneProb && !offside;

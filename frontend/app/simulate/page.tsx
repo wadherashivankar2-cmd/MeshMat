@@ -12,7 +12,9 @@ import {
   setStoredSquad,
   normalizePlayer,
   getStoredRegion,
+  OpponentStrengthPreset,
 } from "@/lib/v2-store";
+import { OPPONENT_STRENGTHS } from "@/lib/engine";
 import { getOpponent11 } from "@/lib/opponent-shapes";
 import { computeSynchronizedStep, computePassPathways, placePillWithoutOverlap } from "@/lib/sync-movement";
 import {
@@ -265,6 +267,7 @@ export default function SimulatePage() {
   // Scenario Mode Controls
   const [scenarioMode, setScenarioMode] = useState<SimScenarioMode>("open_play");
   const [opponentShape, setOpponentShape] = useState<OpponentShape>("4_4_2");
+  const [opponentStrength, setOpponentStrength] = useState<OpponentStrengthPreset>("Average");
   const [throwInZone, setThrowInZone] = useState<ThrowInZone>("midfield");
   const [freeKickType, setFreeKickType] = useState<FreeKickType>("direct");
   const [passRisk, setPassRisk] = useState<string>("balanced");
@@ -343,6 +346,7 @@ export default function SimulatePage() {
         if (stored.tempo) setTempo(stored.tempo);
         if (stored.scenarioMode) setScenarioMode(stored.scenarioMode as SimScenarioMode);
         if (stored.opponentShape) setOpponentShape(stored.opponentShape as OpponentShape);
+        if (stored.opponentStrength) setOpponentStrength(stored.opponentStrength);
         if (stored.selectedScenarioId) setSelectedScenarioId(stored.selectedScenarioId);
         if (stored.passTypeMode) setPassTypeMode(stored.passTypeMode as "auto" | "feet" | "through");
         if (stored.selectedManager) setSelectedManager(stored.selectedManager);
@@ -2404,33 +2408,33 @@ export default function SimulatePage() {
                   </div>
                 </div>
 
-              {/* Tactical Pitch Markings SVG */}
-              <svg
-                className="absolute inset-0 w-full h-full"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}
-              >
-                <defs>
-                  <marker id="arrow-gold" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#fbbf24" />
-                  </marker>
-                  <marker id="arrow-cyan" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22d3ee" />
-                  </marker>
-                  <marker id="arrow-defensive" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#38bdf8" />
-                  </marker>
-                  <marker id="arrow-fair" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22c55e" />
-                  </marker>
-                  <marker id="arrow-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
-                  </marker>
-                  <marker id="arrow-super-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                    <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
-                  </marker>
-                </defs>
+                {/* Tactical Pitch Markings SVG */}
+                <svg
+                  className="absolute inset-0 w-full h-full"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}
+                >
+                  <defs>
+                    <marker id="arrow-gold" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#fbbf24" />
+                    </marker>
+                    <marker id="arrow-cyan" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22d3ee" />
+                    </marker>
+                    <marker id="arrow-defensive" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#38bdf8" />
+                    </marker>
+                    <marker id="arrow-fair" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22c55e" />
+                    </marker>
+                    <marker id="arrow-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
+                    </marker>
+                    <marker id="arrow-super-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
+                    </marker>
+                  </defs>
 
                   {/* Pitch Border */}
                   <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
@@ -3009,6 +3013,29 @@ export default function SimulatePage() {
                     {OPPONENT_SHAPES.map((opp) => (
                       <option key={opp.id} value={opp.id}>
                         {opp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 3b. Opponent Strength */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Opponent strength
+                  </label>
+                  <select
+                    aria-label="Opponent strength"
+                    value={opponentStrength}
+                    onChange={(e) => {
+                      const val = e.target.value as OpponentStrengthPreset;
+                      setOpponentStrength(val);
+                      persistSimulateSetting({ opponentStrength: val });
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    {OPPONENT_STRENGTHS.map((str) => (
+                      <option key={str} value={str}>
+                        {str}
                       </option>
                     ))}
                   </select>

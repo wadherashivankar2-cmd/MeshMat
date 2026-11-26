@@ -32,6 +32,26 @@ const EngineConfigSchema = z.object({
     deltaCap: z.number().positive(),
     diminishingDecay: z.number().positive().max(1),
   }),
+  adapter: z.object({
+    secondaryPlaystyleWeight: z.number().min(0).max(1),
+    maxVisibleLanes: z.number().int().min(1).max(10),
+    opponentStrengthPresets: z.object({
+      Weak: z.number().min(1).max(99),
+      Average: z.number().min(1).max(99),
+      Strong: z.number().min(1).max(99),
+      Elite: z.number().min(1).max(99),
+    }),
+    passRiskMap: z.object({
+      safe: z.number().min(0).max(1),
+      balanced: z.number().min(0).max(1),
+      high: z.number().min(0).max(1),
+    }),
+    tempoMap: z.object({
+      controlled: z.number().min(0).max(1),
+      normal: z.number().min(0).max(1),
+      high: z.number().min(0).max(1),
+    }),
+  }),
   positionFit: z.object({
     penaltyPerZone: z.number().nonnegative(),
     penaltyCap: z.number().nonnegative(),
@@ -123,6 +143,26 @@ const RAW_CONFIG = {
     inputMax: 100,
     deltaCap: 25,
     diminishingDecay: 0.75,
+  },
+  adapter: {
+    secondaryPlaystyleWeight: 0.30,
+    maxVisibleLanes: 4,
+    opponentStrengthPresets: {
+      Weak: 50,
+      Average: 62,
+      Strong: 74,
+      Elite: 85,
+    },
+    passRiskMap: {
+      safe: 0.25,
+      balanced: 0.50,
+      high: 0.80,
+    },
+    tempoMap: {
+      controlled: 0.30,
+      normal: 0.55,
+      high: 0.85,
+    },
   },
   positionFit: {
     penaltyPerZone: 3,
