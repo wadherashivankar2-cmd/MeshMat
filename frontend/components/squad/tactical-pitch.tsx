@@ -796,7 +796,29 @@ export function TacticalPitch({
                                     key={player.id}
                                     draggable
                                     onDragStart={(e) => handleBenchDragStart(e, player)}
-                                    onClick={() => setCardPlayer({ player, slotLabel: "Bench" })}
+                                    onDragOver={(e) => {
+                                      e.preventDefault();
+                                      e.dataTransfer.dropEffect = "move";
+                                    }}
+                                    onDrop={(e) => {
+                                      try {
+                                        const dataStr = e.dataTransfer.getData("application/json");
+                                        if (!dataStr) return;
+                                        const data = JSON.parse(dataStr);
+                                        if (data.type === "armband") {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          onAssignArmband?.(player.id, data.role);
+                                        }
+                                      } catch {}
+                                    }}
+                                    onClick={() => {
+                                      if (activeArmbandAssignRole) {
+                                        onAssignArmband?.(player.id, activeArmbandAssignRole);
+                                      } else {
+                                        setCardPlayer({ player, slotLabel: "Bench" });
+                                      }
+                                    }}
                                     className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-grab active:cursor-grabbing select-none"
                                     title={`Drag ${player.name} onto pitch or click to inspect`}
                                   >

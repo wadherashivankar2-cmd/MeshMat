@@ -7,7 +7,7 @@ import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formation
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
-import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer } from "@/lib/v2-store";
+import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer, setStoredArmbands } from "@/lib/v2-store";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -153,46 +153,66 @@ export default function SquadPage() {
       const targetPlayer = roster.find((p) => p.id === playerId);
       if (!targetPlayer) return;
 
-      if (role === "captain") {
-        setCaptainId(playerId);
-        if (currentViceCaptain?.id === playerId) setViceCaptainId(null);
-      } else if (role === "vice_captain") {
-        setViceCaptainId(playerId);
-        if (currentCaptain?.id === playerId) setCaptainId(null);
-      }
+      // If dropped on the player who already holds this tag, nothing changes
+      if (targetPlayer.leadershipRole === role) return;
 
-      // Optimistic update across roster
-      setRoster((prev) =>
-        prev.map((p) => {
-          if (p.id === playerId) {
-            return { ...p, leadershipRole: role };
-          }
-          if (p.leadershipRole === role) {
-            return { ...p, leadershipRole: "none" };
-          }
-          return p;
-        })
-      );
-
-      // Optimistic update across pitch assignments
-      setPitchAssignments((prev) => {
-        const next = { ...prev };
-        for (const [sId, p] of Object.entries(next)) {
-          if (p.id === playerId) {
-            next[sId] = { ...p, leadershipRole: role };
-          } else if (p.leadershipRole === role) {
-            next[sId] = { ...p, leadershipRole: "none" };
-          }
+      const nextRoster = roster.map((p) => {
+        if (p.id === playerId) {
+          return { ...p, leadershipRole: role };
         }
-        return next;
+        if (p.leadershipRole === role) {
+          return { ...p, leadershipRole: "none" as const };
+        }
+        return p;
       });
 
-      // Persist to backend and re-materialize SYNERGIZES_WITH graph aura
+      const nextAssignments: Record<string, PlayerRosterItem> = {};
+      for (const [sId, p] of Object.entries(pitchAssignments)) {
+        if (p.id === playerId) {
+          nextAssignments[sId] = { ...p, leadershipRole: role };
+        } else if (p.leadershipRole === role) {
+          nextAssignments[sId] = { ...p, leadershipRole: "none" };
+        } else {
+          nextAssignments[sId] = p;
+        }
+      }
+
+      const nextCaptainId = nextRoster.find((p) => p.leadershipRole === "captain")?.id ?? null;
+      const nextViceCaptainId = nextRoster.find((p) => p.leadershipRole === "vice_captain")?.id ?? null;
+
+      setCaptainId(nextCaptainId);
+      setViceCaptainId(nextViceCaptainId);
+      setRoster(nextRoster);
+      setPitchAssignments(nextAssignments);
+
+      // Persist immediately to v2-store and squad layout
+      setStoredArmbands(nextCaptainId, nextViceCaptainId);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`meshmat:squad-roster:${currentTeamId}`, JSON.stringify(nextRoster));
+          const currentStored = getStoredSquad();
+          if (currentStored) {
+            setStoredSquad({
+              ...currentStored,
+              captainId: nextCaptainId,
+              viceCaptainId: nextViceCaptainId,
+              players: currentStored.players.map((p) => {
+                if (p.id === playerId) return { ...p, leadershipRole: role };
+                if (p.leadershipRole === role) return { ...p, leadershipRole: "none" };
+                return p;
+              }),
+              roster: nextRoster.map((p, i) => normalizePlayer(p, i)),
+            });
+          }
+        } catch {}
+      }
+
+      // Persist to backend asynchronously
       try {
         await api.updatePlayer(playerId, { leadershipRole: role });
-      } catch (err) { }
+      } catch {}
     },
-    [roster]
+    [roster, pitchAssignments, currentTeamId]
   );
 
   // Track latest state in ref to avoid stale closures in saving
