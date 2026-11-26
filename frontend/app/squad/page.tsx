@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
@@ -125,6 +125,15 @@ export default function SquadPage() {
 
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
+
+  // Undo Clear snapshot & 5-second toast timer
+  const [undoSnapshot, setUndoSnapshot] = useState<{
+    roster: PlayerRosterItem[];
+    pitchAssignments: Record<string, PlayerRosterItem>;
+    captainId: string | null;
+    viceCaptainId: string | null;
+  } | null>(null);
+  const undoTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Armband Dock Drag/Assign State
   const [activeArmbandRole, setActiveArmbandRole] = useState<"captain" | "vice_captain" | null>(null);
@@ -489,12 +498,73 @@ export default function SquadPage() {
     });
   };
 
-  // Clear all pitch assignments
-  const handleClearPitch = () => {
+  // Move every fielded player to the bench
+  const handleBenchAll = () => {
+    if (Object.keys(pitchAssignments).length === 0) return;
+    const benchedRoster = roster.map((p) => ({
+      ...p,
+      status: "bench" as PlayerStatus,
+      playing: false,
+      slotId: null,
+    }));
+    setRoster(benchedRoster);
     setPitchAssignments({});
     setSelectedSlotId(null);
+    setStoredSquad({
+      formationId,
+      formationName,
+      captainId: currentCaptain?.id || null,
+      viceCaptainId: currentViceCaptain?.id || null,
+      players: [],
+      roster: benchedRoster.map((p, i) => normalizePlayer(p, i)),
+    });
+  };
+
+  // Clear all players from pitch AND bench (including captain/vice-captain), with 5s Undo toast
+  const handleClearPitch = () => {
+    if (roster.length === 0 && Object.keys(pitchAssignments).length === 0) return;
+
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setUndoSnapshot({
+      roster: [...roster],
+      pitchAssignments: { ...pitchAssignments },
+      captainId: currentCaptain?.id || null,
+      viceCaptainId: currentViceCaptain?.id || null,
+    });
+    undoTimerRef.current = setTimeout(() => {
+      setUndoSnapshot(null);
+    }, 5000);
+
+    setRoster([]);
+    setPitchAssignments({});
+    setSelectedSlotId(null);
+    setCaptainId(null);
+    setViceCaptainId(null);
     clearStoredSquad();
-    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, {});
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(`${SQUAD_STORAGE_KEY_PREFIX}${currentTeamId}`);
+        localStorage.removeItem(`${SQUAD_STORAGE_KEY_PREFIX}${currentTeamId}_${region}`);
+      } catch {}
+    }
+  };
+
+  const handleUndoClear = () => {
+    if (!undoSnapshot) return;
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setRoster(undoSnapshot.roster);
+    setPitchAssignments(undoSnapshot.pitchAssignments);
+    setCaptainId(undoSnapshot.captainId);
+    setViceCaptainId(undoSnapshot.viceCaptainId);
+    setStoredSquad({
+      formationId,
+      formationName,
+      captainId: undoSnapshot.captainId,
+      viceCaptainId: undoSnapshot.viceCaptainId,
+      players: Object.values(undoSnapshot.pitchAssignments).map((p, i) => normalizePlayer(p, i)),
+      roster: undoSnapshot.roster.map((p, i) => normalizePlayer(p, i)),
+    });
+    setUndoSnapshot(null);
   };
 
   // Inline update player profile
@@ -812,7 +882,7 @@ export default function SquadPage() {
               </select>
             </div>
 
-            {/* Action Buttons: Seed XI & Clear */}
+            {/* Action Buttons: Seed XI, Bench All & Clear */}
             <div className="space-y-2 pt-1">
               <button
                 type="button"
@@ -825,8 +895,18 @@ export default function SquadPage() {
 
               <button
                 type="button"
-                onClick={handleClearPitch}
+                onClick={handleBenchAll}
                 disabled={Object.keys(pitchAssignments).length === 0}
+                className="w-full h-10 px-4 rounded-xl border border-white/[0.1] bg-surface-2 hover:bg-white/[0.08] text-foreground font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5 text-amber-400" />
+                <span>Bench All</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClearPitch}
+                disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
                 className="w-full h-10 px-4 rounded-xl border border-white/[0.07] bg-transparent hover:bg-white/[0.06] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -899,6 +979,20 @@ export default function SquadPage() {
           }
         }}
       />
+      {/* 5-second Undo Clear Toast */}
+      {undoSnapshot && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white animate-in fade-in slide-in-from-bottom-4">
+          <span className="font-medium">Squad cleared from pitch and bench.</span>
+          <button
+            type="button"
+            onClick={handleUndoClear}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black hover:bg-amber-300 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
