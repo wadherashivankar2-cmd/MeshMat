@@ -921,6 +921,7 @@ export default function SimulatePage() {
     interactiveStep?.ballHolderId ||
     manualHolderId ||
     currentStep?.ballHolderId ||
+    activeUserPlayers.find((p) => (p as any).isBallHolder)?.id ||
     activeUserPlayers[0]?.id;
 
   const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
