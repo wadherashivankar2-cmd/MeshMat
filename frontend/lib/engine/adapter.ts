@@ -8,8 +8,10 @@ import { getPositionBaseline } from "./positions";
 import {
   evaluateAllLanes,
   evaluatePass,
+  evaluateShot,
   type LaneEvaluationItem,
   type PassEvaluation,
+  type ShotEvaluation,
 } from "./probability";
 import { mulberry32, resolveEvent } from "./rng";
 import {
@@ -668,5 +670,126 @@ export function resolvePassAttempt(
       interceptor,
     },
     warnings,
+  };
+}
+
+export interface ShotBlockerInfo {
+  id: string;
+  name: string;
+  number: number;
+  xPct: number;
+  yPct: number;
+}
+
+export interface EvaluateSimulateShotInput {
+  userPlayers: unknown[];
+  opponentPlayers: Array<{ id: string; name?: string; number?: number; x: number; y: number; position?: string; role?: string }>;
+  ballHolderId: string;
+  squadFormation: string;
+  opponentStrength: OpponentStrength | string;
+  selectedManager: string;
+}
+
+export interface EvaluateSimulateShotResult {
+  evaluation: ShotEvaluation;
+  chancePct: number;
+  blockers: ShotBlockerInfo[];
+}
+
+export function evaluateSimulateShot(
+  input: EvaluateSimulateShotInput
+): EngineResult<EvaluateSimulateShotResult> {
+  const warnings: string[] = [];
+  const userTeamRes = toEngineTeam(input.userPlayers, { isOpponent: false });
+  const oppTeamRes = toEngineTeam(input.opponentPlayers, {
+    isOpponent: true,
+    opponentStrength: input.opponentStrength,
+  });
+  warnings.push(...userTeamRes.warnings, ...oppTeamRes.warnings);
+
+  const shooter = userTeamRes.value.find((p) => p.player.id === input.ballHolderId) || userTeamRes.value[0];
+  const gkIdx = oppTeamRes.value.findIndex((p) => p.player.position === "GK");
+  const gk = gkIdx >= 0 ? oppTeamRes.value[gkIdx] : oppTeamRes.value[0];
+  const defenders = oppTeamRes.value.filter((_, idx) => idx !== gkIdx);
+
+  const formRes = mapSquadFormation(input.squadFormation);
+  const styleRes = mapManagerToPlaystyle(input.selectedManager);
+  const shotRes = evaluateShot(shooter, gk, defenders, {
+    formation: formRes.value,
+    playstyle: styleRes.value,
+  });
+  warnings.push(...shotRes.warnings);
+
+  const goalX = ENGINE_CONFIG.pitch.lengthM;
+  const goalY = ENGINE_CONFIG.pitch.widthM / 2;
+  const blockers: ShotBlockerInfo[] = [];
+
+  for (let i = 0; i < oppTeamRes.value.length; i++) {
+    if (i === gkIdx) continue;
+    const def = oppTeamRes.value[i];
+    const seg = pointToSeg(def.x, def.y, shooter.x, shooter.y, goalX, goalY);
+    if (seg.t > 0.02 && seg.t < 0.98 && seg.dist <= 2.2) {
+      const raw = input.opponentPlayers[i];
+      blockers.push({
+        id: def.player.id,
+        name: def.player.name,
+        number: typeof raw?.number === "number" ? raw.number : i + 1,
+        xPct: typeof raw?.x === "number" ? raw.x : 50,
+        yPct: typeof raw?.y === "number" ? raw.y : 50,
+      });
+    }
+  }
+
+  return {
+    value: {
+      evaluation: shotRes.value,
+      chancePct: Math.round(shotRes.value.successProbability * 100),
+      blockers,
+    },
+    warnings,
+  };
+}
+
+export type ShotOutcome = "goal" | "saved" | "blocked" | "off_target";
+
+export interface ResolveShotAttemptResult {
+  outcome: ShotOutcome;
+  evaluation: ShotEvaluation;
+  chancePct: number;
+  roll: number;
+  blocker: ShotBlockerInfo | null;
+}
+
+export function resolveShotAttempt(
+  input: EvaluateSimulateShotInput & { playSeed: number; stepIndex: number }
+): EngineResult<ResolveShotAttemptResult> {
+  const evalRes = evaluateSimulateShot(input);
+  const rng = mulberry32(deriveStepSeed(input.playSeed, input.stepIndex + 1000));
+  const eventRes = resolveEvent(evalRes.value.evaluation.successProbability, rng);
+  const subRoll = rng();
+
+  let outcome: ShotOutcome;
+  let blocker: ShotBlockerInfo | null = null;
+
+  if (eventRes.value.success) {
+    outcome = "goal";
+  } else if (evalRes.value.blockers.length > 0 && subRoll < 0.35) {
+    outcome = "blocked";
+    blocker = evalRes.value.blockers[0];
+  } else if (subRoll < 0.8) {
+    outcome = "saved";
+  } else {
+    outcome = "off_target";
+  }
+
+  return {
+    value: {
+      outcome,
+      evaluation: evalRes.value.evaluation,
+      chancePct: evalRes.value.chancePct,
+      roll: eventRes.value.roll,
+      blocker,
+    },
+    warnings: [...evalRes.warnings, ...eventRes.warnings],
   };
 }

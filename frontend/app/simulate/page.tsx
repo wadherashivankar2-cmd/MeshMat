@@ -17,8 +17,9 @@ import {
 import {
   OPPONENT_STRENGTHS,
   evaluateSimulateLanes,
+  evaluateSimulateShot,
   resolvePassAttempt,
-  toPitchMetres,
+  resolveShotAttempt,
   type RiskTier,
   type ReasonFactor,
 } from "@/lib/engine";
@@ -498,6 +499,8 @@ export default function SimulatePage() {
   } | null>(null);
   const [shotCount, setShotCount] = useState(0);
   const [hoveredGoal, setHoveredGoal] = useState(false);
+  const [blockedDefenderId, setBlockedDefenderId] = useState<string | null>(null);
+  const [shotTooltipOpen, setShotTooltipOpen] = useState(false);
   const ballOuterRef = useRef<HTMLDivElement>(null);
   const ballSvgRef = useRef<SVGSVGElement>(null);
   const ballAngleRef = useRef<number>(0);
@@ -750,6 +753,8 @@ export default function SimulatePage() {
     setShotBallTarget(null);
     setGkSaveTarget(null);
     setShotResult(null);
+    setBlockedDefenderId(null);
+    setShotTooltipOpen(false);
     setOwnScore(0);
     setOppScore(0);
   }, [clearManualPass]);
@@ -941,84 +946,58 @@ export default function SimulatePage() {
 
   const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
 
-  // Shot eligibility & logistic chance calculation (Part 6)
+  // Shot eligibility & engine evaluation (evaluateShot)
   const shotMetrics = useMemo(() => {
-    if (!ballHolder) return null;
-    const { x: xm, y: ym } = toPitchMetres(ballHolder.x, ballHolder.y);
-    const distM = Math.hypot(105 - xm, 34 - ym);
-    // Attacking third (x >= 66.67%) and within 28 metres of goal
-    if (ballHolder.x < 66.67 || distM > 28) return null;
-
-    // Angle subtended by posts (105, 30.34) and (105, 37.66)
-    const v1x = 105 - xm;
-    const v1y = 30.34 - ym;
-    const v2x = 105 - xm;
-    const v2y = 37.66 - ym;
-    const mag1 = Math.hypot(v1x, v1y) || 0.001;
-    const mag2 = Math.hypot(v2x, v2y) || 0.001;
-    const cosTheta = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (mag1 * mag2)));
-    const angleDeg = Math.acos(cosTheta) * (180 / Math.PI);
-
-    // Count opponents inside shot cone (triangle from shooter to posts with 1.2m buffer)
-    const blockers: SimPlayerCoordinates[] = [];
-    for (const opp of opponentPlayers) {
-      const { x: oxm, y: oym } = toPitchMetres(opp.x, opp.y);
-      if (oxm <= xm || oxm > 105) continue;
-      const t = (oxm - xm) / Math.max(0.01, 105 - xm);
-      const minY = ym + (30.34 - ym) * t - 1.2;
-      const maxY = ym + (37.66 - ym) * t + 1.2;
-      if (oym >= minY && oym <= maxY) {
-        blockers.push(opp);
-      }
-    }
-
-    const z = 0.85 - 0.14 * distM + 0.045 * angleDeg - 0.55 * blockers.length;
-    const chance = Math.round(Math.max(5, Math.min(92, 100 / (1 + Math.exp(-z)))));
+    if (!ballHolder || activeUserPlayers.length < 2 || opponentPlayers.length < 1) return null;
+    const res = evaluateSimulateShot({
+      userPlayers: activeUserPlayers,
+      opponentPlayers,
+      ballHolderId: ballHolder.id,
+      squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
+      opponentStrength,
+      selectedManager,
+    });
+    if (!res.value.evaluation.unlocked) return null;
     return {
-      distM,
-      angleDeg,
-      opponentsInCone: blockers.length,
-      blockers,
-      chance,
+      chance: res.value.chancePct,
+      evaluation: res.value.evaluation,
+      blockers: res.value.blockers,
+      reasons: res.value.evaluation.reasons,
+      riskTier: res.value.evaluation.riskTier,
     };
-  }, [ballHolder, opponentPlayers]);
+  }, [ballHolder, activeUserPlayers, opponentPlayers, opponentStrength, selectedManager]);
 
   const handleTakeShot = useCallback(() => {
-    if (!ballHolder || !shotMetrics || isShooting) return;
+    if (!ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
     setIsPlaying(false);
     setIsShooting(true);
     setShotResult(null);
+    setBlockedDefenderId(null);
+    setShotTooltipOpen(false);
 
-    // Deterministic seeded PRNG draw
-    let seed =
-      Math.round(ballHolder.x * 37 + ballHolder.y * 17) +
-      currentStepIdx * 101 +
-      shotCount * 53 +
-      ballHolder.number * 13;
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const roll = (seed / 4294967296) * 100;
+    const res = resolveShotAttempt({
+      userPlayers: activeUserPlayers,
+      opponentPlayers,
+      ballHolderId: ballHolder.id,
+      squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
+      opponentStrength,
+      selectedManager,
+      playSeed,
+      stepIndex: sequenceHistory.length + shotCount,
+    });
 
-    const { chance, blockers } = shotMetrics;
-    const targetGoalY = 47 + ((seed % 7) - 3) * 0.8;
-
-    let outcome: "goal" | "saved" | "blocked" | "off_target";
+    const { outcome, chancePct, blocker, roll } = res.value;
+    const targetGoalY = 47 + (Math.floor(roll * 7) - 3) * 0.8;
     let targetCoords = { x: 99.5, y: targetGoalY };
 
-    const outfieldBlockers = blockers.filter((b) => b.position !== "GK");
-    if (roll < chance) {
-      outcome = "goal";
-      targetCoords = { x: 99.5, y: targetGoalY };
-    } else if (outfieldBlockers.length > 0 && roll < chance + (100 - chance) * 0.35) {
-      outcome = "blocked";
-      const blk = outfieldBlockers[0];
-      targetCoords = { x: blk.x, y: blk.y };
-    } else if (roll < chance + (100 - chance) * 0.78) {
-      outcome = "saved";
+    if (outcome === "blocked" && blocker) {
+      targetCoords = { x: blocker.xPct, y: blocker.yPct };
+      setBlockedDefenderId(blocker.id);
+    } else if (outcome === "saved") {
       targetCoords = { x: 97, y: targetGoalY };
       setGkSaveTarget({ x: 97, y: targetGoalY });
-    } else {
-      outcome = "off_target";
-      targetCoords = { x: 99.5, y: seed % 2 === 0 ? 41.5 : 58.5 };
+    } else if (outcome === "off_target") {
+      targetCoords = { x: 99.5, y: roll < 0.5 ? 41.5 : 58.5 };
     }
 
     setShotBallTarget(targetCoords);
@@ -1026,12 +1005,24 @@ export default function SimulatePage() {
 
     setTimeout(() => {
       setIsShooting(false);
-      setShotResult({ outcome, chance });
+      setShotResult({ outcome, chance: chancePct });
       if (outcome === "goal") {
         setOwnScore((s) => s + 1);
       }
     }, 500);
-  }, [ballHolder, shotMetrics, isShooting, currentStepIdx, shotCount]);
+  }, [
+    ballHolder,
+    shotMetrics,
+    isShooting,
+    isPlayEnded,
+    activeUserPlayers,
+    opponentPlayers,
+    opponentStrength,
+    selectedManager,
+    playSeed,
+    sequenceHistory.length,
+    shotCount,
+  ]);
 
   const handleApplyScenario = useCallback(
     (sc: OppositionScenario) => {
@@ -2564,6 +2555,17 @@ export default function SimulatePage() {
                   <span className="text-foreground">{oppScore}</span>
                   <span className="text-[#FBBF24]">{t["simulate.opp"] || "Opp"}</span>
                 </div>
+                <button
+                  type="button"
+                  data-testid="reset-score-btn"
+                  onClick={() => {
+                    setOwnScore(0);
+                    setOppScore(0);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors"
+                >
+                  {t["simulate.resetScore"] || "Reset score"}
+                </button>
                 <span className="text-[11px] font-mono text-muted">
                   Step {currentStepIdx + 1} of {steps.length || 1}
                 </span>
@@ -2902,15 +2904,18 @@ export default function SimulatePage() {
                     </g>
                   )}
 
-                  {/* Shoot Option: Goal-ward white dashed lane + chance pill (Part 6) */}
-                  {shotMetrics && ballHolder && !isShooting && !shotBallTarget && (
+                  {/* Shoot Option: Goal-ward white dashed lane + chance pill */}
+                  {shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
                     <g
+                      onMouseEnter={() => setShotTooltipOpen(true)}
+                      onMouseLeave={() => setShotTooltipOpen(false)}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleTakeShot();
                       }}
                       className="cursor-pointer"
                       data-testid="shoot-option"
+                      aria-label={`Shoot, ${shotMetrics.chance}%, ${shotMetrics.riskTier}`}
                     >
                       <line
                         x1={ballHolder.x}
@@ -3008,6 +3013,41 @@ export default function SimulatePage() {
                     </div>
                     <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
                       {activeTooltipInfo.reasons.slice(0, 3).map((r) => (
+                        <li key={r.key} className="flex items-center justify-between gap-2">
+                          <span className="truncate">{formatEngineReason(r)}</span>
+                          <span
+                            className={cn(
+                              "shrink-0 font-bold",
+                              r.signedImpact >= 0 ? "text-emerald-400" : "text-rose-400"
+                            )}
+                          >
+                            {r.signedImpact >= 0 ? "+" : ""}
+                            {r.signedImpact.toFixed(2)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Shot Tooltip (top 3 reasons) */}
+                {shotTooltipOpen && shotMetrics && ballHolder && !isShooting && !shotBallTarget && (
+                  <div
+                    data-testid="shot-tooltip"
+                    className="absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2 translate-y-[16px]"
+                    style={{
+                      left: `${(ballHolder.x + 98.2) / 2}%`,
+                      top: `${(ballHolder.y + 50) / 2}%`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
+                      <span className="font-bold text-white">{t["simulate.shoot"] || "Shoot"}</span>
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-white/15 text-white">
+                        {shotMetrics.riskTier}
+                      </span>
+                    </div>
+                    <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                      {shotMetrics.reasons.slice(0, 3).map((r) => (
                         <li key={r.key} className="flex items-center justify-between gap-2">
                           <span className="truncate">{formatEngineReason(r)}</span>
                           <span
@@ -3219,7 +3259,12 @@ export default function SimulatePage() {
                     }}
                   >
                     <div className="relative flex flex-col items-center">
-                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]">
+                      <div
+                        className={cn(
+                          "w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                          blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse"
+                        )}
+                      >
                         <span>{opp.number}</span>
                       </div>
                       <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
