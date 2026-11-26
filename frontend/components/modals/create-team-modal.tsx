@@ -126,7 +126,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                 className="gap-1.5"
               >
                 {copiedCode ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedCode ? (t["createTeam.copied"] || "Copied!") : (t["createTeam.copy"] || "Copy")}</span>
+                <span>{copiedCode ? "Copied" : (t["createTeam.copy"] || "Copy")}</span>
               </Button>
             </div>
           </div>
@@ -138,7 +138,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               <span>{t["createTeam.recoveryKeyLabel"] || "Owner Recovery Key"}</span>
             </div>
             <div className="flex items-center justify-between pt-1">
-              <span className="text-xs font-mono font-bold text-foreground break-all">
+              <span className="text-base sm:text-lg font-mono font-bold tracking-wider text-foreground break-all">
                 {createdInfo.recovery_key}
               </span>
               <Button
@@ -149,7 +149,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                 className="gap-1.5 shrink-0 ml-2"
               >
                 {copiedKey ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedKey ? (t["createTeam.copied"] || "Copied!") : (t["createTeam.copy"] || "Copy")}</span>
+                <span>{copiedKey ? "Copied" : (t["createTeam.copy"] || "Copy")}</span>
               </Button>
             </div>
           </div>

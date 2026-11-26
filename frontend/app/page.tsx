@@ -209,6 +209,7 @@ export default function HomePage() {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </form>
+              <p className="text-[11px] text-muted pl-1">Codes work on this device.</p>
               {joinError && (
                 <p className="text-[11px] text-red-400 font-medium pl-1">{joinError}</p>
               )}

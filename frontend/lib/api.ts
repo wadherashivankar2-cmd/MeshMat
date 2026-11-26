@@ -390,7 +390,16 @@ export function useBackendWarmingUp(): boolean {
 }
 
 import { SAMPLE_NEUTRAL_XI } from "./neutral-squad";
-import { getStoredSquad } from "./v2-store";
+import {
+  getStoredSquad,
+  generateTeamCode,
+  generateRecoveryKey,
+  saveStoredTeam,
+  findStoredTeamByCode,
+  getStoredSession,
+  setStoredSession,
+  clearStoredSession,
+} from "./v2-store";
 import { getOpponent11 } from "./opponent-shapes";
 
 function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T | null {
@@ -403,7 +412,12 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
 
   // 2. Auth me / session
   if (norm.includes("/auth/me")) {
-    if (typeof window !== "undefined" && !localStorage.getItem("meshmat_session_token")) {
+    if (typeof window === "undefined") return null as unknown as T;
+    const storedSession = getStoredSession();
+    if (storedSession && storedSession.team) {
+      return storedSession as unknown as T;
+    }
+    if (!localStorage.getItem("meshmat_session_token")) {
       return null as unknown as T;
     }
     return {
@@ -413,14 +427,121 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
     } as unknown as T;
   }
 
-  // 3. Demo login
-  if (norm.includes("/auth/demo")) {
+  // 2b. Create Team (local storage generation)
+  if (norm.includes("/auth/create-team")) {
+    let body: any = {};
+    try {
+      if (options.body && typeof options.body === "string") {
+        body = JSON.parse(options.body);
+      }
+    } catch {}
+    const now = new Date().toISOString();
+    const teamId = `team_${Date.now().toString(36)}`;
+    const teamCode = generateTeamCode();
+    const recoveryKey = generateRecoveryKey();
+    const teamName = (body.team_name || "MeshMat Squad").trim();
+    const ownerName = (body.owner_display_name || "Owner").trim();
+    const formatStr = body.format_str || "11v11";
+    const team = {
+      id: teamId,
+      name: teamName,
+      code_hash: teamCode,
+      is_demo: false,
+      created_at: now,
+    };
+    const member = {
+      id: `member_${Date.now().toString(36)}`,
+      team_id: teamId,
+      display_name: ownerName,
+      role: "owner" as PlayerRole,
+      created_at: now,
+    };
+    const token = `local_${teamCode}_${Date.now().toString(36)}`;
+    saveStoredTeam({
+      team,
+      team_code: teamCode,
+      recovery_key: recoveryKey,
+      owner_name: ownerName,
+      format: formatStr,
+    });
+    setStoredSession({ team, member, token });
+    if (typeof window !== "undefined") {
+      localStorage.setItem("meshmat_session_token", token);
+    }
     return {
       status: "ok",
-      team: { id: "team_demo", name: "MeshMat Squad", code_hash: "DEMO", is_demo: true, created_at: new Date().toISOString() },
-      member: { id: "member_demo", team_id: "team_demo", display_name: "Coach", role: "owner", created_at: new Date().toISOString() },
+      team,
+      member,
+      team_code: teamCode,
+      recovery_key: recoveryKey,
+      token,
+    } as unknown as T;
+  }
+
+  // 2c. Join Team with Code (local lookup)
+  if (norm.includes("/auth/join")) {
+    let body: any = {};
+    try {
+      if (options.body && typeof options.body === "string") {
+        body = JSON.parse(options.body);
+      }
+    } catch {}
+    const code = (body.code || "").trim().toUpperCase();
+    const displayName = (body.display_name || "Player").trim();
+    const now = new Date().toISOString();
+
+    const found = findStoredTeamByCode(code);
+    if (found) {
+      const member = {
+        id: `member_${Date.now().toString(36)}`,
+        team_id: found.team.id,
+        display_name: displayName,
+        role: "player" as PlayerRole,
+        created_at: now,
+      };
+      const token = `local_${code}_${Date.now().toString(36)}`;
+      setStoredSession({ team: found.team, member, token });
+      if (typeof window !== "undefined") {
+        localStorage.setItem("meshmat_session_token", token);
+      }
+      return {
+        status: "ok",
+        team: found.team,
+        member,
+        token,
+      } as unknown as T;
+    }
+
+    if (code === "DEMO") {
+      const team = { id: "team_demo", name: "MeshMat Squad", code_hash: "DEMO", is_demo: true, created_at: now };
+      const member = { id: `member_${Date.now().toString(36)}`, team_id: "team_demo", display_name: displayName, role: "player" as PlayerRole, created_at: now };
+      const token = "demo_local_token";
+      setStoredSession({ team, member, token });
+      if (typeof window !== "undefined") {
+        localStorage.setItem("meshmat_session_token", token);
+      }
+      return { status: "ok", team, member, token } as unknown as T;
+    }
+
+    throw new ApiError("Code not found on this device", 404);
+  }
+
+  // 3. Demo login
+  if (norm.includes("/auth/demo")) {
+    const now = new Date().toISOString();
+    const team = { id: "team_demo", name: "MeshMat Squad", code_hash: "DEMO", is_demo: true, created_at: now };
+    const member = { id: "member_demo", team_id: "team_demo", display_name: "Coach", role: "owner" as PlayerRole, created_at: now };
+    const token = "demo_local_token";
+    setStoredSession({ team, member, token });
+    if (typeof window !== "undefined") {
+      localStorage.setItem("meshmat_session_token", token);
+    }
+    return {
+      status: "ok",
+      team,
+      member,
       team_code: "DEMO",
-      token: "demo_local_token",
+      token,
       is_demo: true,
       role: "owner",
     } as unknown as T;
@@ -846,6 +967,7 @@ export const api = {
   },
 
   async logout(): Promise<{ status: string }> {
+    clearStoredSession();
     if (typeof window !== "undefined") {
       localStorage.removeItem("meshmat_session_token");
     }

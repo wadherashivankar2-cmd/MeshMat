@@ -136,6 +136,38 @@ export interface SquadStoreData {
   timestamp?: number;
 }
 
+export interface LocalTeamRecord {
+  team: {
+    id: string;
+    name: string;
+    code_hash?: string;
+    is_demo: boolean;
+    created_at: string;
+  };
+  team_code: string;
+  recovery_key: string;
+  owner_name: string;
+  format: string;
+}
+
+export interface LocalSessionRecord {
+  team: {
+    id: string;
+    name: string;
+    code_hash?: string;
+    is_demo: boolean;
+    created_at: string;
+  };
+  member: {
+    id: string;
+    team_id: string;
+    display_name: string;
+    role: "owner" | "coach" | "captain" | "vice_captain" | "player";
+    created_at: string;
+  };
+  token: string;
+}
+
 export interface MeshMatV2Store {
   version?: number;
   language?: string;
@@ -152,6 +184,8 @@ export interface MeshMatV2Store {
   simulate?: SimulateStoreData;
   simulatorSettings?: any;
   customEntries?: Record<string, any>;
+  teams?: LocalTeamRecord[];
+  activeSession?: LocalSessionRecord | null;
 }
 
 const DEFAULT_V2_STORE: MeshMatV2Store = {
@@ -421,4 +455,57 @@ export function getStoredTacticalSensitivity(): number {
 export function setStoredTacticalSensitivity(val: number): void {
   const clamped = Math.max(25, Math.min(100, Math.round(val)));
   writeV2Store({ tacticalSensitivity: clamped });
+}
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Excludes 0, O, 1, I
+
+export function generateTeamCode(): string {
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+export function generateRecoveryKey(): string {
+  let key = "";
+  for (let i = 0; i < 16; i++) {
+    key += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
+  return key;
+}
+
+export function getStoredTeams(): LocalTeamRecord[] {
+  const store = readV2Store();
+  return Array.isArray(store.teams) ? store.teams : [];
+}
+
+export function saveStoredTeam(record: LocalTeamRecord): void {
+  const current = getStoredTeams().filter(
+    (t) => t.team_code.toUpperCase() !== record.team_code.toUpperCase() && t.team.id !== record.team.id
+  );
+  writeV2Store({ teams: [...current, record] });
+}
+
+export function findStoredTeamByCode(code: string): LocalTeamRecord | null {
+  const target = code.trim().toUpperCase();
+  if (!target) return null;
+  const teams = getStoredTeams();
+  return teams.find((t) => t.team_code.toUpperCase() === target) || null;
+}
+
+export function getStoredSession(): LocalSessionRecord | null {
+  const store = readV2Store();
+  return store.activeSession || null;
+}
+
+export function setStoredSession(session: LocalSessionRecord | null): void {
+  writeV2Store({
+    activeSession: session,
+    ...(session?.team?.id ? { activeTeamId: session.team.id } : {}),
+  });
+}
+
+export function clearStoredSession(): void {
+  writeV2Store({ activeSession: null });
 }
