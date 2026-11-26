@@ -14,9 +14,15 @@ import {
   getStoredRegion,
   OpponentStrengthPreset,
 } from "@/lib/v2-store";
-import { OPPONENT_STRENGTHS } from "@/lib/engine";
+import {
+  OPPONENT_STRENGTHS,
+  evaluateSimulateLanes,
+  toPitchMetres,
+  type RiskTier,
+  type ReasonFactor,
+} from "@/lib/engine";
 import { getOpponent11 } from "@/lib/opponent-shapes";
-import { computeSynchronizedStep, computePassPathways, placePillWithoutOverlap } from "@/lib/sync-movement";
+import { computeSynchronizedStep, placePillWithoutOverlap } from "@/lib/sync-movement";
 import {
   api,
   PlayerRosterItem,
@@ -426,6 +432,9 @@ export default function SimulatePage() {
   const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
   const [isReturning, setIsReturning] = useState<boolean>(false);
   const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState<boolean>(false);
+  const [hoveredLaneId, setHoveredLaneId] = useState<string | null>(null);
+  const [pinnedLaneId, setPinnedLaneId] = useState<string | null>(null);
+  const [simSeed] = useState<number>(1);
 
   // Self-Contained Dropdown State & Click-Outside/Escape Listener
   type SimDropdownType = "mode" | "playstyle" | "block" | "playbook" | "passtype" | "manager" | null;
@@ -811,6 +820,10 @@ export default function SimulatePage() {
           isBallHolder: idx === 5 || p.id === "ply_06",
           tacticalRole: p.significantFactor || "Playmaker",
           significantFactor: p.significantFactor || "Anchor",
+          strengths: p.strengths,
+          weaknesses: p.weaknesses,
+          canAlsoPlay: p.canAlsoPlay,
+          preferredFoot: p.preferredFoot,
           leadershipRole: p.leadershipRole,
           avatarUrl: p.avatarUrl,
         }))
@@ -851,6 +864,10 @@ export default function SimulatePage() {
           isBallHolder: basePlayers.length === 5,
           tacticalRole: "Support",
           significantFactor: "Anchor",
+          strengths: [],
+          weaknesses: [],
+          canAlsoPlay: [],
+          preferredFoot: "Right",
           leadershipRole: "none",
           avatarUrl: undefined,
         });
@@ -911,8 +928,7 @@ export default function SimulatePage() {
   // Shot eligibility & logistic chance calculation (Part 6)
   const shotMetrics = useMemo(() => {
     if (!ballHolder) return null;
-    const xm = (ballHolder.x / 100) * 105;
-    const ym = (ballHolder.y / 100) * 68;
+    const { x: xm, y: ym } = toPitchMetres(ballHolder.x, ballHolder.y);
     const distM = Math.hypot(105 - xm, 34 - ym);
     // Attacking third (x >= 66.67%) and within 28 metres of goal
     if (ballHolder.x < 66.67 || distM > 28) return null;
@@ -930,8 +946,7 @@ export default function SimulatePage() {
     // Count opponents inside shot cone (triangle from shooter to posts with 1.2m buffer)
     const blockers: SimPlayerCoordinates[] = [];
     for (const opp of opponentPlayers) {
-      const oxm = (opp.x / 100) * 105;
-      const oym = (opp.y / 100) * 68;
+      const { x: oxm, y: oym } = toPitchMetres(opp.x, opp.y);
       if (oxm <= xm || oxm > 105) continue;
       const t = (oxm - xm) / Math.max(0.01, 105 - xm);
       const minY = ym + (30.34 - ym) * t - 1.2;
@@ -1153,19 +1168,163 @@ export default function SimulatePage() {
     setCurrentStepIdx(0);
   };
 
-  // 4-Tier Tactical Pathways for active ball carrier (always recomputed from live 22 positions)
-  const activePathways: TacticalPathway[] = useMemo(() => {
-    if (interactiveStep?.pathways && interactiveStep.pathways.length > 0) {
-      return interactiveStep.pathways;
+  // Settled snapshot for engine lane evaluation (never recomputed during animation frames)
+  const settledSnapshot = useMemo(() => {
+    return {
+      userPlayers: activeUserPlayers,
+      opponentPlayers,
+      ballHolderId: activeHolderId,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isAnimatingPass ? null : activeUserPlayers,
+    isAnimatingPass ? null : opponentPlayers,
+    isAnimatingPass ? null : activeHolderId,
+  ]);
+
+  const squadFormationId = useMemo(() => {
+    return getStoredSquad()?.formationId || DEFAULT_FORMATION_ID;
+  }, [activeUserPlayers]);
+
+  const laneEvalMemo = useMemo(() => {
+    if (
+      settledSnapshot.userPlayers.length < 2 ||
+      !settledSnapshot.ballHolderId ||
+      (manualOptions && manualOptions.length === 0)
+    ) {
+      return { pathways: [] as TacticalPathway[], details: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string }>(), evalMs: 0 };
     }
-    if (manualOptions && manualOptions.length === 0) {
-      return [];
+
+    const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+    const res = evaluateSimulateLanes({
+      userPlayers: settledSnapshot.userPlayers,
+      opponentPlayers: settledSnapshot.opponentPlayers,
+      ballHolderId: settledSnapshot.ballHolderId,
+      squadFormation: squadFormationId,
+      opponentStrength,
+      selectedManager,
+      playstyle,
+      passRisk,
+      tempo,
+      passDelivery: passTypeMode,
+    });
+    const evalMs = typeof performance !== "undefined" ? performance.now() - t0 : 0;
+
+    const riskMap: Record<RiskTier, PathwayRiskLevel> = {
+      Defensive: "defensive",
+      Fair: "fair",
+      Risky: "risky",
+      "Super Risky": "super_risky",
+    };
+
+    const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string }>();
+    const pathways: TacticalPathway[] = res.value.map((item) => {
+      const target = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
+      const pwId = `eng_pw_${settledSnapshot.ballHolderId}_${item.targetId}_${item.passType}`;
+      details.set(pwId, {
+        riskTier: item.evaluation.riskTier,
+        reasons: item.evaluation.reasons,
+        targetName: target?.name || "Teammate",
+      });
+      return {
+        id: pwId,
+        from_player_id: settledSnapshot.ballHolderId!,
+        to_player_id: item.targetId,
+        target_player: target,
+        pass_mode: item.passType === "throughBall" ? "through_ball" : "pass",
+        risk_level: riskMap[item.evaluation.riskTier],
+        target_coords: { x: target?.x ?? 50, y: target?.y ?? 50 },
+        success_prob: Math.round(item.evaluation.successProbability * 100),
+        cosine_fit: Math.round(item.evaluation.successProbability * 100) / 100,
+        tactical_reason: item.evaluation.riskTier,
+        label: `Pass to ${target?.name || "teammate"}`,
+        teammate_movements: [],
+        opponent_shifts: [],
+      };
+    });
+
+    return { pathways, details, evalMs };
+  }, [
+    settledSnapshot,
+    manualOptions,
+    squadFormationId,
+    opponentStrength,
+    selectedManager,
+    playstyle,
+    passRisk,
+    tempo,
+    passTypeMode,
+    simSeed,
+  ]);
+
+  const activePathways: TacticalPathway[] = laneEvalMemo.pathways;
+  const laneDetailsMap = laneEvalMemo.details;
+
+  const activeTooltipLaneId = hoveredLaneId || pinnedLaneId;
+  const activeTooltipInfo = useMemo(() => {
+    if (!activeTooltipLaneId || isDraggingBall || isAnimatingPass) return null;
+    const pathway = activePathways.find((p) => p.id === activeTooltipLaneId);
+    if (!pathway) return null;
+    const details = laneDetailsMap.get(pathway.id);
+    if (!details) return null;
+    const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
+    const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+    if (!from || !target) return null;
+
+    const allTokens = [
+      ...activeUserPlayers.map((p) => ({ x: p.x, y: p.y })),
+      ...opponentPlayers.map((o) => ({ x: o.x, y: o.y })),
+    ];
+    const placedPills: Array<{ x: number; y: number }> = [];
+    let anchor = { x: (from.x + target.x) / 2, y: (from.y + target.y) / 2 };
+
+    for (let i = 0; i < activePathways.length; i++) {
+      const pw = activePathways[i];
+      const f = activeUserPlayers.find((p) => p.id === pw.from_player_id) || ballHolder;
+      const tPlayer = pw.target_player ?? activeUserPlayers.find((p) => p.id === pw.to_player_id);
+      if (!f || !tPlayer) continue;
+      const dx = tPlayer.x - f.x;
+      const dy = tPlayer.y - f.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 2.0) continue;
+      const trim = Math.min(3.4, Math.max(0, (dist - 4.0) / 2));
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const pos = placePillWithoutOverlap(
+        f.x + ux * trim,
+        f.y + uy * trim,
+        tPlayer.x - ux * trim,
+        tPlayer.y - uy * trim,
+        allTokens,
+        placedPills,
+        i % 2 === 0 ? 1 : -1
+      );
+      const isShortVertical = Math.abs(dx) < 6 && dist < 24;
+      const mx = isShortVertical ? (f.x + tPlayer.x) / 2 + (f.x < 50 ? 5.2 : -5.2) : pos.x;
+      const my = isShortVertical ? (f.y + tPlayer.y) / 2 : pos.y;
+      placedPills.push({ x: mx, y: my });
+      if (pw.id === pathway.id) {
+        anchor = { x: mx, y: my };
+        break;
+      }
     }
-    if (activeUserPlayers.length >= 2 && ballHolder) {
-      return computePassPathways(activeUserPlayers, opponentPlayers, ballHolder.id);
-    }
-    return [];
-  }, [interactiveStep?.pathways, manualOptions, activeUserPlayers, opponentPlayers, ballHolder]);
+
+    return {
+      pathway,
+      ...details,
+      anchor,
+    };
+  }, [activeTooltipLaneId, isDraggingBall, isAnimatingPass, activePathways, laneDetailsMap, activeUserPlayers, opponentPlayers, ballHolder]);
+
+  const formatEngineReason = useCallback(
+    (reason: ReasonFactor) => {
+      const template = (t as Record<string, string>)[reason.key] || reason.key;
+      return template.replace(/\{(\w+)\}/g, (_, k) =>
+        reason.params[k] !== undefined ? String(reason.params[k]) : `{${k}}`
+      );
+    },
+    [t]
+  );
 
   // 1-Click Shareable Tactical Playcard Export (Native HTML5 Canvas 1600x900)
   const handleExportPlaycard = useCallback(async () => {
@@ -2364,6 +2523,8 @@ export default function SimulatePage() {
             >
               <div
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
+                data-eval-ms={laneEvalMemo.evalMs.toFixed(3)}
+                onClick={() => setPinnedLaneId(null)}
                 style={
                   simPitchSize
                     ? {
@@ -2504,11 +2665,33 @@ export default function SimulatePage() {
 
                         const pillW = 6.8;
                         const pillH = 2.8;
+                        const laneMeta = laneDetailsMap.get(pathway.id);
+                        const tierLabel = laneMeta?.riskTier || pathway.risk_level;
 
                         return (
                           <g
                             key={`pathway_${pathway.id}`}
-                            onClick={() => handleSelectPathway(pathway)}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Pass to ${target.name}, ${pathway.success_prob}%, ${tierLabel}`}
+                            data-testid={`lane-${pathway.to_player_id}`}
+                            data-delivery={pathway.pass_mode}
+                            data-tier={tierLabel}
+                            onMouseEnter={() => setHoveredLaneId(pathway.id)}
+                            onMouseLeave={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
+                            onFocus={() => setHoveredLaneId(pathway.id)}
+                            onBlur={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPinnedLaneId(null);
+                              handleSelectPathway(pathway);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleSelectPathway(pathway);
+                              }
+                            }}
                             style={{ cursor: "pointer" }}
                           >
                             {/* Hit target */}
@@ -2523,26 +2706,34 @@ export default function SimulatePage() {
                               markerEnd={c.marker}
                               opacity={isSelected ? 1 : 0.92}
                             />
-                            {/* Percentage only pill */}
-                            <rect
-                              x={midX - pillW / 2} y={midY - pillH / 2}
-                              width={pillW} height={pillH}
-                              rx={pillH / 2} ry={pillH / 2}
-                              fill={c.bg}
-                              stroke={c.stroke}
-                              strokeWidth="0.3"
-                              className="shadow-sm"
-                            />
-                            <text
-                              x={midX} y={midY + 0.6}
-                              fill={c.text}
-                              fontSize="1.6"
-                              fontWeight="bold"
-                              textAnchor="middle"
-                              className="font-mono select-none"
+                            {/* Percentage only pill (tap to toggle tooltip) */}
+                            <g
+                              data-testid={`lane-pill-${pathway.to_player_id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPinnedLaneId((prev) => (prev === pathway.id ? null : pathway.id));
+                              }}
                             >
-                              {pathway.success_prob}%
-                            </text>
+                              <rect
+                                x={midX - pillW / 2} y={midY - pillH / 2}
+                                width={pillW} height={pillH}
+                                rx={pillH / 2} ry={pillH / 2}
+                                fill={c.bg}
+                                stroke={c.stroke}
+                                strokeWidth="0.3"
+                                className="shadow-sm"
+                              />
+                              <text
+                                x={midX} y={midY + 0.6}
+                                fill={c.text}
+                                fontSize="1.6"
+                                fontWeight="bold"
+                                textAnchor="middle"
+                                className="font-mono select-none"
+                              >
+                                {pathway.success_prob}%
+                              </text>
+                            </g>
                           </g>
                         );
                       });
@@ -2705,6 +2896,60 @@ export default function SimulatePage() {
                     </g>
                   )}
                 </svg>
+
+                {/* Lane Tooltip (Hover or Tap, anchored away from tokens) */}
+                {activeTooltipInfo && (
+                  <div
+                    data-testid="lane-tooltip"
+                    className={cn(
+                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px]",
+                      activeTooltipInfo.anchor.y > 60 ? "-translate-y-[calc(100%+14px)]" : "translate-y-[14px]",
+                      activeTooltipInfo.anchor.x > 72
+                        ? "-translate-x-[85%]"
+                        : activeTooltipInfo.anchor.x < 28
+                          ? "-translate-x-[15%]"
+                          : "-translate-x-1/2"
+                    )}
+                    style={{
+                      left: `${activeTooltipInfo.anchor.x}%`,
+                      top: `${activeTooltipInfo.anchor.y}%`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
+                      <span className="font-bold text-white truncate">
+                        {activeTooltipInfo.targetName}
+                      </span>
+                      <span
+                        className={cn(
+                          "px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase shrink-0",
+                          activeTooltipInfo.riskTier === "Defensive"
+                            ? "bg-sky-500/20 text-sky-300"
+                            : activeTooltipInfo.riskTier === "Fair"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-rose-500/20 text-rose-300"
+                        )}
+                      >
+                        {activeTooltipInfo.riskTier}
+                      </span>
+                    </div>
+                    <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                      {activeTooltipInfo.reasons.slice(0, 3).map((r) => (
+                        <li key={r.key} className="flex items-center justify-between gap-2">
+                          <span className="truncate">{formatEngineReason(r)}</span>
+                          <span
+                            className={cn(
+                              "shrink-0 font-bold",
+                              r.signedImpact >= 0 ? "text-emerald-400" : "text-rose-400"
+                            )}
+                          >
+                            {r.signedImpact >= 0 ? "+" : ""}
+                            {r.signedImpact.toFixed(2)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {/* Short Shot Result Banner (Part 6) */}
                 {shotResult && (

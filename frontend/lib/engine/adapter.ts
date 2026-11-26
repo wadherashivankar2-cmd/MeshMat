@@ -5,6 +5,7 @@ import { ENGINE_CONFIG } from "./config";
 import { getFormationEffects } from "./formation";
 import { resolvePlaystyle } from "./playstyle";
 import { getPositionBaseline } from "./positions";
+import { evaluateAllLanes, type LaneEvaluationItem } from "./probability";
 import {
   ATTRIBUTE_KEYS,
   type AttributeKey,
@@ -374,4 +375,110 @@ export function mapPassDelivery(mode: unknown): EngineResult<MappedPassDelivery>
     value: "auto",
     warnings: [`Unknown passDelivery "${String(mode)}"; fell back to auto.`],
   };
+}
+
+export interface EvaluateSimulateLanesInput {
+  userPlayers: unknown[];
+  opponentPlayers: unknown[];
+  ballHolderId: string;
+  squadFormation: string;
+  opponentStrength: OpponentStrength | string;
+  selectedManager: string;
+  playstyle: string;
+  passRisk: string;
+  tempo: string;
+  passDelivery: string;
+  maxLanes?: number;
+}
+
+export function evaluateSimulateLanes(
+  input: EvaluateSimulateLanesInput
+): EngineResult<LaneEvaluationItem[]> {
+  const warnings: string[] = [];
+
+  const userTeamRes = toEngineTeam(input.userPlayers, { isOpponent: false });
+  const oppTeamRes = toEngineTeam(input.opponentPlayers, {
+    isOpponent: true,
+    opponentStrength: input.opponentStrength,
+  });
+  warnings.push(...userTeamRes.warnings, ...oppTeamRes.warnings);
+
+  const engineUsers = userTeamRes.value;
+  const engineOpps = oppTeamRes.value;
+  const holder =
+    engineUsers.find((p) => p.player.id === input.ballHolderId) || engineUsers[0];
+  if (!holder || engineUsers.length < 2) {
+    return { value: [], warnings };
+  }
+
+  const teammates = engineUsers.filter((p) => p.player.id !== holder.player.id);
+  const primaryRes = mapManagerToPlaystyle(input.selectedManager);
+  const secondaryRes = mapTacticalStyleToPlaystyle(input.playstyle);
+  const riskRes = mapPassRisk(input.passRisk);
+  const tempoRes = mapTempo(input.tempo);
+  const formRes = mapSquadFormation(input.squadFormation);
+  const deliveryRes = mapPassDelivery(input.passDelivery);
+
+  warnings.push(
+    ...primaryRes.warnings,
+    ...secondaryRes.warnings,
+    ...riskRes.warnings,
+    ...tempoRes.warnings,
+    ...formRes.warnings,
+    ...deliveryRes.warnings
+  );
+
+  const baseContext = {
+    formation: formRes.value,
+    playstyle: primaryRes.value,
+    secondaryPlaystyle: secondaryRes.value,
+    secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
+    riskAppetite: riskRes.value,
+    tempo: tempoRes.value,
+  };
+
+  let candidates: LaneEvaluationItem[] = [];
+
+  if (deliveryRes.value === "auto") {
+    const passRes = evaluateAllLanes(holder, teammates, engineOpps, {
+      ...baseContext,
+      passType: "pass",
+    });
+    const throughRes = evaluateAllLanes(holder, teammates, engineOpps, {
+      ...baseContext,
+      passType: "throughBall",
+    });
+    warnings.push(...passRes.warnings, ...throughRes.warnings);
+
+    const bestByReceiver = new Map<string, LaneEvaluationItem>();
+    for (const item of [...passRes.value, ...throughRes.value]) {
+      if (!item.evaluation.unlocked) continue;
+      const existing = bestByReceiver.get(item.targetId);
+      if (
+        !existing ||
+        item.evaluation.successProbability > existing.evaluation.successProbability
+      ) {
+        bestByReceiver.set(item.targetId, item);
+      }
+    }
+    candidates = Array.from(bestByReceiver.values());
+  } else {
+    const forcedRes = evaluateAllLanes(holder, teammates, engineOpps, {
+      ...baseContext,
+      passType: deliveryRes.value,
+    });
+    warnings.push(...forcedRes.warnings);
+    candidates = forcedRes.value.filter((item) => item.evaluation.unlocked);
+  }
+
+  const limit =
+    typeof input.maxLanes === "number" && input.maxLanes > 0
+      ? input.maxLanes
+      : ENGINE_CONFIG.adapter.maxVisibleLanes;
+
+  const sorted = candidates
+    .sort((a, b) => b.evaluation.successProbability - a.evaluation.successProbability)
+    .slice(0, limit);
+
+  return { value: sorted, warnings };
 }

@@ -214,7 +214,19 @@ export const en = {
   "simulate.blocked": "Blocked",
   "simulate.offTarget": "Off Target",
   "simulate.own": "Own",
-  "simulate.opp": "Opp"
+  "simulate.opp": "Opp",
+  "engine.reason.passerSkill": "Passer skill ({rating})",
+  "engine.reason.laneDefenders": "Defenders in lane ({count})",
+  "engine.reason.defenderPressure": "Pressing distance ({distanceM}m)",
+  "engine.reason.distance": "Pass distance ({distanceM}m)",
+  "engine.reason.receiverControl": "Receiver control ({firstTouch})",
+  "engine.reason.paceDuel": "Receiver pace ({pace})",
+  "engine.reason.offsideRisk": "Offside risk",
+  "engine.reason.finishingSkill": "Finishing skill ({rating})",
+  "engine.reason.gkSave": "GK save rating ({gkRating})",
+  "engine.reason.shotDistance": "Shot distance ({distanceM}m)",
+  "engine.reason.shotAngle": "Goal angle ({angleDeg}°)",
+  "engine.reason.defendersInCone": "Blockers in cone ({count})"
 } as const;
 
 export type TranslationKey = keyof typeof en;
