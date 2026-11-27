@@ -673,33 +673,98 @@ export function evaluateSimulateLanes(
   const picked: LaneEvaluationItem[] = [];
   const usedReceivers = new Set<string>();
   const coveredTiers = new Set<string>();
+  const riskMode = typeof input.passRisk === "string" ? input.passRisk.trim().toLowerCase() : "balanced";
 
-  // First pass: best lane per distinct tier by expectedValue
-  for (const item of sortedByEv) {
-    if (picked.length >= limit) break;
-    if (coveredTiers.has(item.evaluation.riskTier)) continue;
-    if (usedReceivers.has(item.targetId)) continue;
-    picked.push(item);
-    usedReceivers.add(item.targetId);
-    coveredTiers.add(item.evaluation.riskTier);
-  }
-
-  // Ensure safe option is included if not already covered
-  if (safeAnchor && !coveredTiers.has("Defensive") && !usedReceivers.has(safeAnchor.targetId)) {
-    if (picked.length >= limit) {
-      const removed = picked.pop();
-      if (removed) usedReceivers.delete(removed.targetId);
+  if (riskMode === "safe") {
+    const safePool = sortedByEv.filter(
+      (c) => c.evaluation.riskTier === "Defensive" || c.evaluation.riskTier === "Fair"
+    );
+    // Tier-diverse pass across Defensive and Fair first
+    for (const item of safePool) {
+      if (picked.length >= limit) break;
+      if (coveredTiers.has(item.evaluation.riskTier)) continue;
+      if (usedReceivers.has(item.targetId)) continue;
+      picked.push(item);
+      usedReceivers.add(item.targetId);
+      coveredTiers.add(item.evaluation.riskTier);
     }
-    picked.push(safeAnchor);
-    usedReceivers.add(safeAnchor.targetId);
-  }
+    for (const item of safePool) {
+      if (picked.length >= limit) break;
+      if (usedReceivers.has(item.targetId)) continue;
+      picked.push(item);
+      usedReceivers.add(item.targetId);
+    }
+    // Only if fewer than 4 unique-receiver lanes are Defensive or Fair, allow at most 1 Risky lane
+    if (picked.length < limit) {
+      const oneRisky = sortedByEv.find(
+        (c) => c.evaluation.riskTier === "Risky" && !usedReceivers.has(c.targetId)
+      );
+      if (oneRisky) {
+        picked.push(oneRisky);
+        usedReceivers.add(oneRisky.targetId);
+      }
+    }
+  } else {
+    // First pass: best lane per distinct tier by expectedValue
+    for (const item of sortedByEv) {
+      if (picked.length >= limit) break;
+      if (coveredTiers.has(item.evaluation.riskTier)) continue;
+      if (usedReceivers.has(item.targetId)) continue;
+      picked.push(item);
+      usedReceivers.add(item.targetId);
+      coveredTiers.add(item.evaluation.riskTier);
+    }
 
-  // Fill remaining slots by expectedValue
-  for (const item of sortedByEv) {
-    if (picked.length >= limit) break;
-    if (usedReceivers.has(item.targetId)) continue;
-    picked.push(item);
-    usedReceivers.add(item.targetId);
+    // Ensure safe option is included if not already covered
+    if (safeAnchor && !coveredTiers.has("Defensive") && !usedReceivers.has(safeAnchor.targetId)) {
+      if (picked.length >= limit) {
+        const removed = picked.pop();
+        if (removed) usedReceivers.delete(removed.targetId);
+      }
+      picked.push(safeAnchor);
+      usedReceivers.add(safeAnchor.targetId);
+    }
+
+    // Fill remaining slots by expectedValue
+    for (const item of sortedByEv) {
+      if (picked.length >= limit) break;
+      if (usedReceivers.has(item.targetId)) continue;
+      picked.push(item);
+      usedReceivers.add(item.targetId);
+    }
+
+    // In High mode, ensure at least one Risky or Super Risky lane when one is unlocked
+    if (riskMode === "high") {
+      const hasRisky = picked.some(
+        (c) => c.evaluation.riskTier === "Risky" || c.evaluation.riskTier === "Super Risky"
+      );
+      if (!hasRisky) {
+        const riskyCandidate =
+          sortedByEv.find(
+            (c) =>
+              (c.evaluation.riskTier === "Risky" || c.evaluation.riskTier === "Super Risky") &&
+              !usedReceivers.has(c.targetId)
+          ) ||
+          sortedByEv.find(
+            (c) => c.evaluation.riskTier === "Risky" || c.evaluation.riskTier === "Super Risky"
+          );
+        if (riskyCandidate) {
+          if (picked.length >= limit) {
+            // Replace the lowest-EV item that isn't the safeAnchor (if possible)
+            let replaceIdx = picked.length - 1;
+            for (let i = picked.length - 1; i >= 0; i--) {
+              if (!safeAnchor || picked[i].targetId !== safeAnchor.targetId) {
+                replaceIdx = i;
+                break;
+              }
+            }
+            picked.splice(replaceIdx, 1, riskyCandidate);
+          } else {
+            picked.push(riskyCandidate);
+          }
+        }
+      }
+    }
   }
 
   picked.sort((a, b) => (b.expectedValue ?? 0) - (a.expectedValue ?? 0));

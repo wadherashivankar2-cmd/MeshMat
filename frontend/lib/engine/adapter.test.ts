@@ -299,6 +299,19 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     expect(safeLanes.map((l) => l.targetId)).not.toEqual(highLanes.map((l) => l.targetId));
     expect(safeAvgEvProb).toBeGreaterThanOrEqual(highAvgEvProb);
 
+    // D2e.2: Safe mode shows at most 1 Risky lane (and 0 if >=4 Defensive/Fair exist);
+    // High mode shows >=1 Risky or Super Risky lane when one is unlocked.
+    const safeRiskyCount = safeLanes.filter((l) => l.evaluation.riskTier === "Risky").length;
+    const safeSuperRiskyCount = safeLanes.filter((l) => l.evaluation.riskTier === "Super Risky").length;
+    expect(safeRiskyCount).toBeLessThanOrEqual(1);
+    expect(safeSuperRiskyCount).toBe(0);
+    if (safeLanes.filter((l) => l.evaluation.riskTier === "Defensive" || l.evaluation.riskTier === "Fair").length >= 4) {
+      expect(safeRiskyCount).toBe(0);
+    }
+    expect(
+      highLanes.some((l) => l.evaluation.riskTier === "Risky" || l.evaluation.riskTier === "Super Risky")
+    ).toBe(true);
+
     const ctrlLanes = evaluateSimulateLanes({ ...base, tempo: "controlled", passDelivery: "through" }).value;
     const fastLanes = evaluateSimulateLanes({ ...base, tempo: "high", passDelivery: "through" }).value;
     const ctrlAvg =
