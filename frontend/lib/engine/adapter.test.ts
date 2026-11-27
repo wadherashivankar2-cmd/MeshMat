@@ -440,4 +440,53 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     expect(ov.mid).toBe(overallRating(toEnginePlayer(p).value, "CM").value);
     expect(ov.formationFitPct).toBeLessThan(100);
   });
+
+  it("D2d.2: prints top-4 for Clough, Pep, Mourinho, Rangnick and >=2 lanes (receiver or delivery) differ between Pep and Mourinho", () => {
+    const userPlayers = SAMPLE_NEUTRAL_XI.map((p) => ({
+      ...p,
+      x: p.pitchX ?? 50,
+      y: p.pitchY ?? 50,
+    }));
+    const oppRaw = getOpponent11("4_4_2");
+
+    const managers = [
+      { name: "Brian Clough", style: "counter_attack" },
+      { name: "Pep Guardiola", style: "tiki_taka" },
+      { name: "José Mourinho", style: "low_block" },
+      { name: "Ralf Rangnick", style: "gegenpressing" },
+    ];
+
+    const byMgr: Record<string, string[]> = {};
+    for (const m of managers) {
+      const lanes = evaluateSimulateLanes({
+        userPlayers,
+        opponentPlayers: oppRaw,
+        ballHolderId: "ply_06",
+        squadFormation: "4-3-3",
+        opponentStrength: "Average",
+        selectedManager: m.name,
+        playstyle: m.style,
+        passRisk: "balanced",
+        tempo: "normal",
+        passDelivery: "auto",
+      }).value;
+      byMgr[m.name] = lanes.map(
+        (l) => `${l.targetId}:${l.passType}:${Math.round(l.evaluation.successProbability * 100)}%(${l.evaluation.riskTier})`
+      );
+    }
+    console.log("[D2d.2 MANAGERS]", JSON.stringify(byMgr, null, 2));
+
+    const pepSet = new Set(byMgr["Pep Guardiola"].map((s) => s.split(":").slice(0, 2).join(":")));
+    const mouSet = new Set(byMgr["José Mourinho"].map((s) => s.split(":").slice(0, 2).join(":")));
+    const diffCount =
+      Array.from(pepSet).filter((x) => !mouSet.has(x)).length +
+      Array.from(mouSet).filter((x) => !pepSet.has(x)).length;
+    // At least 2 displayed lanes (receiver or delivery) differ between Pep and Mourinho
+    const symmetricDiffPairs = Math.max(
+      Array.from(pepSet).filter((x) => !mouSet.has(x)).length,
+      Array.from(mouSet).filter((x) => !pepSet.has(x)).length
+    );
+    expect(symmetricDiffPairs).toBeGreaterThanOrEqual(2);
+    expect(diffCount).toBeGreaterThanOrEqual(2);
+  });
 });

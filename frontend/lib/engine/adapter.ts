@@ -621,14 +621,20 @@ export function evaluateSimulateLanes(
     const lineBreak = Math.min(1, brokenLines / 4);
     const zoneThreat = (rx / pitchLen) * 0.7 + (1 - Math.abs(ry - halfWidth) / halfWidth) * 0.3;
 
+    const shortLinkPref =
+      item.evaluation.distanceM <= 25 && blendedDirectness < 0.4
+        ? (0.4 - blendedDirectness) * 1.4
+        : 0;
+
     const progressionValue = Math.max(
       0.2,
       Math.min(
         1.6,
         progCfg.baseValue +
-          progCfg.metresGainWeight * (0.7 + blendedDirectness * progCfg.directnessShift) * metresGain +
+          progCfg.metresGainWeight * (0.35 + blendedDirectness * progCfg.directnessShift) * metresGain +
           progCfg.lineBreakBonus * lineBreak +
-          progCfg.zoneThreatWeight * zoneThreat
+          progCfg.zoneThreatWeight * zoneThreat +
+          shortLinkPref
       )
     );
     const expectedValue = item.evaluation.successProbability * Math.pow(progressionValue, w);
