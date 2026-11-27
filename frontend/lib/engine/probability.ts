@@ -224,11 +224,13 @@ export function evaluatePass(
   const avgDefIntercept =
     defendersInLane > 0 ? laneInterceptionSum / defendersInLane : 65;
 
-  // Skill terms (normalized around 68 baseline)
-  const passerSkillImpact = (passerRate.value.rating - 68) / 35;
+  // Skill terms (normalized around 68 baseline, tanh-compressed to prevent saturation)
+  const passerSkillImpact =
+    pCfg.skillMaxImpact * Math.tanh((passerRate.value.rating - 68) / pCfg.skillScale);
   const recvAttrs = passerRate.value.receiverAttributes;
   const recvSkillImpact = recvAttrs
-    ? ((recvAttrs.firstTouch * 0.6 + recvAttrs.positioning * 0.4) - 68) / 55
+    ? pCfg.recvMaxImpact *
+      Math.tanh(((recvAttrs.firstTouch * 0.6 + recvAttrs.positioning * 0.4) - 68) / pCfg.recvScale)
     : 0;
 
   // Defender pressure on passer (mitigated by pressureTolerance)
