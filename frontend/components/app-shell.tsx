@@ -51,6 +51,18 @@ export function AppShell({ children }: AppShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [storageNotice, setStorageNotice] = useState<string | null>(null);
+
+  // Surface storage recovery/migration notice detected before hydration
+  useEffect(() => {
+    try {
+      const preNotice = (window as any).__MESHMAT_STORAGE_NOTICE__;
+      if (preNotice) {
+        setStorageNotice(preNotice);
+        delete (window as any).__MESHMAT_STORAGE_NOTICE__;
+      }
+    } catch {}
+  }, []);
 
   // Direct URL guard: wait for hydration before redirecting visits to /squad, /simulate, /training, /improve with no team
   useEffect(() => {
@@ -391,6 +403,25 @@ export function AppShell({ children }: AppShellProps) {
       {/* Global Settings & Join Team Modals */}
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
+
+      {/* Storage Recovery / Migration Notice */}
+      {storageNotice && (
+        <div
+          role="status"
+          data-testid="storage-recovery-notice"
+          className="fixed bottom-16 md:bottom-4 right-4 z-50 max-w-sm rounded-2xl border border-amber-400/50 bg-slate-950/95 text-amber-200 px-4 py-3 text-xs font-medium shadow-2xl flex items-center justify-between gap-3"
+        >
+          <span>{storageNotice}</span>
+          <button
+            type="button"
+            onClick={() => setStorageNotice(null)}
+            aria-label="Dismiss notice"
+            className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-white/10 flex items-center justify-center text-amber-300 shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

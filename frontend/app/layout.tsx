@@ -64,8 +64,27 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                var v2Raw = localStorage.getItem('meshmat:v2:store');
-                var v2 = v2Raw ? JSON.parse(v2Raw) : null;
+                var raw = localStorage.getItem('meshmat:v2:store');
+                var v2 = null;
+                if (raw) {
+                  try {
+                    v2 = JSON.parse(raw);
+                    if (!v2 || typeof v2 !== 'object' || Array.isArray(v2)) {
+                      localStorage.removeItem('meshmat:v2:store');
+                      window.__MESHMAT_STORAGE_NOTICE__ = 'Corrupted local data was detected and reset to defaults.';
+                      v2 = null;
+                    } else if ((typeof v2.schemaVersion === 'number' && v2.schemaVersion < 2) || (typeof v2.version === 'number' && v2.version < 2 && v2.schemaVersion === undefined)) {
+                      v2.schemaVersion = 2;
+                      v2.version = 2;
+                      v2.simulate = Object.assign({}, v2.simulate || {}, { opponentStrength: (v2.simulate && v2.simulate.opponentStrength) || 'strong' });
+                      localStorage.setItem('meshmat:v2:store', JSON.stringify(v2));
+                      window.__MESHMAT_STORAGE_NOTICE__ = 'Saved data was updated from an older schema.';
+                    }
+                  } catch (err) {
+                    localStorage.removeItem('meshmat:v2:store');
+                    window.__MESHMAT_STORAGE_NOTICE__ = 'Corrupted local data was detected and reset to defaults.';
+                  }
+                }
                 var theme = (v2 && v2.theme) || localStorage.getItem('meshmat_theme') || 'dark';
                 document.documentElement.setAttribute('data-theme', theme);
               } catch (e) {}
