@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_NEUTRAL_XI } from "../neutral-squad";
 import { getOpponent11 } from "../opponent-shapes";
 import {
+  applyScenarioPositions,
   evaluatePass,
   evaluateSimulateShot,
   findLaneInterceptor,
@@ -396,5 +397,76 @@ describe("Pass & Shot Resolution, Statistical Proof (D2a2)", () => {
     expect(interceptor).not.toBeNull();
     expect(interceptor?.onLane).toBe(true);
     expect(["opp_lane1", "opp_lane2"]).toContain(interceptor?.id);
+  });
+
+  it("free-kick direct shot and throw-in resolve via resolveEvent within 3 pp of displayed probability", () => {
+    const N = 2000;
+    const fkPos = applyScenarioPositions(userPlayers, oppRaw, "ply_10", "free_kick");
+    const fkEval = evaluateSimulateShot({
+      userPlayers: fkPos.userPlayers,
+      opponentPlayers: fkPos.opponentPlayers,
+      ballHolderId: "ply_10",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average",
+      selectedManager: "Brian Clough",
+      isFreeKick: true,
+    }).value;
+    expect(fkEval.evaluation.unlocked).toBe(true);
+
+    let fkGoals = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const res = resolveShotAttempt({
+        userPlayers: fkPos.userPlayers,
+        opponentPlayers: fkPos.opponentPlayers,
+        ballHolderId: "ply_10",
+        squadFormation: "4-3-3",
+        opponentStrength: "Average",
+        selectedManager: "Brian Clough",
+        isFreeKick: true,
+        playSeed: seed,
+        stepIndex: 0,
+      });
+      if (res.value.outcome === "goal") fkGoals++;
+    }
+    const fkObserved = (fkGoals / N) * 100;
+    console.log(
+      `[STAT PROOF FK SHOT] displayed=${fkEval.chancePct}% observed=${fkObserved.toFixed(2)}%`
+    );
+    expect(Math.abs(fkObserved - fkEval.chancePct)).toBeLessThanOrEqual(3);
+
+    // Throw-in resolution reproducibility
+    const throwPos = applyScenarioPositions(userPlayers, oppRaw, "ply_06", "throw_in");
+    const t1 = resolvePassAttempt({
+      userPlayers: throwPos.userPlayers,
+      opponentPlayers: throwPos.opponentPlayers,
+      fromId: "ply_06",
+      toId: "ply_10",
+      passType: "pass",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average",
+      selectedManager: "Brian Clough",
+      playstyle: "possession",
+      passRisk: "balanced",
+      tempo: "normal",
+      playSeed: 77,
+      stepIndex: 0,
+    });
+    const t2 = resolvePassAttempt({
+      userPlayers: throwPos.userPlayers,
+      opponentPlayers: throwPos.opponentPlayers,
+      fromId: "ply_06",
+      toId: "ply_10",
+      passType: "pass",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average",
+      selectedManager: "Brian Clough",
+      playstyle: "possession",
+      passRisk: "balanced",
+      tempo: "normal",
+      playSeed: 77,
+      stepIndex: 0,
+    });
+    expect(t1.value.success).toBe(t2.value.success);
+    expect(t1.value.roll).toBe(t2.value.roll);
   });
 });

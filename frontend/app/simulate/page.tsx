@@ -1243,7 +1243,7 @@ export default function SimulatePage() {
       !settledSnapshot.ballHolderId ||
       (manualOptions && manualOptions.length === 0)
     ) {
-      return { pathways: [] as TacticalPathway[], details: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number }>(), evalMs: 0 };
+      return { pathways: [] as TacticalPathway[], details: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number; passType?: string }>(), evalMs: 0 };
     }
 
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
@@ -1269,7 +1269,7 @@ export default function SimulatePage() {
       "Super Risky": "super_risky",
     };
 
-    const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number }>();
+    const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number; passType?: string }>();
     const pathways: TacticalPathway[] = res.value.map((item) => {
       const target = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
       const pwId = `eng_pw_${settledSnapshot.ballHolderId}_${item.targetId}_${item.passType}`;
@@ -1278,6 +1278,7 @@ export default function SimulatePage() {
         reasons: item.evaluation.reasons,
         targetName: target?.name || "Teammate",
         expectedValue: item.expectedValue,
+        passType: item.passType,
       });
       return {
         id: pwId,
@@ -2829,15 +2830,17 @@ export default function SimulatePage() {
                         const pillH = 2.8;
                         const laneMeta = laneDetailsMap.get(pathway.id);
                         const tierLabel = laneMeta?.riskTier || pathway.risk_level;
+                        const deliveryLabel = laneMeta?.passType || pathway.pass_mode;
+                        const actionPrefix = deliveryLabel === "cross" ? "Cross to" : "Pass to";
 
                         return (
                           <g
                             key={`pathway_${pathway.id}`}
                             role="button"
                             tabIndex={0}
-                            aria-label={`Pass to ${target.name}, ${pathway.success_prob}%, ${tierLabel}`}
+                            aria-label={`${actionPrefix} ${target.name}, ${pathway.success_prob}%, ${tierLabel}`}
                             data-testid={`lane-${pathway.to_player_id}`}
-                            data-delivery={pathway.pass_mode}
+                            data-delivery={deliveryLabel}
                             data-tier={tierLabel}
                             data-ev={laneMeta?.expectedValue !== undefined ? laneMeta.expectedValue.toFixed(3) : undefined}
                             onMouseEnter={() => setHoveredLaneId(pathway.id)}
@@ -2990,6 +2993,27 @@ export default function SimulatePage() {
                       />
                     </g>
                   )}
+
+                  {/* Free-kick 4-man wall indicator */}
+                  {scenarioMode === "free_kick" && !isAnimatingPass && (() => {
+                    const wallOpps = oppPlayersForRender.filter((o) => o.position !== "GK" && o.role !== "GK").slice(0, 4);
+                    if (wallOpps.length < 2) return null;
+                    const first = wallOpps[0];
+                    const last = wallOpps[wallOpps.length - 1];
+                    return (
+                      <line
+                        data-testid="free-kick-wall"
+                        x1={first.x}
+                        y1={first.y}
+                        x2={last.x}
+                        y2={last.y}
+                        stroke="#fbbf24"
+                        strokeWidth="1.4"
+                        strokeDasharray="1.5 1.2"
+                        opacity={0.85}
+                      />
+                    );
+                  })()}
 
                   {/* Shoot Option: Goal-ward white dashed lane + chance pill */}
                   {shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
