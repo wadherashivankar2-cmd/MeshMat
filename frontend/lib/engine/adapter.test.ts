@@ -10,6 +10,13 @@ import {
   evaluateSimulateShot,
   applyScenarioPositions,
   deriveAttributes,
+  computeSquadOverview,
+  getSlotFitFeedback,
+  overallRating,
+  ROLE_CATALOG_OPTIONS,
+  STRENGTH_CATALOG_GROUPS,
+  WEAKNESS_CATALOG_GROUPS,
+  validatePlayerForm,
   ATTRIBUTE_CATALOG,
   fromPitchMetres,
   mapManagerToPlaystyle,
@@ -381,5 +388,53 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
       isFreeKick: true,
     }).value;
     expect(fkShot.evaluation.unlocked).toBe(true);
+  });
+
+  it("D2b form validation, 19 roles, position-fit feedback, and squad overview work", () => {
+    expect(ROLE_CATALOG_OPTIONS.length).toBe(19);
+    expect(STRENGTH_CATALOG_GROUPS.reduce((s, g) => s + g.items.length, 0)).toBeGreaterThanOrEqual(41);
+    expect(WEAKNESS_CATALOG_GROUPS.reduce((s, g) => s + g.items.length, 0)).toBeGreaterThanOrEqual(19);
+
+    expect(validatePlayerForm({}).success).toBe(false);
+    expect(validatePlayerForm({ name: "   " }).success).toBe(false);
+    const valid = validatePlayerForm({
+      name: "Test Player",
+      number: 17,
+      position: "CM",
+      significantFactor: "Playmaker",
+      strengths: ["Vision", "Clean Passing"],
+      weaknesses: ["Aerial Duels"],
+      canAlsoPlay: ["DM"],
+      explicitAttributes: { passing: 90 },
+    });
+    expect(valid.success).toBe(true);
+    expect(valid.data?.explicitAttributes?.passing).toBe(90);
+
+    const p = {
+      id: "t1",
+      name: "Test Player",
+      position: "CM",
+      canAlsoPlay: ["DM"],
+      significantFactor: "Playmaker",
+      strengths: ["Vision"],
+      weaknesses: [],
+    };
+    expect(getSlotFitFeedback(p, "CM").status).toBe("natural");
+    expect(getSlotFitFeedback(p, "DM").status).toBe("also_plays");
+    expect(getSlotFitFeedback(p, "DM").penalty).toBe(0);
+    const outFit = getSlotFitFeedback(p, "GK");
+    expect(outFit.status).toBe("out_of_position");
+    expect(outFit.penalty).toBeGreaterThan(0);
+
+    const ov = computeSquadOverview(
+      [
+        { id: "s1", label: "CM" },
+        { id: "s2", label: "GK" },
+      ],
+      { s1: p, s2: { ...p, id: "t2" } }
+    );
+    expect(ov.teamOverall).toBeGreaterThan(0);
+    expect(ov.mid).toBe(overallRating(toEnginePlayer(p).value, "CM").value);
+    expect(ov.formationFitPct).toBeLessThan(100);
   });
 });
