@@ -259,10 +259,16 @@ To verify application integrity:
 cd frontend
 npx tsc --noEmit
 
-# 2. Frontend Next.js production build
+# 2. Frontend engine unit & calibration tests
+npx vitest run
+
+# 3. Frontend Next.js production build
 npm run build
 
-# 3. Backend Pytest suite (when running full test checks)
+# 4. Frontend Playwright E2E suite (desktop + mobile)
+npx playwright test
+
+# 5. Backend Pytest suite (when running full test checks)
 cd ../backend
 pytest tests/
 ```
@@ -307,5 +313,5 @@ MeshMat provides turnkey, production-ready Infrastructure-as-Code and environmen
 
 - **Repository Topics:** `relate`, `relate-neo4j-hackathon`, `neo4j`, `graphrag`, `fastapi`, `nextjs`
 - **Hackathon:** Neo4j Connected Data Hackathon 2026 (Submission deadline: Dec 11, 2026)
-- **Tactical Engine Calibration Data:** Data provided by [StatsBomb Open Data](https://github.com/statsbomb/open-data) (264 matches across WC 2018/2022, Euro 2020/2024, and 1. Bundesliga 2023/24; in-app StatsBomb attribution & logo planned as a later UI step).
+- **Tactical Engine & Data Credits:** Tactical probabilities are calibrated to [StatsBomb Open Data](https://github.com/statsbomb/open-data) (264 matches across WC 2018/2022, Euro 2020/2024, and 1. Bundesliga 2023/24), with in-app StatsBomb attribution & logo in the Home footer and Settings modal.
 - **License:** MIT License
