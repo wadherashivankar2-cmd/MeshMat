@@ -488,5 +488,28 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     );
     expect(symmetricDiffPairs).toBeGreaterThanOrEqual(2);
     expect(diffCount).toBeGreaterThanOrEqual(2);
+
+    // Every pair among the 4 managers differs in >= 1 displayed lane (receiver or delivery)
+    // and differs in >= 2 lane percentages across the displayed top-4.
+    for (let i = 0; i < managers.length; i++) {
+      for (let j = i + 1; j < managers.length; j++) {
+        const a = byMgr[managers[i].name];
+        const b = byMgr[managers[j].name];
+        const aLanes = new Set(a.map((s) => s.split(":").slice(0, 2).join(":")));
+        const bLanes = new Set(b.map((s) => s.split(":").slice(0, 2).join(":")));
+        const laneDiffs =
+          Array.from(aLanes).filter((x) => !bLanes.has(x)).length +
+          Array.from(bLanes).filter((x) => !aLanes.has(x)).length;
+        expect(laneDiffs).toBeGreaterThanOrEqual(1);
+
+        const aMap = new Map(a.map((s) => [s.split(":").slice(0, 2).join(":"), s]));
+        const bMap = new Map(b.map((s) => [s.split(":").slice(0, 2).join(":"), s]));
+        let pctDiffs = 0;
+        for (const [k, v] of Array.from(aMap.entries())) {
+          if (bMap.get(k) !== v) pctDiffs += 1;
+        }
+        expect(pctDiffs).toBeGreaterThanOrEqual(2);
+      }
+    }
   });
 });

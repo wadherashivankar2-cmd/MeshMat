@@ -601,7 +601,13 @@ export function evaluateSimulateLanes(
 
   const riskMin = ENGINE_CONFIG.adapter.passRiskMap.safe;
   const riskMax = ENGINE_CONFIG.adapter.passRiskMap.high;
-  const riskNorm = Math.max(0, Math.min(1, (riskRes.value - riskMin) / Math.max(0.01, riskMax - riskMin)));
+  const blendedRiskAppetite =
+    pStyleFx.riskAppetite * (1 - secW) + sStyleFx.riskAppetite * secW;
+  const riskInputNorm = Math.max(
+    0,
+    Math.min(1, (riskRes.value - riskMin) / Math.max(0.01, riskMax - riskMin))
+  );
+  const riskNorm = Math.max(0, Math.min(1, riskInputNorm * 0.65 + blendedRiskAppetite * 0.35));
   const w =
     progCfg.riskExponentMin +
     riskNorm * (progCfg.riskExponentMax - progCfg.riskExponentMin);

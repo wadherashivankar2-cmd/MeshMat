@@ -150,6 +150,9 @@ export function evaluatePass(
   let effectiveDirectness = styleFx.value.directness;
   let effectivePressIntensity = styleFx.value.pressIntensity;
   let effectiveLaneUnlockOffset = styleFx.value.laneUnlockOffset;
+  let effectiveShortLinkBonus = styleFx.value.shortLinkBonus;
+  let effectiveForwardGainBonus = styleFx.value.forwardGainBonus;
+  let effectiveCarrierPressureBias = styleFx.value.carrierPressureBias;
 
   if (context.secondaryPlaystyle !== undefined) {
     const secFx = getPlaystyleEffects(context.secondaryPlaystyle);
@@ -168,6 +171,12 @@ export function evaluatePass(
       styleFx.value.pressIntensity * primaryW + secFx.value.pressIntensity * rawW;
     effectiveLaneUnlockOffset =
       styleFx.value.laneUnlockOffset * primaryW + secFx.value.laneUnlockOffset * rawW;
+    effectiveShortLinkBonus =
+      styleFx.value.shortLinkBonus * primaryW + secFx.value.shortLinkBonus * rawW;
+    effectiveForwardGainBonus =
+      styleFx.value.forwardGainBonus * primaryW + secFx.value.forwardGainBonus * rawW;
+    effectiveCarrierPressureBias =
+      styleFx.value.carrierPressureBias * primaryW + secFx.value.carrierPressureBias * rawW;
   }
 
   if (typeof context.riskAppetite === "number" && Number.isFinite(context.riskAppetite)) {
@@ -317,13 +326,21 @@ export function evaluatePass(
     distM <= 25 && effectiveDirectness < 0.45
       ? ((0.45 - effectiveDirectness) / 0.45) * pCfg.possessionShortLinkBonus
       : 0;
+  const styleShortTerm = distM <= 22 ? effectiveShortLinkBonus : 0;
+  const styleForwardTerm = recvLoc.x > passerLoc.x + 8 ? effectiveForwardGainBonus : 0;
+  const stylePressureTerm = -effectiveCarrierPressureBias * 0.65;
+  const styleImpact = Math.max(
+    -0.15,
+    Math.min(0.15, styleShortTerm + styleForwardTerm + stylePressureTerm)
+  );
 
   // Team context
   const contextImpact =
     formFx.value.linkUpBonus * 0.5 +
     tempoRecoveryImpact +
     tempoControlImpact +
-    possessionLinkBonus;
+    possessionLinkBonus +
+    styleImpact;
 
   const baseX0 =
     actionType === "throughBall"
@@ -407,6 +424,15 @@ export function evaluatePass(
       signedImpact: Number((recvSkillImpact - markingPenalty).toFixed(3)),
       params: { firstTouch: Math.round(recvAttrs?.firstTouch ?? 65) },
     },
+    ...(Math.abs(styleImpact) > 0.001
+      ? [
+          {
+            key: "engine.reason.style",
+            signedImpact: Number(styleImpact.toFixed(3)),
+            params: { style: String(context.playstyle ?? "possession") },
+          },
+        ]
+      : []),
     ...(actionType === "throughBall"
       ? [
           {

@@ -233,7 +233,9 @@ export const en = {
   "engine.reason.gkSave": "GK save rating ({gkRating})",
   "engine.reason.shotDistance": "Shot distance ({distanceM}m)",
   "engine.reason.shotAngle": "Goal angle ({angleDeg}°)",
-  "engine.reason.defendersInCone": "Blockers in cone ({count})"
+  "engine.reason.defendersInCone": "Blockers in cone ({count})",
+  "engine.reason.style": "Style ({style})",
+  "engine.reason.wallBlock": "Wall blocks {pct}%"
 } as const;
 
 export type TranslationKey = keyof typeof en;
