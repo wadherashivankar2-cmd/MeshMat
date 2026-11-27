@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ATTRIBUTE_KEYS, PLAYSTYLES, type AttributeKey, type Playstyle } from "./types";
 
-export const CONFIG_VERSION = "1.1.0";
+export const CONFIG_VERSION = "1.2.0";
 
 const AttributeDeltaMapSchema = z
   .object(
@@ -483,18 +483,18 @@ const RAW_CONFIG = {
     recvScale: 9,
     shortPassMaxM: 15,
     mediumPassMaxM: 30,
-    shortPassBaseX0: -0.56,
-    mediumPassBaseX0: -0.30,
-    longBallBaseX0: -0.24,
-    throughBallBaseX0: 0.12,
-    crossBaseX0: 0.15,
+    shortPassBaseX0: -0.45,
+    mediumPassBaseX0: -0.35,
+    longBallBaseX0: -0.22,
+    throughBallBaseX0: 0.02,
+    crossBaseX0: -0.24,
     dribbleBaseX0: 0.0,
-    shotBaseX0: 0.30,
-    penaltyBaseX0: 0.19,
-    distancePenaltyPerM: 0.008,
-    defenderInLanePenalty: 0.18,
+    shotBaseX0: 0.50,
+    penaltyBaseX0: -0.02,
+    distancePenaltyPerM: 0.0085,
+    defenderInLanePenalty: 0.15,
     pressureRadiusM: 6,
-    pressureMaxPenalty: 0.22,
+    pressureMaxPenalty: 0.12,
     laneWidthBonusPerM: 0.015,
     offsidePenalty: 0.65,
     tempoRecoveryBonusMax: 0.03,
@@ -502,8 +502,8 @@ const RAW_CONFIG = {
     pressIntensityPressureScale: 0.25,
     possessionShortLinkBonus: 0.12,
     goalWidthM: 7.32,
-    shotDistancePenaltyPerM: 0.028,
-    shotDefenderPenalty: 0.16,
+    shotDistancePenaltyPerM: 0.013,
+    shotDefenderPenalty: 0.12,
     gkSaveWeight: 0.45,
     interceptionBaseShare: 0.72,
     interceptionDefenderBoost: 0.12,
