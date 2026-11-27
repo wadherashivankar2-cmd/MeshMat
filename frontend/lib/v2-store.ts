@@ -133,7 +133,7 @@ export interface RecordedMove {
 
 export const OpponentStrengthSchema = z
   .enum(["Weak", "Average", "Strong", "Elite"])
-  .default("Average");
+  .default("Strong");
 
 export const PlaySeedSchema = z.number().int().positive().default(42);
 
@@ -481,7 +481,7 @@ export function getStoredSimulateData(): SimulateStoreData {
   const parsedSeed = PlaySeedSchema.safeParse(sim.playSeed);
   return {
     ...sim,
-    opponentStrength: parsedStrength.success ? parsedStrength.data : "Average",
+    opponentStrength: parsedStrength.success ? parsedStrength.data : "Strong",
     playSeed: parsedSeed.success ? parsedSeed.data : 42,
   };
 }

@@ -277,7 +277,7 @@ export default function SimulatePage() {
   // Scenario Mode Controls
   const [scenarioMode, setScenarioMode] = useState<SimScenarioMode>("open_play");
   const [opponentShape, setOpponentShape] = useState<OpponentShape>("4_4_2");
-  const [opponentStrength, setOpponentStrength] = useState<OpponentStrengthPreset>("Average");
+  const [opponentStrength, setOpponentStrength] = useState<OpponentStrengthPreset>("Strong");
   const [throwInZone, setThrowInZone] = useState<ThrowInZone>("midfield");
   const [freeKickType, setFreeKickType] = useState<FreeKickType>("direct");
   const [passRisk, setPassRisk] = useState<string>("balanced");
@@ -3529,13 +3529,13 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 3b. Opponent Strength */}
+                {/* 3b. Opponent Level */}
                 <div className="space-y-1">
                   <label className="text-[10px] font-black uppercase tracking-wider text-muted">
-                    Opponent strength
+                    {t["simulate.opponentLevelLabel"] || "Opponent level"}
                   </label>
                   <select
-                    aria-label="Opponent strength"
+                    aria-label={t["simulate.opponentLevelLabel"] || "Opponent level"}
                     value={opponentStrength}
                     onChange={(e) => {
                       const val = e.target.value as OpponentStrengthPreset;
@@ -3546,10 +3546,13 @@ export default function SimulatePage() {
                   >
                     {OPPONENT_STRENGTHS.map((str) => (
                       <option key={str} value={str}>
-                        {str}
+                        {t[`opponent.level.${str}`] || str}
                       </option>
                     ))}
                   </select>
+                  <p className="text-[10px] text-muted/80 leading-tight">
+                    {t["simulate.opponentLevelHint"] || "Calibrated to Professional (74) match data"}
+                  </p>
                 </div>
 
                 {/* 4. Preset (Playbook Scenario) */}

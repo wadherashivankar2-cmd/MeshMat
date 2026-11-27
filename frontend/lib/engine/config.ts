@@ -459,8 +459,8 @@ const RAW_CONFIG = {
       directness: 0.72,
       pressIntensity: 0.95,
       laneUnlockOffset: 0.08,
-      shortLinkBonus: -0.05,
-      forwardGainBonus: 0.04,
+      shortLinkBonus: -0.09,
+      forwardGainBonus: 0.08,
       carrierPressureBias: 0.12,
     },
     counter_attack: {

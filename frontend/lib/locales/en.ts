@@ -235,7 +235,15 @@ export const en = {
   "engine.reason.shotAngle": "Goal angle ({angleDeg}°)",
   "engine.reason.defendersInCone": "Blockers in cone ({count})",
   "engine.reason.style": "Style ({style})",
-  "engine.reason.wallBlock": "Wall blocks {pct}%"
+  "engine.reason.wallBlock": "Wall blocks {pct}%",
+  "opponent.level.Weak": "Amateur (50)",
+  "opponent.level.Average": "Semi-pro (62)",
+  "opponent.level.Strong": "Professional (74)",
+  "opponent.level.Elite": "Elite (85)",
+  "simulate.opponentLevelLabel": "Opponent level",
+  "simulate.opponentLevelHint": "Calibrated to Professional (74) match data",
+  "credits.title": "Data and credits",
+  "credits.statement": "Engine fitted to StatsBomb open data. Data provided by StatsBomb."
 } as const;
 
 export type TranslationKey = keyof typeof en;

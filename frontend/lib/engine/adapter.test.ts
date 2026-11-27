@@ -535,4 +535,106 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
       }
     }
   });
+
+  it("D3c.1: seeded XI sanity (>=3 tiers), Pass Risk safe/high, and all-pairs managers pass at Professional (Strong) default", () => {
+    const userPlayers = SAMPLE_NEUTRAL_XI.map((p) => ({
+      ...p,
+      x: p.pitchX ?? 50,
+      y: p.pitchY ?? 50,
+    }));
+    const oppRaw = getOpponent11("4_4_2");
+
+    // 1. Seeded XI step 1 at Strong (Professional 74)
+    const lanes = evaluateSimulateLanes({
+      userPlayers,
+      opponentPlayers: oppRaw,
+      ballHolderId: "ply_06",
+      squadFormation: "4-3-3",
+      opponentStrength: "Strong",
+      selectedManager: "Brian Clough",
+      playstyle: "possession",
+      passRisk: "balanced",
+      tempo: "normal",
+      passDelivery: "auto",
+    }).value;
+    const tiers = new Set(lanes.map((l) => l.evaluation.riskTier));
+    expect(tiers.size).toBeGreaterThanOrEqual(3);
+
+    // 2. Pass Risk safe vs high at Strong
+    const safeLanes = evaluateSimulateLanes({
+      userPlayers,
+      opponentPlayers: oppRaw,
+      ballHolderId: "ply_06",
+      squadFormation: "4-3-3",
+      opponentStrength: "Strong",
+      selectedManager: "Ralf Rangnick",
+      playstyle: "gegenpressing",
+      passRisk: "safe",
+      tempo: "normal",
+      passDelivery: "auto",
+    }).value;
+    const highLanes = evaluateSimulateLanes({
+      userPlayers,
+      opponentPlayers: oppRaw,
+      ballHolderId: "ply_06",
+      squadFormation: "4-3-3",
+      opponentStrength: "Strong",
+      selectedManager: "Ralf Rangnick",
+      playstyle: "gegenpressing",
+      passRisk: "high",
+      tempo: "normal",
+      passDelivery: "auto",
+    }).value;
+    expect(safeLanes.filter((l) => l.evaluation.riskTier === "Risky").length).toBeLessThanOrEqual(1);
+    expect(safeLanes.filter((l) => l.evaluation.riskTier === "Super Risky").length).toBe(0);
+    expect(
+      highLanes.some((l) => l.evaluation.riskTier === "Risky" || l.evaluation.riskTier === "Super Risky")
+    ).toBe(true);
+
+    // 3. All-pairs manager distinctness at Strong
+    const managers = [
+      { name: "Brian Clough", style: "counter_attack" },
+      { name: "Pep Guardiola", style: "tiki_taka" },
+      { name: "José Mourinho", style: "low_block" },
+      { name: "Ralf Rangnick", style: "gegenpressing" },
+    ];
+    const byMgr: Record<string, string[]> = {};
+    for (const m of managers) {
+      const mLanes = evaluateSimulateLanes({
+        userPlayers,
+        opponentPlayers: oppRaw,
+        ballHolderId: "ply_06",
+        squadFormation: "4-3-3",
+        opponentStrength: "Strong",
+        selectedManager: m.name,
+        playstyle: m.style,
+        passRisk: "balanced",
+        tempo: "normal",
+        passDelivery: "auto",
+      }).value;
+      byMgr[m.name] = mLanes.map(
+        (l) => `${l.targetId}:${l.passType}:${Math.round(l.evaluation.successProbability * 100)}%(${l.evaluation.riskTier})`
+      );
+    }
+    console.log("[D3c.1 STRONG MANAGERS]", JSON.stringify(byMgr, null, 2));
+    for (let i = 0; i < managers.length; i++) {
+      for (let j = i + 1; j < managers.length; j++) {
+        const a = byMgr[managers[i].name];
+        const b = byMgr[managers[j].name];
+        const aLanes = new Set(a.map((s) => s.split(":").slice(0, 2).join(":")));
+        const bLanes = new Set(b.map((s) => s.split(":").slice(0, 2).join(":")));
+        const laneDiffs =
+          Array.from(aLanes).filter((x) => !bLanes.has(x)).length +
+          Array.from(bLanes).filter((x) => !aLanes.has(x)).length;
+        expect(laneDiffs).toBeGreaterThanOrEqual(1);
+        const aMap = new Map(a.map((s) => [s.split(":").slice(0, 2).join(":"), s]));
+        const bMap = new Map(b.map((s) => [s.split(":").slice(0, 2).join(":"), s]));
+        let pctDiffs = 0;
+        for (const [k, v] of Array.from(aMap.entries())) {
+          if (bMap.get(k) !== v) pctDiffs += 1;
+        }
+        expect(pctDiffs).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
 });
