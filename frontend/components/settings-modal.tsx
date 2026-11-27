@@ -7,6 +7,7 @@ import { useAppStore } from "@/lib/app-store";
 import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
 import { Theme } from "@/components/theme-switcher";
+import { Credits } from "@/components/credits";
 import { readV2Store, setStoredTheme } from "@/lib/v2-store";
 import { Button } from "@/components/ui/button";
 import {
@@ -295,6 +296,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
           </div>
         </div>
+
+        {/* Section 5: Data and credits */}
+        <Credits variant="section" />
 
         {/* Footer Action */}
         <div className="pt-2 flex items-center justify-between gap-3">

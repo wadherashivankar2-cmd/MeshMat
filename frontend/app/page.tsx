@@ -10,6 +10,7 @@ import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
+import { Credits } from "@/components/credits";
 import { api } from "@/lib/api";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
@@ -387,6 +388,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <Credits variant="footer" />
 
       {/* Modals & Loaders */}
       <CreateTeamModal
