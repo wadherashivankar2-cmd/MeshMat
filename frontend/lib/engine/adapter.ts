@@ -251,6 +251,12 @@ export interface ToEngineTeamOptions {
   opponentStrength?: OpponentStrength | string;
 }
 
+const ownPlayerCache = new WeakMap<object, EngineResult<EnginePlayer>>();
+const oppPlayerCache = new WeakMap<
+  object,
+  Map<string, EngineResult<EnginePlayer>>
+>();
+
 export function toEngineTeam(
   rawTeamInput: unknown,
   options: ToEngineTeamOptions = {}
@@ -263,36 +269,50 @@ export function toEngineTeam(
     };
   }
 
+  const strengthKey = String(options.opponentStrength ?? "Average");
   const result: PitchPlayer[] = [];
   for (let i = 0; i < rawTeamInput.length; i++) {
     const item = rawTeamInput[i];
-    const parsed = RawStorePlayerSchema.safeParse(item);
-    const raw = parsed.success ? parsed.data : {};
+    const obj = item !== null && typeof item === "object" ? (item as Record<string, unknown>) : null;
+    const rawX = obj?.x ?? obj?.pitchX;
+    const rawY = obj?.y ?? obj?.pitchY;
+    const xPct = typeof rawX === "number" && Number.isFinite(rawX) ? rawX : 50;
+    const yPct = typeof rawY === "number" && Number.isFinite(rawY) ? rawY : 50;
 
-    const xPct =
-      typeof raw.x === "number" && Number.isFinite(raw.x)
-        ? raw.x
-        : typeof raw.pitchX === "number" && Number.isFinite(raw.pitchX)
-          ? raw.pitchX
-          : 50;
-    const yPct =
-      typeof raw.y === "number" && Number.isFinite(raw.y)
-        ? raw.y
-        : typeof raw.pitchY === "number" && Number.isFinite(raw.pitchY)
-          ? raw.pitchY
-          : 50;
-
-    if (
-      (raw.x === undefined || !Number.isFinite(raw.x)) &&
-      (raw.pitchX === undefined || !Number.isFinite(raw.pitchX))
-    ) {
+    if (typeof rawX !== "number" || !Number.isFinite(rawX)) {
       warnings.push(`Player at index ${i} missing valid x coordinate; defaulted to 50%.`);
     }
 
     const metres = toPitchMetres(xPct, yPct);
-    const playerRes = options.isOpponent
-      ? buildOpponentEnginePlayer(item, options.opponentStrength)
-      : toEnginePlayer(item);
+    let playerRes: EngineResult<EnginePlayer>;
+    if (obj) {
+      if (options.isOpponent) {
+        let byStrength = oppPlayerCache.get(obj);
+        const cached = byStrength?.get(strengthKey);
+        if (cached) {
+          playerRes = cached;
+        } else {
+          playerRes = buildOpponentEnginePlayer(item, options.opponentStrength);
+          if (!byStrength) {
+            byStrength = new Map();
+            oppPlayerCache.set(obj, byStrength);
+          }
+          byStrength.set(strengthKey, playerRes);
+        }
+      } else {
+        const cached = ownPlayerCache.get(obj);
+        if (cached) {
+          playerRes = cached;
+        } else {
+          playerRes = toEnginePlayer(item);
+          ownPlayerCache.set(obj, playerRes);
+        }
+      }
+    } else {
+      playerRes = options.isOpponent
+        ? buildOpponentEnginePlayer(item, options.opponentStrength)
+        : toEnginePlayer(item);
+    }
     warnings.push(...playerRes.warnings);
 
     result.push({
@@ -385,6 +405,85 @@ export function mapPassDelivery(mode: unknown): EngineResult<MappedPassDelivery>
   };
 }
 
+export type SimScenario = "open_play" | "throw_in" | "free_kick";
+
+export function applyScenarioPositions<
+  TUser extends { id: string; x: number; y: number; position?: string },
+  TOpp extends { id: string; x: number; y: number; position?: string; role?: string }
+>(
+  userPlayers: TUser[],
+  opponentPlayers: TOpp[],
+  ballHolderId: string,
+  scenarioMode: SimScenario | string,
+  options: { throwInZone?: string; freeKickSpot?: { x: number; y: number } } = {}
+): { userPlayers: TUser[]; opponentPlayers: TOpp[] } {
+  if (scenarioMode === "throw_in") {
+    const zoneX =
+      options.throwInZone === "attacking_third"
+        ? 78
+        : options.throwInZone === "defensive_escape"
+          ? 24
+          : 52;
+    const touchY = 4;
+    const nextUsers = userPlayers.map((p) =>
+      p.id === ballHolderId ? { ...p, x: zoneX, y: touchY } : p
+    );
+    // Closest 2 non-GK opponents tighten marking near the throw-in
+    let shifted = 0;
+    const nextOpps = opponentPlayers.map((o) => {
+      if (o.position === "GK" || o.role === "GK" || shifted >= 2) return o;
+      const dist = Math.hypot(o.x - zoneX, o.y - touchY);
+      if (dist < 32) {
+        shifted += 1;
+        return {
+          ...o,
+          x: Math.max(8, Math.min(92, zoneX + (shifted === 1 ? 6 : -5))),
+          y: Math.max(8, Math.min(90, touchY + (shifted === 1 ? 10 : 14))),
+        };
+      }
+      return o;
+    });
+    return { userPlayers: nextUsers, opponentPlayers: nextOpps };
+  }
+
+  if (scenarioMode === "free_kick") {
+    const spotPct = options.freeKickSpot ?? { x: 76, y: 34 };
+    const spotM = toPitchMetres(spotPct.x, spotPct.y);
+    const goalM = { x: ENGINE_CONFIG.pitch.lengthM, y: ENGINE_CONFIG.pitch.widthM / 2 };
+    const dx = goalM.x - spotM.x;
+    const dy = goalM.y - spotM.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const perpX = -uy;
+    const perpY = ux;
+
+    // 4-man wall at 9.15 m from the ball toward goal
+    const wallCenterM = { x: spotM.x + ux * 9.15, y: spotM.y + uy * 9.15 };
+    const nextUsers = userPlayers.map((p) =>
+      p.id === ballHolderId ? { ...p, x: spotPct.x, y: spotPct.y } : p
+    );
+    let wallIdx = 0;
+    const nextOpps = opponentPlayers.map((o) => {
+      if (o.position === "GK" || o.role === "GK" || wallIdx >= 4) return o;
+      const offsetM = (wallIdx - 1.5) * 0.9;
+      wallIdx += 1;
+      const posPct = fromPitchMetres(
+        wallCenterM.x + perpX * offsetM,
+        wallCenterM.y + perpY * offsetM
+      );
+      return {
+        ...o,
+        x: Number(posPct.x.toFixed(1)),
+        y: Number(posPct.y.toFixed(1)),
+      };
+    });
+    return { userPlayers: nextUsers, opponentPlayers: nextOpps };
+  }
+
+  return { userPlayers, opponentPlayers };
+}
+
 export interface EvaluateSimulateLanesInput {
   userPlayers: unknown[];
   opponentPlayers: unknown[];
@@ -396,6 +495,7 @@ export interface EvaluateSimulateLanesInput {
   passRisk: string;
   tempo: string;
   passDelivery: string;
+  scenarioMode?: SimScenario | string;
   maxLanes?: number;
 }
 
@@ -443,11 +543,31 @@ export function evaluateSimulateLanes(
     secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
     riskAppetite: riskRes.value,
     tempo: tempoRes.value,
+    noOffside: input.scenarioMode === "throw_in",
+    markingScale: input.scenarioMode === "throw_in" ? 1.35 : 1,
   };
 
   let candidates: LaneEvaluationItem[] = [];
 
-  if (deliveryRes.value === "auto") {
+  if (input.scenarioMode === "throw_in") {
+    const passRes = evaluateAllLanes(holder, teammates, engineOpps, {
+      ...baseContext,
+      passType: "pass",
+    });
+    warnings.push(...passRes.warnings);
+    candidates = passRes.value.filter(
+      (item) =>
+        item.evaluation.unlocked &&
+        item.evaluation.distanceM <= ENGINE_CONFIG.probability.mediumPassMaxM
+    );
+  } else if (input.scenarioMode === "free_kick") {
+    const crossRes = evaluateAllLanes(holder, teammates, engineOpps, {
+      ...baseContext,
+      passType: "cross",
+    });
+    warnings.push(...crossRes.warnings);
+    candidates = crossRes.value.filter((item) => item.evaluation.unlocked);
+  } else if (deliveryRes.value === "auto") {
     const passRes = evaluateAllLanes(holder, teammates, engineOpps, {
       ...baseContext,
       passType: "pass",
@@ -758,6 +878,7 @@ export interface EvaluateSimulateShotInput {
   squadFormation: string;
   opponentStrength: OpponentStrength | string;
   selectedManager: string;
+  isFreeKick?: boolean;
 }
 
 export interface EvaluateSimulateShotResult {
@@ -787,6 +908,7 @@ export function evaluateSimulateShot(
   const shotRes = evaluateShot(shooter, gk, defenders, {
     formation: formRes.value,
     playstyle: styleRes.value,
+    isFreeKick: Boolean(input.isFreeKick),
   });
   warnings.push(...shotRes.warnings);
 
