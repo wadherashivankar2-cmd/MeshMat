@@ -38,10 +38,10 @@ const arbPlayer = fc.record({
 });
 
 describe("Rating Engine Foundation (D1a)", () => {
-  it("exports valid config version, >= 18 roles, 24 attributes, and deterministic RNG", () => {
+  it("exports valid config version, >= 18 roles, 25 attributes, and deterministic RNG", () => {
     expect(CONFIG_VERSION).toBe(ENGINE_CONFIG.version);
     expect(Object.keys(ROLES).length).toBeGreaterThanOrEqual(18);
-    expect(ATTRIBUTE_KEYS.length).toBe(24);
+    expect(ATTRIBUTE_KEYS.length).toBe(25);
 
     const r1 = createSeededRng(42);
     const r2 = createSeededRng(42);

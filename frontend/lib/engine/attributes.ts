@@ -38,6 +38,7 @@ export const ATTRIBUTE_CATALOG: Record<AttributeKey, AttributeMetadata> = {
   distribution: { key: "distribution", label: "Distribution", category: "goalkeeping" },
   agility: { key: "agility", label: "Agility", category: "physical" },
   workRate: { key: "workRate", label: "Work Rate", category: "physical" },
+  setPieces: { key: "setPieces", label: "Set Pieces", category: "technical" },
 };
 
 export const AttributeValueSchema = z

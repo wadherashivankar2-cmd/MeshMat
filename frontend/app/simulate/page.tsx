@@ -16,6 +16,7 @@ import {
 } from "@/lib/v2-store";
 import {
   OPPONENT_STRENGTHS,
+  applyScenarioPositions,
   computeTeamRatingsStrip,
   evaluateSimulateLanes,
   evaluateSimulateShot,
@@ -937,26 +938,57 @@ export default function SimulatePage() {
   }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape, gkSaveTarget]);
   const rawPassingOptions = interactiveStep?.passingOptions || currentStep?.passingOptions || [];
 
+  const scenarioAdjusted = useMemo(() => {
+    const holderId =
+      selectedPasserId ||
+      interactiveStep?.ballHolderId ||
+      manualHolderId ||
+      currentStep?.ballHolderId ||
+      activeUserPlayers.find((p) => (p as any).isBallHolder)?.id ||
+      activeUserPlayers[0]?.id ||
+      "";
+    if (scenarioMode === "open_play" || sequenceHistory.length > 0 || !holderId) {
+      return { userPlayers: activeUserPlayers, opponentPlayers };
+    }
+    return applyScenarioPositions(activeUserPlayers, opponentPlayers, holderId, scenarioMode, {
+      throwInZone,
+    });
+  }, [
+    activeUserPlayers,
+    opponentPlayers,
+    scenarioMode,
+    throwInZone,
+    sequenceHistory.length,
+    selectedPasserId,
+    interactiveStep?.ballHolderId,
+    manualHolderId,
+    currentStep?.ballHolderId,
+  ]);
+
+  const effectiveUserPlayers = scenarioAdjusted.userPlayers;
+  const effectiveOpponentPlayers = scenarioAdjusted.opponentPlayers;
+
   const activeHolderId =
     selectedPasserId ||
     interactiveStep?.ballHolderId ||
     manualHolderId ||
     currentStep?.ballHolderId ||
-    activeUserPlayers.find((p) => (p as any).isBallHolder)?.id ||
-    activeUserPlayers[0]?.id;
+    effectiveUserPlayers.find((p) => (p as any).isBallHolder)?.id ||
+    effectiveUserPlayers[0]?.id;
 
-  const ballHolder = activeUserPlayers.find((p) => p.id === activeHolderId) || activeUserPlayers[0];
+  const ballHolder = effectiveUserPlayers.find((p) => p.id === activeHolderId) || effectiveUserPlayers[0];
 
   // Shot eligibility & engine evaluation (evaluateShot)
   const shotMetrics = useMemo(() => {
-    if (!ballHolder || activeUserPlayers.length < 2 || opponentPlayers.length < 1) return null;
+    if (!ballHolder || effectiveUserPlayers.length < 2 || effectiveOpponentPlayers.length < 1) return null;
     const res = evaluateSimulateShot({
-      userPlayers: activeUserPlayers,
-      opponentPlayers,
+      userPlayers: effectiveUserPlayers,
+      opponentPlayers: effectiveOpponentPlayers,
       ballHolderId: ballHolder.id,
       squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
       opponentStrength,
       selectedManager,
+      isFreeKick: scenarioMode === "free_kick",
     });
     if (!res.value.evaluation.unlocked) return null;
     return {
@@ -966,7 +998,7 @@ export default function SimulatePage() {
       reasons: res.value.evaluation.reasons,
       riskTier: res.value.evaluation.riskTier,
     };
-  }, [ballHolder, activeUserPlayers, opponentPlayers, opponentStrength, selectedManager]);
+  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, scenarioMode]);
 
   const handleTakeShot = useCallback(() => {
     if (!ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
@@ -977,12 +1009,13 @@ export default function SimulatePage() {
     setShotTooltipOpen(false);
 
     const res = resolveShotAttempt({
-      userPlayers: activeUserPlayers,
-      opponentPlayers,
+      userPlayers: effectiveUserPlayers,
+      opponentPlayers: effectiveOpponentPlayers,
       ballHolderId: ballHolder.id,
       squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
       opponentStrength,
       selectedManager,
+      isFreeKick: scenarioMode === "free_kick",
       playSeed,
       stepIndex: sequenceHistory.length + shotCount,
     });
@@ -1179,14 +1212,14 @@ export default function SimulatePage() {
   // Settled snapshot for engine lane evaluation (never recomputed during animation frames)
   const settledSnapshot = useMemo(() => {
     return {
-      userPlayers: activeUserPlayers,
-      opponentPlayers,
+      userPlayers: effectiveUserPlayers,
+      opponentPlayers: effectiveOpponentPlayers,
       ballHolderId: activeHolderId,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    isAnimatingPass ? null : activeUserPlayers,
-    isAnimatingPass ? null : opponentPlayers,
+    isAnimatingPass ? null : effectiveUserPlayers,
+    isAnimatingPass ? null : effectiveOpponentPlayers,
     isAnimatingPass ? null : activeHolderId,
   ]);
 
@@ -1225,6 +1258,7 @@ export default function SimulatePage() {
       passRisk,
       tempo,
       passDelivery: passTypeMode,
+      scenarioMode,
     });
     const evalMs = typeof performance !== "undefined" ? performance.now() - t0 : 0;
 
@@ -1273,6 +1307,7 @@ export default function SimulatePage() {
     passRisk,
     tempo,
     passTypeMode,
+    scenarioMode,
     playSeed,
   ]);
 
@@ -2405,7 +2440,8 @@ export default function SimulatePage() {
         ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
         : currentStep?.ballPos || { x: 50, y: 50 });
 
-  const userPlayers = activeUserPlayers;
+  const userPlayers = effectiveUserPlayers;
+  const oppPlayersForRender = effectiveOpponentPlayers;
   const passingOptions = manualOptions || rawPassingOptions;
 
   // Set-piece assignments summary
@@ -3298,7 +3334,7 @@ export default function SimulatePage() {
                 })}
 
                 {/* 11 Opponent Players */}
-                {opponentPlayers.map((opp) => (
+                {oppPlayersForRender.map((opp) => (
                   <div
                     key={`opp_${opp.id}`}
                     className="absolute z-10 pointer-events-none"
@@ -3471,10 +3507,10 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 4. Playbook Scenario */}
+                {/* 4. Preset (Playbook Scenario) */}
                 <div className="space-y-1">
                   <label className="text-[10px] font-black uppercase tracking-wider text-muted">
-                    Playbook Scenario
+                    Preset
                   </label>
                   <select
                     value={selectedScenarioId}

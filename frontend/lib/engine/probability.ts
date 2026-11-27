@@ -25,6 +25,8 @@ export interface PassContext {
   riskAppetite?: number;
   tempo?: number;
   laneWidthM?: number;
+  noOffside?: boolean;
+  markingScale?: number;
 }
 
 export interface PassEvaluation {
@@ -43,6 +45,7 @@ export interface ShotContext {
   formation?: string;
   playstyle?: Playstyle | string;
   isPenalty?: boolean;
+  isFreeKick?: boolean;
 }
 
 export interface ShotEvaluation {
@@ -261,7 +264,12 @@ export function evaluatePass(
     0.55,
     1 - (passerRate.value.receiverPressureTolerance ?? 0) * 0.03
   );
-  const markingPenalty = rawMarking * recvTolScale;
+  const markingPenalty =
+    rawMarking *
+    recvTolScale *
+    (typeof context.markingScale === "number" && Number.isFinite(context.markingScale)
+      ? Math.max(0.5, context.markingScale)
+      : 1);
 
   // Lane defenders & interception skill penalty (monotonic: more defenders or higher interceptions -> lower x)
   const lanePenalty =
@@ -282,6 +290,7 @@ export function evaluatePass(
     paceDuelImpact = pCfg.skillMaxImpact * Math.tanh((recvPace - defPace) / pCfg.skillScale);
 
     if (
+      !context.noOffside &&
       defenders.length > 0 &&
       recvLoc.x > maxDefenderX &&
       recvLoc.x > passerLoc.x &&
@@ -449,7 +458,10 @@ export function evaluateShot(
   const shooterLoc = resolvePitchPlayerZone(shooterInput);
   warnings.push(...shooterLoc.warnings);
 
-  const shooterRate = rateAction(shooterInput, "shot");
+  const shooterRate = rateAction(
+    shooterInput,
+    context.isFreeKick ? "freeKickShot" : "shot"
+  );
   const gkRate = rateAction(goalkeeperInput, "save");
   warnings.push(...shooterRate.warnings, ...gkRate.warnings);
 

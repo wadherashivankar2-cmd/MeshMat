@@ -23,6 +23,7 @@ export const ATTRIBUTE_KEYS = [
   "distribution",
   "agility",
   "workRate",
+  "setPieces",
 ] as const;
 
 export type AttributeKey = (typeof ATTRIBUTE_KEYS)[number];

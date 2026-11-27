@@ -18,6 +18,7 @@ export type ActionType =
   | "cross"
   | "dribble"
   | "shot"
+  | "freeKickShot"
   | "tackle"
   | "interception"
   | "press"

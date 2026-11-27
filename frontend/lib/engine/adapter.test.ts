@@ -7,6 +7,10 @@ import {
   evaluateAllLanes,
   evaluatePass,
   evaluateSimulateLanes,
+  evaluateSimulateShot,
+  applyScenarioPositions,
+  deriveAttributes,
+  ATTRIBUTE_CATALOG,
   fromPitchMetres,
   mapManagerToPlaystyle,
   mapOpponentShapeToFormation,
@@ -298,5 +302,84 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     const pepSig = pepLanes.map((l) => `${l.targetId}:${Math.round(l.evaluation.successProbability * 100)}`);
     const mouSig = mouLanes.map((l) => `${l.targetId}:${Math.round(l.evaluation.successProbability * 100)}`);
     expect(pepSig).not.toEqual(mouSig);
+  });
+
+  it("setPieces attribute is in catalog, derived from role/strengths/position, and throw_in/free_kick scenarios work", () => {
+    expect(ATTRIBUTE_CATALOG.setPieces).toBeDefined();
+    const am = deriveAttributes({
+      id: "sp1",
+      name: "Specialist",
+      position: "AM",
+      canAlsoPlay: [],
+      role: "Two-Footed Maestro",
+      strengths: ["Crossing"],
+      weaknesses: [],
+      preferredFoot: "Both",
+    }).value.attributes;
+    const cb = deriveAttributes({
+      id: "sp2",
+      name: "Stopper",
+      position: "CB",
+      canAlsoPlay: [],
+      role: "None",
+      strengths: [],
+      weaknesses: [],
+      preferredFoot: "Right",
+    }).value.attributes;
+    expect(am.setPieces).toBeGreaterThan(cb.setPieces);
+
+    const userPlayers = SAMPLE_NEUTRAL_XI.map((p) => ({
+      ...p,
+      x: p.pitchX ?? 50,
+      y: p.pitchY ?? 50,
+    }));
+    const oppRaw = getOpponent11("4_4_2");
+
+    // Throw-in: holder on touchline, no through balls or >30m long balls
+    const throwPos = applyScenarioPositions(userPlayers, oppRaw, "ply_06", "throw_in");
+    const throwHolder = throwPos.userPlayers.find((p) => p.id === "ply_06")!;
+    expect(throwHolder.y).toBe(4);
+    const throwLanes = evaluateSimulateLanes({
+      userPlayers: throwPos.userPlayers,
+      opponentPlayers: throwPos.opponentPlayers,
+      ballHolderId: "ply_06",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average",
+      selectedManager: "Brian Clough",
+      playstyle: "possession",
+      passRisk: "balanced",
+      tempo: "normal",
+      passDelivery: "auto",
+      scenarioMode: "throw_in",
+    }).value;
+    expect(throwLanes.length).toBeGreaterThan(0);
+    expect(throwLanes.every((l) => l.passType === "pass" && l.evaluation.distanceM <= 30)).toBe(true);
+
+    // Free-kick: 4-man wall + cross lanes + direct free-kick shot
+    const fkPos = applyScenarioPositions(userPlayers, oppRaw, "ply_10", "free_kick");
+    const fkLanes = evaluateSimulateLanes({
+      userPlayers: fkPos.userPlayers,
+      opponentPlayers: fkPos.opponentPlayers,
+      ballHolderId: "ply_10",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average",
+      selectedManager: "Brian Clough",
+      playstyle: "possession",
+      passRisk: "balanced",
+      tempo: "normal",
+      passDelivery: "auto",
+      scenarioMode: "free_kick",
+    }).value;
+    expect(fkLanes.every((l) => l.passType === "cross")).toBe(true);
+    const fkShot = evaluateSimulateShot({
+      userPlayers: fkPos.userPlayers,
+      opponentPlayers: fkPos.opponentPlayers,
+      ballHolderId: "ply_10",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average",
+      selectedManager: "Brian Clough",
+      isFreeKick: true,
+    }).value;
+    expect(fkShot.evaluation.unlocked).toBe(true);
   });
 });

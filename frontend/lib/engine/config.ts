@@ -197,7 +197,7 @@ const RAW_CONFIG = {
   roles: {
     None: { boosts: {}, pressureTolerance: 0 },
     Playmaker: {
-      boosts: { vision: 10, passing: 9, composure: 7, longPassing: 7 },
+      boosts: { vision: 10, passing: 9, composure: 7, longPassing: 7, setPieces: 8 },
       pressureTolerance: 6,
     },
     "Ball Winner": {
@@ -229,7 +229,7 @@ const RAW_CONFIG = {
       pressureTolerance: 5,
     },
     "Deep-Lying Playmaker": {
-      boosts: { longPassing: 10, vision: 9, passing: 8, composure: 7 },
+      boosts: { longPassing: 10, vision: 9, passing: 8, composure: 7, setPieces: 9 },
       pressureTolerance: 8,
     },
     "Target Man": {
@@ -257,7 +257,7 @@ const RAW_CONFIG = {
       pressureTolerance: 7,
     },
     "Two-Footed Maestro": {
-      boosts: { passing: 9, firstTouch: 9, vision: 8, dribbling: 7 },
+      boosts: { passing: 9, firstTouch: 9, vision: 8, dribbling: 7, setPieces: 10 },
       pressureTolerance: 8,
     },
     "Pressing Engine": {
@@ -283,7 +283,7 @@ const RAW_CONFIG = {
     "Commanding Box": { handling: 9, positioning: 8, aerial: 6 },
     Composure: { composure: 10, passing: 6 },
     "Counter-Pressing": { pressing: 10, interceptions: 7 },
-    Crossing: { crossing: 10, vision: 6 },
+    Crossing: { crossing: 10, vision: 6, setPieces: 8 },
     "Deep Vision": { vision: 10, longPassing: 9 },
     "Defensive Work Rate": { workRate: 9, pressing: 8, tackling: 6 },
     "Direct Dribbling": { dribbling: 10, acceleration: 7 },
@@ -449,6 +449,7 @@ const RAW_CONFIG = {
     cross: { crossing: 0.45, vision: 0.20, passing: 0.20, pace: 0.15 },
     dribble: { dribbling: 0.40, agility: 0.25, acceleration: 0.20, composure: 0.15 },
     shot: { finishing: 0.45, composure: 0.25, positioning: 0.15, longShots: 0.15 },
+    freeKickShot: { setPieces: 0.45, finishing: 0.20, longShots: 0.20, composure: 0.15 },
     tackle: { tackling: 0.45, marking: 0.25, strength: 0.15, positioning: 0.15 },
     interception: { interceptions: 0.45, positioning: 0.25, vision: 0.15, acceleration: 0.15 },
     press: { pressing: 0.40, workRate: 0.25, stamina: 0.20, acceleration: 0.15 },
