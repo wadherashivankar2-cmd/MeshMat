@@ -784,20 +784,16 @@ export default function SquadPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {/* Captain (Gold C) Draggable Token */}
-          <div
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData("application/json", JSON.stringify({ type: "armband", role: "captain" }));
-              e.dataTransfer.effectAllowed = "copyMove";
-            }}
+          {/* Captain (Gold C) Token */}
+          <button
+            type="button"
             onClick={() => setActiveArmbandRole((prev) => (prev === "captain" ? null : "captain"))}
             className={cn(
-              "group flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-grab active:cursor-grabbing transition-all select-none shadow-md",
+              "group min-h-[44px] flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-pointer transition-all select-none shadow-md",
               "bg-gradient-to-r from-amber-500/20 via-yellow-500/10 to-amber-600/20 border-amber-400/50 hover:border-amber-300 hover:scale-105",
               activeArmbandRole === "captain" ? "ring-2 ring-amber-400 border-amber-300 bg-amber-400/30 scale-105" : ""
             )}
-            title="Drag onto fielded player or click then tap player"
+            title="Tap to select, then tap a fielded player"
           >
             <div className="relative shrink-0">
               {currentCaptain?.avatarUrl ? (
@@ -823,22 +819,18 @@ export default function SquadPage() {
                 {currentCaptain ? currentCaptain.name : "Unassigned"}
               </span>
             </div>
-          </div>
+          </button>
 
-          {/* Vice-Captain (Silver VC) Draggable Token */}
-          <div
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData("application/json", JSON.stringify({ type: "armband", role: "vice_captain" }));
-              e.dataTransfer.effectAllowed = "copyMove";
-            }}
+          {/* Vice-Captain (Silver VC) Token */}
+          <button
+            type="button"
             onClick={() => setActiveArmbandRole((prev) => (prev === "vice_captain" ? null : "vice_captain"))}
             className={cn(
-              "group flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-grab active:cursor-grabbing transition-all select-none shadow-md",
+              "group min-h-[44px] flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-pointer transition-all select-none shadow-md",
               "bg-gradient-to-r from-slate-300/15 via-slate-400/10 to-slate-200/15 border-slate-300/40 hover:border-white hover:scale-105",
               activeArmbandRole === "vice_captain" ? "ring-2 ring-slate-200 border-white bg-slate-300/30 scale-105" : ""
             )}
-            title="Drag onto fielded player or click then tap player"
+            title="Tap to select, then tap a fielded player"
           >
             <div className="relative shrink-0">
               {currentViceCaptain?.avatarUrl ? (
@@ -864,7 +856,7 @@ export default function SquadPage() {
                 {currentViceCaptain ? currentViceCaptain.name : "Unassigned"}
               </span>
             </div>
-          </div>
+          </button>
         </div>
       </div>
 

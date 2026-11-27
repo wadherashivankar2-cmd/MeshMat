@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, memo } from "react";
+import React, { memo } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -14,13 +14,10 @@ interface PitchSlotProps {
   assignedPlayer?: PlayerRosterItem;
   draggedPlayer?: PlayerRosterItem | null;
   isSelected?: boolean;
+  isDropTarget?: boolean;
   isPortrait?: boolean;
   onClick: () => void;
-  onDropPlayer: (slotId: string, player: PlayerRosterItem) => void;
-  onSwapSlots: (sourceSlotId: string, targetSlotId: string) => void;
-  onSlotDragStart: (slotId: string) => void;
-  onSlotDragEnd?: () => void;
-  onAssignArmband?: (playerId: string, role: "captain" | "vice_captain") => void;
+  onPointerStart?: (e: React.PointerEvent, slotId: string) => void;
 }
 
 function getPosGroup(label: string): "gk" | "def" | "mid" | "fwd" {
@@ -36,15 +33,12 @@ export const PitchSlot = memo(function PitchSlot({
   assignedPlayer,
   draggedPlayer,
   isSelected,
+  isDropTarget = false,
   isPortrait,
   onClick,
-  onDropPlayer,
-  onSwapSlots,
-  onSlotDragStart,
-  onSlotDragEnd,
-  onAssignArmband,
+  onPointerStart,
 }: PitchSlotProps) {
-  const [isOver, setIsOver] = useState(false);
+  const isOver = isDropTarget;
   const posGroup = getPosGroup(slot.label);
 
   const posColorMap = {
@@ -66,50 +60,6 @@ export const PitchSlot = memo(function PitchSlot({
     },
   }[posGroup];
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    if (!isOver) setIsOver(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsOver(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsOver(false);
-
-    try {
-      const dataStr = e.dataTransfer.getData("application/json");
-      if (!dataStr) return;
-      const data = JSON.parse(dataStr);
-
-      if (data.type === "armband" && assignedPlayer) {
-        onAssignArmband?.(assignedPlayer.id, data.role);
-      } else if (data.type === "roster_player") {
-        onDropPlayer(slot.id, data.player);
-      } else if (data.type === "pitch_slot" && data.sourceSlotId !== slot.id) {
-        onSwapSlots(data.sourceSlotId, slot.id);
-      }
-    } catch {
-      // ignore parse error
-    }
-  };
-
-  const handleDragStart = (e: React.DragEvent) => {
-    if (!assignedPlayer) return;
-    onSlotDragStart(slot.id);
-    e.dataTransfer.setData(
-      "application/json",
-      JSON.stringify({
-        type: "pitch_slot",
-        sourceSlotId: slot.id,
-        player: assignedPlayer,
-      })
-    );
-  };
-
   const clampedX = Math.max(5, Math.min(95, slot.x));
   const clampedY = Math.max(5, Math.min(95, slot.y));
   const displayPos = toDisplayCoords(clampedX, clampedY, !!isPortrait);
@@ -123,6 +73,7 @@ export const PitchSlot = memo(function PitchSlot({
         top: `${displayPos.y}%`,
       }}
       data-testid={`pitch-slot-${slot.id}`}
+      data-drop-slot-id={slot.id}
       className="absolute -translate-x-1/2 -translate-y-1/2 select-none z-10"
     >
       {dragFit && (
@@ -139,20 +90,23 @@ export const PitchSlot = memo(function PitchSlot({
         </div>
       )}
       <div
-        draggable={!!assignedPlayer}
-        onDragStart={handleDragStart}
-        onDragEnd={() => onSlotDragEnd?.()}
-        onDragEnter={(e) => {
-          e.preventDefault();
-          setIsOver(true);
+        role="button"
+        tabIndex={0}
+        aria-label={assignedPlayer ? `${assignedPlayer.name}, ${slot.label}` : `Empty ${slot.label} slot`}
+        onPointerDown={(e) => {
+          if (assignedPlayer) onPointerStart?.(e, slot.id);
         }}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
         onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        }}
         className={cn(
           "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ease-out",
-          "hover:-translate-y-1.5 hover:scale-110 active:scale-95 focus:outline-none"
+          assignedPlayer && "touch-none",
+          "hover:-translate-y-1.5 hover:scale-110 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full"
         )}
       >
         {assignedPlayer ? (

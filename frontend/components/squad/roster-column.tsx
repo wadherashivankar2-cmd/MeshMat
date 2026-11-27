@@ -154,10 +154,9 @@ export function RosterColumn({
             return (
               <div
                 key={player.id}
-                draggable={true}
-                onDragStart={(e) => handleDragStart(e, player)}
+                onClick={() => onAssignPlayerToSelectedSlot(player)}
                 className={cn(
-                  "p-3 rounded-xl border transition-all duration-200 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing group select-none",
+                  "p-3 min-h-[44px] rounded-xl border transition-all duration-200 flex items-center justify-between gap-3 cursor-pointer group select-none",
                   isFielded
                     ? "bg-surface-2/40 border-white/10 opacity-75 hover:opacity-100 hover:border-white/20"
                     : "bg-surface-2/80 border-white/15 hover:border-emerald-400/60 hover:bg-surface-hover hover:-translate-y-0.5 hover:scale-[1.01] hover:shadow-[0_8px_24px_-4px_rgba(16,185,129,0.25)] shadow-sm"

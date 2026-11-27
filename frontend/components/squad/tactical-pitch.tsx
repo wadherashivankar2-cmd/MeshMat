@@ -22,7 +22,7 @@ import {
   ArrowDownToLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useIsPortraitPitch } from "@/components/pitch-utils";
+import { useIsPortraitPitch, toLogicalCoords } from "@/components/pitch-utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { overallRating, toEnginePlayer } from "@/lib/engine";
 
@@ -173,6 +173,15 @@ export function TacticalPitch({
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
   const [benchOpen, setBenchOpen] = useState(true);
   const [draggedPlayer, setDraggedPlayer] = useState<PlayerRosterItem | null>(null);
+  const [activeDrag, setActiveDrag] = useState<
+    | { kind: "pitch_slot"; sourceSlotId: string; player: PlayerRosterItem }
+    | { kind: "roster_player"; player: PlayerRosterItem }
+    | null
+  >(null);
+  const [dragCursor, setDragCursor] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredDropSlotId, setHoveredDropSlotId] = useState<string | null>(null);
+  const [selectedBenchPlayer, setSelectedBenchPlayer] = useState<PlayerRosterItem | null>(null);
+  const suppressNextClickRef = useRef(false);
   const isPortrait = useIsPortraitPitch();
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
@@ -251,73 +260,118 @@ export function TacticalPitch({
   };
 
   const handleSlotClick = (slot: FormationSlot) => {
+    if (suppressNextClickRef.current) return;
     const player = pitchAssignments[slot.id];
     if (activeArmbandAssignRole && player) {
       onAssignArmband?.(player.id, activeArmbandAssignRole);
       return;
     }
+    if (selectedBenchPlayer) {
+      onAssignPlayerToSlot(slot.id, selectedBenchPlayer);
+      setSelectedBenchPlayer(null);
+      onSelectSlot(null);
+      return;
+    }
+    if (selectedSlotId && selectedSlotId !== slot.id && pitchAssignments[selectedSlotId]) {
+      onSwapSlots(selectedSlotId, slot.id);
+      onSelectSlot(null);
+      return;
+    }
     if (player) {
-      setCardPlayer({ player, slotLabel: slot.label });
+      if (selectedSlotId === slot.id) {
+        setCardPlayer({ player, slotLabel: slot.label });
+      } else {
+        onSelectSlot(slot.id);
+      }
     } else {
       onSelectSlot(slot.id);
       setAssigningSlot(slot);
     }
   };
 
-  // Free-form Drag Over & Drop on Pitch Canvas
-  const handlePitchDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  };
+  const startPointerDrag = (
+    e: React.PointerEvent,
+    payload:
+      | { kind: "pitch_slot"; sourceSlotId: string; player: PlayerRosterItem }
+      | { kind: "roster_player"; player: PlayerRosterItem }
+  ) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const targetEl = e.currentTarget as HTMLElement;
+    let dragging = false;
 
-  const handlePitchDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (!pitchRef.current) return;
-    const rect = pitchRef.current.getBoundingClientRect();
-    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
-    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    let dropX = Math.max(5, Math.min(95, Math.round(rawX * 10) / 10));
-    let dropY = Math.max(5, Math.min(95, Math.round(rawY * 10) / 10));
-
-    try {
-      const dataStr = e.dataTransfer.getData("application/json");
-      if (!dataStr) return;
-      const data = JSON.parse(dataStr);
-
-      // Find closest slot
-      let closestSlot: FormationSlot | null = null;
-      let minDistance = Infinity;
-      for (const s of placedSlots) {
-        const dist = Math.hypot(s.x - dropX, s.y - dropY);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closestSlot = s;
-        }
+    const findDropTargets = (clientX: number, clientY: number) => {
+      const els = document.elementsFromPoint(clientX, clientY);
+      let slotId: string | null = null;
+      let overBench = false;
+      let overPitch = false;
+      for (const el of els) {
+        const htmlEl = el as HTMLElement;
+        if (!slotId && htmlEl.dataset?.dropSlotId) slotId = htmlEl.dataset.dropSlotId;
+        if (htmlEl.dataset?.dropBench === "true") overBench = true;
+        if (htmlEl.dataset?.dropPitch === "true") overPitch = true;
       }
+      return { slotId, overBench, overPitch };
+    };
 
-      // Dropping within 8% of any existing formation slot snaps directly into that slot
-      const isSnapTarget = closestSlot !== null && minDistance <= 8;
+    const onMove = (ev: PointerEvent) => {
+      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (!dragging && dist >= 6) {
+        dragging = true;
+        suppressNextClickRef.current = true;
+        setActiveDrag(payload);
+        setDraggedPlayer(payload.player);
+        try {
+          targetEl.setPointerCapture?.(e.pointerId);
+        } catch {}
+      }
+      if (!dragging) return;
 
-      if (data.type === "roster_player") {
-        const player = data.player;
-        if (isSnapTarget && closestSlot) {
-          // Snap directly into that slot, replacing its + circle cleanly without duplicates
-          onAssignPlayerToSlot(closestSlot.id, player);
-        } else {
-          // If dropped on open grass, find closest slot (preferring empty slot) and assign
-          const emptySlot = placedSlots.find((s) => !pitchAssignments[s.id]);
-          const destSlot = emptySlot || closestSlot;
-          if (destSlot) {
-            onAssignPlayerToSlot(destSlot.id, player);
+      if (ev.clientY < 60) window.scrollBy(0, -12);
+      else if (ev.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+
+      setDragCursor({ x: ev.clientX, y: ev.clientY });
+      const { slotId, overBench } = findDropTargets(ev.clientX, ev.clientY);
+      setHoveredDropSlotId(slotId);
+      setIsBenchDragOver(payload.kind === "pitch_slot" && overBench);
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      setActiveDrag(null);
+      setDragCursor(null);
+      setHoveredDropSlotId(null);
+      setIsBenchDragOver(false);
+      setDraggedPlayer(null);
+      if (dragging) {
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 60);
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      if (dragging) {
+        const { slotId, overBench, overPitch } = findDropTargets(ev.clientX, ev.clientY);
+        if (slotId) {
+          if (payload.kind === "pitch_slot" && payload.sourceSlotId !== slotId) {
+            onSwapSlots(payload.sourceSlotId, slotId);
+          } else if (payload.kind === "roster_player") {
+            onAssignPlayerToSlot(slotId, payload.player);
           }
-        }
-      } else if (data.type === "pitch_slot") {
-        const sourceSlotId = data.sourceSlotId;
-        if (isSnapTarget && closestSlot && closestSlot.id !== sourceSlotId) {
-          // Dropped on another slot -> swap the two slots cleanly
-          onSwapSlots(sourceSlotId, closestSlot.id);
-        } else {
-          // Enforce minimum spacing (9%) from all other slots so tokens never overlap
+        } else if (overBench && payload.kind === "pitch_slot") {
+          onRemovePlayerFromSlot(payload.sourceSlotId);
+        } else if (overPitch && payload.kind === "pitch_slot" && pitchRef.current) {
+          const rect = pitchRef.current.getBoundingClientRect();
+          const rawDx = ((ev.clientX - rect.left) / rect.width) * 100;
+          const rawDy = ((ev.clientY - rect.top) / rect.height) * 100;
+          const logical = toLogicalCoords(rawDx, rawDy, isPortrait);
+          let dropX = Math.max(5, Math.min(95, Math.round(logical.x * 10) / 10));
+          let dropY = Math.max(5, Math.min(95, Math.round(logical.y * 10) / 10));
+          const sourceSlotId = payload.sourceSlotId;
           for (const other of placedSlots) {
             if (other.id === sourceSlotId) continue;
             const dx = dropX - other.x;
@@ -329,21 +383,11 @@ export function TacticalPitch({
               dropY = Math.max(5, Math.min(95, Math.round((other.y + Math.sin(angle) * 9.5) * 10) / 10));
             }
           }
-          // Free-form repositioning of slot to open pitch coordinates
           const roleInfo = inferTacticalRole(dropX, dropY);
           setPlacedSlots((prev) => {
-            const next = prev.map((s) => {
-              if (s.id === sourceSlotId) {
-                return {
-                  ...s,
-                  x: dropX,
-                  y: dropY,
-                  label: roleInfo.label,
-                  role: roleInfo.role,
-                };
-              }
-              return s;
-            });
+            const next = prev.map((s) =>
+              s.id === sourceSlotId ? { ...s, x: dropX, y: dropY, label: roleInfo.label, role: roleInfo.role } : s
+            );
             const inferred = inferFormationName(next);
             const matchingPreset = Object.values(FORMATIONS).find(
               (f) => f.id === inferred || f.name.toLowerCase().startsWith(inferred.toLowerCase())
@@ -356,19 +400,12 @@ export function TacticalPitch({
           });
         }
       }
-    } catch {
-      // Ignore drop errors
-    }
-  };
+      cleanup();
+    };
 
-  const handleBenchDragStart = (e: React.DragEvent, player: PlayerRosterItem) => {
-    e.dataTransfer.setData(
-      "application/json",
-      JSON.stringify({
-        type: "roster_player",
-        player,
-      })
-    );
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   return (
@@ -470,8 +507,7 @@ export function TacticalPitch({
         >
           <div
             ref={pitchRef}
-            onDragOver={handlePitchDragOver}
-            onDrop={handlePitchDrop}
+            data-drop-pitch="true"
             className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
             style={
               pitchBoxSize
@@ -610,22 +646,15 @@ export function TacticalPitch({
                   assignedPlayer={assigned}
                   draggedPlayer={draggedPlayer}
                   isSelected={isSelected}
+                  isDropTarget={hoveredDropSlotId === slot.id}
                   isPortrait={isPortrait}
                   onClick={() => handleSlotClick(slot)}
-                  onDropPlayer={(sId, p) => {
-                    setDraggedPlayer(null);
-                    onAssignPlayerToSlot(sId, p);
+                  onPointerStart={(e, sId) => {
+                    if (assigned) {
+                      onSelectSlot(sId);
+                      startPointerDrag(e, { kind: "pitch_slot", sourceSlotId: sId, player: assigned });
+                    }
                   }}
-                  onSwapSlots={(src, tgt) => {
-                    setDraggedPlayer(null);
-                    onSwapSlots(src, tgt);
-                  }}
-                  onSlotDragStart={(id) => {
-                    setDraggedPlayer(pitchAssignments[id] || null);
-                    onSelectSlot(id);
-                  }}
-                  onSlotDragEnd={() => setDraggedPlayer(null)}
-                  onAssignArmband={onAssignArmband}
                 />
               );
             })}
@@ -636,30 +665,7 @@ export function TacticalPitch({
         {/* DOCKED VISIBLE BENCH STRIP (Active Drop Target to Bench) */}
         {/* ========================================================= */}
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            if (!isBenchDragOver) setIsBenchDragOver(true);
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-              setIsBenchDragOver(false);
-            }
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsBenchDragOver(false);
-            try {
-              const dataStr = e.dataTransfer.getData("application/json");
-              if (!dataStr) return;
-              const data = JSON.parse(dataStr);
-              if (data.type === "pitch_slot" && data.sourceSlotId) {
-                onRemovePlayerFromSlot(data.sourceSlotId);
-              }
-            } catch {
-              // ignore
-            }
-          }}
+          data-drop-bench="true"
           className={cn(
             "relative z-30 w-full shrink-0 px-3 py-1.5 bg-slate-950/92 backdrop-blur-2xl border-t transition-all flex flex-col justify-center shadow-2xl",
             isBenchDragOver
@@ -830,31 +836,36 @@ export function TacticalPitch({
                                 {group.players.map((player) => (
                                   <div
                                     key={player.id}
-                                    draggable
-                                    onDragStart={(e) => {
-                                      setDraggedPlayer(player);
-                                      handleBenchDragStart(e, player);
+                                    role="button"
+                                    tabIndex={0}
+                                    onPointerDown={(e) => startPointerDrag(e, { kind: "roster_player", player })}
+                                    onClick={() => {
+                                      if (suppressNextClickRef.current) return;
+                                      if (activeArmbandAssignRole) {
+                                        onAssignArmband?.(player.id, activeArmbandAssignRole);
+                                        return;
+                                      }
+                                      if (selectedSlotId && !pitchAssignments[selectedSlotId]) {
+                                        onAssignPlayerToSlot(selectedSlotId, player);
+                                        onSelectSlot(null);
+                                        setSelectedBenchPlayer(null);
+                                        return;
+                                      }
+                                      setSelectedBenchPlayer((prev) => (prev?.id === player.id ? null : player));
                                     }}
-                                    onDragEnd={() => setDraggedPlayer(null)}
-                                    onDragOver={(e) => {
-                                      e.preventDefault();
-                                      e.dataTransfer.dropEffect = "move";
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        handleOneClickAssign(player);
+                                      }
                                     }}
-                                    onDrop={(e) => {
-                                      try {
-                                        const dataStr = e.dataTransfer.getData("application/json");
-                                        if (!dataStr) return;
-                                        const data = JSON.parse(dataStr);
-                                        if (data.type === "armband") {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          onAssignArmband?.(player.id, data.role);
-                                        }
-                                      } catch {}
-                                    }}
-                                    onClick={() => handleOneClickAssign(player)}
-                                    className="group flex items-center gap-2.5 p-2 rounded-xl border border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70 transition-all cursor-pointer select-none"
-                                    title={`Click to assign ${player.name} to pitch or drag onto slot`}
+                                    className={cn(
+                                      "group min-h-[44px] touch-none flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
+                                      selectedBenchPlayer?.id === player.id
+                                        ? "border-emerald-400 bg-emerald-500/20 ring-2 ring-emerald-400"
+                                        : "border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70"
+                                    )}
+                                    title={`Tap to select ${player.name}, or drag onto slot`}
                                   >
                                     <div className="relative shrink-0">
                                       <div
@@ -986,6 +997,17 @@ export function TacticalPitch({
         }}
         onClose={() => setAssigningSlot(null)}
       />
+
+      {/* Pointer Drag Floating Ghost */}
+      {activeDrag && dragCursor && (
+        <div
+          className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
+          style={{ left: dragCursor.x, top: dragCursor.y }}
+        >
+          <span className="font-mono text-emerald-300">#{activeDrag.player.number}</span>
+          <span>{activeDrag.player.name.split(" ").pop()}</span>
+        </div>
+      )}
     </div>
   );
 }
