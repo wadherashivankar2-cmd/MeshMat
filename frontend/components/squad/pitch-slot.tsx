@@ -5,6 +5,7 @@ import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
+import { overallRating, toEnginePlayer } from "@/lib/engine";
 import { Plus } from "lucide-react";
 
 interface PitchSlotProps {
@@ -168,6 +169,14 @@ export const PitchSlot = memo(function PitchSlot({
               {/* Crisp, bold, high-contrast Jersey Number Badge */}
               <span className="absolute -bottom-1 -right-1 z-20 px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-mono font-black bg-slate-950 text-amber-300 border border-amber-400/85 shadow-[0_2px_6px_rgba(0,0,0,0.95)] leading-none">
                 #{assignedPlayer.number}
+              </span>
+
+              {/* Overall Rating Badge */}
+              <span
+                data-testid={`token-ovr-${assignedPlayer.id}`}
+                className="absolute -bottom-1 -left-1 z-20 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black bg-emerald-500 text-slate-950 border border-emerald-200 shadow-[0_2px_6px_rgba(0,0,0,0.95)] leading-none"
+              >
+                {overallRating(toEnginePlayer(assignedPlayer).value, slot.label).value}
               </span>
 
               {/* Position badge tab (top-left) */}

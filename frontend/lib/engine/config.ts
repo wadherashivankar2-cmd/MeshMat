@@ -97,6 +97,7 @@ const EngineConfigSchema = z.object({
     })
   ),
   actionWeights: z.record(z.string(), AttributeDeltaMapSchema),
+  overallWeights: z.record(z.string(), AttributeDeltaMapSchema),
   probability: z.object({
     minProb: z.number().min(0).max(0.5),
     maxProb: z.number().min(0.5).max(1),
@@ -454,6 +455,23 @@ const RAW_CONFIG = {
     interception: { interceptions: 0.45, positioning: 0.25, vision: 0.15, acceleration: 0.15 },
     press: { pressing: 0.40, workRate: 0.25, stamina: 0.20, acceleration: 0.15 },
     save: { reflexes: 0.45, handling: 0.25, positioning: 0.20, agility: 0.10 },
+  },
+  overallWeights: {
+    GK: { reflexes: 0.30, handling: 0.25, positioning: 0.20, distribution: 0.15, agility: 0.10 },
+    CB: { tackling: 0.22, marking: 0.20, interceptions: 0.18, aerial: 0.15, strength: 0.13, positioning: 0.12 },
+    LB: { tackling: 0.18, marking: 0.16, pace: 0.18, stamina: 0.16, crossing: 0.16, passing: 0.16 },
+    RB: { tackling: 0.18, marking: 0.16, pace: 0.18, stamina: 0.16, crossing: 0.16, passing: 0.16 },
+    LWB: { pace: 0.20, stamina: 0.18, crossing: 0.18, dribbling: 0.15, passing: 0.15, tackling: 0.14 },
+    RWB: { pace: 0.20, stamina: 0.18, crossing: 0.18, dribbling: 0.15, passing: 0.15, tackling: 0.14 },
+    DM: { interceptions: 0.22, tackling: 0.20, positioning: 0.18, passing: 0.18, composure: 0.12, stamina: 0.10 },
+    CM: { passing: 0.24, vision: 0.20, firstTouch: 0.16, stamina: 0.16, composure: 0.12, interceptions: 0.12 },
+    AM: { vision: 0.22, passing: 0.20, dribbling: 0.18, firstTouch: 0.16, finishing: 0.12, composure: 0.12 },
+    LM: { pace: 0.20, crossing: 0.20, dribbling: 0.18, passing: 0.16, stamina: 0.14, firstTouch: 0.12 },
+    RM: { pace: 0.20, crossing: 0.20, dribbling: 0.18, passing: 0.16, stamina: 0.14, firstTouch: 0.12 },
+    LW: { pace: 0.22, acceleration: 0.18, dribbling: 0.22, finishing: 0.15, crossing: 0.13, firstTouch: 0.10 },
+    RW: { pace: 0.22, acceleration: 0.18, dribbling: 0.22, finishing: 0.15, crossing: 0.13, firstTouch: 0.10 },
+    SS: { finishing: 0.24, dribbling: 0.20, vision: 0.16, positioning: 0.16, firstTouch: 0.14, composure: 0.10 },
+    ST: { finishing: 0.28, positioning: 0.20, composure: 0.16, pace: 0.14, aerial: 0.12, firstTouch: 0.10 },
   },
   probability: {
     minProb: 0.02,

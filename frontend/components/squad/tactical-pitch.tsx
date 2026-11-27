@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
+import { overallRating, toEnginePlayer } from "@/lib/engine";
 
 export interface TacticalPitchProps {
   roster: PlayerRosterItem[];
@@ -876,6 +877,12 @@ export function TacticalPitch({
                                         </span>
                                       </div>
                                       <div className="flex items-center gap-1.5 mt-0.5">
+                                        <span
+                                          data-testid={`bench-ovr-${player.id}`}
+                                          className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                                        >
+                                          {overallRating(toEnginePlayer(player).value, player.position).value}
+                                        </span>
                                         <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
                                           {player.position}
                                         </span>

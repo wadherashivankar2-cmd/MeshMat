@@ -1,5 +1,6 @@
 import { clampAttribute } from "./attributes";
-import { zoneFit } from "./positions";
+import { ENGINE_CONFIG } from "./config";
+import { NATURAL_ZONES, normalizePosition, zoneFit } from "./positions";
 import { deriveAttributes } from "./roles";
 import type {
   AttributeKey,
@@ -93,4 +94,36 @@ export function effectiveAttributes(
     },
     warnings: [...derived.warnings, ...fit.warnings],
   };
+}
+
+export function overallRating(
+  playerInput: EnginePlayer | unknown,
+  positionInput?: string
+): EngineResult<number> {
+  const warnings: string[] = [];
+  const rawPos =
+    positionInput ??
+    (playerInput && typeof playerInput === "object" && "position" in playerInput
+      ? String((playerInput as EnginePlayer).position ?? "CM")
+      : "CM");
+  const posRes = normalizePosition(rawPos);
+  warnings.push(...posRes.warnings);
+
+  const natZone = NATURAL_ZONES[posRes.position]?.[0] ?? { col: 2, row: 2 };
+  const eff = effectiveAttributes(playerInput, natZone);
+  warnings.push(...eff.warnings);
+
+  const weights =
+    ENGINE_CONFIG.overallWeights[posRes.position] ?? ENGINE_CONFIG.overallWeights.CM;
+  let sum = 0;
+  let totalW = 0;
+  for (const [k, w] of Object.entries(weights)) {
+    if (typeof w !== "number" || w <= 0) continue;
+    sum += eff.value.attributes[k as AttributeKey] * w;
+    totalW += w;
+  }
+
+  const rawScore = totalW > 0 ? sum / totalW : 60;
+  const clamped = Math.max(0, Math.min(99, Math.round(rawScore)));
+  return { value: clamped, warnings };
 }

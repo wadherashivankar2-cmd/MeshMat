@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
+import { overallRating, toEnginePlayer } from "@/lib/engine";
 import { CURATED_STRENGTHS, CURATED_WEAKNESSES, SIGNIFICANT_FACTORS, compressImageToDataUrl } from "../modals/assign-slot-modal";
 
 export interface Player3DCardProps {
@@ -321,6 +322,12 @@ export function Player3DCard({
                       {player.name}
                     </h3>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                      <span
+                        data-testid="card-ovr"
+                        className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-500/25 text-emerald-300 border border-emerald-400/60 shadow-md"
+                      >
+                        OVR {overallRating(toEnginePlayer(player).value, slotLabel || player.position).value}
+                      </span>
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-400 text-slate-950 uppercase shadow-md">
                         {player.position}
                       </span>

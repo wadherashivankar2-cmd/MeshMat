@@ -11,6 +11,7 @@ import {
   createSeededRng,
   deriveAttributes,
   effectiveAttributes,
+  overallRating,
   getPositionBaseline,
   normalizePosition,
   normalizeRole,
@@ -352,5 +353,35 @@ describe("Rating Engine Foundation (D1a)", () => {
 
     const badEff = effectiveAttributes(badPlayer, null);
     expect(badEff.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("overallRating: 0-99 weighted mean, strength never lowers it, weakness never raises it, out-of-position penalizes", () => {
+    const base: EnginePlayer = {
+      id: "ovr_1",
+      name: "Test CM",
+      position: "CM",
+      canAlsoPlay: ["DM"],
+      role: "Playmaker",
+      strengths: [],
+      weaknesses: [],
+      preferredFoot: "Right",
+    };
+
+    const rBase = overallRating(base, "CM").value;
+    expect(rBase).toBeGreaterThanOrEqual(0);
+    expect(rBase).toBeLessThanOrEqual(99);
+
+    for (const s of Object.keys(ENGINE_CONFIG.strengths)) {
+      const rWithS = overallRating({ ...base, strengths: [s] }, "CM").value;
+      expect(rWithS).toBeGreaterThanOrEqual(rBase);
+    }
+
+    for (const w of Object.keys(ENGINE_CONFIG.weaknesses)) {
+      const rWithW = overallRating({ ...base, weaknesses: [w] }, "CM").value;
+      expect(rWithW).toBeLessThanOrEqual(rBase);
+    }
+
+    const rGkSlot = overallRating(base, "GK").value;
+    expect(rGkSlot).toBeLessThan(rBase);
   });
 });

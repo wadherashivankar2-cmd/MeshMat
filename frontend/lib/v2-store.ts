@@ -41,6 +41,7 @@ export interface Player {
   weaknesses?: string[];
   preferredFoot?: "Right" | "Left" | "Both";
   canAlsoPlay?: string[];
+  explicitAttributes?: Record<string, number>;
   avatarUrl?: string;
   slotId?: string | null;
   slotLabel?: string | null;
@@ -93,6 +94,10 @@ export function normalizePlayer(raw: any, fallbackIndex = 0): Player {
     weaknesses: Array.isArray(raw.weaknesses) ? raw.weaknesses : [],
     preferredFoot: raw.preferredFoot || "Right",
     canAlsoPlay: Array.isArray(raw.canAlsoPlay) ? raw.canAlsoPlay : [],
+    explicitAttributes:
+      raw.explicitAttributes && typeof raw.explicitAttributes === "object"
+        ? raw.explicitAttributes
+        : undefined,
     avatarUrl: raw.avatarUrl || undefined,
     slotId: raw.slotId || null,
     slotLabel: raw.slotLabel || pos,
