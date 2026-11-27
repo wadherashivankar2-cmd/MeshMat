@@ -307,4 +307,5 @@ MeshMat provides turnkey, production-ready Infrastructure-as-Code and environmen
 
 - **Repository Topics:** `relate`, `relate-neo4j-hackathon`, `neo4j`, `graphrag`, `fastapi`, `nextjs`
 - **Hackathon:** Neo4j Connected Data Hackathon 2026 (Submission deadline: Dec 11, 2026)
+- **Tactical Engine Calibration Data:** Data provided by [StatsBomb Open Data](https://github.com/statsbomb/open-data) (264 matches across WC 2018/2022, Euro 2020/2024, and 1. Bundesliga 2023/24; in-app StatsBomb attribution & logo planned as a later UI step).
 - **License:** MIT License

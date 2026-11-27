@@ -1,6 +1,6 @@
 # MeshMat Tactical Rating & Simulation Engine
 
-**Config Version:** `1.1.0`  
+**Config Version:** `1.2.0`  
 **Source of Truth:** `frontend/lib/engine/config.ts` (validated with Zod on import)
 
 This engine turns player profiles, positions, tactical formations, and manager playstyles into deterministic probabilities for passes, through balls, long balls, crosses, dribbles, and shots. It uses pure TypeScript functions with no browser/DOM dependencies so it can run on the server, in unit tests, or inside a Web Worker.
@@ -99,3 +99,64 @@ The pitch is `105` metres long (`x`: `0` = own goal line -> `105` = opponent goa
 2. To adjust completion rates, edit `probability.*BaseX0` (lower `x0` increases success probability; higher `x0` decreases it) or situation penalties (`distancePenaltyPerM`, `defenderInLanePenalty`, `pressureMaxPenalty`, `shotDistancePenaltyPerM`).
 3. Run `npx vitest run` in `frontend/` to verify all property tests and the 20,000-trial Monte Carlo calibration (`calibration.test.ts`).
 4. Bump `CONFIG_VERSION` whenever calibrated constants change.
+
+---
+
+## 6. Empirical Calibration (StatsBomb Open Data)
+
+### Data Source & Attribution
+- **Source:** StatsBomb Open Data (`https://github.com/statsbomb/open-data`), 264 matches (268,113 passes, 6,603 shots) across FIFA World Cup 2022, FIFA World Cup 2018, UEFA Euro 2024, UEFA Euro 2020, and 1. Bundesliga 2023/2024. Coordinates converted from `120 x 80` to `105 x 68 m`.
+- **Attribution:** Data provided by StatsBomb Open Data (`https://github.com/statsbomb/open-data`). Per StatsBomb Terms & Conditions, published analyses must credit StatsBomb as the data source and display the StatsBomb logo.
+- **Opponent Mapping:** Professional match data maps to the **`Strong` (`74`)** opponent preset (`Average = 62` is below baseline outfield ratings `65–72` and represents amateur/semi-pro opposition, whereas `Strong = 74` represents organized professional defenders and goalkeepers).
+- **In-App Credit (Later Step):** Adding the StatsBomb credit and logo to the in-app UI footer/about modal is deferred to a later UI step.
+
+### Comparison Table (20,000 Seeded Monte Carlo Trials per Cell)
+
+| Cell | n | Data Rate | 95% Wilson CI | Engine (Avg) | Engine (Strong) | Strong vs CI |
+|---|---:|---:|---|---:|---:|---|
+| `pass: 0-10m` | 72,695 | 82.69% | [82.42%, 82.97%] | 92.06% | 91.57% | OUTSIDE |
+| `pass: 10-20m` | 114,299 | 91.03% | [90.86%, 91.19%] | 86.18% | 85.17% | OUTSIDE |
+| `pass: 20-30m` | 47,549 | 83.71% | [83.38%, 84.04%] | 74.02% | 72.19% | OUTSIDE |
+| `pass: 30-40m` | 17,078 | 67.91% | [67.20%, 68.60%] | 37.51% | 35.66% | OUTSIDE |
+| `pass: 40+m` | 16,492 | 44.34% | [43.58%, 45.10%] | 27.09% | 25.28% | OUTSIDE |
+| `pass: through_ball` | 1,019 | 35.62% | [32.74%, 38.61%] | 49.00% | 20.00% | OUTSIDE |
+| `pass: cross` | 6,088 | 31.23% | [30.07%, 32.40%] | 35.41% | 31.63% | **INSIDE** |
+| `pass: own_third` | 70,124 | 81.12% | [80.83%, 81.41%] | 74.16% | 71.88% | OUTSIDE |
+| `pass: mid_third` | 136,022 | 88.21% | [88.04%, 88.38%] | 70.49% | 68.36% | OUTSIDE |
+| `pass: att_third` | 61,967 | 74.22% | [73.87%, 74.56%] | 64.06% | 60.82% | OUTSIDE |
+| `pass: under_pressure` | 41,388 | 75.07% | [74.65%, 75.48%] | 64.50% | 60.71% | OUTSIDE |
+| `pass: not_under_pressure` | 226,725 | 84.60% | [84.45%, 84.74%] | 74.72% | 72.64% | OUTSIDE |
+| `pass: seeded_XI_long>35m` | 22,921 | 49.51% | [48.86%, 50.16%] | 68.54% | 65.92% | OUTSIDE |
+| `shot: 0-10m` | 1,535 | 19.67% | [17.76%, 21.74%] | 39.34% | 22.86% | OUTSIDE |
+| `shot: 10-18m` | 2,353 | 9.52% | [8.40%, 10.77%] | 16.52% | 7.99% | OUTSIDE |
+| `shot: 18-25m` | 1,706 | 3.63% | [2.85%, 4.63%] | 7.03% | 3.25% | **INSIDE** |
+| `shot: 25+m` | 682 | 1.47% | [0.80%, 2.68%] | 3.62% | 2.05% | **INSIDE** |
+| `shot: angle_0-10deg` | 97 | 6.19% | [2.87%, 12.84%] | 4.78% | 2.48% | OUTSIDE |
+| `shot: angle_10-20deg` | 2,615 | 3.37% | [2.74%, 4.13%] | 7.60% | 3.64% | **INSIDE** |
+| `shot: angle_20+deg` | 3,564 | 14.14% | [13.04%, 15.32%] | 22.95% | 11.87% | OUTSIDE |
+| `shot: penalty` | 89 | 73.03% | [63.00%, 81.16%] | 86.13% | 73.42% | **INSIDE** |
+| `shot: fk_20-25m` | 106 | 6.60% | [3.24%, 13.01%] | 3.52% | 2.04% | OUTSIDE |
+| `shot: fk_25-30m` | 90 | 2.22% | [0.61%, 7.74%] | 2.45% | 2.02% | **INSIDE** |
+| `shot: fk_scenario_direct` | 238 | 4.62% | [2.60%, 8.09%] | 2.00% | 2.00% | OUTSIDE |
+
+### Tuning Log (`config.ts` `1.1.0` -> `1.2.0`)
+
+| Constant | Old | New | Reason |
+|---|---:|---:|---|
+| `shortPassBaseX0` | `-0.56` | `-0.45` | Reduce `0-10m` pass over-optimism while keeping `D2c.1` short avg in `80–95%`. |
+| `mediumPassBaseX0` | `-0.30` | `-0.35` | Lift `10-20m` and `20-30m` pass rates toward empirical data without breaking `D2c.1`. |
+| `longBallBaseX0` | `-0.24` | `-0.22` | Maintain `D2c.1` `long>35mAvg <= 70%` (`68.5%`) and `>= 3` displayed risk tiers. |
+| `throughBallBaseX0` | `0.12` | `0.02` | Lift through-ball rate toward `35.6%` while keeping `D2c.1` `throughAvg <= 75%` and Pep vs Mourinho lane diff `>= 2`. |
+| `crossBaseX0` | `0.15` | `-0.24` | Bring cross completion from `6.19%` into `[30.07%, 32.40%]` (`31.63%`). |
+| `shotBaseX0` | `0.30` | `0.50` | Lower `0-10m` shot conversion from `29.86%` toward `19.67%` while keeping `calibration.test.ts` in `[6%, 13%]`. |
+| `penaltyBaseX0` | `0.19` | `-0.02` | Bring `Strong` GK penalty conversion from `51.44%` into `[63.00%, 81.16%]` (`73.42%`). |
+| `distancePenaltyPerM` | `0.008` | `0.0085` | Slightly steeper pass distance decay to balance `mediumPassBaseX0`. |
+| `defenderInLanePenalty` | `0.18` | `0.15` | Reduce excessive lane-defender penalty on crosses, through balls, and long balls. |
+| `pressureMaxPenalty` | `0.22` | `0.12` | Align pressure drop (`-11.93 pp` Strong, `-10.22 pp` Avg) with empirical `-9.53 pp`. |
+| `shotDistancePenaltyPerM` | `0.028` | `0.013` | Flatten shot distance curve so `18-25m` (`3.25%`) and `25+m` (`2.05%`) match data. |
+| `shotDefenderPenalty` | `0.16` | `0.12` | Prevent blocked-cone shots from collapsing to the `2%` floor. |
+
+### Known Limits
+- **Selected Competitions Only:** Calibration uses 264 matches from 5 modern men's competitions (WC 2018/2022, Euro 2020/2024, Bundesliga 2023/24); youth/amateur/women's base rates may differ.
+- **No Tracking Data:** Event data lacks full 22-player coordinates for passes, so `compare.ts` samples synthetic defender/presser placements.
+- **Model Scope:** Headers vs foot shots are not distinguished in `ShotContext`; direct free-kick shots share `shotBaseX0` (hitting the `2%` floor in the seeded scenario); and `D2c.1` / `D2d.2` invariants bound how far `longBallBaseX0` and `throughBallBaseX0` can move.
