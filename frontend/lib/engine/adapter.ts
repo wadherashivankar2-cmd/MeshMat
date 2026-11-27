@@ -5,6 +5,7 @@ import { ENGINE_CONFIG } from "./config";
 import { deriveAttributes } from "./roles";
 import { getFormationEffects, teamRating } from "./formation";
 import { getPlaystyleEffects, resolvePlaystyle } from "./playstyle";
+import { overallRating } from "./effective";
 import { NATURAL_ZONES, getPositionBaseline, normalizePosition, zoneFit } from "./positions";
 import {
   evaluateAllLanes,
@@ -1186,5 +1187,58 @@ export function getSlotFitFeedback(
     status: "out_of_position",
     penalty: fit.penalty,
     label: `Out of position (-${fit.penalty})`,
+  };
+}
+
+export interface SquadOverviewMetrics {
+  teamOverall: number;
+  gk: number;
+  def: number;
+  mid: number;
+  att: number;
+  formationFitPct: number;
+  assignedCount: number;
+}
+
+export function computeSquadOverview(
+  slots: Array<{ id: string; label: string }>,
+  assignments: Record<string, unknown>
+): SquadOverviewMetrics {
+  const allOvrs: number[] = [];
+  const gkOvrs: number[] = [];
+  const defOvrs: number[] = [];
+  const midOvrs: number[] = [];
+  const attOvrs: number[] = [];
+  const fitScores: number[] = [];
+
+  for (const slot of slots) {
+    const player = assignments[slot.id];
+    if (!player) continue;
+    const eng = toEnginePlayer(player).value;
+    const ovr = overallRating(eng, slot.label).value;
+    const fit = getSlotFitFeedback(eng, slot.label);
+    const fitScore = fit.penalty === 0 ? 100 : Math.max(0, 100 - fit.penalty * 6);
+
+    allOvrs.push(ovr);
+    fitScores.push(fitScore);
+
+    const pos = normalizePosition(slot.label).position;
+    if (pos === "GK") gkOvrs.push(ovr);
+    else if (["CB", "LB", "RB", "LWB", "RWB"].includes(pos)) defOvrs.push(ovr);
+    else if (["DM", "CM", "AM", "LM", "RM"].includes(pos)) midOvrs.push(ovr);
+    else attOvrs.push(ovr);
+  }
+
+  const mean = (arr: number[]) =>
+    arr.length > 0 ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+
+  return {
+    teamOverall: mean(allOvrs),
+    gk: mean(gkOvrs),
+    def: mean(defOvrs),
+    mid: mean(midOvrs),
+    att: mean(attOvrs),
+    formationFitPct: mean(fitScores),
+    assignedCount: allOvrs.length,
   };
 }

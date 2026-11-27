@@ -8,6 +8,7 @@ import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/componen
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer, setStoredArmbands } from "@/lib/v2-store";
+import { computeSquadOverview } from "@/lib/engine";
 import { AddPlayerModal } from "@/components/modals/add-player-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -882,6 +883,50 @@ export default function SquadPage() {
           </button>
         </div>
       )}
+
+      {/* Compact Squad Overview Panel */}
+      {(() => {
+        const ov = computeSquadOverview(placedSlots, pitchAssignments);
+        return (
+          <div
+            data-testid="squad-overview-panel"
+            className="w-full shrink-0 px-3.5 py-2 rounded-xl bg-surface/90 border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase text-muted font-bold">Team OVR</span>
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-black">
+                {ov.teamOverall}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              {[
+                { label: "GK", val: ov.gk, cls: "text-amber-300" },
+                { label: "DEF", val: ov.def, cls: "text-sky-300" },
+                { label: "MID", val: ov.mid, cls: "text-emerald-300" },
+                { label: "ATT", val: ov.att, cls: "text-rose-300" },
+              ].map((line) => (
+                <div key={line.label} className="flex items-center gap-1">
+                  <span className="text-muted text-[10px]">{line.label}</span>
+                  <span className={cn("font-black", line.cls)}>{line.val}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase text-muted font-bold">Formation Fit</span>
+              <span
+                className={cn(
+                  "px-2 py-0.5 rounded-lg font-black",
+                  ov.formationFitPct >= 90
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-amber-500/20 text-amber-300"
+                )}
+              >
+                {ov.formationFitPct}%
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* PITCH & SIDE PANEL LAYOUT */}
       <div className="w-full flex flex-col lg:flex-row gap-3 items-stretch">
