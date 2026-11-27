@@ -1,0 +1,239 @@
+{
+  "attribution": "Data provided by StatsBomb Open Data (https://github.com/statsbomb/open-data). Per StatsBomb Terms & Conditions, published analyses must credit StatsBomb as the data source and display the StatsBomb logo.",
+  "source": "StatsBomb Open Data (WC 2022, WC 2018, Euro 2024, Euro 2020, 1. Bundesliga 2023/24)",
+  "matches": 264,
+  "pitch_metres": {
+    "length": 105.0,
+    "width": 68.0
+  },
+  "passes": {
+    "overall": {
+      "n": 268113,
+      "k": 222869,
+      "rate": 0.83125,
+      "ci_low": 0.829828,
+      "ci_high": 0.832663
+    },
+    "by_distance": {
+      "0-10m": {
+        "n": 72695,
+        "k": 60114,
+        "rate": 0.826934,
+        "ci_low": 0.824167,
+        "ci_high": 0.829667
+      },
+      "10-20m": {
+        "n": 114299,
+        "k": 104041,
+        "rate": 0.910253,
+        "ci_low": 0.908582,
+        "ci_high": 0.911896
+      },
+      "20-30m": {
+        "n": 47549,
+        "k": 39805,
+        "rate": 0.837136,
+        "ci_low": 0.83379,
+        "ci_high": 0.840428
+      },
+      "30-40m": {
+        "n": 17078,
+        "k": 11597,
+        "rate": 0.679061,
+        "ci_low": 0.67202,
+        "ci_high": 0.686021
+      },
+      "40+m": {
+        "n": 16492,
+        "k": 7312,
+        "rate": 0.443366,
+        "ci_low": 0.435799,
+        "ci_high": 0.450961
+      }
+    },
+    "by_technique": {
+      "through_ball": {
+        "n": 1019,
+        "k": 363,
+        "rate": 0.356232,
+        "ci_low": 0.327419,
+        "ci_high": 0.386124
+      },
+      "cross": {
+        "n": 6088,
+        "k": 1901,
+        "rate": 0.312254,
+        "ci_low": 0.300734,
+        "ci_high": 0.32401
+      }
+    },
+    "by_third": {
+      "own_third": {
+        "n": 70124,
+        "k": 56888,
+        "rate": 0.811249,
+        "ci_low": 0.808335,
+        "ci_high": 0.814128
+      },
+      "mid_third": {
+        "n": 136022,
+        "k": 119991,
+        "rate": 0.882144,
+        "ci_low": 0.88042,
+        "ci_high": 0.883847
+      },
+      "att_third": {
+        "n": 61967,
+        "k": 45990,
+        "rate": 0.742169,
+        "ci_low": 0.73871,
+        "ci_high": 0.745598
+      }
+    },
+    "by_pressure": {
+      "under_pressure": {
+        "n": 41388,
+        "k": 31069,
+        "rate": 0.750677,
+        "ci_low": 0.746485,
+        "ci_high": 0.754821
+      },
+      "not_under_pressure": {
+        "n": 226725,
+        "k": 191800,
+        "rate": 0.845959,
+        "ci_low": 0.844467,
+        "ci_high": 0.847439
+      }
+    },
+    "long_over_35m": {
+      "n": 22921,
+      "k": 11348,
+      "rate": 0.495092,
+      "ci_low": 0.488621,
+      "ci_high": 0.501565
+    }
+  },
+  "shots": {
+    "non_penalty_non_fk_overall": {
+      "n": 6276,
+      "k": 598,
+      "rate": 0.095284,
+      "ci_low": 0.088265,
+      "ci_high": 0.102797
+    },
+    "by_distance": {
+      "0-10m": {
+        "n": 1535,
+        "k": 302,
+        "rate": 0.196743,
+        "ci_low": 0.177623,
+        "ci_high": 0.217376
+      },
+      "10-18m": {
+        "n": 2353,
+        "k": 224,
+        "rate": 0.095198,
+        "ci_low": 0.08399,
+        "ci_high": 0.107725
+      },
+      "18-25m": {
+        "n": 1706,
+        "k": 62,
+        "rate": 0.036342,
+        "ci_low": 0.028453,
+        "ci_high": 0.046315
+      },
+      "25+m": {
+        "n": 682,
+        "k": 10,
+        "rate": 0.014663,
+        "ci_low": 0.007984,
+        "ci_high": 0.026779
+      }
+    },
+    "by_angle": {
+      "0-10deg": {
+        "n": 97,
+        "k": 6,
+        "rate": 0.061856,
+        "ci_low": 0.028655,
+        "ci_high": 0.128438
+      },
+      "10-20deg": {
+        "n": 2615,
+        "k": 88,
+        "rate": 0.033652,
+        "ci_low": 0.027396,
+        "ci_high": 0.041276
+      },
+      "20+deg": {
+        "n": 3564,
+        "k": 504,
+        "rate": 0.141414,
+        "ci_low": 0.13036,
+        "ci_high": 0.15324
+      }
+    },
+    "by_body_part": {
+      "foot": {
+        "n": 5082,
+        "k": 470,
+        "rate": 0.092483,
+        "ci_low": 0.084823,
+        "ci_high": 0.100759
+      },
+      "head": {
+        "n": 1155,
+        "k": 123,
+        "rate": 0.106494,
+        "ci_low": 0.08999,
+        "ci_high": 0.125606
+      }
+    },
+    "penalties": {
+      "n": 89,
+      "k": 65,
+      "rate": 0.730337,
+      "ci_low": 0.630034,
+      "ci_high": 0.811579
+    },
+    "free_kicks_overall": {
+      "n": 238,
+      "k": 11,
+      "rate": 0.046218,
+      "ci_low": 0.026001,
+      "ci_high": 0.080852
+    },
+    "free_kicks_by_distance": {
+      "0-20m": {
+        "n": 23,
+        "k": 2,
+        "rate": 0.086957,
+        "ci_low": 0.02418,
+        "ci_high": 0.26796
+      },
+      "20-25m": {
+        "n": 106,
+        "k": 7,
+        "rate": 0.066038,
+        "ci_low": 0.032354,
+        "ci_high": 0.130075
+      },
+      "25-30m": {
+        "n": 90,
+        "k": 2,
+        "rate": 0.022222,
+        "ci_low": 0.006115,
+        "ci_high": 0.077445
+      },
+      "30+m": {
+        "n": 19,
+        "k": 0,
+        "rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.168179
+      }
+    }
+  }
+}
