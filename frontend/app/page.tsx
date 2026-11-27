@@ -189,6 +189,7 @@ export default function HomePage() {
             <form onSubmit={handleInlineJoin} className="w-full flex items-center gap-2.5">
               <input
                 type="text"
+                aria-label="Team join code"
                 maxLength={8}
                 placeholder="4-8 char code"
                 value={joinCode}
@@ -316,10 +317,11 @@ export default function HomePage() {
         <div className="order-1 lg:order-2 relative h-[40vh] min-h-[200px] lg:h-auto lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
           {!imgError ? (
             <Image
-              src="/images/cover.jpg"
+              src="/images/cover.webp"
               alt="Tactical pitch cover"
               fill
               priority
+              sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
               onError={() => setImgError(true)}
             />

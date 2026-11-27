@@ -2522,7 +2522,7 @@ export default function SimulatePage() {
               <div className="w-full mb-2 px-3 py-1.5 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
-                    src={TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg"}
+                    src={(TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg").replace(/\.jpg$/i, ".webp")}
                     alt={currentActiveManager.manager}
                     className="w-8 h-8 rounded-lg object-cover object-top border border-amber-400/50 shadow-sm shrink-0"
                   />
@@ -3364,7 +3364,7 @@ export default function SimulatePage() {
                             )}
                           >
                             {p.avatarUrl ? (
-                              <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover object-top" />
+                              <img src={p.avatarUrl.replace(/\.jpg$/i, ".webp")} alt={p.name} className="w-full h-full object-cover object-top" />
                             ) : (
                               <span>{p.number}</span>
                             )}
@@ -3546,6 +3546,7 @@ export default function SimulatePage() {
                     Match Scenario
                   </label>
                   <select
+                    aria-label="Match Scenario"
                     value={scenarioMode}
                     onChange={(e) => {
                       const m = e.target.value as SimScenarioMode;
@@ -3565,6 +3566,7 @@ export default function SimulatePage() {
                     Tactical Style
                   </label>
                   <select
+                    aria-label="Tactical Style"
                     value={playstyle}
                     onChange={(e) => {
                       const s = e.target.value as SimPlaystyle;
@@ -3586,6 +3588,7 @@ export default function SimulatePage() {
                     Opponent Shape
                   </label>
                   <select
+                    aria-label="Opponent Shape"
                     value={opponentShape}
                     onChange={(e) => {
                       handleOpponentShapeSwitch(e.target.value as OpponentShape);
@@ -3632,6 +3635,7 @@ export default function SimulatePage() {
                     Preset
                   </label>
                   <select
+                    aria-label="Preset Scenario"
                     value={selectedScenarioId}
                     onChange={(e) => {
                       const sc = OPPOSITION_SCENARIOS.find((s) => s.id === e.target.value);
@@ -3653,6 +3657,7 @@ export default function SimulatePage() {
                     Pass Delivery
                   </label>
                   <select
+                    aria-label="Pass Delivery"
                     value={passTypeMode}
                     onChange={(e) => {
                       const val = e.target.value as "auto" | "feet" | "through";
@@ -3673,6 +3678,7 @@ export default function SimulatePage() {
                     Pass Risk
                   </label>
                   <select
+                    aria-label="Pass Risk"
                     value={passRisk}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -3693,6 +3699,7 @@ export default function SimulatePage() {
                     Tempo
                   </label>
                   <select
+                    aria-label="Tempo"
                     value={tempo}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -3713,6 +3720,7 @@ export default function SimulatePage() {
                     Manager Mindset
                   </label>
                   <select
+                    aria-label="Manager Mindset"
                     value={selectedManager}
                     onChange={(e) => {
                       const mgr = TACTICAL_MANAGERS.find((m) => m.name === e.target.value);

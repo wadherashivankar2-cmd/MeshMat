@@ -133,7 +133,7 @@ export const PitchSlot = memo(function PitchSlot({
               >
                 {assignedPlayer.avatarUrl ? (
                   <img
-                    src={assignedPlayer.avatarUrl}
+                    src={assignedPlayer.avatarUrl.replace(/\.jpg$/i, ".webp")}
                     alt={assignedPlayer.name}
                     className="w-full h-full object-cover object-top"
                   />

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Image from "next/image";
 import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { PitchSlot } from "./pitch-slot";
@@ -326,7 +327,7 @@ export function TacticalPitch({
         setDraggedPlayer(payload.player);
         try {
           targetEl.setPointerCapture?.(e.pointerId);
-        } catch {}
+        } catch { }
       }
       if (!dragging) return;
 
@@ -414,18 +415,14 @@ export function TacticalPitch({
     <div className="relative w-full h-full flex flex-col justify-between overflow-hidden">
       {/* 85% STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.jpg */}
       <div
-        className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between"
-        style={{
-          backgroundImage: "url('/images/football_sta.jpg')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundColor: "#06130b",
-        }}
+        className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-[#06130b]"
       >
-        <img
-          src="/images/football_sta.jpg"
+        <Image
+          src="/images/football_sta.webp"
           alt="Stadium backdrop"
-          className="absolute inset-0 w-full h-full object-cover object-center -z-10 pointer-events-none"
+          fill
+          sizes="100vw"
+          className="object-cover object-center -z-10 pointer-events-none"
         />
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are unmistakably visible */}
         <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
@@ -514,18 +511,18 @@ export function TacticalPitch({
             style={
               pitchBoxSize
                 ? {
-                    width: `${pitchBoxSize.width}px`,
-                    height: `${pitchBoxSize.height}px`,
-                    backgroundColor: "var(--pitch-a)",
-                    containerType: "inline-size",
-                  }
+                  width: `${pitchBoxSize.width}px`,
+                  height: `${pitchBoxSize.height}px`,
+                  backgroundColor: "var(--pitch-a)",
+                  containerType: "inline-size",
+                }
                 : {
-                    aspectRatio: isPortrait ? "68 / 105" : "105 / 68",
-                    width: "100%",
-                    maxHeight: "100%",
-                    backgroundColor: "var(--pitch-a)",
-                    containerType: "inline-size",
-                  }
+                  aspectRatio: isPortrait ? "68 / 105" : "105 / 68",
+                  width: "100%",
+                  maxHeight: "100%",
+                  backgroundColor: "var(--pitch-a)",
+                  containerType: "inline-size",
+                }
             }
           >
             {/* SVG Pitch Markings - FIFA Standard 105 x 68 Coordinate Box */}
@@ -536,103 +533,103 @@ export function TacticalPitch({
               xmlns="http://www.w3.org/2000/svg"
             >
               <g transform={isPortrait ? "translate(0, 105) rotate(-90)" : undefined}>
-              {/* 10 Vertical Turf Stripes */}
-              {[0, 10.5, 21, 31.5, 42, 52.5, 63, 73.5, 84, 94.5].map((x, i) => (
+                {/* 10 Vertical Turf Stripes */}
+                {[0, 10.5, 21, 31.5, 42, 52.5, 63, 73.5, 84, 94.5].map((x, i) => (
+                  <rect
+                    key={i}
+                    x={x}
+                    y="0"
+                    width="10.5"
+                    height="68"
+                    fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
+                  />
+                ))}
+
+                {/* Pitch Outer Boundary Line (fills the 105 x 68 container with 0 margin) */}
                 <rect
-                  key={i}
-                  x={x}
+                  x="0"
                   y="0"
-                  width="10.5"
+                  width="105"
                   height="68"
-                  fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.5"
                 />
-              ))}
 
-              {/* Pitch Outer Boundary Line (fills the 105 x 68 container with 0 margin) */}
-              <rect
-                x="0"
-                y="0"
-                width="105"
-                height="68"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.5"
-              />
+                {/* Halfway Line */}
+                <line
+                  x1="52.5"
+                  y1="0"
+                  x2="52.5"
+                  y2="68"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.35"
+                />
 
-              {/* Halfway Line */}
-              <line
-                x1="52.5"
-                y1="0"
-                x2="52.5"
-                y2="68"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.35"
-              />
+                {/* Center Circle & Spot */}
+                <circle
+                  cx="52.5"
+                  cy="34"
+                  r="9.15"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.35"
+                />
+                <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
 
-              {/* Center Circle & Spot */}
-              <circle
-                cx="52.5"
-                cy="34"
-                r="9.15"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.35"
-              />
-              <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
+                {/* LEFT (GK / Defence) Goal & Penalty Area */}
+                <rect
+                  x="0"
+                  y="13.8"
+                  width="16.5"
+                  height="40.4"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.35"
+                />
+                <rect
+                  x="0"
+                  y="24.8"
+                  width="5.5"
+                  height="18.4"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.3"
+                />
+                <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
+                <path
+                  d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.3"
+                  fill="none"
+                />
 
-              {/* LEFT (GK / Defence) Goal & Penalty Area */}
-              <rect
-                x="0"
-                y="13.8"
-                width="16.5"
-                height="40.4"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.35"
-              />
-              <rect
-                x="0"
-                y="24.8"
-                width="5.5"
-                height="18.4"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.3"
-              />
-              <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
-              <path
-                d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.3"
-                fill="none"
-              />
+                {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
+                <rect
+                  x="88.5"
+                  y="13.8"
+                  width="16.5"
+                  height="40.4"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.35"
+                />
+                <rect
+                  x="99.5"
+                  y="24.8"
+                  width="5.5"
+                  height="18.4"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.3"
+                />
+                <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
+                <path
+                  d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5"
+                  stroke="var(--pitch-line)"
+                  strokeWidth="0.3"
+                  fill="none"
+                />
 
-              {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
-              <rect
-                x="88.5"
-                y="13.8"
-                width="16.5"
-                height="40.4"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.35"
-              />
-              <rect
-                x="99.5"
-                y="24.8"
-                width="5.5"
-                height="18.4"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.3"
-              />
-              <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
-              <path
-                d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5"
-                stroke="var(--pitch-line)"
-                strokeWidth="0.3"
-                fill="none"
-              />
-
-              {/* Corner Arcs */}
-              <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
-              <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
-              <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
-              <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                {/* Corner Arcs */}
+                <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
               </g>
             </svg>
 
@@ -885,7 +882,7 @@ export function TacticalPitch({
                                       >
                                         {player.avatarUrl ? (
                                           <img
-                                            src={player.avatarUrl}
+                                            src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
                                             alt={player.name}
                                             className="w-full h-full object-cover object-top"
                                           />

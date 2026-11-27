@@ -319,9 +319,9 @@ export function AppShell({ children }: AppShellProps) {
               </span>
             </Link>
 
-            <h1 className="text-sm sm:text-base font-black tracking-tight text-foreground truncate min-w-0">
+            <span className="text-sm sm:text-base font-black tracking-tight text-foreground truncate min-w-0">
               {getPageTitle(pathname)}
-            </h1>
+            </span>
           </div>
 
           {/* Mobile (< 640px) Menu Button */}
