@@ -4,9 +4,16 @@ import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
+import dynamic from "next/dynamic";
 import { PitchSlot } from "./pitch-slot";
-import { Player3DCard } from "./player-3d-card";
-import { AssignSlotModal } from "@/components/modals/assign-slot-modal";
+const Player3DCard = dynamic(
+  () => import("./player-3d-card").then((m) => m.Player3DCard),
+  { ssr: false, loading: () => null }
+);
+const AssignSlotModal = dynamic(
+  () => import("@/components/modals/assign-slot-modal").then((m) => m.AssignSlotModal),
+  { ssr: false, loading: () => null }
+);
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -986,8 +993,9 @@ export function TacticalPitch({
       )}
 
       {/* Direct Click-to-Add Modal for Empty Slots */}
+      {assigningSlot && (
       <AssignSlotModal
-        isOpen={!!assigningSlot}
+        isOpen={true}
         slot={assigningSlot}
         unassignedPlayers={unassignedPlayers}
         onAssignExisting={(player) => {
@@ -1002,6 +1010,7 @@ export function TacticalPitch({
         }}
         onClose={() => setAssigningSlot(null)}
       />
+      )}
 
       {/* Pointer Drag Floating Ghost */}
       {activeDrag && dragCursor && (

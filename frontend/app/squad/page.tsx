@@ -8,8 +8,12 @@ import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/componen
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer, setStoredArmbands } from "@/lib/v2-store";
+import dynamic from "next/dynamic";
 import { computeSquadOverview } from "@/lib/engine";
-import { AddPlayerModal } from "@/components/modals/add-player-modal";
+const AddPlayerModal = dynamic(
+  () => import("@/components/modals/add-player-modal").then((m) => m.AddPlayerModal),
+  { ssr: false, loading: () => null }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -648,13 +652,14 @@ export default function SquadPage() {
         <TacticalLoader isLoading={loading} label="Loading Squad Roster & Pitch Coordinates..." />
         {/* Full-bleed stadium backdrop */}
         <div
-          className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
-          style={{ backgroundImage: "url('/images/football_sta.jpg')" }}
+          className="fixed inset-0 -z-10 pointer-events-none"
           aria-hidden="true"
         >
           <img
-            src="/images/football_sta.jpg"
+            src="/images/football_sta.webp"
             alt="Stadium backdrop"
+            fetchPriority="high"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover object-center -z-20"
           />
           <div className="absolute inset-0 bg-slate-950/45" />
@@ -678,13 +683,14 @@ export default function SquadPage() {
       />
       {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
       <div
-        className="fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat pointer-events-none"
-        style={{ backgroundImage: "url('/images/football_sta.jpg')" }}
+        className="fixed inset-0 -z-10 pointer-events-none"
         aria-hidden="true"
       >
         <img
-          src="/images/football_sta.jpg"
+          src="/images/football_sta.webp"
           alt="Stadium backdrop"
+          fetchPriority="high"
+          decoding="async"
           className="absolute inset-0 w-full h-full object-cover object-center -z-20"
         />
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are clearly visible */}
@@ -1043,6 +1049,7 @@ export default function SquadPage() {
       </div>
 
       {/* Add Player Modal */}
+      {addModalOpen && (
       <AddPlayerModal
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
@@ -1087,6 +1094,7 @@ export default function SquadPage() {
           }
         }}
       />
+      )}
       {/* 5-second Undo Clear Toast */}
       {undoSnapshot && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white animate-in fade-in slide-in-from-bottom-4">
