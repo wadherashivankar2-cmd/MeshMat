@@ -3247,7 +3247,7 @@ export default function SimulatePage() {
                   ref={ballOuterRef}
                   className={cn(
                     "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto min-w-[44px] min-h-[44px] flex items-center justify-center",
-                    isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[15]"
+                    isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[25]"
                   )}
                   style={{
                     left: `${ballDisplayPos.x}%`,

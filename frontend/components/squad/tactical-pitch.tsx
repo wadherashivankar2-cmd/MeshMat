@@ -653,7 +653,6 @@ export function TacticalPitch({
                   onClick={() => handleSlotClick(slot)}
                   onPointerStart={(e, sId) => {
                     if (assigned) {
-                      onSelectSlot(sId);
                       startPointerDrag(e, { kind: "pitch_slot", sourceSlotId: sId, player: assigned });
                     }
                   }}
