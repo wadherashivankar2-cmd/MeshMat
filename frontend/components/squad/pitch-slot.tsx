@@ -5,17 +5,19 @@ import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
-import { overallRating, toEnginePlayer } from "@/lib/engine";
+import { getSlotFitFeedback, overallRating, toEnginePlayer } from "@/lib/engine";
 import { Plus } from "lucide-react";
 
 interface PitchSlotProps {
   slot: FormationSlot;
   assignedPlayer?: PlayerRosterItem;
+  draggedPlayer?: PlayerRosterItem | null;
   isSelected?: boolean;
   onClick: () => void;
   onDropPlayer: (slotId: string, player: PlayerRosterItem) => void;
   onSwapSlots: (sourceSlotId: string, targetSlotId: string) => void;
   onSlotDragStart: (slotId: string) => void;
+  onSlotDragEnd?: () => void;
   onAssignArmband?: (playerId: string, role: "captain" | "vice_captain") => void;
 }
 
@@ -30,11 +32,13 @@ function getPosGroup(label: string): "gk" | "def" | "mid" | "fwd" {
 export const PitchSlot = memo(function PitchSlot({
   slot,
   assignedPlayer,
+  draggedPlayer,
   isSelected,
   onClick,
   onDropPlayer,
   onSwapSlots,
   onSlotDragStart,
+  onSlotDragEnd,
   onAssignArmband,
 }: PitchSlotProps) {
   const [isOver, setIsOver] = useState(false);
@@ -106,17 +110,34 @@ export const PitchSlot = memo(function PitchSlot({
   const clampedX = Math.max(5, Math.min(95, slot.x));
   const clampedY = Math.max(5, Math.min(95, slot.y));
 
+  const dragFit = isOver && draggedPlayer ? getSlotFitFeedback(draggedPlayer, slot.label) : null;
+
   return (
     <div
       style={{
         left: `${clampedX}%`,
         top: `${clampedY}%`,
       }}
+      data-testid={`pitch-slot-${slot.id}`}
       className="absolute -translate-x-1/2 -translate-y-1/2 select-none z-10"
     >
+      {dragFit && (
+        <div
+          data-testid={`fit-feedback-${slot.id}`}
+          className={cn(
+            "absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2 py-0.5 rounded-full text-[10px] font-mono font-black whitespace-nowrap shadow-xl border pointer-events-none",
+            dragFit.status === "out_of_position"
+              ? "bg-amber-500 text-slate-950 border-amber-200"
+              : "bg-emerald-500 text-slate-950 border-emerald-200"
+          )}
+        >
+          {dragFit.label}
+        </div>
+      )}
       <div
         draggable={!!assignedPlayer}
         onDragStart={handleDragStart}
+        onDragEnd={() => onSlotDragEnd?.()}
         onDragEnter={(e) => {
           e.preventDefault();
           setIsOver(true);

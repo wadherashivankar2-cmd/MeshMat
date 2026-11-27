@@ -5,7 +5,7 @@ import { ENGINE_CONFIG } from "./config";
 import { deriveAttributes } from "./roles";
 import { getFormationEffects, teamRating } from "./formation";
 import { getPlaystyleEffects, resolvePlaystyle } from "./playstyle";
-import { getPositionBaseline } from "./positions";
+import { NATURAL_ZONES, getPositionBaseline, normalizePosition, zoneFit } from "./positions";
 import {
   evaluateAllLanes,
   evaluatePass,
@@ -1159,4 +1159,32 @@ export function validatePlayerForm(raw: unknown): {
     };
   }
   return { success: true, data: res.data };
+}
+
+export interface PositionFitFeedback {
+  status: "natural" | "also_plays" | "out_of_position";
+  penalty: number;
+  label: string;
+}
+
+export function getSlotFitFeedback(
+  rawPlayer: unknown,
+  slotLabel: string
+): PositionFitFeedback {
+  const eng = toEnginePlayer(rawPlayer).value;
+  const slotNorm = normalizePosition(slotLabel).position;
+  const playerNorm = normalizePosition(eng.position).position;
+  if (slotNorm === playerNorm) {
+    return { status: "natural", penalty: 0, label: "Natural" };
+  }
+  const natZone = NATURAL_ZONES[slotNorm]?.[0] ?? { col: 2, row: 2 };
+  const fit = zoneFit(eng, natZone);
+  if (fit.penalty === 0) {
+    return { status: "also_plays", penalty: 0, label: "Can also play" };
+  }
+  return {
+    status: "out_of_position",
+    penalty: fit.penalty,
+    label: `Out of position (-${fit.penalty})`,
+  };
 }

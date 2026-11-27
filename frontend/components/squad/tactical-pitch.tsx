@@ -171,6 +171,7 @@ export function TacticalPitch({
   );
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
   const [benchOpen, setBenchOpen] = useState(true);
+  const [draggedPlayer, setDraggedPlayer] = useState<PlayerRosterItem | null>(null);
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -601,11 +602,22 @@ export function TacticalPitch({
                   key={slot.id}
                   slot={slot}
                   assignedPlayer={assigned}
+                  draggedPlayer={draggedPlayer}
                   isSelected={isSelected}
                   onClick={() => handleSlotClick(slot)}
-                  onDropPlayer={onAssignPlayerToSlot}
-                  onSwapSlots={onSwapSlots}
-                  onSlotDragStart={(id) => onSelectSlot(id)}
+                  onDropPlayer={(sId, p) => {
+                    setDraggedPlayer(null);
+                    onAssignPlayerToSlot(sId, p);
+                  }}
+                  onSwapSlots={(src, tgt) => {
+                    setDraggedPlayer(null);
+                    onSwapSlots(src, tgt);
+                  }}
+                  onSlotDragStart={(id) => {
+                    setDraggedPlayer(pitchAssignments[id] || null);
+                    onSelectSlot(id);
+                  }}
+                  onSlotDragEnd={() => setDraggedPlayer(null)}
                   onAssignArmband={onAssignArmband}
                 />
               );
@@ -812,7 +824,11 @@ export function TacticalPitch({
                                   <div
                                     key={player.id}
                                     draggable
-                                    onDragStart={(e) => handleBenchDragStart(e, player)}
+                                    onDragStart={(e) => {
+                                      setDraggedPlayer(player);
+                                      handleBenchDragStart(e, player);
+                                    }}
+                                    onDragEnd={() => setDraggedPlayer(null)}
                                     onDragOver={(e) => {
                                       e.preventDefault();
                                       e.dataTransfer.dropEffect = "move";
