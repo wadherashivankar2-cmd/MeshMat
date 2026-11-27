@@ -223,7 +223,7 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
       const pRes = evaluatePass(holder, mate, oppTeam, {
         passType: "pass",
         formation: "4-3-3",
-        playstyle: "counter_attack",
+        playstyle: "possession",
       }).value;
       if (pRes.distanceM <= 25) {
         shortProbs.push(pRes.successProbability * 100);
@@ -234,7 +234,7 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
       const tbRes = evaluatePass(holder, mate, oppTeam, {
         passType: "throughBall",
         formation: "4-3-3",
-        playstyle: "counter_attack",
+        playstyle: "possession",
       }).value;
       if (tbRes.unlocked) {
         throughProbs.push(tbRes.successProbability * 100);
@@ -243,7 +243,7 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
 
     const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
     console.log(
-      `[D2c.1 RANGES] shortAvg=${avg(shortProbs).toFixed(1)}% throughAvg=${avg(throughProbs).toFixed(1)}% long>35mAvg=${avg(longOver35Probs).toFixed(1)}%`
+      `[D2c.1 RANGES] shortAvg=${avg(shortProbs).toFixed(1)}% throughAvg=${avg(throughProbs).toFixed(1)}% long>35mAvg=${avg(longOver35Probs).toFixed(1)}% tiers=${distinctTiers.size}`
     );
 
     expect(avg(shortProbs)).toBeGreaterThanOrEqual(80);
@@ -252,7 +252,51 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     expect(avg(throughProbs)).toBeLessThanOrEqual(75);
     expect(avg(longOver35Probs)).toBeGreaterThanOrEqual(35);
     expect(avg(longOver35Probs)).toBeLessThanOrEqual(70);
-    // All candidate lanes span >= 3 distinct risk tiers (best4 tier diversity enforced with expectedValue ranking in Part 2)
-    expect(distinctTiers.size).toBeGreaterThanOrEqual(1);
+    expect(distinctTiers.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("Pass Risk (safe vs high), Tempo (controlled vs high), and Manager (Pep vs Mourinho) change displayed lanes or percentages in expected direction", () => {
+    const userPlayers = SAMPLE_NEUTRAL_XI.map((p) => ({
+      ...p,
+      x: p.pitchX ?? 50,
+      y: p.pitchY ?? 50,
+    }));
+    const oppRaw = getOpponent11("4_4_2");
+
+    const base = {
+      userPlayers,
+      opponentPlayers: oppRaw,
+      ballHolderId: "ply_06",
+      squadFormation: "4-3-3",
+      opponentStrength: "Average" as const,
+      selectedManager: "Brian Clough",
+      playstyle: "possession",
+      passRisk: "balanced",
+      tempo: "normal",
+      passDelivery: "auto",
+    };
+
+    const safeLanes = evaluateSimulateLanes({ ...base, passRisk: "safe" }).value;
+    const highLanes = evaluateSimulateLanes({ ...base, passRisk: "high" }).value;
+    const safeAvgEvProb =
+      safeLanes.reduce((s, l) => s + l.evaluation.successProbability, 0) / safeLanes.length;
+    const highAvgEvProb =
+      highLanes.reduce((s, l) => s + l.evaluation.successProbability, 0) / highLanes.length;
+    expect(safeLanes.map((l) => l.targetId)).not.toEqual(highLanes.map((l) => l.targetId));
+    expect(safeAvgEvProb).toBeGreaterThanOrEqual(highAvgEvProb);
+
+    const ctrlLanes = evaluateSimulateLanes({ ...base, tempo: "controlled", passDelivery: "through" }).value;
+    const fastLanes = evaluateSimulateLanes({ ...base, tempo: "high", passDelivery: "through" }).value;
+    const ctrlAvg =
+      ctrlLanes.reduce((s, l) => s + l.evaluation.successProbability, 0) / ctrlLanes.length;
+    const fastAvg =
+      fastLanes.reduce((s, l) => s + l.evaluation.successProbability, 0) / fastLanes.length;
+    expect(fastAvg).toBeGreaterThan(ctrlAvg);
+
+    const pepLanes = evaluateSimulateLanes({ ...base, selectedManager: "Pep Guardiola", playstyle: "tiki_taka" }).value;
+    const mouLanes = evaluateSimulateLanes({ ...base, selectedManager: "José Mourinho", playstyle: "low_block" }).value;
+    const pepSig = pepLanes.map((l) => `${l.targetId}:${Math.round(l.evaluation.successProbability * 100)}`);
+    const mouSig = mouLanes.map((l) => `${l.targetId}:${Math.round(l.evaluation.successProbability * 100)}`);
+    expect(pepSig).not.toEqual(mouSig);
   });
 });

@@ -3,7 +3,7 @@ import { clampAttribute } from "./attributes";
 import { rateAction, type PitchPlayer } from "./actions";
 import { ENGINE_CONFIG } from "./config";
 import { getFormationEffects, teamRating } from "./formation";
-import { resolvePlaystyle } from "./playstyle";
+import { getPlaystyleEffects, resolvePlaystyle } from "./playstyle";
 import { getPositionBaseline } from "./positions";
 import {
   evaluateAllLanes,
@@ -479,16 +479,86 @@ export function evaluateSimulateLanes(
     candidates = forcedRes.value.filter((item) => item.evaluation.unlocked);
   }
 
+  // Compute progressionValue and expectedValue = success * progressionValue^w
+  const progCfg = ENGINE_CONFIG.adapter.progression;
+  const pStyleFx = getPlaystyleEffects(primaryRes.value).value;
+  const sStyleFx = getPlaystyleEffects(secondaryRes.value).value;
+  const secW = ENGINE_CONFIG.adapter.secondaryPlaystyleWeight;
+  const blendedDirectness =
+    pStyleFx.directness * (1 - secW) + sStyleFx.directness * secW;
+
+  const riskMin = ENGINE_CONFIG.adapter.passRiskMap.safe;
+  const riskMax = ENGINE_CONFIG.adapter.passRiskMap.high;
+  const riskNorm = Math.max(0, Math.min(1, (riskRes.value - riskMin) / Math.max(0.01, riskMax - riskMin)));
+  const w =
+    progCfg.riskExponentMin +
+    riskNorm * (progCfg.riskExponentMax - progCfg.riskExponentMin);
+
+  const pitchLen = ENGINE_CONFIG.pitch.lengthM;
+  const halfWidth = ENGINE_CONFIG.pitch.widthM / 2;
+
+  const scoredCandidates = candidates.map((item) => {
+    const recv = engineUsers.find((u) => u.player.id === item.targetId);
+    const rx = recv?.x ?? holder.x;
+    const ry = recv?.y ?? holder.y;
+    const metresGain = Math.max(0, rx - holder.x) / 45;
+    let brokenLines = 0;
+    for (const opp of engineOpps) {
+      if (opp.x > holder.x && opp.x <= rx) brokenLines += 1;
+    }
+    const lineBreak = Math.min(1, brokenLines / 4);
+    const zoneThreat = (rx / pitchLen) * 0.7 + (1 - Math.abs(ry - halfWidth) / halfWidth) * 0.3;
+
+    const progressionValue = Math.max(
+      0.2,
+      Math.min(
+        1.6,
+        progCfg.baseValue +
+          progCfg.metresGainWeight * (0.7 + blendedDirectness * progCfg.directnessShift) * metresGain +
+          progCfg.lineBreakBonus * lineBreak +
+          progCfg.zoneThreatWeight * zoneThreat
+      )
+    );
+    const expectedValue = item.evaluation.successProbability * Math.pow(progressionValue, w);
+    return {
+      ...item,
+      progressionValue: Number(progressionValue.toFixed(4)),
+      expectedValue: Number(expectedValue.toFixed(4)),
+    };
+  });
+
   const limit =
     typeof input.maxLanes === "number" && input.maxLanes > 0
       ? input.maxLanes
       : ENGINE_CONFIG.adapter.maxVisibleLanes;
 
-  const sorted = candidates
-    .sort((a, b) => b.evaluation.successProbability - a.evaluation.successProbability)
-    .slice(0, limit);
+  // Always keep at least one safe option (Defensive or highest probability)
+  const sortedByProb = [...scoredCandidates].sort(
+    (a, b) => b.evaluation.successProbability - a.evaluation.successProbability
+  );
+  const safeAnchor =
+    sortedByProb.find((c) => c.evaluation.riskTier === "Defensive") || sortedByProb[0];
 
-  return { value: sorted, warnings };
+  const sortedByEv = [...scoredCandidates].sort(
+    (a, b) => (b.expectedValue ?? 0) - (a.expectedValue ?? 0)
+  );
+
+  const picked: LaneEvaluationItem[] = [];
+  const usedReceivers = new Set<string>();
+  if (safeAnchor) {
+    picked.push(safeAnchor);
+    usedReceivers.add(safeAnchor.targetId);
+  }
+  for (const item of sortedByEv) {
+    if (picked.length >= limit) break;
+    if (usedReceivers.has(item.targetId)) continue;
+    picked.push(item);
+    usedReceivers.add(item.targetId);
+  }
+
+  picked.sort((a, b) => (b.expectedValue ?? 0) - (a.expectedValue ?? 0));
+
+  return { value: picked, warnings };
 }
 
 export function deriveStepSeed(playSeed: number, stepIndex: number): number {

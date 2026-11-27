@@ -1210,7 +1210,7 @@ export default function SimulatePage() {
       !settledSnapshot.ballHolderId ||
       (manualOptions && manualOptions.length === 0)
     ) {
-      return { pathways: [] as TacticalPathway[], details: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string }>(), evalMs: 0 };
+      return { pathways: [] as TacticalPathway[], details: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number }>(), evalMs: 0 };
     }
 
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
@@ -1235,7 +1235,7 @@ export default function SimulatePage() {
       "Super Risky": "super_risky",
     };
 
-    const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string }>();
+    const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number }>();
     const pathways: TacticalPathway[] = res.value.map((item) => {
       const target = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
       const pwId = `eng_pw_${settledSnapshot.ballHolderId}_${item.targetId}_${item.passType}`;
@@ -1243,6 +1243,7 @@ export default function SimulatePage() {
         riskTier: item.evaluation.riskTier,
         reasons: item.evaluation.reasons,
         targetName: target?.name || "Teammate",
+        expectedValue: item.expectedValue,
       });
       return {
         id: pwId,
@@ -2802,6 +2803,7 @@ export default function SimulatePage() {
                             data-testid={`lane-${pathway.to_player_id}`}
                             data-delivery={pathway.pass_mode}
                             data-tier={tierLabel}
+                            data-ev={laneMeta?.expectedValue !== undefined ? laneMeta.expectedValue.toFixed(3) : undefined}
                             onMouseEnter={() => setHoveredLaneId(pathway.id)}
                             onMouseLeave={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
                             onFocus={() => setHoveredLaneId(pathway.id)}

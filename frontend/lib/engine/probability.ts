@@ -60,6 +60,8 @@ export interface LaneEvaluationItem {
   targetId: string;
   passType: "pass" | "throughBall" | "longBall" | "cross";
   evaluation: PassEvaluation;
+  progressionValue?: number;
+  expectedValue?: number;
 }
 
 function clampProb(p: number): number {
@@ -142,6 +144,8 @@ export function evaluatePass(
 
   let effectiveRiskAppetite = styleFx.value.riskAppetite;
   let effectiveTempo = styleFx.value.tempo;
+  let effectiveDirectness = styleFx.value.directness;
+  let effectivePressIntensity = styleFx.value.pressIntensity;
   let effectiveLaneUnlockOffset = styleFx.value.laneUnlockOffset;
 
   if (context.secondaryPlaystyle !== undefined) {
@@ -156,6 +160,9 @@ export function evaluatePass(
     effectiveRiskAppetite =
       styleFx.value.riskAppetite * primaryW + secFx.value.riskAppetite * rawW;
     effectiveTempo = styleFx.value.tempo * primaryW + secFx.value.tempo * rawW;
+    effectiveDirectness = styleFx.value.directness * primaryW + secFx.value.directness * rawW;
+    effectivePressIntensity =
+      styleFx.value.pressIntensity * primaryW + secFx.value.pressIntensity * rawW;
     effectiveLaneUnlockOffset =
       styleFx.value.laneUnlockOffset * primaryW + secFx.value.laneUnlockOffset * rawW;
   }
@@ -233,7 +240,7 @@ export function evaluatePass(
       Math.tanh(((recvAttrs.firstTouch * 0.6 + recvAttrs.positioning * 0.4) - 68) / pCfg.recvScale)
     : 0;
 
-  // Defender pressure on passer (mitigated by pressureTolerance)
+  // Defender pressure on passer (mitigated by pressureTolerance, scaled by pressIntensity)
   const rawPressure =
     nearestToPasser < pCfg.pressureRadiusM
       ? (1 - nearestToPasser / pCfg.pressureRadiusM) * pCfg.pressureMaxPenalty
@@ -242,7 +249,8 @@ export function evaluatePass(
     0.55,
     1 - passerRate.value.pressureTolerance * 0.03
   );
-  const pressurePenalty = rawPressure * tolScale;
+  const pressScale = 1 + (effectivePressIntensity - 0.5) * pCfg.pressIntensityPressureScale;
+  const pressurePenalty = rawPressure * tolScale * pressScale;
 
   // Receiver marking pressure (mitigated by receiver's pressureTolerance)
   const rawMarking =
@@ -271,7 +279,7 @@ export function evaluatePass(
     const recvPace = recvAttrs ? recvAttrs.pace : 70;
     const defPace =
       recoveringDefCount > 0 ? recoveringDefPaceSum / recoveringDefCount : 68;
-    paceDuelImpact = (recvPace - defPace) / 45;
+    paceDuelImpact = pCfg.skillMaxImpact * Math.tanh((recvPace - defPace) / pCfg.skillScale);
 
     if (
       defenders.length > 0 &&
@@ -284,11 +292,29 @@ export function evaluatePass(
   }
   const offsideImpact = offside ? -pCfg.offsidePenalty : 0;
 
+  // Tempo & playstyle situational effects (bounded in config)
+  const tempoDelta = (effectiveTempo - 0.5) * 2; // [-1, +1]
+  const tempoRecoveryImpact =
+    actionType === "throughBall" || actionType === "longBall"
+      ? tempoDelta * pCfg.tempoRecoveryBonusMax
+      : 0;
+  const underPressure =
+    nearestToPasser < pCfg.pressureRadiusM || nearestToReceiver < pCfg.pressureRadiusM;
+  const tempoControlImpact =
+    (actionType === "pass" && underPressure)
+      ? -tempoDelta * pCfg.tempoFirstTouchPenaltyMax
+      : 0;
+  const possessionLinkBonus =
+    distM <= 25 && effectiveDirectness < 0.45
+      ? ((0.45 - effectiveDirectness) / 0.45) * pCfg.possessionShortLinkBonus
+      : 0;
+
   // Team context
   const contextImpact =
     formFx.value.linkUpBonus * 0.5 +
-    (effectiveRiskAppetite - 0.5) * -0.05 +
-    (effectiveTempo - 0.5) * -0.03;
+    tempoRecoveryImpact +
+    tempoControlImpact +
+    possessionLinkBonus;
 
   const baseX0 =
     actionType === "throughBall"
