@@ -27,6 +27,7 @@ import {
 } from "@/lib/engine";
 import { getOpponent11 } from "@/lib/opponent-shapes";
 import { computeSynchronizedStep, placePillWithoutOverlap } from "@/lib/sync-movement";
+import { useIsPortraitPitch, toDisplayCoords, toLogicalCoords, TOKEN_SIZE_STYLE } from "@/components/pitch-utils";
 import {
   api,
   PlayerRosterItem,
@@ -649,6 +650,8 @@ export default function SimulatePage() {
   const steps = simData?.steps || [];
   const currentStep: SimStep | null = steps[currentStepIdx] || steps[0] || null;
 
+  const isPortrait = useIsPortraitPitch();
+
   useEffect(() => {
     const el = simPitchWrapperRef.current;
     if (!el) return;
@@ -656,7 +659,7 @@ export default function SimulatePage() {
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (w <= 0 || h <= 0) return;
-      const ratio = 105 / 68;
+      const ratio = isPortrait ? 68 / 105 : 105 / 68;
       if (w / h > ratio) {
         setSimPitchSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
       } else {
@@ -667,7 +670,7 @@ export default function SimulatePage() {
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loading, steps.length]);
+  }, [loading, steps.length, isPortrait]);
 
   const playRef = useRef({
     executePassStep: null as null | ((fromId: string, toId: string, mode: "pass" | "through_ball", drop?: { x: number; y: number }, pw?: TacticalPathway) => void),
@@ -1368,9 +1371,9 @@ export default function SimulatePage() {
     return {
       pathway,
       ...details,
-      anchor,
+      anchor: toDisplayCoords(anchor.x, anchor.y, isPortrait),
     };
-  }, [activeTooltipLaneId, isDraggingBall, isAnimatingPass, activePathways, laneDetailsMap, activeUserPlayers, opponentPlayers, ballHolder]);
+  }, [activeTooltipLaneId, isDraggingBall, isAnimatingPass, activePathways, laneDetailsMap, activeUserPlayers, opponentPlayers, ballHolder, isPortrait]);
 
   const formatEngineReason = useCallback(
     (reason: ReasonFactor) => {
@@ -2337,8 +2340,9 @@ export default function SimulatePage() {
     (clientX: number, clientY: number) => {
       if (!pitchRef.current) return;
       const rect = pitchRef.current.getBoundingClientRect();
-      const px = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 4), 96);
-      const py = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
+      const rawDx = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 4), 96);
+      const rawDy = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
+      const { x: px, y: py } = toLogicalCoords(rawDx, rawDy, isPortrait);
 
       const fromId = selectedPasserId || ballHolder?.id;
       const teammates = activeUserPlayers.filter((p) => p.id !== fromId);
@@ -2372,7 +2376,7 @@ export default function SimulatePage() {
         setDragPos({ x: px, y: py });
       }
     },
-    [selectedPasserId, ballHolder, activeUserPlayers, shotMetrics]
+    [selectedPasserId, ballHolder, activeUserPlayers, shotMetrics, isPortrait]
   );
 
   const finishBallDrag = useCallback(() => {
@@ -2683,7 +2687,7 @@ export default function SimulatePage() {
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
             <div
               ref={simPitchWrapperRef}
-              className="flex-1 min-h-[540px] w-full flex items-center justify-center relative"
+              className="flex-1 min-h-[380px] sm:min-h-[540px] w-full flex items-center justify-center relative"
             >
               <div
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
@@ -2694,11 +2698,13 @@ export default function SimulatePage() {
                     ? {
                       width: `${simPitchSize.width}px`,
                       height: `${simPitchSize.height}px`,
+                      containerType: "inline-size",
                     }
                     : {
-                      aspectRatio: "105 / 68",
+                      aspectRatio: isPortrait ? "68 / 105" : "105 / 68",
                       width: "100%",
                       maxHeight: "100%",
+                      containerType: "inline-size",
                     }
                 }
                 ref={pitchRef}
@@ -2711,7 +2717,7 @@ export default function SimulatePage() {
                   className="absolute inset-0 opacity-20 pointer-events-none"
                   style={{
                     backgroundImage:
-                      "repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)",
+                      `repeating-linear-gradient(${isPortrait ? "0deg" : "90deg"}, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)`,
                   }}
                 />
 
@@ -2762,6 +2768,7 @@ export default function SimulatePage() {
                   </defs>
 
                   {/* Pitch Border */}
+                  <g transform={isPortrait ? "translate(0, 100) rotate(-90)" : undefined}>
                   <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
                   {/* Halfway Line */}
                   <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
@@ -2876,6 +2883,7 @@ export default function SimulatePage() {
                             {/* Percentage only pill (tap to toggle tooltip) */}
                             <g
                               data-testid={`lane-pill-${pathway.to_player_id}`}
+                              transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setPinnedLaneId((prev) => (prev === pathway.id ? null : pathway.id));
@@ -2947,6 +2955,7 @@ export default function SimulatePage() {
                             markerEnd={isGold ? "url(#arrow-fair)" : "url(#arrow-defensive)"}
                             opacity={isGold ? 0.95 : 0.85}
                           />
+                          <g transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}>
                           <rect
                             x={midX - 3.2} y={midY - 1.4}
                             width="6.4" height="2.8"
@@ -2965,6 +2974,7 @@ export default function SimulatePage() {
                           >
                             {opt.probability}%
                           </text>
+                          </g>
                         </g>
                       );
                     })}
@@ -3059,7 +3069,7 @@ export default function SimulatePage() {
                         const mx = (ballHolder.x + 98.2) / 2;
                         const my = (ballHolder.y + 50) / 2;
                         return (
-                          <g>
+                          <g transform={isPortrait ? `rotate(90 ${mx} ${my})` : undefined}>
                             <rect
                               x={mx - (scenarioMode === "free_kick" ? 13 : 8.5)}
                               y={my - 2.3}
@@ -3088,6 +3098,7 @@ export default function SimulatePage() {
                       })()}
                     </g>
                   )}
+                  </g>
                 </svg>
 
                 {/* Lane Tooltip (Hover or Tap, anchored away from tokens) */}
@@ -3145,13 +3156,15 @@ export default function SimulatePage() {
                 )}
 
                 {/* Shot Tooltip (top 3 reasons) */}
-                {shotTooltipOpen && shotMetrics && ballHolder && !isShooting && !shotBallTarget && (
+                {shotTooltipOpen && shotMetrics && ballHolder && !isShooting && !shotBallTarget && (() => {
+                  const shotAnchor = toDisplayCoords((ballHolder.x + 98.2) / 2, (ballHolder.y + 50) / 2, isPortrait);
+                  return (
                   <div
                     data-testid="shot-tooltip"
                     className="absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2 translate-y-[16px]"
                     style={{
-                      left: `${(ballHolder.x + 98.2) / 2}%`,
-                      top: `${(ballHolder.y + 50) / 2}%`,
+                      left: `${shotAnchor.x}%`,
+                      top: `${shotAnchor.y}%`,
                     }}
                   >
                     <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
@@ -3179,7 +3192,8 @@ export default function SimulatePage() {
                       ))}
                     </ul>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Interception Banner */}
                 {interceptionBanner && (
@@ -3223,15 +3237,18 @@ export default function SimulatePage() {
                 )}
 
                 {/* Animated & Draggable Inline SVG Football (22px, at holder's feet, below name label in z-order) */}
+                {(() => {
+                  const ballDisplayPos = toDisplayCoords(ballPos.x, ballPos.y, isPortrait);
+                  return (
                 <div
                   ref={ballOuterRef}
                   className={cn(
-                    "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto",
+                    "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto min-w-[44px] min-h-[44px] flex items-center justify-center",
                     isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[15]"
                   )}
                   style={{
-                    left: `${ballPos.x}%`,
-                    top: `${ballPos.y}%`,
+                    left: `${ballDisplayPos.x}%`,
+                    top: `${ballDisplayPos.y}%`,
                     transform:
                       isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget
                         ? "translate3d(-50%, -50%, 0)"
@@ -3293,20 +3310,23 @@ export default function SimulatePage() {
                     </svg>
                   </div>
                 </div>
+                  );
+                })()}
 
                 {/* 11 User Players */}
                 {userPlayers.map((p) => {
                   const hasBall = p.id === activeHolderId;
                   const isHoveredTarget = p.id === hoveredTargetId;
                   const isSelectedPasser = p.id === selectedPasserId;
+                  const displayPos = toDisplayCoords(p.x, p.y, isPortrait);
 
                   return (
                     <div
                       key={`user_${p.id}`}
-                      className="absolute z-20 cursor-pointer group select-none"
+                      className="absolute z-20 cursor-pointer group select-none min-w-[44px] min-h-[44px] flex items-center justify-center"
                       style={{
-                        left: `${p.x}%`,
-                        top: `${p.y}%`,
+                        left: `${displayPos.x}%`,
+                        top: `${displayPos.y}%`,
                         transform: "translate3d(-50%, -50%, 0)",
                         transition: "left 600ms ease-in-out, top 600ms ease-in-out",
                       }}
@@ -3327,8 +3347,9 @@ export default function SimulatePage() {
                         )}
                         <div className="relative">
                           <div
+                            style={TOKEN_SIZE_STYLE}
                             className={cn(
-                              "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
+                              "rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
                               "border-[3px] border-[#22D3EE] shadow-[0_0_12px_rgba(34,211,238,0.55)]",
                               hasBall
                                 ? "bg-amber-400 scale-110"
@@ -3354,7 +3375,12 @@ export default function SimulatePage() {
                             </span>
                           )}
                         </div>
-                        <div className="relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none">
+                        <div
+                          className={cn(
+                            "relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none",
+                            hasBall || isSelectedPasser || isHoveredTarget ? "block" : "hidden sm:block"
+                          )}
+                        >
                           {p.name ? p.name.split(" ").pop() : "?"}
                         </div>
                       </div>
@@ -3375,29 +3401,31 @@ export default function SimulatePage() {
                       : null;
                   return oppPlayersForRender.map((opp) => {
                     const isWallToken = wallIds?.has(opp.id) ?? false;
+                    const oppDisplayPos = toDisplayCoords(opp.x, opp.y, isPortrait);
                     return (
                       <div
                         key={`opp_${opp.id}`}
                         data-testid={isWallToken ? "free-kick-wall-token" : undefined}
                         className="absolute z-10 pointer-events-none"
                         style={{
-                          left: `${opp.x}%`,
-                          top: `${opp.y}%`,
+                          left: `${oppDisplayPos.x}%`,
+                          top: `${oppDisplayPos.y}%`,
                           transform: "translate3d(-50%, -50%, 0)",
                           transition: "left 600ms ease-in-out, top 600ms ease-in-out",
                         }}
                       >
                         <div className="relative flex flex-col items-center">
                           <div
+                            style={{ width: "clamp(16px, 3.6cqi, 28px)", height: "clamp(16px, 3.6cqi, 28px)" }}
                             className={cn(
-                              "w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
                               blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse"
                             )}
                           >
                             <span>{opp.number}</span>
                           </div>
-                          <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
                             {opp.name}
                           </div>
                         </div>

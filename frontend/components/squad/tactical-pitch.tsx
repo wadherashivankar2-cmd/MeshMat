@@ -22,6 +22,7 @@ import {
   ArrowDownToLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIsPortraitPitch } from "@/components/pitch-utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { overallRating, toEnginePlayer } from "@/lib/engine";
 
@@ -172,6 +173,7 @@ export function TacticalPitch({
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
   const [benchOpen, setBenchOpen] = useState(true);
   const [draggedPlayer, setDraggedPlayer] = useState<PlayerRosterItem | null>(null);
+  const isPortrait = useIsPortraitPitch();
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -182,7 +184,7 @@ export function TacticalPitch({
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (w <= 0 || h <= 0) return;
-      const ratio = 105 / 68;
+      const ratio = isPortrait ? 68 / 105 : 105 / 68;
       if (w / h > ratio) {
         setPitchBoxSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
       } else {
@@ -193,7 +195,7 @@ export function TacticalPitch({
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [isPortrait]);
 
   useEffect(() => {
     if (externalFormationId) {
@@ -477,22 +479,25 @@ export function TacticalPitch({
                     width: `${pitchBoxSize.width}px`,
                     height: `${pitchBoxSize.height}px`,
                     backgroundColor: "var(--pitch-a)",
+                    containerType: "inline-size",
                   }
                 : {
-                    aspectRatio: "105 / 68",
+                    aspectRatio: isPortrait ? "68 / 105" : "105 / 68",
                     width: "100%",
                     maxHeight: "100%",
                     backgroundColor: "var(--pitch-a)",
+                    containerType: "inline-size",
                   }
             }
           >
             {/* SVG Pitch Markings - FIFA Standard 105 x 68 Coordinate Box */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox="0 0 105 68"
+              viewBox={isPortrait ? "0 0 68 105" : "0 0 105 68"}
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
+              <g transform={isPortrait ? "translate(0, 105) rotate(-90)" : undefined}>
               {/* 10 Vertical Turf Stripes */}
               {[0, 10.5, 21, 31.5, 42, 52.5, 63, 73.5, 84, 94.5].map((x, i) => (
                 <rect
@@ -590,6 +595,7 @@ export function TacticalPitch({
               <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
               <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
               <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+              </g>
             </svg>
 
             {/* 11 FORMATION SLOTS (Free-form repositionable) */}
@@ -604,6 +610,7 @@ export function TacticalPitch({
                   assignedPlayer={assigned}
                   draggedPlayer={draggedPlayer}
                   isSelected={isSelected}
+                  isPortrait={isPortrait}
                   onClick={() => handleSlotClick(slot)}
                   onDropPlayer={(sId, p) => {
                     setDraggedPlayer(null);

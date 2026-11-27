@@ -4,6 +4,7 @@ import React, { useState, memo } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { TOKEN_SIZE_STYLE, toDisplayCoords } from "@/components/pitch-utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { getSlotFitFeedback, overallRating, toEnginePlayer } from "@/lib/engine";
 import { Plus } from "lucide-react";
@@ -13,6 +14,7 @@ interface PitchSlotProps {
   assignedPlayer?: PlayerRosterItem;
   draggedPlayer?: PlayerRosterItem | null;
   isSelected?: boolean;
+  isPortrait?: boolean;
   onClick: () => void;
   onDropPlayer: (slotId: string, player: PlayerRosterItem) => void;
   onSwapSlots: (sourceSlotId: string, targetSlotId: string) => void;
@@ -34,6 +36,7 @@ export const PitchSlot = memo(function PitchSlot({
   assignedPlayer,
   draggedPlayer,
   isSelected,
+  isPortrait,
   onClick,
   onDropPlayer,
   onSwapSlots,
@@ -109,14 +112,15 @@ export const PitchSlot = memo(function PitchSlot({
 
   const clampedX = Math.max(5, Math.min(95, slot.x));
   const clampedY = Math.max(5, Math.min(95, slot.y));
+  const displayPos = toDisplayCoords(clampedX, clampedY, !!isPortrait);
 
   const dragFit = isOver && draggedPlayer ? getSlotFitFeedback(draggedPlayer, slot.label) : null;
 
   return (
     <div
       style={{
-        left: `${clampedX}%`,
-        top: `${clampedY}%`,
+        left: `${displayPos.x}%`,
+        top: `${displayPos.y}%`,
       }}
       data-testid={`pitch-slot-${slot.id}`}
       className="absolute -translate-x-1/2 -translate-y-1/2 select-none z-10"
@@ -147,7 +151,7 @@ export const PitchSlot = memo(function PitchSlot({
         onDrop={handleDrop}
         onClick={onClick}
         className={cn(
-          "group flex flex-col items-center cursor-pointer transition-all duration-200 ease-out",
+          "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ease-out",
           "hover:-translate-y-1.5 hover:scale-110 active:scale-95 focus:outline-none"
         )}
       >
@@ -157,8 +161,9 @@ export const PitchSlot = memo(function PitchSlot({
             {/* Jersey Disc or Photo with Position Ring & Captain/VC Glow */}
             <div className="relative">
               <div
+                style={TOKEN_SIZE_STYLE}
                 className={cn(
-                  "relative w-13 h-13 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200 overflow-hidden",
+                  "relative rounded-full border-2 flex items-center justify-center font-black shadow-2xl transition-all duration-200 overflow-hidden",
                   getAvatarColorClass(assignedPlayer.name || assignedPlayer.id),
                   assignedPlayer.leadershipRole === "captain"
                     ? "border-amber-300 ring-4 ring-amber-400/90 shadow-[0_0_22px_rgba(251,191,36,0.75)]"
@@ -243,6 +248,7 @@ export const PitchSlot = memo(function PitchSlot({
             <div
               className={cn(
                 "mt-1.5 px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold text-center truncate max-w-[90px] sm:max-w-[120px] shadow-xl backdrop-blur-md transition-all border",
+                isSelected ? "block" : "hidden sm:block",
                 isSelected
                   ? "bg-primary text-slate-950 border-primary"
                   : "bg-slate-950/90 text-white/95 border-white/25 group-hover:bg-slate-900 group-hover:border-emerald-400 group-hover:text-emerald-300"
@@ -255,8 +261,9 @@ export const PitchSlot = memo(function PitchSlot({
           /* EMPTY SLOT TARGET - Direct click-to-add */
           <div className="flex flex-col items-center">
             <div
+              style={TOKEN_SIZE_STYLE}
               className={cn(
-                "w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all duration-200",
+                "rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all duration-200",
                 isOver
                   ? "border-accent bg-accent/40 scale-115 ring-4 ring-accent/60 shadow-[0_0_24px_rgba(59,130,246,0.6)]"
                   : isSelected
