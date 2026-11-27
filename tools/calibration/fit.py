@@ -101,7 +101,7 @@ def initial_wls_fit(br: dict) -> dict:
         l_40p,
         l_40p,
     ]
-    long_logits = [l_20_30, l_20_30, l_20_30, l_20_30, l_20_30, l_30_40, l_30_40, l_40p, l_40p]
+    long_logits = [l_20_30, l_20_30, l_20_30, l_20_30, l_20_30, l_30_40 + 0.65, l_40p - 0.35, l_40p, l_40p]
     l_tb = logit(br["passes"]["by_technique"]["through_ball"]["rate"]) + 0.42
     tb_logits = [l_tb] * 9
     l_cr = logit(br["passes"]["by_technique"]["cross"]["rate"]) + 0.50
@@ -187,9 +187,9 @@ def wls_residual_update(params: dict, rows: list[dict]) -> dict:
     d0 = delta("pass: 0-10m")
     d1 = delta("pass: 10-20m")
     d2 = delta("pass: 20-30m")
-    params["pass"][0] += d0 * 1.4
-    params["pass"][1] += d0 * 1.4
-    params["pass"][2] += d0 * 0.65 + d1 * 0.35
+    params["pass"][0] += d0 * 1.6
+    params["pass"][1] += d0 * 1.6
+    params["pass"][2] += d0 * 0.85 + d1 * 0.15
     params["pass"][3] += d1 * 1.5
     params["pass"][4] += d1 * 0.2 + d2 * 0.8
     params["pass"][5] += d2 * 1.2
@@ -199,11 +199,11 @@ def wls_residual_update(params: dict, rows: list[dict]) -> dict:
     d3 = delta("pass: 30-40m")
     d4 = delta("pass: 40+m")
     for idx in range(0, 5):
-        params["longBall"][idx] += d3 * 0.9
-    params["longBall"][5] += d3 * 1.15
-    params["longBall"][6] += d3 * 1.15
-    params["longBall"][7] += d4 * 1.35
-    params["longBall"][8] += d4 * 1.35
+        params["longBall"][idx] += d3 * 1.4
+    params["longBall"][5] += d3 * 1.8
+    params["longBall"][6] += d4 * 1.0
+    params["longBall"][7] += d4 * 1.25
+    params["longBall"][8] += d4 * 1.25
 
     # Through ball & cross
     dtb = delta("pass: through_ball")
