@@ -118,10 +118,10 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] lg:h-[calc(100vh-3.5rem)] w-full relative overflow-hidden bg-background text-foreground flex flex-col justify-between">
+    <div className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between">
       {/* Faint radial emerald glow */}
       <div
-        className="pointer-events-none absolute -top-32 left-1/4 w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
+        className="pointer-events-none absolute -top-32 left-0 sm:left-1/4 w-full max-w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
         aria-hidden="true"
       />
 
@@ -135,10 +135,10 @@ export default function HomePage() {
         {/* Left Column: Vertically centered, larger type */}
         <motion.section
           variants={itemVariants}
-          className="flex flex-col justify-center items-start space-y-4 text-left px-6 sm:px-10 lg:px-16 py-6 lg:py-6 relative z-10 min-h-0"
+          className="order-2 lg:order-1 flex flex-col justify-center items-start space-y-3 lg:space-y-3.5 text-left px-5 sm:px-10 lg:px-14 py-5 lg:py-4 relative z-10 min-h-0"
         >
           <div className="space-y-1">
-            <h1 className="text-left font-black tracking-tight leading-[1.03] text-[clamp(2.75rem,5.2vw,4.75rem)] text-foreground">
+            <h1 className="text-left font-black tracking-tight leading-[1.03] text-[clamp(2.15rem,4.3vw,4.25rem)] text-foreground">
               {t["home.heroTitle"] ? (
                 <>
                   {t["home.heroTitle"].split(",")[0]},
@@ -196,7 +196,7 @@ export default function HomePage() {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-[52px] w-48 sm:w-52 px-4 rounded-2xl bg-[#0F141B]/90 backdrop-blur-md border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/40 shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
+                className="h-[52px] flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-[#0F141B]/90 backdrop-blur-md border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/40 shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
               />
               <button
                 type="submit"
@@ -271,7 +271,7 @@ export default function HomePage() {
                 </div>
                 <svg
                   viewBox="0 0 105 68"
-                  className="w-full h-28 rounded-xl border border-emerald-500/25 bg-[#12301d]"
+                  className="w-full h-24 rounded-xl border border-emerald-500/25 bg-[#12301d]"
                 >
                   <rect x="2" y="2" width="101" height="64" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.6" />
                   <line x1="52.5" y1="2" x2="52.5" y2="66" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
@@ -312,8 +312,8 @@ export default function HomePage() {
           })()}
         </motion.section>
 
-        {/* Right Column: Full-height ~50% width panel with object-cover and soft gradient edge */}
-        <div className="relative min-h-[280px] lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
+        {/* Right Column: 40vh mobile banner above text; full-height ~50% width panel on desktop */}
+        <div className="order-1 lg:order-2 relative h-[40vh] min-h-[200px] lg:h-auto lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
           {!imgError ? (
             <Image
               src="/images/cover.jpg"
