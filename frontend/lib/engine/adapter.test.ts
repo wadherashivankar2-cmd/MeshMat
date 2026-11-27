@@ -230,12 +230,14 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     const throughProbs: number[] = [];
     const longOver35Probs: number[] = [];
 
+    const tierCounts: Record<string, number> = {};
     for (const mate of teammates) {
       const pRes = evaluatePass(holder, mate, oppTeam, {
         passType: "pass",
         formation: "4-3-3",
         playstyle: "possession",
       }).value;
+      if (pRes.unlocked) tierCounts[pRes.riskTier] = (tierCounts[pRes.riskTier] || 0) + 1;
       if (pRes.distanceM <= 25) {
         shortProbs.push(pRes.successProbability * 100);
       }
@@ -248,13 +250,14 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
         playstyle: "possession",
       }).value;
       if (tbRes.unlocked) {
+        tierCounts[tbRes.riskTier] = (tierCounts[tbRes.riskTier] || 0) + 1;
         throughProbs.push(tbRes.successProbability * 100);
       }
     }
 
     const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
     console.log(
-      `[D2c.1 RANGES] shortAvg=${avg(shortProbs).toFixed(1)}% throughAvg=${avg(throughProbs).toFixed(1)}% long>35mAvg=${avg(longOver35Probs).toFixed(1)}% tiers=${distinctTiers.size}`
+      `[D2c.1 RANGES] shortAvg=${avg(shortProbs).toFixed(1)}% throughAvg=${avg(throughProbs).toFixed(1)}% long>35mAvg=${avg(longOver35Probs).toFixed(1)}% displayedTiers=${distinctTiers.size} candidateTierCounts=${JSON.stringify(tierCounts)}`
     );
 
     expect(avg(shortProbs)).toBeGreaterThanOrEqual(80);
@@ -263,7 +266,7 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
     expect(avg(throughProbs)).toBeLessThanOrEqual(75);
     expect(avg(longOver35Probs)).toBeGreaterThanOrEqual(35);
     expect(avg(longOver35Probs)).toBeLessThanOrEqual(70);
-    expect(distinctTiers.size).toBeGreaterThanOrEqual(2);
+    expect(distinctTiers.size).toBeGreaterThanOrEqual(3);
   });
 
   it("Pass Risk (safe vs high), Tempo (controlled vs high), and Manager (Pep vs Mourinho) change displayed lanes or percentages in expected direction", () => {

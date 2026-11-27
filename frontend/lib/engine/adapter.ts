@@ -579,19 +579,9 @@ export function evaluateSimulateLanes(
       passType: "throughBall",
     });
     warnings.push(...passRes.warnings, ...throughRes.warnings);
-
-    const bestByReceiver = new Map<string, LaneEvaluationItem>();
-    for (const item of [...passRes.value, ...throughRes.value]) {
-      if (!item.evaluation.unlocked) continue;
-      const existing = bestByReceiver.get(item.targetId);
-      if (
-        !existing ||
-        item.evaluation.successProbability > existing.evaluation.successProbability
-      ) {
-        bestByReceiver.set(item.targetId, item);
-      }
-    }
-    candidates = Array.from(bestByReceiver.values());
+    candidates = [...passRes.value, ...throughRes.value].filter(
+      (item) => item.evaluation.unlocked
+    );
   } else {
     const forcedRes = evaluateAllLanes(holder, teammates, engineOpps, {
       ...baseContext,
@@ -654,7 +644,10 @@ export function evaluateSimulateLanes(
       ? input.maxLanes
       : ENGINE_CONFIG.adapter.maxVisibleLanes;
 
-  // Always keep at least one safe option (Defensive or highest probability)
+  // Tier-diverse selection:
+  // 1. Always keep at least one safe option (Defensive or highest probability)
+  // 2. Pick the best lane per distinct tier by expectedValue (never two lanes to one receiver)
+  // 3. Fill remaining slots up to N by expectedValue
   const sortedByProb = [...scoredCandidates].sort(
     (a, b) => b.evaluation.successProbability - a.evaluation.successProbability
   );
@@ -667,10 +660,29 @@ export function evaluateSimulateLanes(
 
   const picked: LaneEvaluationItem[] = [];
   const usedReceivers = new Set<string>();
-  if (safeAnchor) {
+  const coveredTiers = new Set<string>();
+
+  // First pass: best lane per distinct tier by expectedValue
+  for (const item of sortedByEv) {
+    if (picked.length >= limit) break;
+    if (coveredTiers.has(item.evaluation.riskTier)) continue;
+    if (usedReceivers.has(item.targetId)) continue;
+    picked.push(item);
+    usedReceivers.add(item.targetId);
+    coveredTiers.add(item.evaluation.riskTier);
+  }
+
+  // Ensure safe option is included if not already covered
+  if (safeAnchor && !coveredTiers.has("Defensive") && !usedReceivers.has(safeAnchor.targetId)) {
+    if (picked.length >= limit) {
+      const removed = picked.pop();
+      if (removed) usedReceivers.delete(removed.targetId);
+    }
     picked.push(safeAnchor);
     usedReceivers.add(safeAnchor.targetId);
   }
+
+  // Fill remaining slots by expectedValue
   for (const item of sortedByEv) {
     if (picked.length >= limit) break;
     if (usedReceivers.has(item.targetId)) continue;
