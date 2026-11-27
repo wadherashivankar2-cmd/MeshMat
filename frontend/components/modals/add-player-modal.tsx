@@ -8,12 +8,9 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Camera, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  SIGNIFICANT_FACTORS,
-  CURATED_STRENGTHS,
-  CURATED_WEAKNESSES,
-  compressImageToDataUrl,
-} from "./assign-slot-modal";
+import { compressImageToDataUrl } from "./assign-slot-modal";
+import { PlayerTraitsFields } from "@/components/squad/player-traits-fields";
+import { validatePlayerForm, type AttributeKey } from "@/lib/engine";
 
 interface AddPlayerModalProps {
   isOpen: boolean;
@@ -36,6 +33,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<PlayerStatus>("starter");
   const [significantFactor, setSignificantFactor] = useState<string>("");
+  const [explicitAttributes, setExplicitAttributes] = useState<Partial<Record<AttributeKey, number>>>({});
   const [leadershipRole, setLeadershipRole] = useState<"none" | "captain" | "vice_captain">("none");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,10 +53,6 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
     };
   }, [isOpen, onClose]);
 
-  const toggleItem = (list: string[], setList: React.Dispatch<React.SetStateAction<string[]>>, item: string) => {
-    setList(list.includes(item) ? list.filter((i) => i !== item) : [...list, item]);
-  };
-
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -68,30 +62,42 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setError(t["addPlayer.errorName"] || "Please enter the player's name.");
+    const validation = validatePlayerForm({
+      name,
+      number,
+      position,
+      preferredFoot,
+      canAlsoPlay,
+      strengths,
+      weaknesses,
+      significantFactor: significantFactor || undefined,
+      explicitAttributes: Object.keys(explicitAttributes).length > 0 ? explicitAttributes : undefined,
+    });
+    if (!validation.success || !validation.data) {
+      setError(validation.error || t["addPlayer.errorName"] || "Please enter the player's name.");
       return;
     }
     setError(null);
     setLoading(true);
     try {
       const payload = {
-        name: name.trim(),
-        number: Number(number),
-        position: position.trim().toUpperCase(),
+        name: validation.data.name,
+        number: validation.data.number,
+        position: validation.data.position.toUpperCase(),
         status,
         playing: status === "starter",
         teamId: session?.team?.id,
-        preferredFoot,
-        canAlsoPlay,
-        strengths,
-        weaknesses,
+        preferredFoot: validation.data.preferredFoot,
+        canAlsoPlay: validation.data.canAlsoPlay,
+        strengths: validation.data.strengths,
+        weaknesses: validation.data.weaknesses,
         avatarUrl,
-        significantFactor: significantFactor || undefined,
+        significantFactor: validation.data.significantFactor || undefined,
+        explicitAttributes: validation.data.explicitAttributes,
         leadershipRole,
       };
       const res = await api.addPlayer(payload);
-      const createdPlayer: PlayerRosterItem = {
+      const createdPlayer: PlayerRosterItem & { explicitAttributes?: Partial<Record<AttributeKey, number>> } = {
         ...payload,
         ...res?.player,
         id: res?.player?.id || `ply_${Date.now().toString(36)}`,
@@ -104,6 +110,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         weaknesses: payload.weaknesses,
         avatarUrl: payload.avatarUrl,
         significantFactor: payload.significantFactor,
+        explicitAttributes: payload.explicitAttributes,
         leadershipRole: payload.leadershipRole,
         reportCount: res?.player?.reportCount ?? 0,
       };
@@ -115,6 +122,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
       setWeaknesses([]);
       setAvatarUrl(undefined);
       setSignificantFactor("");
+      setExplicitAttributes({});
       setLeadershipRole("none");
       setNumber((n) => n + 1);
       onClose();
@@ -236,96 +244,21 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
         </div>
 
-        {/* Versatility (Can Also Play) */}
-        <div>
-          <label className="block text-xs font-bold text-foreground mb-1">
-            Can Also Play (Versatility)
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {COMMON_POSITIONS.filter((p) => p !== position).map((pos) => (
-              <button
-                key={pos}
-                type="button"
-                onClick={() => toggleItem(canAlsoPlay, setCanAlsoPlay, pos)}
-                className={cn(
-                  "px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold border transition-all",
-                  canAlsoPlay.includes(pos)
-                    ? "bg-emerald-500/25 border-emerald-400 text-emerald-300"
-                    : "bg-surface-2 border-white/10 text-muted hover:text-foreground"
-                )}
-              >
-                {pos}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Significant Factor */}
-        <div>
-          <label className="block text-xs font-bold text-amber-400 mb-1">
-            {t["addPlayer.factorLabel"] || "Significant Factor"}
-          </label>
-          <select
-            value={significantFactor}
-            onChange={(e) => setSignificantFactor(e.target.value)}
-            className="w-full h-10 px-3 text-sm font-bold rounded-xl border border-amber-400/50 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
-          >
-            <option value="">{t["addPlayer.factorNone"] || "None (Standard)"}</option>
-            {SIGNIFICANT_FACTORS.map((sf) => (
-              <option key={sf} value={sf}>
-                ⭐ {sf}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Strengths */}
-        <div>
-          <label className="block text-xs font-bold text-emerald-400 mb-1">
-            Strengths
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {CURATED_STRENGTHS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => toggleItem(strengths, setStrengths, s)}
-                className={cn(
-                  "px-2 py-0.5 rounded-lg text-[11px] border transition-all",
-                  strengths.includes(s)
-                    ? "bg-emerald-500/25 border-emerald-400 text-emerald-300 font-bold"
-                    : "bg-surface-2 border-white/10 text-muted hover:text-foreground"
-                )}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Weaknesses */}
-        <div>
-          <label className="block text-xs font-bold text-rose-400 mb-1">
-            Weaknesses
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {CURATED_WEAKNESSES.map((w) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => toggleItem(weaknesses, setWeaknesses, w)}
-                className={cn(
-                  "px-2 py-0.5 rounded-lg text-[11px] border transition-all",
-                  weaknesses.includes(w)
-                    ? "bg-rose-500/25 border-rose-400 text-rose-300 font-bold"
-                    : "bg-surface-2 border-white/10 text-muted hover:text-foreground"
-                )}
-              >
-                {w}
-              </button>
-            ))}
-          </div>
-        </div>
+        <PlayerTraitsFields
+          name={name}
+          position={position}
+          preferredFoot={preferredFoot}
+          role={significantFactor}
+          onRoleChange={setSignificantFactor}
+          canAlsoPlay={canAlsoPlay}
+          onCanAlsoPlayChange={setCanAlsoPlay}
+          strengths={strengths}
+          onStrengthsChange={setStrengths}
+          weaknesses={weaknesses}
+          onWeaknessesChange={setWeaknesses}
+          explicitAttributes={explicitAttributes}
+          onExplicitAttributesChange={setExplicitAttributes}
+        />
 
         <div>
           <label className="block text-xs font-bold text-foreground mb-1">

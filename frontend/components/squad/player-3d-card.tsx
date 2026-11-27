@@ -24,7 +24,10 @@ import {
   deriveAttributes,
   overallRating,
   toEnginePlayer,
+  validatePlayerForm,
+  type AttributeKey,
 } from "@/lib/engine";
+import { PlayerTraitsFields } from "./player-traits-fields";
 import { CURATED_STRENGTHS, CURATED_WEAKNESSES, SIGNIFICANT_FACTORS, compressImageToDataUrl } from "../modals/assign-slot-modal";
 
 export interface Player3DCardProps {
@@ -91,8 +94,9 @@ export function Player3DCard({
   const [editAvatarUrl, setEditAvatarUrl] = useState<string | undefined>(player.avatarUrl);
   const [editStrengths, setEditStrengths] = useState<string[]>(player.strengths || []);
   const [editWeaknesses, setEditWeaknesses] = useState<string[]>(player.weaknesses || []);
-  const [customStrength, setCustomStrength] = useState("");
-  const [customWeakness, setCustomWeakness] = useState("");
+  const [editExplicitAttrs, setEditExplicitAttrs] = useState<Partial<Record<AttributeKey, number>>>(
+    (player as any).explicitAttributes || {}
+  );
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -117,6 +121,7 @@ export function Player3DCard({
     setEditAvatarUrl(player.avatarUrl);
     setEditStrengths(player.strengths || []);
     setEditWeaknesses(player.weaknesses || []);
+    setEditExplicitAttrs((player as any).explicitAttributes || {});
     setConfirmDelete(false);
     setIsEditing(false);
     setIsFlipped(false);
@@ -141,40 +146,6 @@ export function Player3DCard({
       ? player.canAlsoPlay
       : getDefaultSecondaryPositions(player.position);
 
-  const toggleSecondaryPosition = (pos: string) => {
-    setEditCanAlsoPlay((prev) =>
-      prev.includes(pos) ? prev.filter((p) => p !== pos) : [...prev, pos]
-    );
-  };
-
-  const toggleStrength = (s: string) => {
-    setEditStrengths((prev) =>
-      prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
-    );
-  };
-
-  const toggleWeakness = (w: string) => {
-    setEditWeaknesses((prev) =>
-      prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w]
-    );
-  };
-
-  const handleAddCustomStrength = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (customStrength.trim() && !editStrengths.includes(customStrength.trim())) {
-      setEditStrengths((prev) => [...prev, customStrength.trim()]);
-      setCustomStrength("");
-    }
-  };
-
-  const handleAddCustomWeakness = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (customWeakness.trim() && !editWeaknesses.includes(customWeakness.trim())) {
-      setEditWeaknesses((prev) => [...prev, customWeakness.trim()]);
-      setCustomWeakness("");
-    }
-  };
-
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -186,19 +157,32 @@ export function Player3DCard({
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    const updated: PlayerRosterItem = {
-      ...player,
-      name: editName.trim() || player.name,
-      number: Number(editNumber) || player.number,
-      position: editPosition.trim().toUpperCase() || player.position,
+    const validation = validatePlayerForm({
+      name: editName,
+      number: editNumber,
+      position: editPosition,
       preferredFoot: editFoot,
-      leadershipRole: editLeadershipRole,
-      significantFactor: editSignificantFactor || undefined,
       canAlsoPlay: editCanAlsoPlay,
-      avatarUrl: editAvatarUrl,
       strengths: editStrengths,
       weaknesses: editWeaknesses,
+      significantFactor: editSignificantFactor || undefined,
+      explicitAttributes: Object.keys(editExplicitAttrs).length > 0 ? editExplicitAttrs : undefined,
+    });
+    if (!validation.success || !validation.data) return;
+    setSaving(true);
+    const updated: PlayerRosterItem & { explicitAttributes?: Partial<Record<AttributeKey, number>> } = {
+      ...player,
+      name: validation.data.name,
+      number: validation.data.number,
+      position: validation.data.position.toUpperCase(),
+      preferredFoot: validation.data.preferredFoot,
+      leadershipRole: editLeadershipRole,
+      significantFactor: validation.data.significantFactor || undefined,
+      canAlsoPlay: validation.data.canAlsoPlay,
+      avatarUrl: editAvatarUrl,
+      strengths: validation.data.strengths,
+      weaknesses: validation.data.weaknesses,
+      explicitAttributes: validation.data.explicitAttributes,
     };
 
     try {
@@ -697,192 +681,21 @@ export function Player3DCard({
                   </div>
                 </div>
 
-                {/* Significant Factor */}
-                <div>
-                  <label className="block text-xs font-mono uppercase text-amber-400 mb-1 font-bold">
-                    Significant Factor
-                  </label>
-                  <select
-                    value={editSignificantFactor}
-                    onChange={(e) => setEditSignificantFactor(e.target.value)}
-                    className="w-full h-10 px-2 text-xs sm:text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
-                  >
-                    <option value="">None (Standard Role)</option>
-                    {SIGNIFICANT_FACTORS.map((sf) => (
-                      <option key={sf} value={sf}>
-                        ⭐ {sf}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Secondary Positions (Clean Compact Dropdown Selector) */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-mono uppercase text-muted font-bold">
-                    Can Also Play (Versatility)
-                  </label>
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value && !editCanAlsoPlay.includes(e.target.value)) {
-                        setEditCanAlsoPlay([...editCanAlsoPlay, e.target.value]);
-                      }
-                    }}
-                    className="w-full h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
-                  >
-                    <option value="">+ Add versatile position...</option>
-                    {ALL_POSITIONS.filter((p) => p !== editPosition && !editCanAlsoPlay.includes(p)).map((pos) => (
-                      <option key={pos} value={pos}>
-                        {pos}
-                      </option>
-                    ))}
-                  </select>
-                  {editCanAlsoPlay.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {editCanAlsoPlay.map((pos) => (
-                        <span
-                          key={pos}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-amber-400 text-slate-950 border border-amber-300 shadow-xs"
-                        >
-                          <span>{pos}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleSecondaryPosition(pos)}
-                            className="hover:text-red-900 font-bold ml-0.5"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Curated Strengths Dropdown Selector */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-mono uppercase text-emerald-400 font-bold">
-                    Strengths
-                  </label>
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value && !editStrengths.includes(e.target.value)) {
-                        setEditStrengths([...editStrengths, e.target.value]);
-                      }
-                    }}
-                    className="w-full h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-emerald-400"
-                  >
-                    <option value="">+ Add strength from list...</option>
-                    {CURATED_STRENGTHS.filter((s) => !editStrengths.includes(s)).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <input
-                      type="text"
-                      placeholder="Add custom strength..."
-                      value={customStrength}
-                      onChange={(e) => setCustomStrength(e.target.value)}
-                      className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-emerald-400 flex-1"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleAddCustomStrength}
-                      className="h-8 px-2.5 text-xs font-bold"
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-0.5" />
-                      Add
-                    </Button>
-                  </div>
-
-                  {editStrengths.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {editStrengths.map((s) => (
-                        <span
-                          key={s}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 font-bold border border-emerald-400 shadow-xs"
-                        >
-                          <span>{s}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleStrength(s)}
-                            className="hover:text-red-900 font-bold ml-0.5"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Curated Weaknesses Dropdown Selector */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-mono uppercase text-amber-400 font-bold">
-                    Focus Areas / Weaknesses
-                  </label>
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value && !editWeaknesses.includes(e.target.value)) {
-                        setEditWeaknesses([...editWeaknesses, e.target.value]);
-                      }
-                    }}
-                    className="w-full h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
-                  >
-                    <option value="">+ Add focus area from list...</option>
-                    {CURATED_WEAKNESSES.filter((w) => !editWeaknesses.includes(w)).map((w) => (
-                      <option key={w} value={w}>
-                        {w}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <input
-                      type="text"
-                      placeholder="Add custom focus area..."
-                      value={customWeakness}
-                      onChange={(e) => setCustomWeakness(e.target.value)}
-                      className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-amber-400 flex-1"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleAddCustomWeakness}
-                      className="h-8 px-2.5 text-xs font-bold"
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-0.5" />
-                      Add
-                    </Button>
-                  </div>
-
-                  {editWeaknesses.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {editWeaknesses.map((w) => (
-                        <span
-                          key={w}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-amber-400 text-slate-950 font-bold border border-amber-300 shadow-xs"
-                        >
-                          <span>{w}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleWeakness(w)}
-                            className="hover:text-red-900 font-bold ml-0.5"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <PlayerTraitsFields
+                  name={editName}
+                  position={editPosition}
+                  preferredFoot={editFoot}
+                  role={editSignificantFactor}
+                  onRoleChange={setEditSignificantFactor}
+                  canAlsoPlay={editCanAlsoPlay}
+                  onCanAlsoPlayChange={setEditCanAlsoPlay}
+                  strengths={editStrengths}
+                  onStrengthsChange={setEditStrengths}
+                  weaknesses={editWeaknesses}
+                  onWeaknessesChange={setEditWeaknesses}
+                  explicitAttributes={editExplicitAttrs}
+                  onExplicitAttributesChange={setEditExplicitAttrs}
+                />
 
                 {/* Form Buttons */}
                 <div className="pt-2 flex items-center gap-2">

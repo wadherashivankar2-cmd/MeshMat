@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { clampAttribute } from "./attributes";
+import { clampAttribute, ATTRIBUTE_CATALOG } from "./attributes";
 import { rateAction, type PitchPlayer } from "./actions";
 import { ENGINE_CONFIG } from "./config";
+import { deriveAttributes } from "./roles";
 import { getFormationEffects, teamRating } from "./formation";
 import { getPlaystyleEffects, resolvePlaystyle } from "./playstyle";
 import { getPositionBaseline } from "./positions";
@@ -1045,4 +1046,117 @@ export function computeTeamRatingsStrip(input: {
       ...oppDef.warnings,
     ],
   };
+}
+
+export interface RoleCatalogOption {
+  name: string;
+  hint: string; // 3-word effect hint
+}
+
+export const ROLE_CATALOG_OPTIONS: RoleCatalogOption[] = Object.entries(
+  ENGINE_CONFIG.roles
+).map(([name, cfg]) => {
+  if (name === "None") {
+    return { name: "None", hint: "Balanced baseline profile" };
+  }
+  const top3 = Object.entries(cfg.boosts)
+    .sort((a, b) => Math.abs(b[1] ?? 0) - Math.abs(a[1] ?? 0))
+    .slice(0, 3)
+    .map(([k]) => ATTRIBUTE_CATALOG[k as AttributeKey]?.label ?? k);
+  const hint =
+    top3.length >= 3
+      ? `${top3[0]}, ${top3[1]}, ${top3[2]}`
+      : top3.join(", ") || "Balanced role boosts";
+  return { name, hint };
+});
+
+function groupCatalogKeys(
+  keys: string[],
+  configs: Record<string, Partial<Record<AttributeKey, number>>>,
+  groups: Array<{ label: string; match: (attr: AttributeKey) => boolean }>
+): Array<{ label: string; items: string[] }> {
+  const buckets = new Map<string, string[]>();
+  for (const g of groups) buckets.set(g.label, []);
+  const otherLabel = groups[groups.length - 1].label;
+
+  for (const name of keys) {
+    const entry = configs[name] || {};
+    const topAttr = Object.entries(entry).sort(
+      (a, b) => Math.abs(b[1] ?? 0) - Math.abs(a[1] ?? 0)
+    )[0]?.[0] as AttributeKey | undefined;
+    const matched = topAttr ? groups.find((g) => g.match(topAttr)) : undefined;
+    buckets.get(matched ? matched.label : otherLabel)!.push(name);
+  }
+  return Array.from(buckets.entries())
+    .filter(([, items]) => items.length > 0)
+    .map(([label, items]) => ({ label, items }));
+}
+
+export const STRENGTH_CATALOG_GROUPS = groupCatalogKeys(
+  Object.keys(ENGINE_CONFIG.strengths),
+  ENGINE_CONFIG.strengths,
+  [
+    {
+      label: "Passing & Vision",
+      match: (a) => ["passing", "vision", "longPassing", "crossing", "composure"].includes(a),
+    },
+    {
+      label: "Attacking & Dribbling",
+      match: (a) => ["finishing", "longShots", "dribbling", "firstTouch", "acceleration", "pace"].includes(a),
+    },
+    {
+      label: "Defending & Physical",
+      match: (a) =>
+        ["tackling", "marking", "interceptions", "pressing", "positioning", "aerial", "strength", "stamina", "workRate", "agility"].includes(a),
+    },
+    {
+      label: "Goalkeeping",
+      match: (a) => ["reflexes", "handling", "distribution"].includes(a),
+    },
+  ]
+);
+
+export const WEAKNESS_CATALOG_GROUPS = groupCatalogKeys(
+  Object.keys(ENGINE_CONFIG.weaknesses),
+  ENGINE_CONFIG.weaknesses,
+  [
+    {
+      label: "Technical & Mental",
+      match: (a) =>
+        ["passing", "longPassing", "crossing", "firstTouch", "finishing", "longShots", "composure", "positioning", "marking"].includes(a),
+    },
+    {
+      label: "Physical & Aerial",
+      match: (a) => ["pace", "acceleration", "stamina", "strength", "aerial", "agility", "workRate"].includes(a),
+    },
+  ]
+);
+
+export const SquadPlayerFormSchema = z.object({
+  name: z.string().trim().min(1, "Please enter the player's name."),
+  number: z.coerce.number().int().min(1).max(99).default(16),
+  position: z.string().trim().min(1).default("CM"),
+  preferredFoot: z.enum(["Right", "Left", "Both"]).default("Right"),
+  canAlsoPlay: z.array(z.string()).default([]),
+  strengths: z.array(z.string()).default([]),
+  weaknesses: z.array(z.string()).default([]),
+  significantFactor: z.string().optional(),
+  explicitAttributes: z.record(z.string(), z.number().min(0).max(100)).optional(),
+});
+
+export type SquadPlayerFormValues = z.infer<typeof SquadPlayerFormSchema>;
+
+export function validatePlayerForm(raw: unknown): {
+  success: boolean;
+  data?: SquadPlayerFormValues;
+  error?: string;
+} {
+  const res = SquadPlayerFormSchema.safeParse(raw ?? {});
+  if (!res.success) {
+    return {
+      success: false,
+      error: res.error.issues[0]?.message || "Invalid player details.",
+    };
+  }
+  return { success: true, data: res.data };
 }
