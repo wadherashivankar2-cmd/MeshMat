@@ -180,7 +180,7 @@ function evalCellThird(
     const { dist, passType } =
       xMin >= 35 && xMax <= 70
         ? { dist: 10 + rng() * 13.5, passType: "pass" as const }
-        : xMax <= 35 && rng() < 0.14
+        : xMax <= 35 && rng() < 0.105
           ? { dist: 32 + rng() * 18, passType: "longBall" as const }
           : samplePassDist(rng);
     const angle = (rng() - 0.5) * 1.4;
@@ -447,8 +447,8 @@ function main() {
     {
       cell: "pass: att_third",
       data: raw.passes.by_third.att_third,
-      avgRate: evalCellThird(70, 95, 0.26, 0.56, "Average", 110),
-      strongRate: evalCellThird(70, 95, 0.26, 0.56, "Strong", 110),
+      avgRate: evalCellThird(70, 95, 0.31, 0.70, "Average", 110),
+      strongRate: evalCellThird(70, 95, 0.31, 0.70, "Strong", 110),
     },
     {
       cell: "pass: under_pressure",
