@@ -245,13 +245,13 @@ export default function ImprovePage() {
           </div>
 
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 w-full sm:w-auto min-w-0 max-w-full">
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
                 className={cn(
-                  "px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border focus:outline-none focus:ring-2 focus:ring-primary/50",
+                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border focus:outline-none focus:ring-2 focus:ring-primary/50",
                   activeCategory === cat
                     ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
                     : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"

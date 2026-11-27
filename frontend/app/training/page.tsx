@@ -179,7 +179,7 @@ export default function TrainingPage() {
         </div>
 
         {/* 4 Tabs */}
-        <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner">
+        <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner overflow-x-auto max-w-full">
           {(
             [
               { id: "schedule", label: t["training.tabSchedule"] || t.tabSchedule || "Schedule", count: null },
@@ -192,7 +192,7 @@ export default function TrainingPage() {
               key={tabItem.id}
               onClick={() => setActiveTab(tabItem.id)}
               className={cn(
-                "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200",
+                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200",
                 activeTab === tabItem.id
                   ? "bg-primary text-slate-950 shadow-md font-black"
                   : "text-muted hover:text-foreground"

@@ -21,6 +21,8 @@ import { useAppStore } from "@/lib/app-store";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { LanguageSelector } from "@/components/language-selector";
+import { CountrySelector } from "@/components/country-selector";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +40,7 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { session, hydrated: authHydrated } = useAuth();
-  const { t } = useAppStore();
+  const { t, language, setLanguage, region, setRegion } = useAppStore();
 
   const hasTeam = Boolean(authHydrated && session?.team);
 
@@ -203,69 +205,85 @@ export function AppShell({ children }: AppShellProps) {
         </aside>
       )}
 
-      {/* 2. MOBILE SLIDE-OVER DRAWER (slide-in from left with smooth animation) */}
+      {/* 2. MOBILE (< 640px) MENU SHEET (Language, Country, Theme, Settings, Team) */}
       <AnimatePresence>
-        {hasTeam && mobileOpen && (
+        {mobileOpen && (
           <>
-            {/* Dark Backdrop Overlay */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm md:hidden"
+              className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm sm:hidden"
             />
 
-            {/* Slide-over Drawer Content */}
-            <motion.aside
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ duration: 0.25, ease: "easeInOut" }}
-              className="fixed inset-y-0 left-0 z-50 w-72 bg-surface border-r border-white/10 shadow-2xl flex flex-col md:hidden p-3.5"
+            <motion.div
+              data-testid="mobile-menu-sheet"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-white/15 rounded-t-3xl shadow-2xl flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden"
             >
-              {/* Drawer Top Header: Close button */}
-              <div className="flex items-center justify-end pb-3 border-b border-white/10 mb-3">
+              <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                <span className="text-sm font-black tracking-tight text-foreground">
+                  {t["nav.menu"] || "Menu"}
+                </span>
                 <button
+                  type="button"
                   onClick={() => setMobileOpen(false)}
-                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-white/10 transition-colors"
+                  className="min-w-[44px] min-h-[44px] rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors flex items-center justify-center"
                   aria-label="Close menu"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Drawer Navigation Links */}
-              <nav className="flex-1 space-y-1.5 overflow-y-auto">
-                {navItems.map((item) => {
-                  const active = isItemActive(item.href);
-                  const Icon = item.icon;
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-muted">{t["settings.theme"] || "Theme"}</span>
+                  <ThemeSwitcher />
+                </div>
 
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "relative flex items-center gap-3 px-3 h-[44px] rounded-[12px] text-[14px] font-semibold transition-colors",
-                        active
-                          ? "bg-primary/15 text-primary font-bold border border-primary/25 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r-md"
-                          : "text-muted hover:text-foreground hover:bg-white/[0.06] border border-transparent"
-                      )}
-                    >
-                      <Icon
-                        className={cn(
-                          "w-5 h-5 shrink-0",
-                          active ? "text-primary" : "text-muted"
-                        )}
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </motion.aside>
+                <div className="space-y-1">
+                  <span className="text-xs font-bold text-muted">{t["settings.language"] || "Language"}</span>
+                  <LanguageSelector value={language} onChange={setLanguage} />
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-xs font-bold text-muted">{t["settings.country"] || "Country"}</span>
+                  <CountrySelector value={region} onChange={setRegion} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Button
+                    variant={hasTeam ? "outline" : "primary"}
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setJoinTeamModalOpen(true);
+                    }}
+                    className="min-h-[44px] text-xs font-black justify-center"
+                  >
+                    <span className="truncate">
+                      {hasTeam && session?.team?.name ? session.team.name : (t["nav.enterTeam"] || "Enter Team")}
+                    </span>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setSettingsOpen(true);
+                    }}
+                    className="min-h-[44px] text-xs font-bold justify-center gap-2"
+                  >
+                    <Settings className="w-4 h-4" />
+                    <span>{t["nav.settings"] || "Settings"}</span>
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
           </>
         )}
       </AnimatePresence>
@@ -273,13 +291,12 @@ export function AppShell({ children }: AppShellProps) {
       {/* 3. MAIN CONTENT COLUMN: SLIM TOP BAR + FLUID MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* SLIM TOP BAR (h-14) */}
-        <header className="sticky top-0 z-30 h-14 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl flex items-center justify-between px-3 md:px-4 shrink-0 shadow-xs">
-          {/* Left: MeshMat Logo + Mobile Drawer Trigger + Current Page Title (if team active) */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* MeshMat Logo on left */}
+        <header className="sticky top-0 z-30 h-14 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl flex items-center justify-between gap-2 px-3 md:px-4 shrink-0 shadow-xs">
+          {/* Left: MeshMat Logo + Current Page Title */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <Link
               href="/"
-              className="flex items-center gap-2.5 group shrink-0"
+              className="flex items-center gap-2.5 group shrink-0 min-w-[44px] min-h-[44px] justify-center sm:min-w-0 sm:min-h-0"
               title="MeshMat Home"
             >
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] shrink-0 group-hover:scale-105 transition-transform">
@@ -290,27 +307,23 @@ export function AppShell({ children }: AppShellProps) {
               </span>
             </Link>
 
-            {hasTeam && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(true)}
-                  className="md:hidden p-2 rounded-xl border border-white/10 text-muted hover:text-foreground hover:bg-surface-2 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
-                  aria-label="Open navigation sidebar"
-                >
-                  <Menu className="w-4 h-4" />
-                </button>
-                <div className="flex items-center gap-2 truncate">
-                  <h1 className="text-sm sm:text-base font-black tracking-tight text-foreground truncate">
-                    {getPageTitle(pathname)}
-                  </h1>
-                </div>
-              </>
-            )}
+            <h1 className="text-sm sm:text-base font-black tracking-tight text-foreground truncate min-w-0">
+              {getPageTitle(pathname)}
+            </h1>
           </div>
 
-          {/* Right Controls: Theme toggle, Enter Team / active team badge, Settings gear */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Mobile (< 640px) Menu Button */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl border border-white/10 bg-surface-2 text-muted hover:text-foreground transition-colors flex items-center justify-center shrink-0"
+            aria-label="Open menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          {/* Right Controls (>= 640px): Theme toggle, Enter Team / active team badge, Settings gear */}
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             {/* Theme toggle */}
             <ThemeSwitcher />
 
@@ -338,10 +351,42 @@ export function AppShell({ children }: AppShellProps) {
         </header>
 
         {/* MAIN CONTENT AREA: Flush on Home (/) for full-height hero; padded on workspace routes */}
-        <main className={cn("flex-1 w-full min-w-0 max-w-none overflow-x-hidden", pathname === "/" ? "p-0" : "p-3 md:p-4")}>
+        <main
+          className={cn(
+            "flex-1 w-full min-w-0 max-w-none overflow-x-hidden",
+            pathname === "/" ? "p-0" : "p-3 md:p-4",
+            hasTeam && (pathname === "/" ? "pb-16 md:pb-0" : "pb-20 md:pb-4")
+          )}
+        >
           {children}
         </main>
       </div>
+
+      {/* 4. MOBILE/TABLET (< 768px) FIXED BOTTOM TAB BAR */}
+      {hasTeam && (
+        <nav
+          aria-label="Primary mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-surface/95 backdrop-blur-xl flex items-center justify-around px-1 pb-[env(safe-area-inset-bottom)] shadow-2xl"
+        >
+          {navItems.map((item) => {
+            const active = isItemActive(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 text-[10px] font-bold transition-colors",
+                  active ? "text-primary" : "text-muted hover:text-foreground"
+                )}
+              >
+                <Icon className={cn("w-5 h-5 shrink-0", active && "text-primary")} />
+                <span className="truncate max-w-full">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Global Settings & Join Team Modals */}
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

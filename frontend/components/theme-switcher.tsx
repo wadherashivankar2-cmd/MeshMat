@@ -49,7 +49,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
         aria-label="Dark mode"
         onClick={() => handleSelect("dark")}
         className={cn(
-          "flex items-center justify-center w-7 h-7 rounded-md transition-all text-muted hover:text-foreground",
+          "flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 rounded-md transition-all text-muted hover:text-foreground",
           theme === "dark" && "bg-surface text-primary shadow-sm font-semibold"
         )}
       >
@@ -63,7 +63,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
         aria-label="Light mode"
         onClick={() => handleSelect("light")}
         className={cn(
-          "flex items-center justify-center w-7 h-7 rounded-md transition-all text-muted hover:text-foreground",
+          "flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 rounded-md transition-all text-muted hover:text-foreground",
           theme === "light" && "bg-surface text-primary shadow-sm font-semibold"
         )}
       >
@@ -77,7 +77,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
         aria-label="Vibrant mode"
         onClick={() => handleSelect("vibrant")}
         className={cn(
-          "flex items-center justify-center w-7 h-7 rounded-md transition-all text-muted hover:text-foreground",
+          "flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 rounded-md transition-all text-muted hover:text-foreground",
           theme === "vibrant" && "bg-surface text-primary shadow-sm font-semibold"
         )}
       >

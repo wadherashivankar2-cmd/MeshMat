@@ -171,7 +171,9 @@ export function TacticalPitch({
     externalFormationName || FORMATIONS[DEFAULT_FORMATION_ID].name
   );
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
-  const [benchOpen, setBenchOpen] = useState(true);
+  const [benchOpen, setBenchOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
   const [draggedPlayer, setDraggedPlayer] = useState<PlayerRosterItem | null>(null);
   const [activeDrag, setActiveDrag] = useState<
     | { kind: "pitch_slot"; sourceSlotId: string; player: PlayerRosterItem }
@@ -667,7 +669,10 @@ export function TacticalPitch({
         <div
           data-drop-bench="true"
           className={cn(
-            "relative z-30 w-full shrink-0 px-3 py-1.5 bg-slate-950/92 backdrop-blur-2xl border-t transition-all flex flex-col justify-center shadow-2xl",
+            "z-30 w-full shrink-0 px-3 py-1.5 bg-slate-950/92 backdrop-blur-2xl border-t transition-all flex flex-col justify-center shadow-2xl",
+            benchOpen
+              ? "fixed md:static inset-x-0 bottom-[52px] md:bottom-auto rounded-t-2xl md:rounded-none max-h-[65dvh] md:max-h-none z-40 md:z-30"
+              : "relative",
             isBenchDragOver
               ? "border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/50 shadow-[0_-5px_30px_rgba(251,191,36,0.3)]"
               : "border-white/20"
@@ -769,7 +774,7 @@ export function TacticalPitch({
                   <button
                     type="button"
                     onClick={() => setBenchOpen((prev) => !prev)}
-                    className="flex items-center gap-2 text-left hover:text-amber-300 transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-0 flex items-center gap-2 text-left hover:text-amber-300 transition-colors cursor-pointer"
                     aria-expanded={benchOpen}
                     title={benchOpen ? "Collapse bench drawer" : "Expand bench drawer"}
                   >
