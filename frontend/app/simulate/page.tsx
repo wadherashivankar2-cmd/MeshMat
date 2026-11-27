@@ -377,6 +377,8 @@ export default function SimulatePage() {
   const [isExportingPlaycard, setIsExportingPlaycard] = useState<boolean>(false);
   const [controlPanelCollapsed, setControlPanelCollapsed] = useState<boolean>(false);
   const [isSquadEmpty, setIsSquadEmpty] = useState<boolean>(false);
+  const [isHydrated, setIsHydrated] = useState<boolean>(false);
+  useEffect(() => { setIsHydrated(true); }, []);
 
   // Multi-Move Play Sequence Recorder State (up to 5 consecutive moves)
   const [isRecordingPlay, setIsRecordingPlay] = useState<boolean>(false);
@@ -832,7 +834,7 @@ export default function SimulatePage() {
   // Ball & Player coordinates for current step (or interactive step override)
   // Own XI always renders from the squad store, with step/manager play positions applied on top
   const activeUserPlayers = useMemo(() => {
-    const stored = getStoredSquad();
+    const stored = isHydrated ? getStoredSquad() : null;
     const rawBase =
       stored && stored.players.length > 0
         ? stored.players.map((p, idx) => ({
@@ -1229,8 +1231,8 @@ export default function SimulatePage() {
   ]);
 
   const squadFormationId = useMemo(() => {
-    return getStoredSquad()?.formationId || DEFAULT_FORMATION_ID;
-  }, [activeUserPlayers]);
+    return (isHydrated ? getStoredSquad()?.formationId : null) || DEFAULT_FORMATION_ID;
+  }, [activeUserPlayers, isHydrated]);
 
   const ratingsStrip = useMemo(() => {
     return computeTeamRatingsStrip({
@@ -2702,7 +2704,7 @@ export default function SimulatePage() {
             >
               <div
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
-                data-eval-ms={laneEvalMemo.evalMs.toFixed(3)}
+                data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
                 onClick={() => setPinnedLaneId(null)}
                 style={
                   simPitchSize
