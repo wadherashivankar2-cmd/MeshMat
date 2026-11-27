@@ -9,6 +9,9 @@ export interface PlaystyleEffects {
   directness: number;
   pressIntensity: number;
   laneUnlockOffset: number;
+  shortLinkBonus: number;
+  forwardGainBonus: number;
+  carrierPressureBias: number;
 }
 
 const PlaystyleOrManagerSchema = z.string().min(1);
