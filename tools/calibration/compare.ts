@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  ENGINE_CONFIG,
   applyScenarioPositions,
   buildOpponentEnginePlayer,
   evaluatePass,
@@ -83,7 +84,7 @@ function evalCellPassDist(
       x: Math.min(100, cm.x + dist * Math.cos(angle)),
       y: Math.max(4, Math.min(64, cm.y + dist * Math.sin(angle))),
     };
-    const underPress = rng() < 0.154;
+    const underPress = rng() < ENGINE_CONFIG.probability.laneContext.underPressureRate;
     const pressDist = underPress ? 1.0 + rng() * 4.5 : 8.0 + rng() * 6.0;
     const pressAngle = rng() * Math.PI * 2;
     const presser: PitchPlayer = {
@@ -92,7 +93,11 @@ function evalCellPassDist(
       y: cm.y + pressDist * Math.sin(pressAngle),
     };
     const defs: PitchPlayer[] = [presser];
-    if (rng() < laneDefProb) {
+    const laneProb =
+      laneDefProb >= 0
+        ? laneDefProb
+        : ENGINE_CONFIG.probability.laneContext.laneDefenderRateByDelivery[passType];
+    if (rng() < laneProb) {
       defs.push({
         player: oppDef,
         x: (cm.x + recv.x) / 2,

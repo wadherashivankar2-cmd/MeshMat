@@ -46,6 +46,7 @@ export interface ShotContext {
   playstyle?: Playstyle | string;
   isPenalty?: boolean;
   isFreeKick?: boolean;
+  bodyPart?: "foot" | "head";
 }
 
 export interface ShotEvaluation {
@@ -67,16 +68,33 @@ export interface LaneEvaluationItem {
   expectedValue?: number;
 }
 
-function clampProb(p: number): number {
-  return Math.max(
-    ENGINE_CONFIG.probability.minProb,
-    Math.min(ENGINE_CONFIG.probability.maxProb, p)
-  );
+function clampProb(
+  p: number,
+  bounds: { min: number; max: number } = ENGINE_CONFIG.probability.clamps.pass
+): number {
+  return Math.max(bounds.min, Math.min(bounds.max, p));
 }
 
-function logistic(x: number, x0: number): number {
-  const z = -ENGINE_CONFIG.probability.logisticK * (x - x0);
-  return 1 / (1 + Math.exp(z));
+function sigmoid(logit: number): number {
+  return 1 / (1 + Math.exp(-logit));
+}
+
+function interpolateLogit(
+  anchors: readonly number[],
+  values: readonly number[],
+  x: number
+): number {
+  if (x <= anchors[0]) return values[0];
+  const last = anchors.length - 1;
+  if (x >= anchors[last]) return values[last];
+  for (let i = 0; i < last; i++) {
+    if (x <= anchors[i + 1]) {
+      const span = anchors[i + 1] - anchors[i];
+      const t = span > 0 ? (x - anchors[i]) / span : 0;
+      return values[i] + t * (values[i + 1] - values[i]);
+    }
+  }
+  return values[last];
 }
 
 export function classifyRiskTier(successProbability: number): RiskTier {
@@ -285,8 +303,18 @@ export function evaluatePass(
     defendersInLane *
     (pCfg.defenderInLanePenalty + Math.max(0, avgDefIntercept - 55) * 0.003);
 
-  // Distance & lane width
-  const distPenalty = distM * pCfg.distancePenaltyPerM;
+  // Distance baseline in logit space (piecewise-linear across anchors)
+  const baseLogit = interpolateLogit(
+    pCfg.passAnchorsM,
+    pCfg.passBaselineLogits[actionType],
+    distM
+  );
+  const refLogit10 = interpolateLogit(
+    pCfg.passAnchorsM,
+    pCfg.passBaselineLogits[actionType],
+    10
+  );
+  const distLogitDelta = (baseLogit - refLogit10) / pCfg.logisticK;
   const widthBonus = (laneWidthM - 5) * pCfg.laneWidthBonusPerM;
 
   // Through-ball pace duel & offside
@@ -342,18 +370,7 @@ export function evaluatePass(
     possessionLinkBonus +
     styleImpact;
 
-  const baseX0 =
-    actionType === "throughBall"
-      ? pCfg.throughBallBaseX0
-      : actionType === "longBall"
-        ? pCfg.longBallBaseX0
-        : actionType === "cross"
-          ? pCfg.crossBaseX0
-          : distM <= pCfg.shortPassMaxM
-            ? pCfg.shortPassBaseX0
-            : pCfg.mediumPassBaseX0;
-
-  const netX =
+  const netOffset =
     passerSkillImpact +
     recvSkillImpact +
     paceDuelImpact +
@@ -361,12 +378,11 @@ export function evaluatePass(
     contextImpact -
     pressurePenalty -
     markingPenalty -
-    lanePenalty -
-    distPenalty +
+    lanePenalty +
     offsideImpact;
 
-  const rawProb = logistic(netX, baseX0);
-  const successProbability = clampProb(rawProb);
+  const rawProb = sigmoid(baseLogit + pCfg.logisticK * netOffset);
+  const successProbability = clampProb(rawProb, pCfg.clamps.pass);
 
   const rawIntercept =
     (1 - successProbability) *
@@ -416,7 +432,7 @@ export function evaluatePass(
     },
     {
       key: "engine.reason.distance",
-      signedImpact: Number((-distPenalty).toFixed(3)),
+      signedImpact: Number(distLogitDelta.toFixed(3)),
       params: { distanceM: Math.round(distM) },
     },
     {
@@ -529,18 +545,66 @@ export function evaluateShot(
 
   const shooterImpact = (shooterRate.value.rating - 68) / 35;
   const gkImpact = ((gkRate.value.rating - 68) / 35) * pCfg.gkSaveWeight;
-  const distPenalty = isPenalty ? 0 : distM * pCfg.shotDistancePenaltyPerM;
-  const angleBonus = isPenalty ? 0.25 : Math.min(0.45, angleRad * 0.45);
-  const conePenalty = defendersInCone * pCfg.shotDefenderPenalty;
+  const angleDeg = (angleRad * 180) / Math.PI;
+  const clampBounds = isPenalty
+    ? pCfg.clamps.shot
+    : context.isFreeKick
+      ? pCfg.clamps.freeKick
+      : pCfg.clamps.shot;
 
-  const netX = shooterImpact + angleBonus - gkImpact - distPenalty - conePenalty;
-  const baseX0 = isPenalty ? pCfg.penaltyBaseX0 : pCfg.shotBaseX0;
+  let baseShotLogit = 0;
+  let distImpact = 0;
+  let angleImpact = 0;
+  let coneImpact = 0;
 
-  const successProbability = clampProb(logistic(netX, baseX0));
-  const saveProbability = clampProb(1 - successProbability);
+  if (isPenalty) {
+    baseShotLogit = pCfg.penaltyBaseLogit;
+  } else if (context.isFreeKick) {
+    baseShotLogit = interpolateLogit(
+      pCfg.freeKickDistanceAnchorsM,
+      pCfg.freeKickDistanceLogits,
+      distM
+    );
+    const refFkLogit = interpolateLogit(
+      pCfg.freeKickDistanceAnchorsM,
+      pCfg.freeKickDistanceLogits,
+      20
+    );
+    distImpact = (baseShotLogit - refFkLogit) / pCfg.logisticK;
+    coneImpact = defendersInCone * pCfg.freeKickWallPenaltyPerBlocker;
+  } else {
+    const distLogit = interpolateLogit(
+      pCfg.shotDistanceAnchorsM,
+      pCfg.shotDistanceLogits,
+      distM
+    );
+    const angleLogit = interpolateLogit(
+      pCfg.shotAngleAnchorsDeg,
+      pCfg.shotAngleOffsetLogits,
+      angleDeg
+    );
+    const bodyLogit = context.bodyPart === "head" ? pCfg.headerLogitOffset : 0;
+    baseShotLogit = distLogit + angleLogit + bodyLogit;
+    const refShotLogit = interpolateLogit(
+      pCfg.shotDistanceAnchorsM,
+      pCfg.shotDistanceLogits,
+      12
+    );
+    distImpact = (distLogit - refShotLogit) / pCfg.logisticK;
+    angleImpact = angleLogit / pCfg.logisticK;
+    coneImpact = defendersInCone * pCfg.shotDefenderPenalty;
+  }
+
+  const skillOffsetLogit = pCfg.logisticK * (shooterImpact - gkImpact - coneImpact);
+  const successProbability = clampProb(
+    sigmoid(baseShotLogit + skillOffsetLogit),
+    clampBounds
+  );
+  const saveProbability = clampProb(1 - successProbability, clampBounds);
 
   const probWithoutWall = clampProb(
-    logistic(shooterImpact + angleBonus - gkImpact - distPenalty, baseX0)
+    sigmoid(baseShotLogit + pCfg.logisticK * (shooterImpact - gkImpact)),
+    clampBounds
   );
   const wallBlockPct =
     context.isFreeKick && defendersInCone > 0
@@ -548,7 +612,7 @@ export function evaluateShot(
           1,
           Math.min(
             99,
-            Math.round(((probWithoutWall - successProbability) / Math.max(0.01, probWithoutWall)) * 100)
+            Math.round(((probWithoutWall - successProbability) / Math.max(0.005, probWithoutWall)) * 100)
           )
         )
       : 0;
@@ -566,20 +630,20 @@ export function evaluateShot(
     },
     {
       key: "engine.reason.shotDistance",
-      signedImpact: Number((-distPenalty).toFixed(3)),
+      signedImpact: Number(distImpact.toFixed(3)),
       params: { distanceM: Math.round(distM) },
     },
     {
       key: "engine.reason.shotAngle",
-      signedImpact: Number(angleBonus.toFixed(3)),
-      params: { angleDeg: Math.round((angleRad * 180) / Math.PI) },
+      signedImpact: Number(angleImpact.toFixed(3)),
+      params: { angleDeg: Math.round(angleDeg) },
     },
     ...(context.isFreeKick && defendersInCone > 0
       ? []
       : [
           {
             key: "engine.reason.defendersInCone",
-            signedImpact: Number((-conePenalty).toFixed(3)),
+            signedImpact: Number((-coneImpact).toFixed(3)),
             params: { count: defendersInCone },
           },
         ]),
@@ -591,7 +655,7 @@ export function evaluateShot(
           ...baseReasons.slice(0, 2),
           {
             key: "engine.reason.wallBlock",
-            signedImpact: Number((-conePenalty).toFixed(3)),
+            signedImpact: Number((-coneImpact).toFixed(3)),
             params: { pct: wallBlockPct },
           },
         ].sort((a, b) => Math.abs(b.signedImpact) - Math.abs(a.signedImpact))

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ATTRIBUTE_KEYS, PLAYSTYLES, type AttributeKey, type Playstyle } from "./types";
 
-export const CONFIG_VERSION = "1.2.0";
+export const CONFIG_VERSION = "1.3.0";
 
 const AttributeDeltaMapSchema = z
   .object(
@@ -139,6 +139,36 @@ const EngineConfigSchema = z.object({
       defensiveMin: z.number().min(0).max(1),
       fairMin: z.number().min(0).max(1),
       riskyMin: z.number().min(0).max(1),
+    }),
+    clamps: z.object({
+      pass: z.object({ min: z.number().min(0).max(0.5), max: z.number().min(0.5).max(1) }),
+      shot: z.object({ min: z.number().min(0).max(0.5), max: z.number().min(0.5).max(1) }),
+      freeKick: z.object({ min: z.number().min(0).max(0.5), max: z.number().min(0.5).max(1) }),
+    }),
+    passAnchorsM: z.array(z.number().nonnegative()).min(2),
+    passBaselineLogits: z.object({
+      pass: z.array(z.number()).min(2),
+      throughBall: z.array(z.number()).min(2),
+      longBall: z.array(z.number()).min(2),
+      cross: z.array(z.number()).min(2),
+    }),
+    shotDistanceAnchorsM: z.array(z.number().nonnegative()).min(2),
+    shotDistanceLogits: z.array(z.number()).min(2),
+    shotAngleAnchorsDeg: z.array(z.number().nonnegative()).min(2),
+    shotAngleOffsetLogits: z.array(z.number()).min(2),
+    freeKickDistanceAnchorsM: z.array(z.number().nonnegative()).min(2),
+    freeKickDistanceLogits: z.array(z.number()).min(2),
+    freeKickWallPenaltyPerBlocker: z.number().nonnegative(),
+    headerLogitOffset: z.number(),
+    penaltyBaseLogit: z.number(),
+    laneContext: z.object({
+      underPressureRate: z.number().min(0).max(1),
+      laneDefenderRateByDelivery: z.object({
+        pass: z.number().min(0).max(1),
+        throughBall: z.number().min(0).max(1),
+        longBall: z.number().min(0).max(1),
+        cross: z.number().min(0).max(1),
+      }),
     }),
     unlockThresholds: z.object({
       throughBallVision: z.number().min(1).max(99),
@@ -532,6 +562,36 @@ const RAW_CONFIG = {
       defensiveMin: 0.78,
       fairMin: 0.58,
       riskyMin: 0.35,
+    },
+    clamps: {
+      pass: { min: 0.02, max: 0.98 },
+      shot: { min: 0.003, max: 0.95 },
+      freeKick: { min: 0.005, max: 0.50 },
+    },
+    passAnchorsM: [0, 5, 10, 15, 20, 30, 40, 50, 60],
+    passBaselineLogits: {
+      pass: [1.56, 1.56, 2.31, 2.31, 1.64, 0.75, -0.23, -0.23, -0.23],
+      throughBall: [-0.59, -0.59, -0.59, -0.59, -0.59, -0.59, -0.59, -0.59, -0.59],
+      longBall: [0.75, 0.75, 0.75, 0.75, 0.75, 0.75, -0.23, -0.23, -0.23],
+      cross: [-0.79, -0.79, -0.79, -0.79, -0.79, -0.79, -0.79, -0.79, -0.79],
+    },
+    shotDistanceAnchorsM: [0, 6, 10, 14, 18, 25, 35],
+    shotDistanceLogits: [-1.41, -1.41, -1.41, -2.25, -2.25, -3.28, -4.21],
+    shotAngleAnchorsDeg: [0, 5, 10, 15, 20, 35, 60],
+    shotAngleOffsetLogits: [-0.3, -0.2, -0.1, 0.0, 0.1, 0.25, 0.35],
+    freeKickDistanceAnchorsM: [18, 22, 27, 35],
+    freeKickDistanceLogits: [-2.35, -2.65, -3.78, -4.5],
+    freeKickWallPenaltyPerBlocker: 0.25,
+    headerLogitOffset: 0.157,
+    penaltyBaseLogit: 0.996,
+    laneContext: {
+      underPressureRate: 0.1544,
+      laneDefenderRateByDelivery: {
+        pass: 0.16,
+        throughBall: 0.45,
+        longBall: 0.50,
+        cross: 0.45,
+      },
     },
     unlockThresholds: {
       throughBallVision: 62,
