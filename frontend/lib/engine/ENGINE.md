@@ -168,3 +168,75 @@ The pitch is `105` metres long (`x`: `0` = own goal line -> `105` = opponent goa
 - **Selected Competitions Only:** Calibration uses 264 matches from 5 modern men's competitions (WC 2018/2022, Euro 2020/2024, Bundesliga 2023/24); youth/amateur/women's base rates may differ.
 - **No Tracking Data:** Event data lacks full 22-player coordinates for passes, so `compare.ts` samples synthetic defender/presser placements from `laneContext`.
 - **Attempted Passes Only:** StatsBomb event logs record attempted passes and shots, not unattempted passing options or off-ball runs.
+
+---
+
+## 7. Validation (2-Fold Holdout)
+
+To test out-of-sample generalization without touching the shipped full-data config (`1.3.1`), `tools/calibration/holdout.py` splits the 264 matches into two folds, refits anchors on one fold only via `fit.py`, and evaluates on the held-out fold at the **Professional (`Strong = 74`)** preset:
+
+- **Fold A (179 matches):** FIFA World Cup 2018, FIFA World Cup 2022, UEFA Euro 2020.
+- **Fold B (85 matches):** UEFA Euro 2024, 1. Bundesliga 2023/24.
+
+### Direction 1: Train Fold A -> Test Fold B (`15/24` inside Fold B 95% CI)
+
+| Cell | Data Rate | 95% Wilson CI | Engine (Strong) | Diff (pp) | Status |
+|---|---:|---|---:|---:|---|
+| `pass: 0-10m` | 85.04% | [84.60%, 85.47%] | 82.11% | -2.93 | OUTSIDE |
+| `pass: 10-20m` | 91.88% | [91.61%, 92.15%] | 90.51% | -1.37 | OUTSIDE |
+| `pass: 20-30m` | 84.25% | [83.65%, 84.83%] | 83.75% | -0.50 | **INSIDE** |
+| `pass: 30-40m` | 66.82% | [65.52%, 68.11%] | 67.69% | +0.87 | **INSIDE** |
+| `pass: 40+m` | 44.55% | [43.13%, 45.99%] | 44.35% | -0.20 | **INSIDE** |
+| `pass: through_ball` | 36.47% | [31.60%, 41.62%] | 35.17% | -1.29 | **INSIDE** |
+| `pass: cross` | 31.70% | [29.63%, 33.84%] | 31.73% | +0.03 | **INSIDE** |
+| `pass: own_third` | 82.83% | [82.34%, 83.31%] | 80.25% | -2.58 | OUTSIDE |
+| `pass: mid_third` | 89.70% | [89.42%, 89.97%] | 87.72% | -1.98 | OUTSIDE |
+| `pass: att_third` | 76.39% | [75.81%, 76.96%] | 73.42% | -2.97 | OUTSIDE |
+| `pass: under_pressure` | 75.29% | [74.54%, 76.03%] | 73.41% | -1.88 | OUTSIDE |
+| `pass: not_under_pressure` | 86.40% | [86.16%, 86.64%] | 85.01% | -1.39 | OUTSIDE |
+| `pass: seeded_XI_long>35m` | 49.43% | [48.22%, 50.64%] | 66.51% | +17.08 | OUTSIDE |
+| `shot: 0-10m` | 18.11% | [15.04%, 21.66%] | 22.19% | +4.08 | OUTSIDE |
+| `shot: 10-18m` | 9.54% | [7.71%, 11.74%] | 10.29% | +0.75 | **INSIDE** |
+| `shot: 18-25m` | 3.75% | [2.49%, 5.62%] | 3.38% | -0.37 | **INSIDE** |
+| `shot: 25+m` | 1.82% | [0.71%, 4.58%] | 1.03% | -0.79 | **INSIDE** |
+| `shot: angle_0-10deg` | 6.90% | [1.91%, 21.96%] | 5.24% | -1.66 | **INSIDE** |
+| `shot: angle_10-20deg` | 4.06% | [2.93%, 5.59%] | 3.54% | -0.53 | **INSIDE** |
+| `shot: angle_20+deg` | 12.86% | [11.12%, 14.83%] | 13.98% | +1.12 | **INSIDE** |
+| `shot: penalty` | 85.00% | [63.96%, 94.76%] | 69.56% | -15.43 | **INSIDE** |
+| `shot: fk_20-25m` | 3.23% | [0.57%, 16.19%] | 7.62% | +4.39 | **INSIDE** |
+| `shot: fk_25-30m` | 0.00% | [0.00%, 12.46%] | 2.22% | +2.22 | **INSIDE** |
+| `shot: fk_scenario_direct` | 2.90% | [0.80%, 9.97%] | 5.79% | +2.89 | **INSIDE** |
+
+### Direction 2: Train Fold B -> Test Fold A (`8/24` inside Fold A 95% CI)
+
+| Cell | Data Rate | 95% Wilson CI | Engine (Strong) | Diff (pp) | Status |
+|---|---:|---|---:|---:|---|
+| `pass: 0-10m` | 81.38% | [81.02%, 81.73%] | 85.52% | +4.15 | OUTSIDE |
+| `pass: 10-20m` | 90.57% | [90.36%, 90.78%] | 91.75% | +1.18 | OUTSIDE |
+| `pass: 20-30m` | 83.48% | [83.07%, 83.88%] | 84.47% | +1.00 | OUTSIDE |
+| `pass: 30-40m` | 68.36% | [67.53%, 69.19%] | 66.35% | -2.01 | OUTSIDE |
+| `pass: 40+m` | 44.25% | [43.36%, 45.15%] | 44.65% | +0.40 | **INSIDE** |
+| `pass: through_ball` | 35.18% | [31.65%, 38.88%] | 36.48% | +1.31 | **INSIDE** |
+| `pass: cross` | 31.02% | [29.64%, 32.43%] | 32.23% | +1.21 | **INSIDE** |
+| `pass: own_third` | 80.28% | [79.92%, 80.64%] | 81.84% | +1.56 | OUTSIDE |
+| `pass: mid_third` | 87.47% | [87.25%, 87.68%] | 88.86% | +1.39 | OUTSIDE |
+| `pass: att_third` | 73.10% | [72.67%, 73.53%] | 75.56% | +2.46 | OUTSIDE |
+| `pass: under_pressure` | 74.97% | [74.46%, 75.47%] | 74.30% | -0.67 | OUTSIDE |
+| `pass: not_under_pressure` | 83.67% | [83.48%, 83.85%] | 86.63% | +2.97 | OUTSIDE |
+| `pass: seeded_XI_long>35m` | 49.54% | [48.77%, 50.31%] | 65.96% | +16.42 | OUTSIDE |
+| `shot: 0-10m` | 20.47% | [18.10%, 23.06%] | 18.87% | -1.61 | **INSIDE** |
+| `shot: 10-18m` | 9.51% | [8.14%, 11.08%] | 9.90% | +0.39 | **INSIDE** |
+| `shot: 18-25m` | 3.57% | [2.63%, 4.83%] | 3.79% | +0.21 | **INSIDE** |
+| `shot: 25+m` | 1.30% | [0.60%, 2.80%] | 1.74% | +0.44 | **INSIDE** |
+| `shot: angle_0-10deg` | 5.88% | [2.31%, 14.17%] | 5.99% | +0.11 | **INSIDE** |
+| `shot: angle_10-20deg` | 3.02% | [2.32%, 3.93%] | 4.04% | +1.02 | OUTSIDE |
+| `shot: angle_20+deg` | 14.84% | [13.45%, 16.34%] | 12.72% | -2.11 | OUTSIDE |
+| `shot: penalty` | 69.57% | [57.92%, 79.15%] | 85.00% | +15.43 | OUTSIDE |
+| `shot: fk_20-25m` | 8.00% | [3.72%, 16.37%] | 1.98% | -6.02 | OUTSIDE |
+| `shot: fk_25-30m` | 3.17% | [0.88%, 10.86%] | 0.50% | -2.67 | OUTSIDE |
+| `shot: fk_scenario_direct` | 5.33% | [2.83%, 9.81%] | 0.50% | -4.83 | OUTSIDE |
+
+### Validation Limits
+- **In-sample fit vs held-out check:** Tight pass intervals (`n > 40,000`) shift by ~1–4 pp between international tournaments (Fold A) and modern club/Euro 2024 play (Fold B), and small-sample cells in Fold B (20 penalties, 69 free kicks) cause higher variance when training on Fold B.
+- **Attempted passes only:** Event logs record attempted passes and shots, not unattempted options.
+- **No tracking data:** Defender and presser placements in `compare.ts` are sampled from `laneContext`, not 22-player tracking coordinates.

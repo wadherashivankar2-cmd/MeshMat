@@ -29,7 +29,7 @@ def wilson_weight(ci_low: float, ci_high: float) -> float:
     return 1.0 / max(se * se, 1e-4)
 
 
-def run_compare() -> list[dict]:
+def run_compare(rates_path: Path | None = None) -> list[dict]:
     cjs = ROOT / "tools" / "calibration" / "compare.cjs"
     subprocess.run(
         [str(ESBUILD), str(COMPARE_TS), "--bundle", "--platform=node", "--format=cjs", f"--outfile={cjs}"],
@@ -38,8 +38,11 @@ def run_compare() -> list[dict]:
         stdout=subprocess.DEVNULL,
     )
     try:
+        cmd = ["node", str(cjs), "--json"]
+        if rates_path is not None:
+            cmd.extend(["--rates", str(rates_path)])
         res = subprocess.run(
-            ["node", str(cjs), "--json"],
+            cmd,
             check=True,
             cwd=ROOT,
             capture_output=True,

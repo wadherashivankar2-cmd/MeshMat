@@ -380,9 +380,12 @@ function fmtPct(v: number): string {
 }
 
 function main() {
-  const raw = JSON.parse(
-    fs.readFileSync(path.resolve(__dirname, "output/base_rates.json"), "utf-8")
-  );
+  const ratesArgIdx = process.argv.indexOf("--rates");
+  const ratesPath =
+    ratesArgIdx >= 0 && process.argv[ratesArgIdx + 1]
+      ? path.resolve(process.argv[ratesArgIdx + 1])
+      : path.resolve(__dirname, "output/base_rates.json");
+  const raw = JSON.parse(fs.readFileSync(ratesPath, "utf-8"));
 
   const rows: Array<{
     cell: string;
