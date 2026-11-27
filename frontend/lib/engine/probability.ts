@@ -539,7 +539,21 @@ export function evaluateShot(
   const successProbability = clampProb(logistic(netX, baseX0));
   const saveProbability = clampProb(1 - successProbability);
 
-  const reasons = topReasons([
+  const probWithoutWall = clampProb(
+    logistic(shooterImpact + angleBonus - gkImpact - distPenalty, baseX0)
+  );
+  const wallBlockPct =
+    context.isFreeKick && defendersInCone > 0
+      ? Math.max(
+          1,
+          Math.min(
+            99,
+            Math.round(((probWithoutWall - successProbability) / Math.max(0.01, probWithoutWall)) * 100)
+          )
+        )
+      : 0;
+
+  const baseReasons = topReasons([
     {
       key: "engine.reason.finishingSkill",
       signedImpact: Number(shooterImpact.toFixed(3)),
@@ -560,12 +574,28 @@ export function evaluateShot(
       signedImpact: Number(angleBonus.toFixed(3)),
       params: { angleDeg: Math.round((angleRad * 180) / Math.PI) },
     },
-    {
-      key: "engine.reason.defendersInCone",
-      signedImpact: Number((-conePenalty).toFixed(3)),
-      params: { count: defendersInCone },
-    },
+    ...(context.isFreeKick && defendersInCone > 0
+      ? []
+      : [
+          {
+            key: "engine.reason.defendersInCone",
+            signedImpact: Number((-conePenalty).toFixed(3)),
+            params: { count: defendersInCone },
+          },
+        ]),
   ]);
+
+  const reasons: ReasonFactor[] =
+    context.isFreeKick && defendersInCone > 0
+      ? [
+          ...baseReasons.slice(0, 2),
+          {
+            key: "engine.reason.wallBlock",
+            signedImpact: Number((-conePenalty).toFixed(3)),
+            params: { pct: wallBlockPct },
+          },
+        ].sort((a, b) => Math.abs(b.signedImpact) - Math.abs(a.signedImpact))
+      : baseReasons;
 
   return {
     value: {

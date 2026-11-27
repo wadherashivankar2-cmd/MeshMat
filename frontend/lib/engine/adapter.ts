@@ -975,6 +975,7 @@ export interface EvaluateSimulateShotInput {
 export interface EvaluateSimulateShotResult {
   evaluation: ShotEvaluation;
   chancePct: number;
+  expectedValue: number;
   blockers: ShotBlockerInfo[];
 }
 
@@ -1027,6 +1028,7 @@ export function evaluateSimulateShot(
     value: {
       evaluation: shotRes.value,
       chancePct: Math.round(shotRes.value.successProbability * 100),
+      expectedValue: Number((shotRes.value.successProbability * 1.6).toFixed(4)),
       blockers,
     },
     warnings,

@@ -993,6 +993,7 @@ export default function SimulatePage() {
     if (!res.value.evaluation.unlocked) return null;
     return {
       chance: res.value.chancePct,
+      expectedValue: res.value.expectedValue,
       evaluation: res.value.evaluation,
       blockers: res.value.blockers,
       reasons: res.value.evaluation.reasons,
@@ -3060,9 +3061,9 @@ export default function SimulatePage() {
                         return (
                           <g>
                             <rect
-                              x={mx - 8.5}
+                              x={mx - (scenarioMode === "free_kick" ? 13 : 8.5)}
                               y={my - 2.3}
-                              width="17"
+                              width={scenarioMode === "free_kick" ? 26 : 17}
                               height="4.6"
                               rx="2.3"
                               fill="rgba(15, 23, 42, 0.95)"
@@ -3073,12 +3074,14 @@ export default function SimulatePage() {
                               x={mx}
                               y={my + 0.75}
                               fill="#ffffff"
-                              fontSize="2.1"
+                              fontSize={scenarioMode === "free_kick" ? "1.85" : "2.1"}
                               fontWeight="bold"
                               textAnchor="middle"
                               className="font-mono select-none"
                             >
-                              {(t["simulate.shoot"] || "Shoot")} {shotMetrics.chance}%
+                              {scenarioMode === "free_kick"
+                                ? `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}% · EV ${shotMetrics.expectedValue.toFixed(2)}`
+                                : `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}%`}
                             </text>
                           </g>
                         );
@@ -3152,7 +3155,9 @@ export default function SimulatePage() {
                     }}
                   >
                     <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
-                      <span className="font-bold text-white">{t["simulate.shoot"] || "Shoot"}</span>
+                      <span className="font-bold text-white">
+                        {t["simulate.shoot"] || "Shoot"} · EV {shotMetrics.expectedValue.toFixed(2)}
+                      </span>
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-white/15 text-white">
                         {shotMetrics.riskTier}
                       </span>
@@ -3358,32 +3363,48 @@ export default function SimulatePage() {
                 })}
 
                 {/* 11 Opponent Players */}
-                {oppPlayersForRender.map((opp) => (
-                  <div
-                    key={`opp_${opp.id}`}
-                    className="absolute z-10 pointer-events-none"
-                    style={{
-                      left: `${opp.x}%`,
-                      top: `${opp.y}%`,
-                      transform: "translate3d(-50%, -50%, 0)",
-                      transition: "left 600ms ease-in-out, top 600ms ease-in-out",
-                    }}
-                  >
-                    <div className="relative flex flex-col items-center">
+                {(() => {
+                  const wallIds =
+                    scenarioMode === "free_kick"
+                      ? new Set(
+                          oppPlayersForRender
+                            .filter((o) => o.position !== "GK" && o.role !== "GK")
+                            .slice(0, 4)
+                            .map((o) => o.id)
+                        )
+                      : null;
+                  return oppPlayersForRender.map((opp) => {
+                    const isWallToken = wallIds?.has(opp.id) ?? false;
+                    return (
                       <div
-                        className={cn(
-                          "w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
-                          blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse"
-                        )}
+                        key={`opp_${opp.id}`}
+                        data-testid={isWallToken ? "free-kick-wall-token" : undefined}
+                        className="absolute z-10 pointer-events-none"
+                        style={{
+                          left: `${opp.x}%`,
+                          top: `${opp.y}%`,
+                          transform: "translate3d(-50%, -50%, 0)",
+                          transition: "left 600ms ease-in-out, top 600ms ease-in-out",
+                        }}
                       >
-                        <span>{opp.number}</span>
+                        <div className="relative flex flex-col items-center">
+                          <div
+                            className={cn(
+                              "w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                              isWallToken && "ring-2 ring-amber-300",
+                              blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse"
+                            )}
+                          >
+                            <span>{opp.number}</span>
+                          </div>
+                          <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                            {opp.name}
+                          </div>
+                        </div>
                       </div>
-                      <div className="mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
-                        {opp.name}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                    );
+                  });
+                })()}
               </div>
             </div>
 

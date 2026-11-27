@@ -404,6 +404,16 @@ describe("Engine Adapter & Option Mapping (D2a1)", () => {
       isFreeKick: true,
     }).value;
     expect(fkShot.evaluation.unlocked).toBe(true);
+    expect(fkShot.expectedValue).toBeGreaterThan(0);
+    expect(fkShot.blockers.length).toBeGreaterThanOrEqual(1);
+    expect(
+      fkShot.evaluation.reasons
+        .slice(0, 3)
+        .some((r) => r.key === "engine.reason.wallBlock" && Number(r.params.pct) > 0)
+    ).toBe(true);
+    console.log(
+      `[D2e.3 FREE KICK] chance=${fkShot.chancePct}% ev=${fkShot.expectedValue} blockers=${fkShot.blockers.length} reasons=${JSON.stringify(fkShot.evaluation.reasons.slice(0, 3))}`
+    );
   });
 
   it("D2b form validation, 19 roles, position-fit feedback, and squad overview work", () => {
