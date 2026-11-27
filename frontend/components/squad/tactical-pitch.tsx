@@ -421,6 +421,7 @@ export function TacticalPitch({
           src="/images/football_sta.webp"
           alt="Stadium backdrop"
           fill
+          priority
           sizes="100vw"
           className="object-cover object-center -z-10 pointer-events-none"
         />
@@ -449,6 +450,7 @@ export function TacticalPitch({
             <Button
               variant="secondary"
               size="sm"
+              aria-label="Auto-fill open slots"
               onClick={onAutoFill}
               className="gap-1.5 text-xs font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl h-8 px-2.5 sm:px-3"
               title="Auto-fill open slots from squad roster"
@@ -460,6 +462,7 @@ export function TacticalPitch({
             <Button
               variant="ghost"
               size="sm"
+              aria-label="Clear pitch"
               onClick={onClearPitch}
               disabled={assignedCount === 0}
               className="text-xs text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl h-8 px-2.5"
@@ -472,6 +475,7 @@ export function TacticalPitch({
             <Button
               variant="primary"
               size="sm"
+              aria-label="Add Player"
               onClick={onOpenAddPlayerModal}
               className="gap-1.5 text-xs font-bold shadow-lg h-8 px-2.5 sm:px-3"
             >

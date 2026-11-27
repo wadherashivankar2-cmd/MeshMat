@@ -2,11 +2,12 @@
   "ci": {
     "collect": {
       "url": [
-        "http://127.0.0.1:3099/",
         "http://127.0.0.1:3099/squad",
-        "http://127.0.0.1:3099/simulate"
+        "http://127.0.0.1:3099/simulate",
+        "http://127.0.0.1:3099/training"
       ],
-      "numberOfRuns": 1,
+      "numberOfRuns": 3,
+      "puppeteerScript": "./e2e/lhci-auth.js",
       "settings": {
         "formFactor": "mobile",
         "screenEmulation": {
