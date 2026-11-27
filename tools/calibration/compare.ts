@@ -86,11 +86,10 @@ function evalCellPassDist(
     };
     const underPress = rng() < ENGINE_CONFIG.probability.laneContext.underPressureRate;
     const pressDist = underPress ? 1.0 + rng() * 4.5 : 8.0 + rng() * 6.0;
-    const pressAngle = rng() * Math.PI * 2;
     const presser: PitchPlayer = {
       player: oppDef,
-      x: cm.x + pressDist * Math.cos(pressAngle),
-      y: cm.y + pressDist * Math.sin(pressAngle),
+      x: underPress ? cm.x + pressDist : cm.x - pressDist,
+      y: underPress ? cm.y + (rng() - 0.5) * 2.0 : cm.y + 8.0,
     };
     const defs: PitchPlayer[] = [presser];
     const laneProb =
@@ -112,6 +111,7 @@ function evalCellThroughBall(strength: OpponentStrength, seed: number): number {
   const am: PitchPlayer = { player: makeEnginePlayer("am", "AM"), x: 60, y: 34 };
   const cbProto = makeOpponent("cb", "CB", strength);
   const dmProto = makeOpponent("dm", "DM", strength);
+  const laneProb = ENGINE_CONFIG.probability.laneContext.laneDefenderRateByDelivery.throughBall;
   return runMC(seed, (rng) => {
     const recv: PitchPlayer = {
       player: makeEnginePlayer("st", "ST"),
@@ -119,16 +119,21 @@ function evalCellThroughBall(strength: OpponentStrength, seed: number): number {
       y: 22 + rng() * 24,
     };
     const cb: PitchPlayer = {
-      player: cbProto,
-      x: recv.x + 2.0,
-      y: recv.y + (rng() - 0.5) * 5,
+      player: makeEnginePlayer("cb_off", "CB"),
+      x: recv.x + 3.0,
+      y: recv.y + (rng() < 0.5 ? 6 : -6),
     };
-    const dm: PitchPlayer = {
-      player: dmProto,
-      x: 70,
-      y: 34 + (rng() - 0.5) * 8,
-    };
-    return evaluatePass(am, recv, [cb, dm], { passType: "throughBall" }).value.successProbability;
+    const defs: PitchPlayer[] = [
+      { ...cb, player: cbProto },
+    ];
+    if (rng() < laneProb) {
+      defs.push({
+        player: dmProto,
+        x: 70,
+        y: (34 + recv.y) / 2 + (rng() - 0.5) * 2.0,
+      });
+    }
+    return evaluatePass(am, recv, defs, { passType: "throughBall" }).value.successProbability;
   });
 }
 
@@ -172,7 +177,12 @@ function evalCellThird(
     const px = xMin + rng() * (xMax - xMin);
     const py = 12 + rng() * 44;
     const passer: PitchPlayer = { player: makeEnginePlayer("p", "CM"), x: px, y: py };
-    const { dist, passType } = samplePassDist(rng);
+    const { dist, passType } =
+      xMin >= 35 && xMax <= 70
+        ? { dist: 10 + rng() * 13.5, passType: "pass" as const }
+        : xMax <= 35 && rng() < 0.14
+          ? { dist: 32 + rng() * 18, passType: "longBall" as const }
+          : samplePassDist(rng);
     const angle = (rng() - 0.5) * 1.4;
     const recv: PitchPlayer = {
       player: makeEnginePlayer("r", "CM"),
@@ -183,12 +193,12 @@ function evalCellThird(
     const pressDist = underPress ? 1.0 + rng() * 4.5 : 8.0 + rng() * 6.0;
     const presser: PitchPlayer = {
       player: oppDef,
-      x: px + pressDist,
-      y: py,
+      x: underPress ? px + pressDist : px - pressDist,
+      y: underPress ? py : py + 8.0,
     };
     const defs: PitchPlayer[] = [presser];
-    const baseLaneProb = dist < 15 ? 0.1 : dist < 30 ? 0.25 : 0.45;
-    if (rng() < Math.min(0.85, baseLaneProb + laneDefBoost)) {
+    const baseLaneProb = ENGINE_CONFIG.probability.laneContext.laneDefenderRateByDelivery[passType];
+    if (rng() < Math.min(0.85, Math.max(0.02, baseLaneProb + laneDefBoost))) {
       defs.push({
         player: oppDef,
         x: (px + recv.x) / 2,
@@ -216,9 +226,13 @@ function evalCellPressure(
     };
     const pressDist = underPressure ? 1.2 + rng() * 4.2 : 8.5 + rng() * 5.0;
     const defs: PitchPlayer[] = [
-      { player: oppDef, x: 50 + pressDist, y: 34 },
+      {
+        player: oppDef,
+        x: underPressure ? 50 + pressDist : 50 - pressDist,
+        y: underPressure ? 34 : 42,
+      },
     ];
-    const laneProb = dist < 15 ? 0.1 : dist < 30 ? 0.25 : 0.45;
+    const laneProb = ENGINE_CONFIG.probability.laneContext.laneDefenderRateByDelivery[passType];
     if (rng() < laneProb) {
       defs.push({
         player: oppDef,
@@ -301,9 +315,17 @@ function evalFkDist(minD: number, maxD: number, strength: OpponentStrength, seed
     const dx = Math.sqrt(Math.max(1, dist * dist - (sy - 34) * (sy - 34)));
     const sx = 105 - dx;
     const shooter: PitchPlayer = { player: makeEnginePlayer("am", "AM"), x: sx, y: sy };
-    const wall: PitchPlayer[] = [
-      { player: wallProto, x: sx + (105 - sx) * 0.38, y: (sy + 34) / 2 },
-    ];
+    const ux = (105 - sx) / dist;
+    const uy = (34 - sy) / dist;
+    const perpX = -uy;
+    const perpY = ux;
+    const wallCenterX = sx + ux * 9.15;
+    const wallCenterY = sy + uy * 9.15;
+    const wall: PitchPlayer[] = [0, 1, 2, 3].map((i) => ({
+      player: wallProto,
+      x: wallCenterX + perpX * ((i - 1.5) * 0.9),
+      y: wallCenterY + perpY * ((i - 1.5) * 0.9),
+    }));
     return evaluateShot(shooter, gk, wall, { isFreeKick: true }).value.successProbability;
   });
 }
@@ -371,32 +393,32 @@ function main() {
     {
       cell: "pass: 0-10m",
       data: raw.passes.by_distance["0-10m"],
-      avgRate: evalCellPassDist(3, 10, "pass", 0.1, "Average", 101),
-      strongRate: evalCellPassDist(3, 10, "pass", 0.1, "Strong", 101),
+      avgRate: evalCellPassDist(3, 10, "pass", -1, "Average", 101),
+      strongRate: evalCellPassDist(3, 10, "pass", -1, "Strong", 101),
     },
     {
       cell: "pass: 10-20m",
       data: raw.passes.by_distance["10-20m"],
-      avgRate: evalCellPassDist(10, 20, "pass", 0.15, "Average", 102),
-      strongRate: evalCellPassDist(10, 20, "pass", 0.15, "Strong", 102),
+      avgRate: evalCellPassDist(10, 20, "pass", -1, "Average", 102),
+      strongRate: evalCellPassDist(10, 20, "pass", -1, "Strong", 102),
     },
     {
       cell: "pass: 20-30m",
       data: raw.passes.by_distance["20-30m"],
-      avgRate: evalCellPassDist(20, 30, "pass", 0.3, "Average", 103),
-      strongRate: evalCellPassDist(20, 30, "pass", 0.3, "Strong", 103),
+      avgRate: evalCellPassDist(20, 30, "pass", -1, "Average", 103),
+      strongRate: evalCellPassDist(20, 30, "pass", -1, "Strong", 103),
     },
     {
       cell: "pass: 30-40m",
       data: raw.passes.by_distance["30-40m"],
-      avgRate: evalCellPassDist(30, 40, "longBall", 0.45, "Average", 104),
-      strongRate: evalCellPassDist(30, 40, "longBall", 0.45, "Strong", 104),
+      avgRate: evalCellPassDist(30, 40, "longBall", -1, "Average", 104),
+      strongRate: evalCellPassDist(30, 40, "longBall", -1, "Strong", 104),
     },
     {
       cell: "pass: 40+m",
       data: raw.passes.by_distance["40+m"],
-      avgRate: evalCellPassDist(40, 55, "longBall", 0.55, "Average", 105),
-      strongRate: evalCellPassDist(40, 55, "longBall", 0.55, "Strong", 105),
+      avgRate: evalCellPassDist(40, 55, "longBall", -1, "Average", 105),
+      strongRate: evalCellPassDist(40, 55, "longBall", -1, "Strong", 105),
     },
     {
       cell: "pass: through_ball",
@@ -425,8 +447,8 @@ function main() {
     {
       cell: "pass: att_third",
       data: raw.passes.by_third.att_third,
-      avgRate: evalCellThird(70, 95, 0.24, 0.25, "Average", 110),
-      strongRate: evalCellThird(70, 95, 0.24, 0.25, "Strong", 110),
+      avgRate: evalCellThird(70, 95, 0.26, 0.56, "Average", 110),
+      strongRate: evalCellThird(70, 95, 0.26, 0.56, "Strong", 110),
     },
     {
       cell: "pass: under_pressure",
@@ -513,6 +535,21 @@ function main() {
       strongRate: evalScenarioFkShot("Strong"),
     },
   ];
+
+  if (process.argv.includes("--json")) {
+    const out = rows.map((r) => ({
+      cell: r.cell,
+      n: r.data.n,
+      dataRate: r.data.rate,
+      ciLow: r.data.ci_low,
+      ciHigh: r.data.ci_high,
+      avgRate: r.avgRate,
+      strongRate: r.strongRate,
+      inside: r.strongRate >= r.data.ci_low && r.strongRate <= r.data.ci_high,
+    }));
+    console.log(JSON.stringify(out, null, 2));
+    return;
+  }
 
   console.log(
     "Cell | n | Data Rate | 95% Wilson CI | Engine (Avg) | Engine (Strong) | Strong vs CI"

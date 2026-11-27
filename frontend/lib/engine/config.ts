@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ATTRIBUTE_KEYS, PLAYSTYLES, type AttributeKey, type Playstyle } from "./types";
 
-export const CONFIG_VERSION = "1.3.0";
+export const CONFIG_VERSION = "1.3.1";
 
 const AttributeDeltaMapSchema = z
   .object(
@@ -478,7 +478,7 @@ const RAW_CONFIG = {
       riskAppetite: 0.18,
       directness: 0.82,
       pressIntensity: 0.25,
-      laneUnlockOffset: 0.12,
+      laneUnlockOffset: 0.24,
       shortLinkBonus: -0.02,
       forwardGainBonus: 0.01,
       carrierPressureBias: -0.06,
@@ -528,9 +528,9 @@ const RAW_CONFIG = {
     minProb: 0.02,
     maxProb: 0.98,
     logisticK: 4.5,
-    skillMaxImpact: 0.25,
+    skillMaxImpact: 0.14,
     skillScale: 9,
-    recvMaxImpact: 0.16,
+    recvMaxImpact: 0.09,
     recvScale: 9,
     shortPassMaxM: 15,
     mediumPassMaxM: 30,
@@ -543,9 +543,9 @@ const RAW_CONFIG = {
     shotBaseX0: 0.50,
     penaltyBaseX0: -0.02,
     distancePenaltyPerM: 0.0085,
-    defenderInLanePenalty: 0.15,
+    defenderInLanePenalty: 0.08,
     pressureRadiusM: 6,
-    pressureMaxPenalty: 0.12,
+    pressureMaxPenalty: 0.0568,
     laneWidthBonusPerM: 0.015,
     offsidePenalty: 0.65,
     tempoRecoveryBonusMax: 0.03,
@@ -570,27 +570,27 @@ const RAW_CONFIG = {
     },
     passAnchorsM: [0, 5, 10, 15, 20, 30, 40, 50, 60],
     passBaselineLogits: {
-      pass: [1.56, 1.56, 2.31, 2.31, 1.64, 0.75, -0.23, -0.23, -0.23],
-      throughBall: [-0.59, -0.59, -0.59, -0.59, -0.59, -0.59, -0.59, -0.59, -0.59],
-      longBall: [0.75, 0.75, 0.75, 0.75, 0.75, 0.75, -0.23, -0.23, -0.23],
-      cross: [-0.79, -0.79, -0.79, -0.79, -0.79, -0.79, -0.79, -0.79, -0.79],
+      pass: [1.0313, 1.0313, 1.5084, 2.2577, 1.4924, 1.1331, 0.6275, -0.0775, -0.0775],
+      throughBall: [-0.7278, -0.7278, -0.7278, -0.7278, -0.7278, -0.7278, -0.7278, -0.7278, -0.7278],
+      longBall: [1.6608, 1.6608, 1.6608, 1.6608, 1.6608, 0.8320, 0.8320, -0.7378, -0.7378],
+      cross: [-0.2803, -0.2803, -0.2803, -0.2803, -0.2803, -0.2803, -0.2803, -0.2803, -0.2803],
     },
     shotDistanceAnchorsM: [0, 6, 10, 14, 18, 25, 35],
-    shotDistanceLogits: [-1.41, -1.41, -1.41, -2.25, -2.25, -3.28, -4.21],
+    shotDistanceLogits: [-1.2380, -1.2380, -1.6461, -2.0543, -2.3293, -2.6044, -2.6414],
     shotAngleAnchorsDeg: [0, 5, 10, 15, 20, 35, 60],
-    shotAngleOffsetLogits: [-0.3, -0.2, -0.1, 0.0, 0.1, 0.25, 0.35],
+    shotAngleOffsetLogits: [1.1528, 1.1528, -1.1668, -1.1668, 0.0000, 0.3823, 0.4717],
     freeKickDistanceAnchorsM: [18, 22, 27, 35],
-    freeKickDistanceLogits: [-2.35, -2.65, -3.78, -4.5],
+    freeKickDistanceLogits: [3.0554, 2.7554, 1.1216, 0.3216],
     freeKickWallPenaltyPerBlocker: 0.25,
-    headerLogitOffset: 0.157,
-    penaltyBaseLogit: 0.996,
+    headerLogitOffset: 0.1566,
+    penaltyBaseLogit: 1.1930,
     laneContext: {
       underPressureRate: 0.1544,
       laneDefenderRateByDelivery: {
-        pass: 0.16,
-        throughBall: 0.45,
-        longBall: 0.50,
-        cross: 0.45,
+        pass: 0.14,
+        throughBall: 0.35,
+        longBall: 0.35,
+        cross: 0.40,
       },
     },
     unlockThresholds: {
