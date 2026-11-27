@@ -30,7 +30,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Run unit and engine tests
-        run: npx vitest run
+        run: npm test
 
       - name: Build production bundle
         run: npm run build

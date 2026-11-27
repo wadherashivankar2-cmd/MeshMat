@@ -722,6 +722,7 @@ export default function SquadPage() {
             <Button
               variant="outline"
               size="sm"
+              aria-label="Add Player"
               onClick={() => setAddModalOpen(true)}
               className="gap-1.5 text-xs font-bold h-7 px-2.5 border-white/20 hover:border-amber-400"
             >
@@ -733,6 +734,7 @@ export default function SquadPage() {
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Sync team roster"
             onClick={() => fetchSquadData(currentTeamId)}
             className="gap-1 text-xs text-muted hover:text-white h-7 px-2"
             title="Sync team roster & layout"
@@ -971,6 +973,7 @@ export default function SquadPage() {
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-[#8B98A5]">{t["squad.formation"] || "Formation"}</label>
               <select
+                aria-label="Formation"
                 value={formationId}
                 onChange={(e) => {
                   const fId = e.target.value;

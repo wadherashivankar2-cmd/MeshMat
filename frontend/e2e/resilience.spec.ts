@@ -9,7 +9,38 @@ test.describe("D4.2 Resilience: not-found and corrupted/old-schema localStorage"
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("corrupted localStorage recovers gracefully with a notice", async ({ page }) => {
+  test("(a) valid current-schema store with players survives reload byte-for-byte with no notice", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    const validStore = JSON.stringify({
+      schemaVersion: 2,
+      version: 2,
+      language: "English",
+      region: "England",
+      simulate: { opponentStrength: "strong" },
+      squad: {
+        formationId: "4-3-3",
+        players: [
+          { id: "p1", name: "Player One", number: 1, position: "GK", x: 10, y: 50 },
+          { id: "p2", name: "Player Two", number: 4, position: "CB", x: 26, y: 40 },
+        ],
+      },
+    });
+
+    await page.goto("/");
+    await page.evaluate((raw) => {
+      localStorage.setItem("meshmat:v2:store", raw);
+    }, validStore);
+    await page.reload({ waitUntil: "networkidle" });
+
+    await expect(page.getByTestId("storage-recovery-notice")).toHaveCount(0);
+    const afterRaw = await page.evaluate(() => localStorage.getItem("meshmat:v2:store"));
+    expect(afterRaw).toBe(validStore);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("(b) corrupted localStorage resets with a notice", async ({ page }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
@@ -24,7 +55,7 @@ test.describe("D4.2 Resilience: not-found and corrupted/old-schema localStorage"
     expect(pageErrors).toEqual([]);
   });
 
-  test("old-schema localStorage migrates gracefully with a notice", async ({ page }) => {
+  test("(c) old-schema localStorage migrates, preserves players, and shows notice", async ({ page }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
@@ -37,7 +68,13 @@ test.describe("D4.2 Resilience: not-found and corrupted/old-schema localStorage"
           version: 1,
           language: "English",
           region: "England",
-          squad: { formationId: "4-3-3", players: [] },
+          squad: {
+            formationId: "4-3-3",
+            players: [
+              { id: "p1", name: "Legacy One", number: 1, position: "GK", x: 10, y: 50 },
+              { id: "p2", name: "Legacy Two", number: 9, position: "ST", x: 84, y: 50 },
+            ],
+          },
         })
       );
     });
@@ -50,6 +87,8 @@ test.describe("D4.2 Resilience: not-found and corrupted/old-schema localStorage"
       return raw ? JSON.parse(raw) : null;
     });
     expect(upgraded?.schemaVersion).toBe(2);
+    expect(upgraded?.squad?.players).toHaveLength(2);
+    expect(upgraded?.squad?.players?.[0]?.name).toBe("Legacy One");
     expect(pageErrors).toEqual([]);
   });
 });

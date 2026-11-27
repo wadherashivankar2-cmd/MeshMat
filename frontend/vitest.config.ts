@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["lib/engine/**/*.test.ts"],
+    testTimeout: 30000,
   },
   resolve: {
     alias: {

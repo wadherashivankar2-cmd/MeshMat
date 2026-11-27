@@ -79,27 +79,32 @@ test.describe("D4.1 End-to-End Demo Path", () => {
     await page.getByRole("button", { name: /Completed/i }).click();
     await expect(page.getByText("E2E Pressing Drill")).toBeVisible();
 
-    // 6. Switch language to German and back
+    // 6. Switch language to German and back (asserting single h1 on page)
+    await expect(page.locator("h1")).toHaveCount(1);
     if (isMobile) {
       await page.getByLabel("Open menu").click();
       const sheet = page.getByTestId("mobile-menu-sheet");
       await expect(sheet).toBeVisible();
       await sheet.getByText("English", { exact: false }).first().click();
       await sheet.getByText("German", { exact: false }).first().click();
-      await expect(page.locator("h1").first()).not.toHaveText("Training Ground");
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator("h1")).not.toHaveText("Training Ground");
       await sheet.getByText("German", { exact: false }).first().click();
       await sheet.getByText("English", { exact: false }).first().click();
-      await expect(page.locator("h1").first()).toHaveText(/Training/i);
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator("h1")).toHaveText(/Training/i);
       // 7. Leave team via Settings from mobile sheet
       await sheet.getByRole("button", { name: /Settings/i }).click();
     } else {
       await page.getByLabel("Open settings").click();
       await page.getByText("English", { exact: false }).first().click();
       await page.getByText("German", { exact: false }).first().click();
-      await expect(page.locator("h1").first()).not.toHaveText("Training Ground");
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator("h1")).not.toHaveText("Training Ground");
       await page.getByText("German", { exact: false }).first().click();
       await page.getByText("English", { exact: false }).first().click();
-      await expect(page.locator("h1").first()).toHaveText(/Training/i);
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator("h1")).toHaveText(/Training/i);
     }
 
     await page.getByRole("button", { name: /Leave team/i }).click();
