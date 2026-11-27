@@ -10,9 +10,15 @@ import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer, setStoredArmbands } from "@/lib/v2-store";
 import dynamic from "next/dynamic";
 import { computeSquadOverview } from "@/lib/engine";
+const ModalSpinner = () => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 pointer-events-none" aria-hidden="true">
+    <div className="w-6 h-6 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
+  </div>
+);
+
 const AddPlayerModal = dynamic(
   () => import("@/components/modals/add-player-modal").then((m) => m.AddPlayerModal),
-  { ssr: false, loading: () => null }
+  { ssr: false, loading: () => <ModalSpinner /> }
 );
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -130,6 +136,47 @@ export default function SquadPage() {
 
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
+
+  // Prefetch AddPlayerModal chunk during idle after render
+  useEffect(() => {
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const prefetch = () => {
+      void import("@/components/modals/add-player-modal");
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(prefetch);
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const tid = setTimeout(prefetch, 200);
+    return () => clearTimeout(tid);
+  }, []);
+
+  // Defer stadium backdrop image until after first paint & load settle
+  const [backdropReady, setBackdropReady] = useState(false);
+  const [backdropLoaded, setBackdropLoaded] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const trigger = () => setBackdropReady(true);
+    const schedule = () => {
+      timer = setTimeout(trigger, 3000);
+    };
+    if (document.readyState === "complete") {
+      schedule();
+    } else {
+      window.addEventListener("load", schedule, { once: true });
+    }
+    window.addEventListener("pointerdown", trigger, { once: true, passive: true });
+    window.addEventListener("keydown", trigger, { once: true, passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("load", schedule);
+      window.removeEventListener("pointerdown", trigger);
+      window.removeEventListener("keydown", trigger);
+    };
+  }, []);
 
   // Undo Clear snapshot & 5-second toast timer
   const [undoSnapshot, setUndoSnapshot] = useState<{
@@ -652,16 +699,21 @@ export default function SquadPage() {
         <TacticalLoader isLoading={loading} label="Loading Squad Roster & Pitch Coordinates..." />
         {/* Full-bleed stadium backdrop */}
         <div
-          className="fixed inset-0 -z-10 pointer-events-none"
+          className="fixed inset-0 -z-10 pointer-events-none bg-gradient-to-b from-slate-950 via-emerald-950/60 to-slate-950"
           aria-hidden="true"
         >
-          <img
-            src="/images/football_sta.webp"
-            alt="Stadium backdrop"
-            fetchPriority="high"
-            decoding="async"
-            className="absolute inset-0 w-full h-full object-cover object-center -z-20"
-          />
+          {backdropReady && (
+            <img
+              src="/images/football_sta.webp"
+              alt="Stadium backdrop"
+              decoding="async"
+              onLoad={() => setBackdropLoaded(true)}
+              className={cn(
+                "absolute inset-0 w-full h-full object-cover object-center -z-20 transition-opacity duration-500",
+                backdropLoaded ? "opacity-100" : "opacity-0"
+              )}
+            />
+          )}
           <div className="absolute inset-0 bg-slate-950/45" />
           <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
         </div>
@@ -683,16 +735,21 @@ export default function SquadPage() {
       />
       {/* FULL-PAGE STADIUM BACKDROP: Fixed full-bleed behind /squad */}
       <div
-        className="fixed inset-0 -z-10 pointer-events-none"
+        className="fixed inset-0 -z-10 pointer-events-none bg-gradient-to-b from-slate-950 via-emerald-950/60 to-slate-950"
         aria-hidden="true"
       >
-        <img
-          src="/images/football_sta.webp"
-          alt="Stadium backdrop"
-          fetchPriority="high"
-          decoding="async"
-          className="absolute inset-0 w-full h-full object-cover object-center -z-20"
-        />
+        {backdropReady && (
+          <img
+            src="/images/football_sta.webp"
+            alt="Stadium backdrop"
+            decoding="async"
+            onLoad={() => setBackdropLoaded(true)}
+            className={cn(
+              "absolute inset-0 w-full h-full object-cover object-center -z-20 transition-opacity duration-500",
+              backdropLoaded ? "opacity-100" : "opacity-0"
+            )}
+          />
+        )}
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are clearly visible */}
         <div className="absolute inset-0 bg-slate-950/45" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
@@ -1050,50 +1107,50 @@ export default function SquadPage() {
 
       {/* Add Player Modal */}
       {addModalOpen && (
-      <AddPlayerModal
-        isOpen={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
-        onPlayerAdded={(newPlayer) => {
-          const normalized = normalizePlayer(newPlayer, roster.length) as unknown as PlayerRosterItem;
-          // Find first empty slot matching player's position (never create a floating token)
-          const posUpper = (normalized.position || "").toUpperCase();
-          const matchingSlot = placedSlots.find((s) => {
-            if (pitchAssignments[s.id]) return false;
-            const sl = s.label.toUpperCase();
-            if (sl === posUpper) return true;
-            if (sl === "CB" && (posUpper === "LCB" || posUpper === "RCB" || posUpper === "CB")) return true;
-            if (sl === "ST" && (posUpper === "LST" || posUpper === "RST" || posUpper === "CF" || posUpper === "ST")) return true;
-            if (sl === "CM" && (posUpper === "LCM" || posUpper === "RCM" || posUpper === "CM")) return true;
-            if (sl === "DM" && (posUpper === "LDM" || posUpper === "RDM" || posUpper === "DM" || posUpper === "CDM")) return true;
-            if ((sl === "CAM" || sl === "AM") && (posUpper === "AM" || posUpper === "CAM" || posUpper === "LAM" || posUpper === "RAM")) return true;
-            return getPositionGroup(sl) === getPositionGroup(posUpper);
-          });
+        <AddPlayerModal
+          isOpen={addModalOpen}
+          onClose={() => setAddModalOpen(false)}
+          onPlayerAdded={(newPlayer) => {
+            const normalized = normalizePlayer(newPlayer, roster.length) as unknown as PlayerRosterItem;
+            // Find first empty slot matching player's position (never create a floating token)
+            const posUpper = (normalized.position || "").toUpperCase();
+            const matchingSlot = placedSlots.find((s) => {
+              if (pitchAssignments[s.id]) return false;
+              const sl = s.label.toUpperCase();
+              if (sl === posUpper) return true;
+              if (sl === "CB" && (posUpper === "LCB" || posUpper === "RCB" || posUpper === "CB")) return true;
+              if (sl === "ST" && (posUpper === "LST" || posUpper === "RST" || posUpper === "CF" || posUpper === "ST")) return true;
+              if (sl === "CM" && (posUpper === "LCM" || posUpper === "RCM" || posUpper === "CM")) return true;
+              if (sl === "DM" && (posUpper === "LDM" || posUpper === "RDM" || posUpper === "DM" || posUpper === "CDM")) return true;
+              if ((sl === "CAM" || sl === "AM") && (posUpper === "AM" || posUpper === "CAM" || posUpper === "LAM" || posUpper === "RAM")) return true;
+              return getPositionGroup(sl) === getPositionGroup(posUpper);
+            });
 
-          if (matchingSlot) {
-            const assignedPlayer: PlayerRosterItem = {
-              ...normalized,
-              status: "starter",
-              playing: true,
-              slotId: matchingSlot.id,
-            };
-            const nextRoster = [...roster, assignedPlayer];
-            const nextAssignments = { ...pitchAssignments, [matchingSlot.id]: assignedPlayer };
-            setRoster(nextRoster);
-            setPitchAssignments(nextAssignments);
-            persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments);
-          } else {
-            const benchPlayer: PlayerRosterItem = {
-              ...normalized,
-              status: "bench",
-              playing: false,
-              slotId: null,
-            };
-            const nextRoster = [...roster, benchPlayer];
-            setRoster(nextRoster);
-            persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments);
-          }
-        }}
-      />
+            if (matchingSlot) {
+              const assignedPlayer: PlayerRosterItem = {
+                ...normalized,
+                status: "starter",
+                playing: true,
+                slotId: matchingSlot.id,
+              };
+              const nextRoster = [...roster, assignedPlayer];
+              const nextAssignments = { ...pitchAssignments, [matchingSlot.id]: assignedPlayer };
+              setRoster(nextRoster);
+              setPitchAssignments(nextAssignments);
+              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments);
+            } else {
+              const benchPlayer: PlayerRosterItem = {
+                ...normalized,
+                status: "bench",
+                playing: false,
+                slotId: null,
+              };
+              const nextRoster = [...roster, benchPlayer];
+              setRoster(nextRoster);
+              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments);
+            }
+          }}
+        />
       )}
       {/* 5-second Undo Clear Toast */}
       {undoSnapshot && (

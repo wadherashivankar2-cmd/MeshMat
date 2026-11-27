@@ -546,7 +546,7 @@ export function InteractivePitch({
           <div
             className="w-full relative rounded-2xl p-2.5 sm:p-4 shadow-2xl overflow-hidden border border-border"
             style={{
-              backgroundImage: "url('/images/seashore.jpg')",
+              backgroundImage: "url('/images/seashore.webp')",
               backgroundSize: "cover",
               backgroundPosition: "center",
               backgroundColor: "var(--pitch-a)",

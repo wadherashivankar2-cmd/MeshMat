@@ -1,18 +1,23 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import Image from "next/image";
 import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import dynamic from "next/dynamic";
 import { PitchSlot } from "./pitch-slot";
+const ModalSpinner = () => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 pointer-events-none" aria-hidden="true">
+    <div className="w-6 h-6 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
+  </div>
+);
+
 const Player3DCard = dynamic(
   () => import("./player-3d-card").then((m) => m.Player3DCard),
-  { ssr: false, loading: () => null }
+  { ssr: false, loading: () => <ModalSpinner /> }
 );
 const AssignSlotModal = dynamic(
   () => import("@/components/modals/assign-slot-modal").then((m) => m.AssignSlotModal),
-  { ssr: false, loading: () => null }
+  { ssr: false, loading: () => <ModalSpinner /> }
 );
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -242,6 +247,48 @@ export function TacticalPitch({
   // Assign slot modal state
   const [assigningSlot, setAssigningSlot] = useState<FormationSlot | null>(null);
 
+  // Prefetch modal chunks during idle after render
+  useEffect(() => {
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const prefetch = () => {
+      void import("./player-3d-card");
+      void import("@/components/modals/assign-slot-modal");
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(prefetch);
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const tid = setTimeout(prefetch, 200);
+    return () => clearTimeout(tid);
+  }, []);
+
+  // Defer stadium backdrop image until after first paint & load settle
+  const [backdropReady, setBackdropReady] = useState(false);
+  const [backdropLoaded, setBackdropLoaded] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const trigger = () => setBackdropReady(true);
+    const schedule = () => {
+      timer = setTimeout(trigger, 3000);
+    };
+    if (document.readyState === "complete") {
+      schedule();
+    } else {
+      window.addEventListener("load", schedule, { once: true });
+    }
+    window.addEventListener("pointerdown", trigger, { once: true, passive: true });
+    window.addEventListener("keydown", trigger, { once: true, passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("load", schedule);
+      window.removeEventListener("pointerdown", trigger);
+      window.removeEventListener("keydown", trigger);
+    };
+  }, []);
+
   const pitchRef = useRef<HTMLDivElement>(null);
 
   const activeFormation = FORMATIONS[activeFormationId] || FORMATIONS[DEFAULT_FORMATION_ID];
@@ -422,16 +469,20 @@ export function TacticalPitch({
     <div className="relative w-full h-full flex flex-col justify-between overflow-hidden">
       {/* 85% STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.jpg */}
       <div
-        className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-[#06130b]"
+        className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-gradient-to-b from-[#06130b] via-emerald-950/50 to-[#06130b]"
       >
-        <Image
-          src="/images/football_sta.webp"
-          alt="Stadium backdrop"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center -z-10 pointer-events-none"
-        />
+        {backdropReady && (
+          <img
+            src="/images/football_sta.webp"
+            alt="Stadium backdrop"
+            decoding="async"
+            onLoad={() => setBackdropLoaded(true)}
+            className={cn(
+              "absolute inset-0 w-full h-full object-cover object-center -z-10 pointer-events-none transition-opacity duration-500",
+              backdropLoaded ? "opacity-100" : "opacity-0"
+            )}
+          />
+        )}
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are unmistakably visible */}
         <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
@@ -994,22 +1045,22 @@ export function TacticalPitch({
 
       {/* Direct Click-to-Add Modal for Empty Slots */}
       {assigningSlot && (
-      <AssignSlotModal
-        isOpen={true}
-        slot={assigningSlot}
-        unassignedPlayers={unassignedPlayers}
-        onAssignExisting={(player) => {
-          if (assigningSlot) {
-            onAssignPlayerToSlot(assigningSlot.id, player);
-          }
-        }}
-        onCreateAndAssign={async (data) => {
-          if (assigningSlot) {
-            await onCreateAndAssignPlayer(assigningSlot.id, data);
-          }
-        }}
-        onClose={() => setAssigningSlot(null)}
-      />
+        <AssignSlotModal
+          isOpen={true}
+          slot={assigningSlot}
+          unassignedPlayers={unassignedPlayers}
+          onAssignExisting={(player) => {
+            if (assigningSlot) {
+              onAssignPlayerToSlot(assigningSlot.id, player);
+            }
+          }}
+          onCreateAndAssign={async (data) => {
+            if (assigningSlot) {
+              await onCreateAndAssignPlayer(assigningSlot.id, data);
+            }
+          }}
+          onClose={() => setAssigningSlot(null)}
+        />
       )}
 
       {/* Pointer Drag Floating Ghost */}
