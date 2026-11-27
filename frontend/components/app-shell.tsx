@@ -67,6 +67,11 @@ export function AppShell({ children }: AppShellProps) {
   // Direct URL guard: wait for hydration before redirecting visits to /squad, /simulate, /training, /improve with no team
   useEffect(() => {
     if (mounted && authHydrated && !hasTeam) {
+      const isSimulateDemo =
+        pathname.startsWith("/simulate") &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("demo") === "1";
+      if (isSimulateDemo) return;
       if (
         pathname.startsWith("/squad") ||
         pathname.startsWith("/simulate") ||

@@ -43,7 +43,7 @@ import {
   RangnickAdvisorResponse,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
-import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
+import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -272,8 +272,12 @@ interface SequenceStep {
 }
 
 export default function SimulatePage() {
-  const { session, loginDemo } = useAuth();
+  const { session, hydrated: authHydrated, loginDemo } = useAuth();
   const currentTeamId = session?.team?.id || "team_demo";
+
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
+  const demoInitDoneRef = useRef(false);
 
   // Scenario Mode Controls
   const [scenarioMode, setScenarioMode] = useState<SimScenarioMode>("open_play");
@@ -773,6 +777,89 @@ export default function SimulatePage() {
     persistSimulateSetting({ playSeed: nextSeed });
     handleReset();
   }, [persistSimulateSetting, handleReset]);
+
+  const applyDemoPreset = useCallback(async () => {
+    const DEMO_SEED = 16;
+    const DEMO_MANAGER = "Pep Guardiola";
+    const DEMO_PLAYSTYLE: SimPlaystyle = "tiki_taka";
+    const DEMO_PASS_RISK = "balanced";
+    const DEMO_TEMPO = "normal";
+    const DEMO_OPPONENT_STRENGTH: OpponentStrengthPreset = "Strong";
+    const DEMO_OPPONENT_SHAPE: OpponentShape = "4_4_2";
+    const DEMO_SCENARIO_MODE: SimScenarioMode = "open_play";
+
+    try {
+      if (session?.team?.id !== "team_demo") {
+        await loginDemo("Demo Coach");
+      }
+      const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
+      const normalizedStarters = SAMPLE_NEUTRAL_XI.map((p, idx) =>
+        normalizePlayer({ ...p, x: p.pitchX ?? 50, y: p.pitchY ?? 50 }, idx)
+      );
+      const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
+      setStoredSquad({
+        formationId: "4-3-3",
+        formationName: "4-3-3 Attack",
+        captainId: "ply_04",
+        viceCaptainId: "ply_03",
+        players: normalizedStarters,
+        roster: normalizedRoster,
+      });
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("meshmat:squad-roster:team_demo", JSON.stringify(allSeeds));
+        } catch { }
+      }
+    } catch { }
+
+    setIsSquadEmpty(false);
+    setSelectedManager(DEMO_MANAGER);
+    setPlaystyle(DEMO_PLAYSTYLE);
+    setPassRisk(DEMO_PASS_RISK);
+    setTempo(DEMO_TEMPO);
+    setOpponentStrength(DEMO_OPPONENT_STRENGTH);
+    setOpponentShape(DEMO_OPPONENT_SHAPE);
+    setScenarioMode(DEMO_SCENARIO_MODE);
+    setPassTypeMode("auto");
+    setPlaySeed(DEMO_SEED);
+    setShotCount(0);
+    persistSimulateSetting({
+      playstyle: DEMO_PLAYSTYLE,
+      passRisk: DEMO_PASS_RISK,
+      tempo: DEMO_TEMPO,
+      scenarioMode: DEMO_SCENARIO_MODE,
+      opponentShape: DEMO_OPPONENT_SHAPE,
+      opponentStrength: DEMO_OPPONENT_STRENGTH,
+      playSeed: DEMO_SEED,
+      selectedManager: DEMO_MANAGER,
+      passTypeMode: "auto",
+    });
+    handleReset();
+    setIsDemoMode(true);
+    setDemoConfirmOpen(false);
+    void fetchSimulation(DEMO_SCENARIO_MODE, DEMO_PLAYSTYLE, DEMO_OPPONENT_SHAPE, "midfield", "direct");
+  }, [
+    session?.team?.id,
+    loginDemo,
+    setSelectedManager,
+    setPlaystyle,
+    persistSimulateSetting,
+    handleReset,
+    fetchSimulation,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !authHydrated || demoInitDoneRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("demo") !== "1") return;
+    demoInitDoneRef.current = true;
+    const hasRealTeam = Boolean(session?.team && session.team.id !== "team_demo");
+    if (hasRealTeam) {
+      setDemoConfirmOpen(true);
+    } else {
+      void applyDemoPreset();
+    }
+  }, [authHydrated, session?.team, applyDemoPreset]);
 
   // Keyboard shortcuts: Space = Play/Pause, ArrowRight = Next, ArrowLeft = Prev
   useEffect(() => {
@@ -2608,6 +2695,27 @@ export default function SimulatePage() {
                   <Activity className="w-3.5 h-3.5 text-primary" />
                   <span>Controls</span>
                 </Button>
+                {isDemoMode && (
+                  <>
+                    <Badge
+                      data-testid="demo-mode-badge"
+                      className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[11px] font-bold px-2 py-0.5"
+                    >
+                      Demo mode
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      data-testid="reset-demo-btn"
+                      onClick={() => void applyDemoPreset()}
+                      disabled={isPlaying}
+                      className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset demo</span>
+                    </Button>
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -2764,340 +2872,340 @@ export default function SimulatePage() {
 
                   {/* Pitch Border */}
                   <g transform={isPortrait ? "translate(0, 100) rotate(-90)" : undefined}>
-                  <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  {/* Halfway Line */}
-                  <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  {/* Center Circle */}
-                  <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+                    <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    {/* Halfway Line */}
+                    <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    {/* Center Circle */}
+                    <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
 
-                  {/* Left Penalty Box */}
-                  <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+                    {/* Left Penalty Box */}
+                    <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-                  {/* Right Penalty Box */}
-                  <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                  <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+                    {/* Right Penalty Box */}
+                    <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+                    <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
 
-                  {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-                  {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
-                    (() => {
-                      const allTokens = [
-                        ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
-                        ...opponentPlayers.map((o) => ({ x: o.x, y: o.y })),
-                      ];
-                      const placedPills: Array<{ x: number; y: number }> = [];
+                    {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
+                    {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
+                      (() => {
+                        const allTokens = [
+                          ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
+                          ...opponentPlayers.map((o) => ({ x: o.x, y: o.y })),
+                        ];
+                        const placedPills: Array<{ x: number; y: number }> = [];
 
-                      return activePathways.map((pathway, pIdx) => {
-                        const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
-                        const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
-                        if (!from || !target) return null;
+                        return activePathways.map((pathway, pIdx) => {
+                          const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
+                          const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
+                          if (!from || !target) return null;
 
-                        const dx = target.x - from.x;
-                        const dy = target.y - from.y;
+                          const dx = target.x - from.x;
+                          const dy = target.y - from.y;
+                          const dist = Math.hypot(dx, dy);
+                          if (dist < 2.0) return null;
+
+                          // Shorten line at token edges while guaranteeing a minimum visible length
+                          const minLength = 4.0;
+                          const trim = Math.min(3.4, Math.max(0, (dist - minLength) / 2));
+                          const ux = dx / dist;
+                          const uy = dy / dist;
+                          const x1 = from.x + ux * trim;
+                          const y1 = from.y + uy * trim;
+                          const x2 = target.x - ux * trim;
+                          const y2 = target.y - uy * trim;
+
+                          const colorMap: Record<string, { stroke: string; marker: string; text: string; bg: string }> = {
+                            defensive: { stroke: "#38bdf8", marker: "url(#arrow-defensive)", text: "#38bdf8", bg: "rgba(8,47,73,0.95)" },
+                            fair: { stroke: "#22c55e", marker: "url(#arrow-fair)", text: "#22c55e", bg: "rgba(5,46,22,0.95)" },
+                            risky: { stroke: "#ef4444", marker: "url(#arrow-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
+                            super_risky: { stroke: "#ef4444", marker: "url(#arrow-super-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
+                          };
+                          const c = colorMap[pathway.risk_level] || colorMap.fair;
+                          const isSelected = selectedPathwayId === pathway.id;
+
+                          const sign = pIdx % 2 === 0 ? 1 : -1;
+                          const pillPos = placePillWithoutOverlap(x1, y1, x2, y2, allTokens, placedPills, sign);
+                          // Offset % pill cleanly to the side of short vertical lines so it never covers the shaft or arrowhead
+                          const isShortVertical = Math.abs(dx) < 6 && dist < 24;
+                          const midX = isShortVertical
+                            ? (x1 + x2) / 2 + (from.x < 50 ? 5.2 : -5.2)
+                            : pillPos.x;
+                          const midY = isShortVertical ? (y1 + y2) / 2 : pillPos.y;
+                          placedPills.push({ x: midX, y: midY });
+
+                          const pillW = 6.8;
+                          const pillH = 2.8;
+                          const laneMeta = laneDetailsMap.get(pathway.id);
+                          const tierLabel = laneMeta?.riskTier || pathway.risk_level;
+                          const deliveryLabel = laneMeta?.passType || pathway.pass_mode;
+                          const actionPrefix = deliveryLabel === "cross" ? "Cross to" : "Pass to";
+
+                          return (
+                            <g
+                              key={`pathway_${pathway.id}`}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`${actionPrefix} ${target.name}, ${pathway.success_prob}%, ${tierLabel}`}
+                              data-testid={`lane-${pathway.to_player_id}`}
+                              data-delivery={deliveryLabel}
+                              data-tier={tierLabel}
+                              data-ev={laneMeta?.expectedValue !== undefined ? laneMeta.expectedValue.toFixed(3) : undefined}
+                              onMouseEnter={() => setHoveredLaneId(pathway.id)}
+                              onMouseLeave={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
+                              onFocus={() => setHoveredLaneId(pathway.id)}
+                              onBlur={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPinnedLaneId(null);
+                                handleSelectPathway(pathway);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  handleSelectPathway(pathway);
+                                }
+                              }}
+                              style={{ cursor: "pointer" }}
+                            >
+                              {/* Hit target */}
+                              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
+                              <line
+                                x1={x1} y1={y1}
+                                x2={x2} y2={y2}
+                                stroke={c.stroke}
+                                strokeWidth={isSelected ? 1.5 : 1.1}
+                                vectorEffect="non-scaling-stroke"
+                                strokeDasharray={pathway.pass_mode === "through_ball" ? "4 3" : undefined}
+                                markerEnd={c.marker}
+                                opacity={isSelected ? 1 : 0.92}
+                              />
+                              {/* Percentage only pill (tap to toggle tooltip, >=44px hit target) */}
+                              <g
+                                data-testid={`lane-pill-${pathway.to_player_id}`}
+                                transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPinnedLaneId((prev) => (prev === pathway.id ? null : pathway.id));
+                                }}
+                              >
+                                <rect
+                                  x={midX - 7} y={midY - 6.5}
+                                  width={14} height={13}
+                                  fill="transparent"
+                                />
+                                <rect
+                                  x={midX - pillW / 2} y={midY - pillH / 2}
+                                  width={pillW} height={pillH}
+                                  rx={pillH / 2} ry={pillH / 2}
+                                  fill={c.bg}
+                                  stroke={c.stroke}
+                                  strokeWidth="0.3"
+                                  className="shadow-sm"
+                                />
+                                <text
+                                  x={midX} y={midY + 0.6}
+                                  fill={c.text}
+                                  fontSize="1.6"
+                                  fontWeight="bold"
+                                  textAnchor="middle"
+                                  className="font-mono select-none"
+                                >
+                                  {pathway.success_prob}%
+                                </text>
+                              </g>
+                            </g>
+                          );
+                        });
+                      })()
+                    }
+
+                    {/* Legacy Passing Options Arrows */}
+                    {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
+                      passingOptions.map((opt, oIdx) => {
+                        const target = opt.targetPlayer;
+                        if (!target) return null;
+                        const dx = target.x - ballHolder.x;
+                        const dy = target.y - ballHolder.y;
                         const dist = Math.hypot(dx, dy);
                         if (dist < 2.0) return null;
 
-                        // Shorten line at token edges while guaranteeing a minimum visible length
                         const minLength = 4.0;
                         const trim = Math.min(3.4, Math.max(0, (dist - minLength) / 2));
                         const ux = dx / dist;
                         const uy = dy / dist;
-                        const x1 = from.x + ux * trim;
-                        const y1 = from.y + uy * trim;
+                        const x1 = ballHolder.x + ux * trim;
+                        const y1 = ballHolder.y + uy * trim;
                         const x2 = target.x - ux * trim;
                         const y2 = target.y - uy * trim;
 
-                        const colorMap: Record<string, { stroke: string; marker: string; text: string; bg: string }> = {
-                          defensive: { stroke: "#38bdf8", marker: "url(#arrow-defensive)", text: "#38bdf8", bg: "rgba(8,47,73,0.95)" },
-                          fair: { stroke: "#22c55e", marker: "url(#arrow-fair)", text: "#22c55e", bg: "rgba(5,46,22,0.95)" },
-                          risky: { stroke: "#ef4444", marker: "url(#arrow-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
-                          super_risky: { stroke: "#ef4444", marker: "url(#arrow-super-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
-                        };
-                        const c = colorMap[pathway.risk_level] || colorMap.fair;
-                        const isSelected = selectedPathwayId === pathway.id;
-
-                        const sign = pIdx % 2 === 0 ? 1 : -1;
-                        const pillPos = placePillWithoutOverlap(x1, y1, x2, y2, allTokens, placedPills, sign);
-                        // Offset % pill cleanly to the side of short vertical lines so it never covers the shaft or arrowhead
-                        const isShortVertical = Math.abs(dx) < 6 && dist < 24;
-                        const midX = isShortVertical
-                          ? (x1 + x2) / 2 + (from.x < 50 ? 5.2 : -5.2)
-                          : pillPos.x;
-                        const midY = isShortVertical ? (y1 + y2) / 2 : pillPos.y;
-                        placedPills.push({ x: midX, y: midY });
-
-                        const pillW = 6.8;
-                        const pillH = 2.8;
-                        const laneMeta = laneDetailsMap.get(pathway.id);
-                        const tierLabel = laneMeta?.riskTier || pathway.risk_level;
-                        const deliveryLabel = laneMeta?.passType || pathway.pass_mode;
-                        const actionPrefix = deliveryLabel === "cross" ? "Cross to" : "Pass to";
+                        const isGold = opt.arrowType === "solid_gold";
+                        const strokeColor = isGold ? "#22c55e" : "#38bdf8";
+                        const perpX = -uy;
+                        const perpY = ux;
+                        const sign = oIdx % 2 === 0 ? 1 : -1;
+                        const perpDist = Math.abs(dx) < 6 && dist < 24 ? 5.2 : 2.6;
+                        const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
+                        const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
 
                         return (
-                          <g
-                            key={`pathway_${pathway.id}`}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`${actionPrefix} ${target.name}, ${pathway.success_prob}%, ${tierLabel}`}
-                            data-testid={`lane-${pathway.to_player_id}`}
-                            data-delivery={deliveryLabel}
-                            data-tier={tierLabel}
-                            data-ev={laneMeta?.expectedValue !== undefined ? laneMeta.expectedValue.toFixed(3) : undefined}
-                            onMouseEnter={() => setHoveredLaneId(pathway.id)}
-                            onMouseLeave={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
-                            onFocus={() => setHoveredLaneId(pathway.id)}
-                            onBlur={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setPinnedLaneId(null);
-                              handleSelectPathway(pathway);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                handleSelectPathway(pathway);
-                              }
-                            }}
-                            style={{ cursor: "pointer" }}
-                          >
-                            {/* Hit target */}
-                            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
+                          <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
                             <line
                               x1={x1} y1={y1}
                               x2={x2} y2={y2}
-                              stroke={c.stroke}
-                              strokeWidth={isSelected ? 1.5 : 1.1}
+                              stroke={strokeColor}
+                              strokeWidth={isGold ? 1.5 : 1.1}
                               vectorEffect="non-scaling-stroke"
-                              strokeDasharray={pathway.pass_mode === "through_ball" ? "4 3" : undefined}
-                              markerEnd={c.marker}
-                              opacity={isSelected ? 1 : 0.92}
+                              strokeDasharray={isGold ? undefined : "4 3"}
+                              markerEnd={isGold ? "url(#arrow-fair)" : "url(#arrow-defensive)"}
+                              opacity={isGold ? 0.95 : 0.85}
                             />
-                            {/* Percentage only pill (tap to toggle tooltip, >=44px hit target) */}
-                            <g
-                              data-testid={`lane-pill-${pathway.to_player_id}`}
-                              transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPinnedLaneId((prev) => (prev === pathway.id ? null : pathway.id));
-                              }}
-                            >
+                            <g transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}>
                               <rect
-                                x={midX - 7} y={midY - 6.5}
-                                width={14} height={13}
-                                fill="transparent"
-                              />
-                              <rect
-                                x={midX - pillW / 2} y={midY - pillH / 2}
-                                width={pillW} height={pillH}
-                                rx={pillH / 2} ry={pillH / 2}
-                                fill={c.bg}
-                                stroke={c.stroke}
-                                strokeWidth="0.3"
-                                className="shadow-sm"
+                                x={midX - 3.2} y={midY - 1.4}
+                                width="6.4" height="2.8"
+                                rx="1.4" ry="1.4"
+                                fill="rgba(15, 23, 42, 0.9)"
+                                stroke={strokeColor}
+                                strokeWidth="0.25"
                               />
                               <text
                                 x={midX} y={midY + 0.6}
-                                fill={c.text}
-                                fontSize="1.6"
+                                fill={strokeColor}
+                                fontSize="1.8"
                                 fontWeight="bold"
                                 textAnchor="middle"
                                 className="font-mono select-none"
                               >
-                                {pathway.success_prob}%
+                                {opt.probability}%
                               </text>
                             </g>
                           </g>
                         );
-                      });
-                    })()
-                  }
+                      })}
 
-                  {/* Legacy Passing Options Arrows */}
-                  {activePathways.length === 0 && ballHolder && !isAnimatingPass &&
-                    passingOptions.map((opt, oIdx) => {
-                      const target = opt.targetPlayer;
-                      if (!target) return null;
-                      const dx = target.x - ballHolder.x;
-                      const dy = target.y - ballHolder.y;
-                      const dist = Math.hypot(dx, dy);
-                      if (dist < 2.0) return null;
-
-                      const minLength = 4.0;
-                      const trim = Math.min(3.4, Math.max(0, (dist - minLength) / 2));
-                      const ux = dx / dist;
-                      const uy = dy / dist;
-                      const x1 = ballHolder.x + ux * trim;
-                      const y1 = ballHolder.y + uy * trim;
-                      const x2 = target.x - ux * trim;
-                      const y2 = target.y - uy * trim;
-
-                      const isGold = opt.arrowType === "solid_gold";
-                      const strokeColor = isGold ? "#22c55e" : "#38bdf8";
-                      const perpX = -uy;
-                      const perpY = ux;
-                      const sign = oIdx % 2 === 0 ? 1 : -1;
-                      const perpDist = Math.abs(dx) < 6 && dist < 24 ? 5.2 : 2.6;
-                      const midX = (x1 + x2) / 2 + perpX * perpDist * sign;
-                      const midY = (y1 + y2) / 2 + perpY * perpDist * sign;
-
-                      return (
-                        <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
-                          <line
-                            x1={x1} y1={y1}
-                            x2={x2} y2={y2}
-                            stroke={strokeColor}
-                            strokeWidth={isGold ? 1.5 : 1.1}
-                            vectorEffect="non-scaling-stroke"
-                            strokeDasharray={isGold ? undefined : "4 3"}
-                            markerEnd={isGold ? "url(#arrow-fair)" : "url(#arrow-defensive)"}
-                            opacity={isGold ? 0.95 : 0.85}
-                          />
-                          <g transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}>
-                          <rect
-                            x={midX - 3.2} y={midY - 1.4}
-                            width="6.4" height="2.8"
-                            rx="1.4" ry="1.4"
-                            fill="rgba(15, 23, 42, 0.9)"
-                            stroke={strokeColor}
-                            strokeWidth="0.25"
-                          />
-                          <text
-                            x={midX} y={midY + 0.6}
-                            fill={strokeColor}
-                            fontSize="1.8"
-                            fontWeight="bold"
-                            textAnchor="middle"
-                            className="font-mono select-none"
-                          >
-                            {opt.probability}%
-                          </text>
-                          </g>
-                        </g>
-                      );
-                    })}
-
-                  {/* Aiming Line while dragging ball */}
-                  {isDraggingBall && ballHolder && dragPos && (
-                    <g>
-                      <line
-                        x1={ballHolder.x}
-                        y1={ballHolder.y}
-                        x2={dragPos.x}
-                        y2={dragPos.y}
-                        stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
-                        strokeWidth={1.75}
-                        vectorEffect="non-scaling-stroke"
-                        strokeDasharray={hoveredTargetId || hoveredGoal ? undefined : "4 3"}
-                        markerEnd="url(#arrow-gold)"
-                      />
-                      <circle
-                        cx={dragPos.x}
-                        cy={dragPos.y}
-                        r="3.2"
-                        fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
-                        stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
-                        strokeWidth="0.8"
-                        className="animate-pulse"
-                      />
-                    </g>
-                  )}
-
-                  {/* Free-kick 4-man wall indicator */}
-                  {scenarioMode === "free_kick" && !isAnimatingPass && (() => {
-                    const wallOpps = oppPlayersForRender.filter((o) => o.position !== "GK" && o.role !== "GK").slice(0, 4);
-                    if (wallOpps.length < 2) return null;
-                    const first = wallOpps[0];
-                    const last = wallOpps[wallOpps.length - 1];
-                    return (
-                      <line
-                        data-testid="free-kick-wall"
-                        x1={first.x}
-                        y1={first.y}
-                        x2={last.x}
-                        y2={last.y}
-                        stroke="#fbbf24"
-                        strokeWidth="1.4"
-                        strokeDasharray="1.5 1.2"
-                        opacity={0.85}
-                      />
-                    );
-                  })()}
-
-                  {/* Shoot Option: Goal-ward white dashed lane + chance pill */}
-                  {shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
-                    <g
-                      onMouseEnter={() => setShotTooltipOpen(true)}
-                      onMouseLeave={() => setShotTooltipOpen(false)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleTakeShot();
-                      }}
-                      className="cursor-pointer"
-                      data-testid="shoot-option"
-                      aria-label={`Shoot, ${shotMetrics.chance}%, ${shotMetrics.riskTier}`}
-                    >
-                      <line
-                        x1={ballHolder.x}
-                        y1={ballHolder.y}
-                        x2={98.2}
-                        y2={50}
-                        stroke="#ffffff"
-                        strokeWidth="1.05"
-                        strokeDasharray="2.2,1.4"
-                        opacity={0.95}
-                      />
-                      {/* Goal Icon at target */}
-                      <g transform="translate(95.5, 47)">
-                        <rect
-                          x="0"
-                          y="0"
-                          width="4"
-                          height="6"
-                          rx="0.6"
-                          fill="rgba(15,23,42,0.85)"
-                          stroke="#ffffff"
-                          strokeWidth="0.5"
+                    {/* Aiming Line while dragging ball */}
+                    {isDraggingBall && ballHolder && dragPos && (
+                      <g>
+                        <line
+                          x1={ballHolder.x}
+                          y1={ballHolder.y}
+                          x2={dragPos.x}
+                          y2={dragPos.y}
+                          stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
+                          strokeWidth={1.75}
+                          vectorEffect="non-scaling-stroke"
+                          strokeDasharray={hoveredTargetId || hoveredGoal ? undefined : "4 3"}
+                          markerEnd="url(#arrow-gold)"
                         />
-                        <line x1="1.3" y1="0" x2="1.3" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
-                        <line x1="2.7" y1="0" x2="2.7" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                        <circle
+                          cx={dragPos.x}
+                          cy={dragPos.y}
+                          r="3.2"
+                          fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
+                          stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
+                          strokeWidth="0.8"
+                          className="animate-pulse"
+                        />
                       </g>
-                      {/* Chance Pill */}
-                      {(() => {
-                        const mx = (ballHolder.x + 98.2) / 2;
-                        const my = (ballHolder.y + 50) / 2;
-                        return (
-                          <g transform={isPortrait ? `rotate(90 ${mx} ${my})` : undefined}>
-                            <rect
-                              x={mx - (scenarioMode === "free_kick" ? 13 : 8.5)}
-                              y={my - 2.3}
-                              width={scenarioMode === "free_kick" ? 26 : 17}
-                              height="4.6"
-                              rx="2.3"
-                              fill="rgba(15, 23, 42, 0.95)"
-                              stroke="#ffffff"
-                              strokeWidth="0.45"
-                            />
-                            <text
-                              x={mx}
-                              y={my + 0.75}
-                              fill="#ffffff"
-                              fontSize={scenarioMode === "free_kick" ? "1.85" : "2.1"}
-                              fontWeight="bold"
-                              textAnchor="middle"
-                              className="font-mono select-none"
-                            >
-                              {scenarioMode === "free_kick"
-                                ? `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}% · EV ${shotMetrics.expectedValue.toFixed(2)}`
-                                : `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}%`}
-                            </text>
-                          </g>
-                        );
-                      })()}
-                    </g>
-                  )}
+                    )}
+
+                    {/* Free-kick 4-man wall indicator */}
+                    {scenarioMode === "free_kick" && !isAnimatingPass && (() => {
+                      const wallOpps = oppPlayersForRender.filter((o) => o.position !== "GK" && o.role !== "GK").slice(0, 4);
+                      if (wallOpps.length < 2) return null;
+                      const first = wallOpps[0];
+                      const last = wallOpps[wallOpps.length - 1];
+                      return (
+                        <line
+                          data-testid="free-kick-wall"
+                          x1={first.x}
+                          y1={first.y}
+                          x2={last.x}
+                          y2={last.y}
+                          stroke="#fbbf24"
+                          strokeWidth="1.4"
+                          strokeDasharray="1.5 1.2"
+                          opacity={0.85}
+                        />
+                      );
+                    })()}
+
+                    {/* Shoot Option: Goal-ward white dashed lane + chance pill */}
+                    {shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
+                      <g
+                        onMouseEnter={() => setShotTooltipOpen(true)}
+                        onMouseLeave={() => setShotTooltipOpen(false)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleTakeShot();
+                        }}
+                        className="cursor-pointer"
+                        data-testid="shoot-option"
+                        aria-label={`Shoot, ${shotMetrics.chance}%, ${shotMetrics.riskTier}`}
+                      >
+                        <line
+                          x1={ballHolder.x}
+                          y1={ballHolder.y}
+                          x2={98.2}
+                          y2={50}
+                          stroke="#ffffff"
+                          strokeWidth="1.05"
+                          strokeDasharray="2.2,1.4"
+                          opacity={0.95}
+                        />
+                        {/* Goal Icon at target */}
+                        <g transform="translate(95.5, 47)">
+                          <rect
+                            x="0"
+                            y="0"
+                            width="4"
+                            height="6"
+                            rx="0.6"
+                            fill="rgba(15,23,42,0.85)"
+                            stroke="#ffffff"
+                            strokeWidth="0.5"
+                          />
+                          <line x1="1.3" y1="0" x2="1.3" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                          <line x1="2.7" y1="0" x2="2.7" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
+                        </g>
+                        {/* Chance Pill */}
+                        {(() => {
+                          const mx = (ballHolder.x + 98.2) / 2;
+                          const my = (ballHolder.y + 50) / 2;
+                          return (
+                            <g transform={isPortrait ? `rotate(90 ${mx} ${my})` : undefined}>
+                              <rect
+                                x={mx - (scenarioMode === "free_kick" ? 13 : 8.5)}
+                                y={my - 2.3}
+                                width={scenarioMode === "free_kick" ? 26 : 17}
+                                height="4.6"
+                                rx="2.3"
+                                fill="rgba(15, 23, 42, 0.95)"
+                                stroke="#ffffff"
+                                strokeWidth="0.45"
+                              />
+                              <text
+                                x={mx}
+                                y={my + 0.75}
+                                fill="#ffffff"
+                                fontSize={scenarioMode === "free_kick" ? "1.85" : "2.1"}
+                                fontWeight="bold"
+                                textAnchor="middle"
+                                className="font-mono select-none"
+                              >
+                                {scenarioMode === "free_kick"
+                                  ? `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}% · EV ${shotMetrics.expectedValue.toFixed(2)}`
+                                  : `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}%`}
+                              </text>
+                            </g>
+                          );
+                        })()}
+                      </g>
+                    )}
                   </g>
                 </svg>
 
@@ -3161,42 +3269,42 @@ export default function SimulatePage() {
                 {shotTooltipOpen && shotMetrics && ballHolder && !isShooting && !shotBallTarget && (() => {
                   const shotAnchor = toDisplayCoords((ballHolder.x + 98.2) / 2, (ballHolder.y + 50) / 2, isPortrait);
                   return (
-                  <div
-                    data-testid="shot-tooltip"
-                    className={cn(
-                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2",
-                      isPortrait || shotAnchor.y > 60 ? "-translate-y-[calc(100%+18px)]" : "translate-y-[16px]"
-                    )}
-                    style={{
-                      left: `${shotAnchor.x}%`,
-                      top: `${shotAnchor.y}%`,
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
-                      <span className="font-bold text-white">
-                        {t["simulate.shoot"] || "Shoot"} · EV {shotMetrics.expectedValue.toFixed(2)}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-white/15 text-white">
-                        {shotMetrics.riskTier}
-                      </span>
+                    <div
+                      data-testid="shot-tooltip"
+                      className={cn(
+                        "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2",
+                        isPortrait || shotAnchor.y > 60 ? "-translate-y-[calc(100%+18px)]" : "translate-y-[16px]"
+                      )}
+                      style={{
+                        left: `${shotAnchor.x}%`,
+                        top: `${shotAnchor.y}%`,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
+                        <span className="font-bold text-white">
+                          {t["simulate.shoot"] || "Shoot"} · EV {shotMetrics.expectedValue.toFixed(2)}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-white/15 text-white">
+                          {shotMetrics.riskTier}
+                        </span>
+                      </div>
+                      <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                        {shotMetrics.reasons.slice(0, 3).map((r) => (
+                          <li key={r.key} className="flex items-center justify-between gap-2">
+                            <span className="truncate">{formatEngineReason(r)}</span>
+                            <span
+                              className={cn(
+                                "shrink-0 font-bold",
+                                r.signedImpact >= 0 ? "text-emerald-400" : "text-rose-400"
+                              )}
+                            >
+                              {r.signedImpact >= 0 ? "+" : ""}
+                              {r.signedImpact.toFixed(2)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
-                      {shotMetrics.reasons.slice(0, 3).map((r) => (
-                        <li key={r.key} className="flex items-center justify-between gap-2">
-                          <span className="truncate">{formatEngineReason(r)}</span>
-                          <span
-                            className={cn(
-                              "shrink-0 font-bold",
-                              r.signedImpact >= 0 ? "text-emerald-400" : "text-rose-400"
-                            )}
-                          >
-                            {r.signedImpact >= 0 ? "+" : ""}
-                            {r.signedImpact.toFixed(2)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
                   );
                 })()}
 
@@ -3245,76 +3353,76 @@ export default function SimulatePage() {
                 {(() => {
                   const ballDisplayPos = toDisplayCoords(ballPos.x, ballPos.y, isPortrait);
                   return (
-                <div
-                  ref={ballOuterRef}
-                  className={cn(
-                    "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto min-w-[44px] min-h-[44px] flex items-center justify-center",
-                    isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[25]"
-                  )}
-                  style={{
-                    left: `${ballDisplayPos.x}%`,
-                    top: `${ballDisplayPos.y}%`,
-                    transform:
-                      isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget
-                        ? "translate3d(-50%, -50%, 0)"
-                        : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
-                    transition: isDraggingBall
-                      ? "none"
-                      : isShooting || shotBallTarget
-                        ? "left 500ms ease-out, top 500ms ease-out, transform 200ms ease-out"
-                        : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
-                  }}
-                  onPointerDown={handleBallPointerDown}
-                  onPointerMove={handleBallPointerMove}
-                  onPointerUp={handleBallPointerUp}
-                  onPointerCancel={handleBallPointerUp}
-                  title="Drag to pass"
-                >
-                  <div className="relative flex items-center justify-center">
                     <div
+                      ref={ballOuterRef}
                       className={cn(
-                        "absolute -inset-1.5 rounded-full pointer-events-none transition-opacity",
-                        isPlaying || isAnimatingPass || isReturning
-                          ? "bg-emerald-300/65 blur-[4px] animate-pulse opacity-100"
-                          : "bg-white/35 blur-[2px] opacity-85"
+                        "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto min-w-[44px] min-h-[44px] flex items-center justify-center",
+                        isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[25]"
                       )}
-                    />
-                    <svg
-                      ref={ballSvgRef}
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      className="w-[22px] h-[22px] transition-transform duration-150 hover:scale-105 active:scale-95"
-                      style={{ filter: "drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7))" }}
+                      style={{
+                        left: `${ballDisplayPos.x}%`,
+                        top: `${ballDisplayPos.y}%`,
+                        transform:
+                          isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget
+                            ? "translate3d(-50%, -50%, 0)"
+                            : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
+                        transition: isDraggingBall
+                          ? "none"
+                          : isShooting || shotBallTarget
+                            ? "left 500ms ease-out, top 500ms ease-out, transform 200ms ease-out"
+                            : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
+                      }}
+                      onPointerDown={handleBallPointerDown}
+                      onPointerMove={handleBallPointerMove}
+                      onPointerUp={handleBallPointerUp}
+                      onPointerCancel={handleBallPointerUp}
+                      title="Drag to pass"
                     >
-                      <defs>
-                        <radialGradient id="football-shade" cx="35%" cy="30%" r="70%">
-                          <stop offset="0%" stopColor="#ffffff" />
-                          <stop offset="65%" stopColor="#f8fafc" />
-                          <stop offset="100%" stopColor="#cbd5e1" />
-                        </radialGradient>
-                        <clipPath id="football-clip">
-                          <circle cx="12" cy="12" r="8" />
-                        </clipPath>
-                      </defs>
-                      <circle cx="12" cy="12" r="8" fill="url(#football-shade)" />
-                      <g clipPath="url(#football-clip)">
-                        <line x1="12" y1="8.8" x2="12" y2="4.5" stroke="#0f172a" strokeWidth="0.9" />
-                        <line x1="15" y1="11" x2="19.2" y2="9.6" stroke="#0f172a" strokeWidth="0.9" />
-                        <line x1="13.9" y1="14.6" x2="16.4" y2="18.2" stroke="#0f172a" strokeWidth="0.9" />
-                        <line x1="10.1" y1="14.6" x2="7.6" y2="18.2" stroke="#0f172a" strokeWidth="0.9" />
-                        <line x1="9" y1="11" x2="4.8" y2="9.6" stroke="#0f172a" strokeWidth="0.9" />
-                        <polygon points="12,8.8 15,11 13.9,14.6 10.1,14.6 9,11" fill="#0f172a" />
-                        <polygon points="12,4.5 14.5,3.4 13.5,1 10.5,1 9.5,3.4" fill="#0f172a" />
-                        <polygon points="19.2,9.6 21.4,8.2 22.5,11 20.4,12.8" fill="#0f172a" />
-                        <polygon points="16.4,18.2 19.6,17 20.5,19.8 17.6,21.8" fill="#0f172a" />
-                        <polygon points="7.6,18.2 6.4,21.8 3.5,19.8 4.4,17" fill="#0f172a" />
-                        <polygon points="4.8,9.6 3.6,12.8 1.5,11 2.6,8.2" fill="#0f172a" />
-                      </g>
-                      <circle cx="12" cy="12" r="8" fill="none" stroke="#0f172a" strokeWidth="1.2" />
-                    </svg>
-                  </div>
-                </div>
+                      <div className="relative flex items-center justify-center">
+                        <div
+                          className={cn(
+                            "absolute -inset-1.5 rounded-full pointer-events-none transition-opacity",
+                            isPlaying || isAnimatingPass || isReturning
+                              ? "bg-emerald-300/65 blur-[4px] animate-pulse opacity-100"
+                              : "bg-white/35 blur-[2px] opacity-85"
+                          )}
+                        />
+                        <svg
+                          ref={ballSvgRef}
+                          width="22"
+                          height="22"
+                          viewBox="0 0 24 24"
+                          className="w-[22px] h-[22px] transition-transform duration-150 hover:scale-105 active:scale-95"
+                          style={{ filter: "drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7))" }}
+                        >
+                          <defs>
+                            <radialGradient id="football-shade" cx="35%" cy="30%" r="70%">
+                              <stop offset="0%" stopColor="#ffffff" />
+                              <stop offset="65%" stopColor="#f8fafc" />
+                              <stop offset="100%" stopColor="#cbd5e1" />
+                            </radialGradient>
+                            <clipPath id="football-clip">
+                              <circle cx="12" cy="12" r="8" />
+                            </clipPath>
+                          </defs>
+                          <circle cx="12" cy="12" r="8" fill="url(#football-shade)" />
+                          <g clipPath="url(#football-clip)">
+                            <line x1="12" y1="8.8" x2="12" y2="4.5" stroke="#0f172a" strokeWidth="0.9" />
+                            <line x1="15" y1="11" x2="19.2" y2="9.6" stroke="#0f172a" strokeWidth="0.9" />
+                            <line x1="13.9" y1="14.6" x2="16.4" y2="18.2" stroke="#0f172a" strokeWidth="0.9" />
+                            <line x1="10.1" y1="14.6" x2="7.6" y2="18.2" stroke="#0f172a" strokeWidth="0.9" />
+                            <line x1="9" y1="11" x2="4.8" y2="9.6" stroke="#0f172a" strokeWidth="0.9" />
+                            <polygon points="12,8.8 15,11 13.9,14.6 10.1,14.6 9,11" fill="#0f172a" />
+                            <polygon points="12,4.5 14.5,3.4 13.5,1 10.5,1 9.5,3.4" fill="#0f172a" />
+                            <polygon points="19.2,9.6 21.4,8.2 22.5,11 20.4,12.8" fill="#0f172a" />
+                            <polygon points="16.4,18.2 19.6,17 20.5,19.8 17.6,21.8" fill="#0f172a" />
+                            <polygon points="7.6,18.2 6.4,21.8 3.5,19.8 4.4,17" fill="#0f172a" />
+                            <polygon points="4.8,9.6 3.6,12.8 1.5,11 2.6,8.2" fill="#0f172a" />
+                          </g>
+                          <circle cx="12" cy="12" r="8" fill="none" stroke="#0f172a" strokeWidth="1.2" />
+                        </svg>
+                      </div>
+                    </div>
                   );
                 })()}
 
@@ -3398,11 +3506,11 @@ export default function SimulatePage() {
                   const wallIds =
                     scenarioMode === "free_kick"
                       ? new Set(
-                          oppPlayersForRender
-                            .filter((o) => o.position !== "GK" && o.role !== "GK")
-                            .slice(0, 4)
-                            .map((o) => o.id)
-                        )
+                        oppPlayersForRender
+                          .filter((o) => o.position !== "GK" && o.role !== "GK")
+                          .slice(0, 4)
+                          .map((o) => o.id)
+                      )
                       : null;
                   return oppPlayersForRender.map((opp) => {
                     const isWallToken = wallIds?.has(opp.id) ?? false;
@@ -3753,6 +3861,39 @@ export default function SimulatePage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Demo Mode Overwrite Confirmation for Existing Real Team */}
+      {demoConfirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="demo-confirm-dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3">
+            <h2 className="text-base font-bold text-foreground">Load Demo Mode?</h2>
+            <p className="text-xs text-muted">
+              Active team <span className="font-semibold text-foreground">{session?.team?.name}</span> is currently loaded. Loading demo mode will switch to the Seed XI and demo tactical settings.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDemoConfirmOpen(false)}
+              >
+                Keep My Team
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => void applyDemoPreset()}
+                className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-bold"
+              >
+                Load Demo
+              </Button>
+            </div>
           </div>
         </div>
       )}
