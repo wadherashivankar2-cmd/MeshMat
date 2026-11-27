@@ -18,7 +18,13 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
-import { overallRating, toEnginePlayer } from "@/lib/engine";
+import {
+  ATTRIBUTE_CATALOG,
+  ATTRIBUTE_KEYS,
+  deriveAttributes,
+  overallRating,
+  toEnginePlayer,
+} from "@/lib/engine";
 import { CURATED_STRENGTHS, CURATED_WEAKNESSES, SIGNIFICANT_FACTORS, compressImageToDataUrl } from "../modals/assign-slot-modal";
 
 export interface Player3DCardProps {
@@ -341,9 +347,13 @@ export function Player3DCard({
                           Vice-Captain (VC)
                         </span>
                       )}
-                      {player.significantFactor && (
+                      {player.significantFactor ? (
                         <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-xs">
                           ⭐ {player.significantFactor}
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-muted border border-white/10">
+                          Role: None
                         </span>
                       )}
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-white/90 border border-white/15">
@@ -352,6 +362,65 @@ export function Player3DCard({
                     </div>
                   </div>
                 </div>
+
+                {/* Top 6 & Weakest 2 Attributes */}
+                {(() => {
+                  const engPlayer = toEnginePlayer(player).value;
+                  const derived = deriveAttributes(engPlayer).value.attributes;
+                  const isGk = engPlayer.position === "GK";
+                  const entries = ATTRIBUTE_KEYS.filter(
+                    (k) => isGk || ATTRIBUTE_CATALOG[k].category !== "goalkeeping"
+                  )
+                    .map((k) => ({ key: k, label: ATTRIBUTE_CATALOG[k].label, val: derived[k] }))
+                    .sort((a, b) => b.val - a.val);
+                  const top6 = entries.slice(0, 6);
+                  const weakest2 = entries.slice(-2).reverse();
+                  return (
+                    <div
+                      data-testid="card-attr-bars"
+                      className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-2.5"
+                    >
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                        Top 6 Attributes
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                        {top6.map((item) => (
+                          <div key={item.key} className="space-y-0.5">
+                            <div className="flex justify-between text-[10px] font-mono">
+                              <span className="text-foreground/90 truncate">{item.label}</span>
+                              <span className="font-bold text-emerald-300 tabular-nums">{item.val}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-emerald-400"
+                                style={{ width: `${item.val}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold pt-1">
+                        Weakest 2
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                        {weakest2.map((item) => (
+                          <div key={item.key} className="space-y-0.5">
+                            <div className="flex justify-between text-[10px] font-mono">
+                              <span className="text-foreground/90 truncate">{item.label}</span>
+                              <span className="font-bold text-amber-300 tabular-nums">{item.val}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-amber-400"
+                                style={{ width: `${item.val}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Versatility: Can Also Play */}
                 <div className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-1.5">
