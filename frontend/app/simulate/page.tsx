@@ -651,6 +651,7 @@ export default function SimulatePage() {
   const currentStep: SimStep | null = steps[currentStepIdx] || steps[0] || null;
 
   const isPortrait = useIsPortraitPitch();
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
 
   useEffect(() => {
     const el = simPitchWrapperRef.current;
@@ -2543,7 +2544,7 @@ export default function SimulatePage() {
                     variant="primary"
                     size="sm"
                     onClick={() => handleRunCoachPlay()}
-                    className="text-[11px] font-black px-3 py-1 h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1"
+                    className="text-[11px] font-black px-3 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1"
                   >
                     <Play className="w-3 h-3 fill-current" />
                     <span>Run This on Play</span>
@@ -2553,14 +2554,14 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Floating Glassmorphic Controls Dock */}
-            <div className="w-full shrink-0 flex items-center justify-between mb-2 px-3 py-1.5 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
-              <div className="flex items-center gap-2">
+            <div className="w-full shrink-0 flex flex-wrap items-center justify-between gap-2 mb-2 px-3 py-1.5 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
                   size="sm"
                   onClick={() => setIsPlaying(!isPlaying)}
                   className={cn(
-                    "h-8 text-xs font-black min-w-[90px] gap-1.5 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
+                    "min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-black min-w-[84px] sm:min-w-[90px] gap-1.5 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
                     isPlaying && "ring-2 ring-emerald-400/50 bg-emerald-500/20 text-white border-emerald-400/70"
                   )}
                 >
@@ -2579,7 +2580,7 @@ export default function SimulatePage() {
                   size="sm"
                   onClick={handleReset}
                   disabled={isPlaying}
-                  className="h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Replay</span>
@@ -2591,13 +2592,23 @@ export default function SimulatePage() {
                   disabled={isPlaying}
                   data-testid="new-seed-btn"
                   title={`Seed: ${playSeed}`}
-                  className="h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
                 >
                   <span>{t["simulate.newSeed"] || "New seed"}</span>
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="mobile-controls-btn"
+                  onClick={() => setMobileControlsOpen(true)}
+                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-foreground border-primary/40"
+                >
+                  <Activity className="w-3.5 h-3.5 text-primary" />
+                  <span>Controls</span>
+                </Button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
@@ -2657,7 +2668,7 @@ export default function SimulatePage() {
                   { label: t["simulate.opp"] || "Opp", color: "#FBBF24", data: ratingsStrip.opp },
                 ] as const
               ).map((side) => (
-                <div key={side.label} className="flex items-center gap-3 flex-1 min-w-[260px]">
+                <div key={side.label} className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[240px]">
                   <span className="font-black uppercase w-7 shrink-0" style={{ color: side.color }}>
                     {side.label}
                   </span>
@@ -2720,24 +2731,6 @@ export default function SimulatePage() {
                       `repeating-linear-gradient(${isPortrait ? "0deg" : "90deg"}, transparent, transparent 40px, rgba(0,0,0,0.25) 40px, rgba(0,0,0,0.25) 80px)`,
                   }}
                 />
-
-                {/* Legend along the pitch's bottom edge */}
-                <div className="absolute bottom-3 left-3 z-30 pointer-events-none select-none">
-                  <div className="flex items-center gap-4 px-3.5 py-1.5 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-white/15 text-xs font-mono shadow-2xl">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-5 h-1 rounded-full bg-[#22c55e] inline-block shadow-[0_0_8px_#22c55e]" />
-                      <span className="text-[#22c55e] font-bold">{t["simulate.optimal"] || "Optimal"}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-5 h-1 rounded-full bg-[#38bdf8] inline-block shadow-[0_0_8px_#38bdf8]" />
-                      <span className="text-[#38bdf8] font-bold">{t["simulate.defensive"] || "Defensive"}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-5 h-1 rounded-full bg-[#ef4444] inline-block shadow-[0_0_8px_#ef4444]" />
-                      <span className="text-[#ef4444] font-bold">{t["simulate.risky"] || "Risky"}</span>
-                    </div>
-                  </div>
-                </div>
 
                 {/* Tactical Pitch Markings SVG */}
                 <svg
@@ -2880,7 +2873,7 @@ export default function SimulatePage() {
                               markerEnd={c.marker}
                               opacity={isSelected ? 1 : 0.92}
                             />
-                            {/* Percentage only pill (tap to toggle tooltip) */}
+                            {/* Percentage only pill (tap to toggle tooltip, >=44px hit target) */}
                             <g
                               data-testid={`lane-pill-${pathway.to_player_id}`}
                               transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}
@@ -2889,6 +2882,11 @@ export default function SimulatePage() {
                                 setPinnedLaneId((prev) => (prev === pathway.id ? null : pathway.id));
                               }}
                             >
+                              <rect
+                                x={midX - 7} y={midY - 6.5}
+                                width={14} height={13}
+                                fill="transparent"
+                              />
                               <rect
                                 x={midX - pillW / 2} y={midY - pillH / 2}
                                 width={pillW} height={pillH}
@@ -3107,7 +3105,9 @@ export default function SimulatePage() {
                     data-testid="lane-tooltip"
                     className={cn(
                       "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px]",
-                      activeTooltipInfo.anchor.y > 60 ? "-translate-y-[calc(100%+14px)]" : "translate-y-[14px]",
+                      (isPortrait ? activeTooltipInfo.anchor.y >= 22 : activeTooltipInfo.anchor.y > 60)
+                        ? "-translate-y-[calc(100%+18px)]"
+                        : "translate-y-[14px]",
                       activeTooltipInfo.anchor.x > 72
                         ? "-translate-x-[85%]"
                         : activeTooltipInfo.anchor.x < 28
@@ -3161,7 +3161,10 @@ export default function SimulatePage() {
                   return (
                   <div
                     data-testid="shot-tooltip"
-                    className="absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2 translate-y-[16px]"
+                    className={cn(
+                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2",
+                      isPortrait || shotAnchor.y > 60 ? "-translate-y-[calc(100%+18px)]" : "translate-y-[16px]"
+                    )}
                     style={{
                       left: `${shotAnchor.x}%`,
                       top: `${shotAnchor.y}%`,
@@ -3436,6 +3439,24 @@ export default function SimulatePage() {
               </div>
             </div>
 
+            {/* Lane Legend Strip (always visible below pitch, never covers tokens) */}
+            <div className="w-full shrink-0 mt-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-1 rounded-full bg-[#22c55e] inline-block shadow-[0_0_8px_#22c55e]" />
+                  <span className="text-[#22c55e] font-bold">{t["simulate.optimal"] || "Optimal"}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-1 rounded-full bg-[#38bdf8] inline-block shadow-[0_0_8px_#38bdf8]" />
+                  <span className="text-[#38bdf8] font-bold">{t["simulate.defensive"] || "Defensive"}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-1 rounded-full bg-[#ef4444] inline-block shadow-[0_0_8px_#ef4444]" />
+                  <span className="text-[#ef4444] font-bold">{t["simulate.risky"] || "Risky"}</span>
+                </div>
+              </div>
+            </div>
+
             {/* Coaching Insight Strip + Team Ring Legend */}
             <div className="w-full shrink-0 mt-2 px-3 py-2 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
@@ -3465,15 +3486,27 @@ export default function SimulatePage() {
             </div>
           </div>
 
-          {/* RIGHT: 280px Collapsible Control Panel with 6 Dropdowns as Compact Stacked Selects */}
+          {/* Mobile/Tablet (< 1024px) Bottom Sheet Backdrop for Controls */}
+          {mobileControlsOpen && (
+            <div
+              onClick={() => setMobileControlsOpen(false)}
+              className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden"
+            />
+          )}
+
+          {/* RIGHT: 280px Collapsible Control Panel (Bottom Sheet on < 1024px) */}
           <div
+            data-testid="simulate-controls-panel"
             className={cn(
-              "shrink-0 transition-all duration-200 border rounded-2xl bg-surface p-4 flex flex-col gap-3 shadow-xl lg:h-full lg:overflow-y-auto",
-              controlPanelCollapsed ? "w-full lg:w-14 items-center" : "w-full lg:w-[280px]"
+              "shrink-0 transition-all duration-200 border bg-surface p-4 flex-col gap-3 shadow-2xl",
+              mobileControlsOpen
+                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-3xl max-h-[72dvh] overflow-y-auto border-white/15 pb-6"
+                : "hidden lg:flex rounded-2xl lg:h-full lg:overflow-y-auto",
+              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-14 items-center" : "lg:w-[280px]"
             )}
           >
             <div className="w-full flex items-center justify-between pb-2 border-b border-white/10">
-              {!controlPanelCollapsed && (
+              {(!controlPanelCollapsed || mobileControlsOpen) && (
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-primary" />
                   <span className="text-xs font-black uppercase tracking-wider text-foreground">
@@ -3483,8 +3516,16 @@ export default function SimulatePage() {
               )}
               <button
                 type="button"
+                onClick={() => setMobileControlsOpen(false)}
+                className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto flex items-center justify-center"
+                aria-label="Close controls"
+              >
+                <ChevronDown className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setControlPanelCollapsed(!controlPanelCollapsed)}
-                className="p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
+                className="hidden lg:flex p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
                 title={controlPanelCollapsed ? "Expand panel" : "Collapse panel"}
               >
                 {controlPanelCollapsed ? (
@@ -3495,7 +3536,7 @@ export default function SimulatePage() {
               </button>
             </div>
 
-            {!controlPanelCollapsed && (
+            {(!controlPanelCollapsed || mobileControlsOpen) && (
               <div className="space-y-3.5 w-full">
                 {/* 1. Match Scenario */}
                 <div className="space-y-1">
