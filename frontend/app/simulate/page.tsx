@@ -15,13 +15,23 @@ import {
   OpponentStrengthPreset,
 } from "@/lib/v2-store";
 import {
+  ENGINE_CONFIG,
   OPPONENT_STRENGTHS,
   applyScenarioPositions,
   computeTeamRatingsStrip,
+  evaluateAllLanes,
+  evaluatePass,
   evaluateSimulateLanes,
   evaluateSimulateShot,
+  getPlaystyleEffects,
+  mapManagerToPlaystyle,
+  mapPassRisk,
+  mapSquadFormation,
+  mapTacticalStyleToPlaystyle,
+  mapTempo,
   resolvePassAttempt,
   resolveShotAttempt,
+  toEngineTeam,
   type RiskTier,
   type ReasonFactor,
 } from "@/lib/engine";
@@ -254,6 +264,120 @@ const OPPOSITION_SCENARIOS: OppositionScenario[] = [
     tagline: "Rest-defense 2-3 locking structure + immediate 6-second counter-press trap on turnover (Gegenpressing vs Counter-Attack).",
   },
 ];
+
+// Shared risk-tier palette used by Pitch SVG, Legend, Tooltip, and Playcard Export
+const PASS_TIER_COLORS: Record<
+  PathwayRiskLevel,
+  {
+    stroke: string;
+    marker: string;
+    markerId: string;
+    text: string;
+    bg: string;
+    labelKey: string;
+    fallbackLabel: string;
+  }
+> = {
+  defensive: {
+    stroke: "#38bdf8",
+    marker: "url(#arrow-defensive)",
+    markerId: "arrow-defensive",
+    text: "#38bdf8",
+    bg: "rgba(8,47,73,0.95)",
+    labelKey: "simulate.defensive",
+    fallbackLabel: "Defensive",
+  },
+  fair: {
+    stroke: "#22c55e",
+    marker: "url(#arrow-fair)",
+    markerId: "arrow-fair",
+    text: "#22c55e",
+    bg: "rgba(5,46,22,0.95)",
+    labelKey: "simulate.fair",
+    fallbackLabel: "Fair",
+  },
+  risky: {
+    stroke: "#fbbf24",
+    marker: "url(#arrow-risky)",
+    markerId: "arrow-risky",
+    text: "#fbbf24",
+    bg: "rgba(69,26,3,0.95)",
+    labelKey: "simulate.risky",
+    fallbackLabel: "Risky",
+  },
+  super_risky: {
+    stroke: "#fb7185",
+    marker: "url(#arrow-super-risky)",
+    markerId: "arrow-super-risky",
+    text: "#fb7185",
+    bg: "rgba(76,5,25,0.95)",
+    labelKey: "simulate.superRisky",
+    fallbackLabel: "Super Risky",
+  },
+};
+
+const RISK_TIER_TO_LEVEL: Record<RiskTier, PathwayRiskLevel> = {
+  Defensive: "defensive",
+  Fair: "fair",
+  Risky: "risky",
+  "Super Risky": "super_risky",
+};
+
+function computeProgressionValueAndW(
+  holder: { x: number; y: number },
+  recv: { x: number; y: number },
+  distanceM: number,
+  engineOpps: Array<{ x: number }>,
+  selectedManager: string,
+  playstyle: string,
+  passRisk: string
+): { progressionValue: number; w: number } {
+  const primary = mapManagerToPlaystyle(selectedManager).value;
+  const secondary = mapTacticalStyleToPlaystyle(playstyle).value;
+  const riskVal = mapPassRisk(passRisk).value;
+  const pFx = getPlaystyleEffects(primary).value;
+  const sFx = getPlaystyleEffects(secondary).value;
+  const secW = ENGINE_CONFIG.adapter.secondaryPlaystyleWeight;
+  const blendedDirectness = pFx.directness * (1 - secW) + sFx.directness * secW;
+  const riskMin = ENGINE_CONFIG.adapter.passRiskMap.safe;
+  const riskMax = ENGINE_CONFIG.adapter.passRiskMap.high;
+  const blendedRisk = pFx.riskAppetite * (1 - secW) + sFx.riskAppetite * secW;
+  const riskInputNorm = Math.max(
+    0,
+    Math.min(1, (riskVal - riskMin) / Math.max(0.01, riskMax - riskMin))
+  );
+  const riskNorm = Math.max(0, Math.min(1, riskInputNorm * 0.65 + blendedRisk * 0.35));
+  const progCfg = ENGINE_CONFIG.adapter.progression;
+  const w =
+    progCfg.riskExponentMin + riskNorm * (progCfg.riskExponentMax - progCfg.riskExponentMin);
+
+  const pitchLen = ENGINE_CONFIG.pitch.lengthM;
+  const halfWidth = ENGINE_CONFIG.pitch.widthM / 2;
+  const metresGain = Math.max(0, recv.x - holder.x) / 45;
+  let brokenLines = 0;
+  for (const opp of engineOpps) {
+    if (opp.x > holder.x && opp.x <= recv.x) brokenLines += 1;
+  }
+  const lineBreak = Math.min(1, brokenLines / 4);
+  const zoneThreat =
+    (recv.x / pitchLen) * 0.7 + (1 - Math.abs(recv.y - halfWidth) / halfWidth) * 0.3;
+  const shortLinkPref =
+    distanceM <= 25 && blendedDirectness < 0.4 ? (0.4 - blendedDirectness) * 1.4 : 0;
+  const progressionValue = Math.max(
+    0.2,
+    Math.min(
+      1.6,
+      progCfg.baseValue +
+        progCfg.metresGainWeight *
+          (0.35 + blendedDirectness * progCfg.directnessShift) *
+          metresGain +
+        progCfg.lineBreakBonus * lineBreak +
+        progCfg.zoneThreatWeight * zoneThreat +
+        shortLinkPref
+    )
+  );
+  return { progressionValue, w };
+}
 
 // Sequence Step for Decision Timeline
 interface SequenceStep {
@@ -489,7 +613,6 @@ export default function SimulatePage() {
 
   const [manualHolderId, setManualHolderId] = useState<string | null>(null);
   const [manualBallPos, setManualBallPos] = useState<{ x: number; y: number } | null>(null);
-  const [manualOptions, setManualOptions] = useState<any[] | null>(null);
   const [manualInsight, setManualInsight] = useState<string | null>(null);
 
   const pitchRef = useRef<HTMLDivElement>(null);
@@ -682,6 +805,8 @@ export default function SimulatePage() {
   const playRef = useRef({
     executePassStep: null as null | ((fromId: string, toId: string, mode: "pass" | "through_ball", drop?: { x: number; y: number }, pw?: TacticalPathway) => void),
     activePathways: [] as TacticalPathway[],
+    laneDetailsMap: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number; passType?: string }>(),
+    passRisk: "balanced",
     activeHolderId: undefined as string | undefined,
     lastPasserId: null as string | null,
     playCount: 0,
@@ -695,15 +820,39 @@ export default function SimulatePage() {
     }
 
     const runNextPlayPass = () => {
-      const { executePassStep: exec, activePathways: pws, activeHolderId: fromId, lastPasserId } = playRef.current;
+      const {
+        executePassStep: exec,
+        activePathways: pws,
+        laneDetailsMap: details,
+        passRisk: riskSetting,
+        activeHolderId: fromId,
+        lastPasserId,
+      } = playRef.current;
       if (!exec || !fromId || pws.length === 0 || playRef.current.playCount >= 4) {
         setIsPlaying(false);
         return;
       }
-      const preferred =
-        pws.find((pw) => pw.to_player_id !== lastPasserId && (pw.risk_level === "fair" || pw.risk_level === "risky")) ||
-        pws.find((pw) => pw.to_player_id !== lastPasserId) ||
-        pws[0];
+      const nonSelf = pws.filter((pw) => pw.to_player_id !== fromId);
+      const nonBacktrack = nonSelf.filter((pw) => pw.to_player_id !== lastPasserId);
+      const basePool = nonBacktrack.length > 0 ? nonBacktrack : nonSelf;
+      const riskMode = riskSetting.trim().toLowerCase();
+      let candidatePool = basePool;
+      if (riskMode === "safe") {
+        const safeOnly = basePool.filter(
+          (pw) => pw.risk_level === "defensive" || pw.risk_level === "fair"
+        );
+        if (safeOnly.length > 0) candidatePool = safeOnly;
+      } else if (riskMode === "high") {
+        const riskyOnly = basePool.filter(
+          (pw) => pw.risk_level === "risky" || pw.risk_level === "super_risky"
+        );
+        if (riskyOnly.length > 0) candidatePool = riskyOnly;
+      }
+      const preferred = [...candidatePool].sort((a, b) => {
+        const evA = details.get(a.id)?.expectedValue ?? a.success_prob / 100;
+        const evB = details.get(b.id)?.expectedValue ?? b.success_prob / 100;
+        return evB - evA;
+      })[0];
       if (!preferred || preferred.to_player_id === fromId) {
         setIsPlaying(false);
         return;
@@ -730,7 +879,6 @@ export default function SimulatePage() {
     setInteractiveStep(null);
     setManualHolderId(null);
     setManualBallPos(null);
-    setManualOptions(null);
     setManualInsight(null);
     setIsDraggingBall(false);
     setDragPos(null);
@@ -1029,7 +1177,6 @@ export default function SimulatePage() {
         : opp
     );
   }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape, gkSaveTarget]);
-  const rawPassingOptions = interactiveStep?.passingOptions || currentStep?.passingOptions || [];
 
   const scenarioAdjusted = useMemo(() => {
     const holderId =
@@ -1334,8 +1481,7 @@ export default function SimulatePage() {
   const laneEvalMemo = useMemo(() => {
     if (
       settledSnapshot.userPlayers.length < 2 ||
-      !settledSnapshot.ballHolderId ||
-      (manualOptions && manualOptions.length === 0)
+      !settledSnapshot.ballHolderId
     ) {
       return { pathways: [] as TacticalPathway[], details: new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number; passType?: string }>(), evalMs: 0 };
     }
@@ -1354,17 +1500,72 @@ export default function SimulatePage() {
       passDelivery: passTypeMode,
       scenarioMode,
     });
+
+    let lanes = res.value;
+    if (
+      scenarioMode === "open_play" &&
+      passTypeMode === "auto" &&
+      lanes.length > 0 &&
+      !lanes.some((l) => l.passType === "throughBall")
+    ) {
+      const engineUsers = toEngineTeam(settledSnapshot.userPlayers, { isOpponent: false }).value;
+      const engineOpps = toEngineTeam(settledSnapshot.opponentPlayers, {
+        isOpponent: true,
+        opponentStrength,
+      }).value;
+      const holder = engineUsers.find((p) => p.player.id === settledSnapshot.ballHolderId);
+      if (holder) {
+        const teammates = engineUsers.filter((p) => p.player.id !== holder.player.id);
+        const tbAll = evaluateAllLanes(holder, teammates, engineOpps, {
+          formation: mapSquadFormation(squadFormationId).value,
+          playstyle: mapManagerToPlaystyle(selectedManager).value,
+          secondaryPlaystyle: mapTacticalStyleToPlaystyle(playstyle).value,
+          secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
+          riskAppetite: mapPassRisk(passRisk).value,
+          tempo: mapTempo(tempo).value,
+          passType: "throughBall",
+        }).value
+          .filter((item) => item.evaluation.unlocked)
+          .map((item) => {
+            const recv = engineUsers.find((u) => u.player.id === item.targetId) ?? holder;
+            const { progressionValue, w } = computeProgressionValueAndW(
+              holder,
+              recv,
+              item.evaluation.distanceM,
+              engineOpps,
+              selectedManager,
+              playstyle,
+              passRisk
+            );
+            return {
+              ...item,
+              progressionValue: Number(progressionValue.toFixed(4)),
+              expectedValue: Number(
+                (item.evaluation.successProbability * Math.pow(progressionValue, w)).toFixed(4)
+              ),
+            };
+          })
+          .sort((a, b) => (b.expectedValue ?? 0) - (a.expectedValue ?? 0));
+
+        if (tbAll.length > 0) {
+          const keptIds = new Set(lanes.slice(0, -1).map((l) => l.targetId));
+          const bestTb = tbAll.find((item) => !keptIds.has(item.targetId)) ?? tbAll[0];
+          const nextLanes = [...lanes];
+          const existingIdx = nextLanes.findIndex((l) => l.targetId === bestTb.targetId);
+          if (existingIdx !== -1 && existingIdx < nextLanes.length - 1) {
+            nextLanes[existingIdx] = bestTb;
+          } else {
+            nextLanes[nextLanes.length - 1] = bestTb;
+          }
+          lanes = nextLanes;
+        }
+      }
+    }
+
     const evalMs = typeof performance !== "undefined" ? performance.now() - t0 : 0;
 
-    const riskMap: Record<RiskTier, PathwayRiskLevel> = {
-      Defensive: "defensive",
-      Fair: "fair",
-      Risky: "risky",
-      "Super Risky": "super_risky",
-    };
-
     const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number; passType?: string }>();
-    const pathways: TacticalPathway[] = res.value.map((item) => {
+    const pathways: TacticalPathway[] = lanes.map((item) => {
       const target = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
       const pwId = `eng_pw_${settledSnapshot.ballHolderId}_${item.targetId}_${item.passType}`;
       details.set(pwId, {
@@ -1380,7 +1581,7 @@ export default function SimulatePage() {
         to_player_id: item.targetId,
         target_player: target,
         pass_mode: item.passType === "throughBall" ? "through_ball" : "pass",
-        risk_level: riskMap[item.evaluation.riskTier],
+        risk_level: RISK_TIER_TO_LEVEL[item.evaluation.riskTier],
         target_coords: { x: target?.x ?? 50, y: target?.y ?? 50 },
         success_prob: Math.round(item.evaluation.successProbability * 100),
         cosine_fit: Math.round(item.evaluation.successProbability * 100) / 100,
@@ -1394,7 +1595,6 @@ export default function SimulatePage() {
     return { pathways, details, evalMs };
   }, [
     settledSnapshot,
-    manualOptions,
     squadFormationId,
     opponentStrength,
     selectedManager,
@@ -1637,10 +1837,7 @@ export default function SimulatePage() {
         const x2 = pitchX + (target.x / 100) * pitchW;
         const y2 = pitchY + (target.y / 100) * pitchH;
 
-        let col = "#06b6d4";
-        if (pw.risk_level === "defensive") col = "#10b981";
-        else if (pw.risk_level === "risky") col = "#f59e0b";
-        else if (pw.risk_level === "super_risky") col = "#f43f5e";
+        const col = (PASS_TIER_COLORS[pw.risk_level] || PASS_TIER_COLORS.fair).stroke;
 
         // Draw line
         ctx.strokeStyle = col;
@@ -1998,169 +2195,6 @@ export default function SimulatePage() {
     setReplayStepIdx(-1);
   }, []);
 
-  // Fallback local Markov pass calculator
-  const handleLocalPassToPlayer = useCallback(
-    (targetId: string) => {
-      if (!ballHolder || targetId === ballHolder.id) return;
-      const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
-      if (!targetPlayer) return;
-
-      setManualHolderId(targetId);
-      setManualBallPos({ x: targetPlayer.x + 1.8, y: targetPlayer.y + 2.0 });
-
-      const teammates = activeUserPlayers.filter((u) => u.id !== targetId);
-      const scored = teammates.map((receiver) => {
-        const dx = receiver.x - targetPlayer.x;
-        const dy = receiver.y - targetPlayer.y;
-        const dist = Math.hypot(dx, dy);
-
-        let logit = 2.0;
-        if (dist >= 14 && dist <= 36) logit += 1.4;
-        if (dx > 5) logit += (dx / 25.0) * 1.6;
-        if (receiver.leadershipRole === "captain" || targetPlayer.leadershipRole === "captain") logit += 0.8;
-        if (receiver.significantFactor === "Playmaker") logit += 0.7;
-        if (receiver.significantFactor === "Speedster" && dx > 12) logit += 0.85;
-        if (receiver.significantFactor === "Clinical Finisher" && receiver.x > 68) logit += 1.1;
-
-        const synergy = Math.min(Math.max(Math.round(66 + logit * 5.8), 68), 98);
-        return {
-          targetPlayerId: receiver.id,
-          targetPlayer: receiver,
-          logit,
-          synergy,
-          reason:
-            receiver.significantFactor === "Playmaker"
-              ? "Central Playmaker anchor"
-              : receiver.significantFactor === "Speedster" && dx > 10
-                ? "Sprint behind defensive line"
-                : receiver.leadershipRole === "captain"
-                  ? "Captain leadership triangle"
-                  : dx > 15
-                    ? "Forward vertical penetration"
-                    : "Recycle & retain possession",
-        };
-      });
-
-      const maxLogit = Math.max(...scored.map((s) => s.logit));
-      const expVals = scored.map((s) => Math.exp((s.logit - maxLogit) / 0.85));
-      const sumExp = expVals.reduce((a, b) => a + b, 0);
-
-      const ranked = scored
-        .map((item, idx) => ({
-          ...item,
-          probability: Math.round((expVals[idx] / sumExp) * 1000) / 10,
-        }))
-        .sort((a, b) => b.probability - a.probability)
-        .slice(0, 3)
-        .map((item, idx) => ({
-          ...item,
-          rank: (idx + 1) as 1 | 2 | 3,
-          arrowType: idx === 0 ? ("solid_gold" as const) : ("dashed_cyan" as const),
-        }));
-
-      const freshPathways: TacticalPathway[] = [
-        {
-          id: `local_pw_def_${targetId}`,
-          from_player_id: targetId,
-          to_player_id: scored[0]?.targetPlayerId || targetId,
-          target_player: scored[0]?.targetPlayer,
-          pass_mode: "pass",
-          risk_level: "defensive",
-          target_coords: { x: scored[0]?.targetPlayer?.x || 50, y: scored[0]?.targetPlayer?.y || 50 },
-          success_prob: Math.min(Math.max(Math.round(82 + (scored[0]?.synergy || 70) * 0.15), 80), 96),
-          cosine_fit: 0.88,
-          tactical_reason: "Defensive • Safe Retention",
-          label: `Safe Recycle to ${scored[0]?.targetPlayer?.name || "teammate"}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        },
-        {
-          id: `local_pw_fair_${targetId}`,
-          from_player_id: targetId,
-          to_player_id: scored[1]?.targetPlayerId || scored[0]?.targetPlayerId || targetId,
-          target_player: scored[1]?.targetPlayer || scored[0]?.targetPlayer,
-          pass_mode: "pass",
-          risk_level: "fair",
-          target_coords: { x: scored[1]?.targetPlayer?.x || 50, y: scored[1]?.targetPlayer?.y || 50 },
-          success_prob: Math.min(Math.max(Math.round(72 + (scored[1]?.synergy || 70) * 0.12), 70), 88),
-          cosine_fit: 0.82,
-          tactical_reason: "Fair • Progressive Circulation",
-          label: `Balanced Progression to ${scored[1]?.targetPlayer?.name || "midfielder"}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        },
-        {
-          id: `local_pw_risky_${targetId}`,
-          from_player_id: targetId,
-          to_player_id: scored[2]?.targetPlayerId || scored[0]?.targetPlayerId || targetId,
-          target_player: scored[2]?.targetPlayer || scored[0]?.targetPlayer,
-          pass_mode: "pass",
-          risk_level: "risky",
-          target_coords: { x: scored[2]?.targetPlayer?.x || 50, y: scored[2]?.targetPlayer?.y || 50 },
-          success_prob: Math.min(Math.max(Math.round(62 + (scored[2]?.synergy || 65) * 0.1), 58), 79),
-          cosine_fit: 0.74,
-          tactical_reason: "Risky • Line-Breaking Penetration",
-          label: `Line-Breaker to ${scored[2]?.targetPlayer?.name || "forward"}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        },
-        {
-          id: `local_pw_super_${targetId}`,
-          from_player_id: targetId,
-          to_player_id: scored[scored.length - 1]?.targetPlayerId || targetId,
-          target_player: scored[scored.length - 1]?.targetPlayer,
-          pass_mode: "through_ball",
-          risk_level: "super_risky",
-          target_coords: { x: scored[scored.length - 1]?.targetPlayer?.x || 50, y: scored[scored.length - 1]?.targetPlayer?.y || 50 },
-          success_prob: Math.min(Math.max(Math.round(48 + (scored[scored.length - 1]?.synergy || 60) * 0.08), 45), 66),
-          cosine_fit: 0.65,
-          tactical_reason: "Super Risky • Final Third Through-Ball",
-          label: `Killer Through-Ball to ${scored[scored.length - 1]?.targetPlayer?.name || "runner"}`,
-          teammate_movements: [],
-          opponent_shifts: [],
-        },
-      ];
-
-      setInteractiveStep((prev) => ({
-        userPlayers: prev?.userPlayers || activeUserPlayers,
-        opponentPlayers: prev?.opponentPlayers || [],
-        ballPos: { x: targetPlayer.x + 1.8, y: targetPlayer.y + 2.0 },
-        ballHolderId: targetId,
-        passingOptions: ranked,
-        pathways: freshPathways,
-        insight: `Pass to ${targetPlayer.name}.`,
-      }));
-
-      setManualOptions(ranked);
-      setManualInsight(
-        `Pass to ${targetPlayer.name}.`
-      );
-
-      // Record in Multi-Move Play Sequence Recorder if active
-      if (isRecordingPlay) {
-        setRecordedMoves((prev) => {
-          if (prev.length >= 5) return prev;
-          return [
-            ...prev,
-            {
-              moveIndex: prev.length + 1,
-              fromName: ballHolder?.name || "Player",
-              toName: targetPlayer.name,
-              fromId: ballHolder?.id || "p0",
-              toId: targetId,
-              userPlayers: activeUserPlayers,
-              opponentPlayers: [],
-              ballPos: { x: targetPlayer.x + 1.8, y: targetPlayer.y + 2.0 },
-              ballHolderId: targetId,
-              insight: `Interactive transfer to ${targetPlayer.name}`,
-            },
-          ];
-        });
-      }
-    },
-    [ballHolder, activeUserPlayers, isRecordingPlay]
-  );
-
   // Rule-based synchronized movement step execution with deterministic engine resolution
   const executePassStep = useCallback(
     (
@@ -2235,7 +2269,6 @@ export default function SimulatePage() {
       setInteractiveStep(newStepData);
       setManualHolderId(syncOut.ballHolderId);
       setManualBallPos(syncOut.ballPos);
-      setManualOptions(null);
       setManualInsight(syncOut.insight);
       setSelectedPasserId(null);
       setSelectedPathwayId(pathwayContext?.id || null);
@@ -2304,8 +2337,78 @@ export default function SimulatePage() {
   useEffect(() => {
     playRef.current.executePassStep = executePassStep;
     playRef.current.activePathways = activePathways;
+    playRef.current.laneDetailsMap = laneDetailsMap;
+    playRef.current.passRisk = passRisk;
     playRef.current.activeHolderId = activeHolderId;
-  }, [executePassStep, activePathways, activeHolderId]);
+  }, [executePassStep, activePathways, laneDetailsMap, passRisk, activeHolderId]);
+
+  const resolveUiPassMode = useCallback(
+    (fromId: string, toId: string): "pass" | "through_ball" => {
+      if (passTypeMode === "feet") return "pass";
+      if (passTypeMode === "through") return "through_ball";
+      if (scenarioMode === "throw_in") return "pass";
+
+      const engineUsers = toEngineTeam(effectiveUserPlayers, { isOpponent: false }).value;
+      const engineOpps = toEngineTeam(effectiveOpponentPlayers, {
+        isOpponent: true,
+        opponentStrength,
+      }).value;
+      const holder = engineUsers.find((p) => p.player.id === fromId);
+      const recv = engineUsers.find((p) => p.player.id === toId);
+      if (!holder || !recv) return "pass";
+
+      const ctx = {
+        formation: mapSquadFormation(squadFormationId).value,
+        playstyle: mapManagerToPlaystyle(selectedManager).value,
+        secondaryPlaystyle: mapTacticalStyleToPlaystyle(playstyle).value,
+        secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
+        riskAppetite: mapPassRisk(passRisk).value,
+        tempo: mapTempo(tempo).value,
+        noOffside: false,
+        markingScale: 1,
+      };
+      const passEval = evaluatePass(holder, recv, engineOpps, {
+        ...ctx,
+        passType: "pass",
+      }).value;
+      const throughEval = evaluatePass(holder, recv, engineOpps, {
+        ...ctx,
+        passType: "throughBall",
+      }).value;
+
+      const { progressionValue, w } = computeProgressionValueAndW(
+        holder,
+        recv,
+        passEval.distanceM,
+        engineOpps,
+        selectedManager,
+        playstyle,
+        passRisk
+      );
+      const passEv = passEval.successProbability * Math.pow(progressionValue, w);
+      const throughEv = throughEval.successProbability * Math.pow(progressionValue, w);
+
+      if (throughEval.unlocked && !passEval.unlocked) return "through_ball";
+      if (passEval.unlocked && !throughEval.unlocked) return "pass";
+      if (throughEval.unlocked && passEval.unlocked) {
+        return throughEv > passEv ? "through_ball" : "pass";
+      }
+      if (throughEval.offside) return "pass";
+      return throughEv > passEv ? "through_ball" : "pass";
+    },
+    [
+      passTypeMode,
+      scenarioMode,
+      effectiveUserPlayers,
+      effectiveOpponentPlayers,
+      opponentStrength,
+      squadFormationId,
+      selectedManager,
+      playstyle,
+      passRisk,
+      tempo,
+    ]
+  );
 
   // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
   const handlePlayerClick = useCallback(
@@ -2329,23 +2432,10 @@ export default function SimulatePage() {
       const targetPlayer = activeUserPlayers.find((u) => u.id === clickedPlayerId);
       if (!targetPlayer) return;
 
-      const passerPlayer = activeUserPlayers.find((u) => u.id === selectedPasserId) || ballHolder;
-      let chosenMode: "pass" | "through_ball" = "pass";
-      if (passTypeMode === "through") {
-        chosenMode = "through_ball";
-      } else if (passTypeMode === "auto") {
-        if (targetPlayer.x - passerPlayer.x > 8.0) {
-          chosenMode = "through_ball";
-        } else {
-          chosenMode = "pass";
-        }
-      } else {
-        chosenMode = "pass";
-      }
-
+      const chosenMode = resolveUiPassMode(selectedPasserId, clickedPlayerId);
       executePassStep(selectedPasserId, clickedPlayerId, chosenMode);
     },
-    [isDraggingBall, selectedPasserId, activeUserPlayers, ballHolder, passTypeMode, executePassStep]
+    [isDraggingBall, selectedPasserId, activeUserPlayers, resolveUiPassMode, executePassStep]
   );
 
   // Double-click teammate pass execution
@@ -2356,23 +2446,10 @@ export default function SimulatePage() {
       const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
       if (!targetPlayer) return;
 
-      const passerPlayer = activeUserPlayers.find((u) => u.id === fromId) || ballHolder;
-      let chosenMode: "pass" | "through_ball" = "pass";
-      if (passTypeMode === "through") {
-        chosenMode = "through_ball";
-      } else if (passTypeMode === "auto") {
-        if (targetPlayer.x - passerPlayer.x > 8.0) {
-          chosenMode = "through_ball";
-        } else {
-          chosenMode = "pass";
-        }
-      } else {
-        chosenMode = "pass";
-      }
-
+      const chosenMode = resolveUiPassMode(fromId, targetId);
       executePassStep(fromId, targetId, chosenMode);
     },
-    [selectedPasserId, activeHolderId, activeUserPlayers, ballHolder, passTypeMode, executePassStep]
+    [selectedPasserId, activeHolderId, activeUserPlayers, resolveUiPassMode, executePassStep]
   );
 
   // Execute one of the 4 Tactical Pathways
@@ -2476,7 +2553,7 @@ export default function SimulatePage() {
     if (hoveredGoal && shotMetrics) {
       handleTakeShot();
     } else if (hoveredTargetId && fromId && ballHolder) {
-      executePassStep(fromId, hoveredTargetId, "pass");
+      executePassStep(fromId, hoveredTargetId, resolveUiPassMode(fromId, hoveredTargetId));
     } else {
       // Return to holder animated with ease-in-out
       setIsReturning(true);
@@ -2489,7 +2566,7 @@ export default function SimulatePage() {
     setHoveredGoal(false);
     setThroughTargetId(null);
     setDragPos(null);
-  }, [selectedPasserId, ballHolder, hoveredTargetId, hoveredGoal, shotMetrics, handleTakeShot, executePassStep]);
+  }, [selectedPasserId, ballHolder, hoveredTargetId, hoveredGoal, shotMetrics, handleTakeShot, resolveUiPassMode, executePassStep]);
 
   const handleBallPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -2538,7 +2615,19 @@ export default function SimulatePage() {
 
   const userPlayers = effectiveUserPlayers;
   const oppPlayersForRender = effectiveOpponentPlayers;
-  const passingOptions = manualOptions || rawPassingOptions;
+  const passingOptions = useMemo(
+    () =>
+      activePathways.map((pw, idx) => ({
+        targetPlayerId: pw.to_player_id,
+        targetPlayer:
+          pw.target_player ?? effectiveUserPlayers.find((u) => u.id === pw.to_player_id),
+        probability: pw.success_prob,
+        rank: idx + 1,
+        arrowType: idx === 0 ? ("solid_gold" as const) : ("dashed_cyan" as const),
+        riskLevel: pw.risk_level,
+      })),
+    [activePathways, effectiveUserPlayers]
+  );
 
   // Set-piece assignments summary
   const setPieceAssignments = simData?.setPieceAssignments;
@@ -2811,6 +2900,9 @@ export default function SimulatePage() {
               className="flex-1 min-h-[380px] sm:min-h-[540px] w-full flex items-center justify-center relative"
             >
               <div
+                data-testid="sim-pitch"
+                data-last-pass-mode={sequenceHistory[sequenceHistory.length - 1]?.passMode ?? ""}
+                data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
                 data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
                 onClick={() => setPinnedLaneId(null)}
@@ -2857,16 +2949,16 @@ export default function SimulatePage() {
                       <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22d3ee" />
                     </marker>
                     <marker id="arrow-defensive" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#38bdf8" />
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill={PASS_TIER_COLORS.defensive.stroke} />
                     </marker>
                     <marker id="arrow-fair" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#22c55e" />
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill={PASS_TIER_COLORS.fair.stroke} />
                     </marker>
                     <marker id="arrow-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill={PASS_TIER_COLORS.risky.stroke} />
                     </marker>
                     <marker id="arrow-super-risky" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill="#ef4444" />
+                      <path d="M 0 0.6 L 5 2.5 L 0 4.4 L 1.3 2.5 Z" fill={PASS_TIER_COLORS.super_risky.stroke} />
                     </marker>
                   </defs>
 
@@ -2918,13 +3010,7 @@ export default function SimulatePage() {
                           const x2 = target.x - ux * trim;
                           const y2 = target.y - uy * trim;
 
-                          const colorMap: Record<string, { stroke: string; marker: string; text: string; bg: string }> = {
-                            defensive: { stroke: "#38bdf8", marker: "url(#arrow-defensive)", text: "#38bdf8", bg: "rgba(8,47,73,0.95)" },
-                            fair: { stroke: "#22c55e", marker: "url(#arrow-fair)", text: "#22c55e", bg: "rgba(5,46,22,0.95)" },
-                            risky: { stroke: "#ef4444", marker: "url(#arrow-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
-                            super_risky: { stroke: "#ef4444", marker: "url(#arrow-super-risky)", text: "#ef4444", bg: "rgba(69,10,10,0.95)" },
-                          };
-                          const c = colorMap[pathway.risk_level] || colorMap.fair;
+                          const c = PASS_TIER_COLORS[pathway.risk_level] || PASS_TIER_COLORS.fair;
                           const isSelected = selectedPathwayId === pathway.id;
 
                           const sign = pIdx % 2 === 0 ? 1 : -1;
@@ -3234,14 +3320,11 @@ export default function SimulatePage() {
                         {activeTooltipInfo.targetName}
                       </span>
                       <span
-                        className={cn(
-                          "px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase shrink-0",
-                          activeTooltipInfo.riskTier === "Defensive"
-                            ? "bg-sky-500/20 text-sky-300"
-                            : activeTooltipInfo.riskTier === "Fair"
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-rose-500/20 text-rose-300"
-                        )}
+                        className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase shrink-0"
+                        style={{
+                          backgroundColor: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].bg,
+                          color: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].text,
+                        }}
                       >
                         {activeTooltipInfo.riskTier}
                       </span>
@@ -3355,6 +3438,7 @@ export default function SimulatePage() {
                   return (
                     <div
                       ref={ballOuterRef}
+                      data-testid="sim-ball"
                       className={cn(
                         "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto min-w-[44px] min-h-[44px] flex items-center justify-center",
                         isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[25]"
@@ -3436,6 +3520,7 @@ export default function SimulatePage() {
                   return (
                     <div
                       key={`user_${p.id}`}
+                      data-testid={`user-player-${p.id}`}
                       className="absolute z-20 cursor-pointer group select-none min-w-[44px] min-h-[44px] flex items-center justify-center"
                       style={{
                         left: `${displayPos.x}%`,
@@ -3550,20 +3635,30 @@ export default function SimulatePage() {
             </div>
 
             {/* Lane Legend Strip (always visible below pitch, never covers tokens) */}
-            <div className="w-full shrink-0 mt-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-4 h-1 rounded-full bg-[#22c55e] inline-block shadow-[0_0_8px_#22c55e]" />
-                  <span className="text-[#22c55e] font-bold">{t["simulate.optimal"] || "Optimal"}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-4 h-1 rounded-full bg-[#38bdf8] inline-block shadow-[0_0_8px_#38bdf8]" />
-                  <span className="text-[#38bdf8] font-bold">{t["simulate.defensive"] || "Defensive"}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-4 h-1 rounded-full bg-[#ef4444] inline-block shadow-[0_0_8px_#ef4444]" />
-                  <span className="text-[#ef4444] font-bold">{t["simulate.risky"] || "Risky"}</span>
-                </div>
+            <div
+              data-testid="lane-legend"
+              className="w-full shrink-0 mt-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
+            >
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {(["defensive", "fair", "risky", "super_risky"] as const).map((level) => {
+                  const c = PASS_TIER_COLORS[level];
+                  return (
+                    <div
+                      key={level}
+                      data-testid={`legend-tier-${level}`}
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border"
+                      style={{ backgroundColor: c.bg, borderColor: c.stroke }}
+                    >
+                      <span
+                        className="w-3.5 h-1 rounded-full inline-block"
+                        style={{ backgroundColor: c.stroke }}
+                      />
+                      <span className="font-bold" style={{ color: c.text }}>
+                        {(t as Record<string, string>)[c.labelKey] || c.fallbackLabel}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
