@@ -4,6 +4,7 @@ import { dynamicFit } from "./dynamicZone";
 import { NATURAL_ZONES, normalizePosition, zoneFit } from "./positions";
 import { deriveAttributes } from "./roles";
 import type {
+  AnyAttributeKey,
   AttributeKey,
   AttributeMap,
   DynamicZoneContext,
@@ -24,7 +25,7 @@ export interface EffectiveAttributesResult {
   distance: number;
   isNatural: boolean;
   zone: Zone;
-  relevantAttributes: AttributeKey[];
+  relevantAttributes: AnyAttributeKey[];
   pressureTolerance: number;
   pressureResistance: number;
   dynamicDelta?: number;
@@ -59,7 +60,7 @@ function buildEffectiveResult(
   derived: ReturnType<typeof deriveAttributes>,
   fit: ReturnType<typeof zoneFit>,
   dynamicDelta?: number,
-  dynamicRelevant?: AttributeKey[]
+  dynamicRelevant?: AnyAttributeKey[]
 ): EngineResult<EffectiveAttributesResult> {
   const effective: AttributeMap = { ...derived.value.attributes };
   const relStatic = fit.penalty > 0 ? new Set(fit.relevantAttributes) : null;
@@ -69,11 +70,13 @@ function buildEffectiveResult(
       : null;
 
   if (relStatic || relDyn) {
-    for (const key of Object.keys(effective) as AttributeKey[]) {
+    for (const key of Object.keys(effective) as AnyAttributeKey[]) {
+      const curVal = effective[key];
+      if (typeof curVal !== "number") continue;
       const staticPenalty = relStatic?.has(key) ? fit.penalty : 0;
       const dynAdjust = relDyn?.has(key) ? (dynamicDelta ?? 0) : 0;
       if (staticPenalty !== 0 || dynAdjust !== 0) {
-        effective[key] = clampAttribute(effective[key] - staticPenalty + dynAdjust);
+        effective[key] = clampAttribute(curVal - staticPenalty + dynAdjust);
       }
     }
   }

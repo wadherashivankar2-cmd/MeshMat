@@ -27,8 +27,12 @@ export const ATTRIBUTE_KEYS = [
 ] as const;
 
 export type AttributeKey = (typeof ATTRIBUTE_KEYS)[number];
-export type AttributeMap = Record<AttributeKey, number>;
-export type PartialAttributeMap = Partial<Record<AttributeKey, number>>;
+export const OPTIONAL_ATTRIBUTE_KEYS = ["offBallMovement"] as const;
+export type OptionalAttributeKey = (typeof OPTIONAL_ATTRIBUTE_KEYS)[number];
+export type AnyAttributeKey = AttributeKey | OptionalAttributeKey;
+export type AttributeMap = Record<AttributeKey, number> &
+  Partial<Record<OptionalAttributeKey, number>>;
+export type PartialAttributeMap = Partial<Record<AnyAttributeKey, number>>;
 
 export const POSITION_CODES = [
   "GK",
@@ -100,7 +104,7 @@ export interface EnginePlayer {
   strengths: string[];
   weaknesses: string[];
   preferredFoot: PreferredFoot | string;
-  explicitAttributes?: Partial<Record<AttributeKey, number>>;
+  explicitAttributes?: Partial<Record<AnyAttributeKey, number>>;
 }
 
 export interface RoleDefinition {
@@ -119,7 +123,7 @@ export interface ZoneFitResult {
   distance: number;
   isNatural: boolean;
   zone: Zone;
-  relevantAttributes: AttributeKey[];
+  relevantAttributes: AnyAttributeKey[];
   warnings: string[];
 }
 
@@ -159,6 +163,6 @@ export interface DynamicFitResult {
   anchor: { x: number; y: number };
   insideZone: boolean;
   canAlsoPlayExempt: boolean;
-  relevantAttributes: AttributeKey[];
+  relevantAttributes: AnyAttributeKey[];
   zone: Zone;
 }

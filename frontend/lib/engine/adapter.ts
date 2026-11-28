@@ -19,6 +19,8 @@ import {
 import { mulberry32, resolveEvent } from "./rng";
 import {
   ATTRIBUTE_KEYS,
+  OPTIONAL_ATTRIBUTE_KEYS,
+  type AnyAttributeKey,
   type AttributeKey,
   type AttributeMap,
   type DynamicZoneContext,
@@ -136,12 +138,13 @@ export function toEnginePlayer(rawInput: unknown): EngineResult<EnginePlayer> {
       ? raw.preferredFoot
       : "Right";
 
-  let explicitAttributes: Partial<Record<AttributeKey, number>> | undefined;
+  let explicitAttributes: Partial<Record<AnyAttributeKey, number>> | undefined;
   if (raw.explicitAttributes) {
-    const cleaned: Partial<Record<AttributeKey, number>> = {};
+    const cleaned: Partial<Record<AnyAttributeKey, number>> = {};
+    const validKeys: readonly string[] = [...ATTRIBUTE_KEYS, ...OPTIONAL_ATTRIBUTE_KEYS];
     for (const [k, v] of Object.entries(raw.explicitAttributes)) {
-      if ((ATTRIBUTE_KEYS as readonly string[]).includes(k) && Number.isFinite(v)) {
-        cleaned[k as AttributeKey] = clampAttribute(v);
+      if (validKeys.includes(k) && Number.isFinite(v)) {
+        cleaned[k as AnyAttributeKey] = clampAttribute(v);
       }
     }
     if (Object.keys(cleaned).length > 0) {
@@ -1038,6 +1041,7 @@ export interface EvaluateSimulateShotInput {
   squadFormation: string;
   opponentStrength: OpponentStrength | string;
   selectedManager: string;
+  playstyle?: string;
   isFreeKick?: boolean;
   slotAnchors?: Record<string, SimulateSlotAnchorPct>;
 }
@@ -1067,6 +1071,10 @@ export function evaluateSimulateShot(
 
   const formRes = mapSquadFormation(input.squadFormation);
   const styleRes = mapManagerToPlaystyle(input.selectedManager);
+  const secondaryStyleRes =
+    input.playstyle !== undefined ? mapTacticalStyleToPlaystyle(input.playstyle) : null;
+  warnings.push(...formRes.warnings, ...styleRes.warnings);
+  if (secondaryStyleRes) warnings.push(...secondaryStyleRes.warnings);
   const dynCtx = input.isFreeKick
     ? undefined
     : buildSimulateDynamicZoneContext(
@@ -1078,6 +1086,12 @@ export function evaluateSimulateShot(
   const shotRes = evaluateShot(shooter, gk, defenders, {
     formation: formRes.value,
     playstyle: styleRes.value,
+    ...(secondaryStyleRes
+      ? {
+          secondaryPlaystyle: secondaryStyleRes.value,
+          secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
+        }
+      : {}),
     isFreeKick: Boolean(input.isFreeKick),
     dynamicZone: dynCtx,
   });

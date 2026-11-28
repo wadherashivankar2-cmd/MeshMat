@@ -47,6 +47,17 @@ export interface Player {
   slotLabel?: string | null;
 }
 
+function normalizeExplicitAttributes(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const cleaned: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "number" && Number.isFinite(v)) {
+      cleaned[k] = Math.max(0, Math.min(100, Math.round(v)));
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
 /**
  * Normalizes any player record from any source (forms, Seed XI, saved storage)
  * Ensures id, name, number, position, x, y are strictly guaranteed and valid.
@@ -94,10 +105,7 @@ export function normalizePlayer(raw: any, fallbackIndex = 0): Player {
     weaknesses: Array.isArray(raw.weaknesses) ? raw.weaknesses : [],
     preferredFoot: raw.preferredFoot || "Right",
     canAlsoPlay: Array.isArray(raw.canAlsoPlay) ? raw.canAlsoPlay : [],
-    explicitAttributes:
-      raw.explicitAttributes && typeof raw.explicitAttributes === "object"
-        ? raw.explicitAttributes
-        : undefined,
+    explicitAttributes: normalizeExplicitAttributes(raw.explicitAttributes),
     avatarUrl: raw.avatarUrl || undefined,
     slotId: raw.slotId || null,
     slotLabel: raw.slotLabel || pos,

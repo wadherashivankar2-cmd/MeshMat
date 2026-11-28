@@ -238,6 +238,7 @@ export const en = {
   "engine.reason.style": "Style ({style})",
   "engine.reason.wallBlock": "Wall blocks {pct}%",
   "engine.reason.zoneFit": "Zone fit ({delta})",
+  "engine.reason.shotContext": "Tactics ({formation}, {style})",
   "opponent.level.Weak": "Amateur (50)",
   "opponent.level.Average": "Semi-pro (62)",
   "opponent.level.Strong": "Professional (74)",

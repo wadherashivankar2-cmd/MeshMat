@@ -4,11 +4,17 @@ import {
   type ActionType,
   type PitchPlayer,
 } from "./actions";
-import { ENGINE_CONFIG } from "./config";
+import {
+  ENGINE_CONFIG,
+  NEW_ATTRIBUTE_EFFECTS,
+  SHOT_CONTEXT_CONFIG,
+} from "./config";
 import { resolvePhase } from "./dynamicZone";
 import { computePressureResistance, effectiveAttributes } from "./effective";
 import { getFormationEffects } from "./formation";
 import { getPlaystyleEffects } from "./playstyle";
+import { getOptionalPositionBaseline, getPositionBaseline } from "./positions";
+import { deriveAttributes } from "./roles";
 import type {
   AttributeKey,
   AttributeMap,
@@ -37,6 +43,8 @@ export interface PassContext {
   laneWidthM?: number;
   noOffside?: boolean;
   markingScale?: number;
+  isCorner?: boolean;
+  isSetPiece?: boolean;
   dynamicZone?: DynamicZoneContext;
 }
 
@@ -55,8 +63,11 @@ export interface PassEvaluation {
 export interface ShotContext {
   formation?: string;
   playstyle?: Playstyle | string;
+  secondaryPlaystyle?: Playstyle | string;
+  secondaryPlaystyleWeight?: number;
   isPenalty?: boolean;
   isFreeKick?: boolean;
+  isCorner?: boolean;
   bodyPart?: "foot" | "head";
   dynamicZone?: DynamicZoneContext;
 }
@@ -240,6 +251,64 @@ function formatZoneDeltaParam(delta: number): string {
   return val >= 0 ? `+${val}` : `${val}`;
 }
 
+function extractEnginePlayer(input: PitchPlayer | unknown): unknown {
+  if (!input || typeof input !== "object") return input;
+  if ("player" in (input as Record<string, unknown>)) {
+    return (input as PitchPlayer).player;
+  }
+  return input;
+}
+
+function extractPlayerPosition(input: PitchPlayer | unknown): string | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  if ("player" in (input as Record<string, unknown>)) {
+    return (input as PitchPlayer).player?.position;
+  }
+  if ("position" in (input as Record<string, unknown>)) {
+    return String((input as EnginePlayer).position ?? "");
+  }
+  return undefined;
+}
+
+function boundShotContextOffset(
+  baseLogit: number,
+  baseStaticOffset: number,
+  rawContextOffset: number,
+  clampBounds: { min: number; max: number }
+): number {
+  if (!Number.isFinite(rawContextOffset) || Math.abs(rawContextOffset) < 1e-9) {
+    return 0;
+  }
+  const pCfg = ENGINE_CONFIG.probability;
+  const sCfg = SHOT_CONTEXT_CONFIG;
+  const baseProb = clampProb(
+    sigmoid(baseLogit + pCfg.logisticK * baseStaticOffset),
+    clampBounds
+  );
+  const initialOffset =
+    sCfg.maxNetOffset * Math.tanh(rawContextOffset / sCfg.netOffsetScale);
+  const evalAt = (off: number) =>
+    clampProb(
+      sigmoid(baseLogit + pCfg.logisticK * (baseStaticOffset + off)),
+      clampBounds
+    );
+  const maxAllowedDiff = Math.max(0, sCfg.maxProbImpact - 1e-6);
+  if (Math.abs(evalAt(initialOffset) - baseProb) <= maxAllowedDiff) {
+    return initialOffset;
+  }
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (Math.abs(evalAt(initialOffset * mid) - baseProb) <= maxAllowedDiff) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return initialOffset * lo;
+}
+
 export function evaluatePass(
   passerInput: PitchPlayer | unknown,
   receiverInput: PitchPlayer | unknown,
@@ -327,12 +396,15 @@ export function evaluatePass(
   }
 
   let nearestToPasser = Infinity;
+  let nearestPresser: PitchPlayer | unknown = null;
   let nearestToReceiver = Infinity;
   let defendersInLane = 0;
   let laneInterceptionSum = 0;
   const defenderXs: number[] = [];
   let hasGk = false;
   let recoveringDefPaceSum = 0;
+  let recoveringDefWorkRateSum = 0;
+  let recoveringDefBaseWorkRateSum = 0;
   let recoveringDefCount = 0;
 
   for (const def of defenders) {
@@ -347,7 +419,10 @@ export function evaluatePass(
     }
 
     const dPasser = Math.hypot(defLoc.x - passerLoc.x, defLoc.y - passerLoc.y);
-    if (dPasser < nearestToPasser) nearestToPasser = dPasser;
+    if (dPasser < nearestToPasser) {
+      nearestToPasser = dPasser;
+      nearestPresser = def;
+    }
 
     const dRecv = Math.hypot(defLoc.x - recvLoc.x, defLoc.y - recvLoc.y);
     if (dRecv < nearestToReceiver) nearestToReceiver = dRecv;
@@ -370,6 +445,8 @@ export function evaluatePass(
     if (defLoc.x >= recvLoc.x - 10) {
       const defRate = rateAction(def, "interception");
       recoveringDefPaceSum += defRate.value.actorAttributes.pace;
+      recoveringDefWorkRateSum += defRate.value.actorAttributes.workRate;
+      recoveringDefBaseWorkRateSum += getPositionBaseline(extractPlayerPosition(def)).attributes.workRate;
       recoveringDefCount += 1;
     }
   }
@@ -381,10 +458,42 @@ export function evaluatePass(
   const passerSkillImpact =
     pCfg.skillMaxImpact * Math.tanh((passerRate.value.rating - 68) / pCfg.skillScale);
   const recvAttrs = passerRate.value.receiverAttributes;
+  const recvPos = extractPlayerPosition(receiverInput);
+  const recvBaseAttrs = getPositionBaseline(recvPos).attributes;
+  const recvBaseOpt = getOptionalPositionBaseline(recvPos);
   const recvSkillImpact = recvAttrs
     ? pCfg.recvMaxImpact *
       Math.tanh(((recvAttrs.firstTouch * 0.6 + recvAttrs.positioning * 0.4) - 68) / pCfg.recvScale)
     : 0;
+  const aerialRelevant =
+    actionType === "cross" ||
+    context.passType === "longBall" ||
+    (actionType === "longBall" && distM > 40) ||
+    Boolean(context.isCorner) ||
+    (Boolean(context.isSetPiece) && actionType !== "pass");
+  const aerialImpact =
+    recvAttrs && aerialRelevant
+      ? (context.isCorner
+          ? NEW_ATTRIBUTE_EFFECTS.aerialCornerPassMax
+          : actionType === "cross"
+            ? NEW_ATTRIBUTE_EFFECTS.aerialCrossMax
+            : NEW_ATTRIBUTE_EFFECTS.aerialLongBallMax) *
+        Math.tanh((recvAttrs.aerial - recvBaseAttrs.aerial) / NEW_ATTRIBUTE_EFFECTS.aerialScale)
+      : 0;
+  const derivedRecvOffBall =
+    recvAttrs && (actionType === "pass" || actionType === "throughBall")
+      ? (deriveAttributes(extractEnginePlayer(receiverInput)).value.attributes.offBallMovement ??
+          recvBaseOpt.offBallMovement)
+      : recvBaseOpt.offBallMovement;
+  const recvOffBallImpact =
+    recvAttrs && (actionType === "pass" || actionType === "throughBall")
+      ? (actionType === "throughBall"
+          ? NEW_ATTRIBUTE_EFFECTS.offBallThroughMax
+          : NEW_ATTRIBUTE_EFFECTS.offBallPassMax) *
+        Math.tanh(
+          (derivedRecvOffBall - recvBaseOpt.offBallMovement) / NEW_ATTRIBUTE_EFFECTS.offBallScale
+        )
+      : 0;
 
   // Defender pressure on passer (mitigated by pressureTolerance, scaled by pressIntensity)
   const rawPressure =
@@ -397,6 +506,29 @@ export function evaluatePass(
   );
   const pressScale = 1 + (effectivePressIntensity - 0.5) * pCfg.pressIntensityPressureScale;
   const pressurePenalty = rawPressure * tolScale * pressScale;
+
+  let workRatePressImpact = 0;
+  if (nearestPresser !== null && nearestToPasser < pCfg.pressureRadiusM) {
+    const presserRate = rateAction(nearestPresser, "press");
+    const presserBaseWorkRate = getPositionBaseline(extractPlayerPosition(nearestPresser)).attributes.workRate;
+    const distFrac = Math.max(0, 1 - nearestToPasser / pCfg.pressureRadiusM);
+    workRatePressImpact =
+      NEW_ATTRIBUTE_EFFECTS.workRatePressMax *
+      (distFrac * distFrac * distFrac) *
+      Math.tanh(
+        (presserRate.value.actorAttributes.workRate - presserBaseWorkRate) /
+          NEW_ATTRIBUTE_EFFECTS.workRateScale
+      );
+  }
+  const workRateRecoveryImpact =
+    (actionType === "throughBall" || actionType === "longBall") && recoveringDefCount > 0
+      ? NEW_ATTRIBUTE_EFFECTS.workRateRecoveryMax *
+        Math.tanh(
+          (recoveringDefWorkRateSum / recoveringDefCount -
+            recoveringDefBaseWorkRateSum / recoveringDefCount) /
+            NEW_ATTRIBUTE_EFFECTS.workRateScale
+        )
+      : 0;
 
   // Receiver marking pressure (mitigated by receiver's pressureResistance)
   const rawMarking =
@@ -495,10 +627,14 @@ export function evaluatePass(
   const staticNetOffset =
     passerSkillImpact +
     recvSkillImpact +
+    aerialImpact +
+    recvOffBallImpact +
     paceDuelImpact +
     widthBonus +
     contextImpact -
     pressurePenalty -
+    workRatePressImpact -
+    workRateRecoveryImpact -
     markingPenalty -
     lanePenalty +
     offsideImpact;
@@ -564,11 +700,47 @@ export function evaluatePass(
         pCfg.skillMaxImpact * Math.tanh((dynRecvAttrs.pace - defPace) / pCfg.skillScale);
     }
 
+    const dynAerialImpact = aerialRelevant
+      ? (context.isCorner
+          ? NEW_ATTRIBUTE_EFFECTS.aerialCornerPassMax
+          : actionType === "cross"
+            ? NEW_ATTRIBUTE_EFFECTS.aerialCrossMax
+            : NEW_ATTRIBUTE_EFFECTS.aerialLongBallMax) *
+        Math.tanh((dynRecvAttrs.aerial - recvBaseAttrs.aerial) / NEW_ATTRIBUTE_EFFECTS.aerialScale)
+      : 0;
+    const dynRecvOffBallImpact =
+      actionType === "pass" || actionType === "throughBall"
+        ? (actionType === "throughBall"
+            ? NEW_ATTRIBUTE_EFFECTS.offBallThroughMax
+            : NEW_ATTRIBUTE_EFFECTS.offBallPassMax) *
+          Math.tanh(
+            ((dynRecvAttrs.offBallMovement ?? recvBaseOpt.offBallMovement) -
+              recvBaseOpt.offBallMovement) /
+              NEW_ATTRIBUTE_EFFECTS.offBallScale
+          )
+        : 0;
+
+    let oopCoverPenalty = 0;
+    if (resolvePhase(dynCtx) === "out_of_possession" && defenders.length > 0) {
+      let sumDelta = 0;
+      for (const def of defenders) {
+        const defRate = rateAction(def, "press");
+        const baseWr = getPositionBaseline(extractPlayerPosition(def)).attributes.workRate;
+        sumDelta += defRate.value.actorAttributes.workRate - baseWr;
+      }
+      oopCoverPenalty =
+        NEW_ATTRIBUTE_EFFECTS.workRateOutOfPossessionMax *
+        Math.tanh(sumDelta / defenders.length / NEW_ATTRIBUTE_EFFECTS.workRateScale);
+    }
+
     const rawDynamicOffset =
       (dynPasserSkillImpact - passerSkillImpact) +
       (dynRecvSkillImpact - recvSkillImpact) +
+      (dynAerialImpact - aerialImpact) +
+      (dynRecvOffBallImpact - recvOffBallImpact) +
       (dynPaceDuelImpact - paceDuelImpact) -
-      (dynMarkingPenalty - markingPenalty);
+      (dynMarkingPenalty - markingPenalty) -
+      oopCoverPenalty;
 
     const bounded = boundDynamicOffset(
       baseLogit,
@@ -804,7 +976,99 @@ export function evaluateShot(
     coneImpact = defendersInCone * pCfg.shotDefenderPenalty;
   }
 
-  const staticShotNetOffset = shooterImpact - gkImpact - coneImpact;
+  const shooterPos = extractPlayerPosition(shooterInput);
+  const shooterBaseAttrs = getPositionBaseline(shooterPos).attributes;
+  const shooterBaseOpt = getOptionalPositionBaseline(shooterPos);
+  const shooterAttrs = shooterRate.value.actorAttributes;
+  const derivedShooterOffBall =
+    !isPenalty && !context.isFreeKick && defendersInCone > 0
+      ? (deriveAttributes(extractEnginePlayer(shooterInput)).value.attributes.offBallMovement ??
+          shooterBaseOpt.offBallMovement)
+      : shooterBaseOpt.offBallMovement;
+  const aerialShotImpact =
+    !isPenalty && !context.isFreeKick && (context.bodyPart === "head" || Boolean(context.isCorner))
+      ? NEW_ATTRIBUTE_EFFECTS.aerialHeaderShotMax *
+        Math.tanh(
+          (shooterAttrs.aerial - shooterBaseAttrs.aerial) / NEW_ATTRIBUTE_EFFECTS.aerialScale
+        )
+      : 0;
+  const offBallShotImpact =
+    !isPenalty && !context.isFreeKick && defendersInCone > 0
+      ? NEW_ATTRIBUTE_EFFECTS.offBallShotMax *
+        Math.tanh(
+          (derivedShooterOffBall - shooterBaseOpt.offBallMovement) /
+            NEW_ATTRIBUTE_EFFECTS.offBallScale
+        )
+      : 0;
+
+  const baseStaticShotOffset =
+    shooterImpact - gkImpact - coneImpact + aerialShotImpact + offBallShotImpact;
+
+  let shotContextOffset = 0;
+  let shotContextFormation = "";
+  let shotContextStyle = "";
+  const hasShotContext =
+    !isPenalty &&
+    !context.isFreeKick &&
+    (context.formation !== undefined ||
+      context.playstyle !== undefined ||
+      context.secondaryPlaystyle !== undefined);
+  if (hasShotContext) {
+    let formTerm = 0;
+    if (context.formation !== undefined) {
+      const formFx = getFormationEffects(context.formation);
+      warnings.push(...formFx.warnings);
+      shotContextFormation = formFx.value.id;
+      formTerm =
+        SHOT_CONTEXT_CONFIG.formationLineHeightWeight *
+          (formFx.value.lineHeight - SHOT_CONTEXT_CONFIG.refLineHeight) +
+        SHOT_CONTEXT_CONFIG.formationLinkUpWeight *
+          (formFx.value.linkUpBonus - SHOT_CONTEXT_CONFIG.refLinkUpBonus);
+    }
+
+    let styleTerm = 0;
+    if (context.playstyle !== undefined || context.secondaryPlaystyle !== undefined) {
+      const primaryFx = getPlaystyleEffects(context.playstyle ?? "balanced_direct");
+      if (context.playstyle !== undefined) warnings.push(...primaryFx.warnings);
+      let effRisk = primaryFx.value.riskAppetite;
+      let effFwd = primaryFx.value.forwardGainBonus;
+      let effPress = primaryFx.value.pressIntensity;
+      shotContextStyle = primaryFx.value.playstyle;
+
+      if (context.secondaryPlaystyle !== undefined) {
+        const secFx = getPlaystyleEffects(context.secondaryPlaystyle);
+        warnings.push(...secFx.warnings);
+        const rawW =
+          typeof context.secondaryPlaystyleWeight === "number" &&
+          Number.isFinite(context.secondaryPlaystyleWeight)
+            ? Math.max(0, Math.min(1, context.secondaryPlaystyleWeight))
+            : ENGINE_CONFIG.adapter.secondaryPlaystyleWeight;
+        const primaryW = 1 - rawW;
+        effRisk = primaryFx.value.riskAppetite * primaryW + secFx.value.riskAppetite * rawW;
+        effFwd =
+          primaryFx.value.forwardGainBonus * primaryW + secFx.value.forwardGainBonus * rawW;
+        effPress =
+          primaryFx.value.pressIntensity * primaryW + secFx.value.pressIntensity * rawW;
+      }
+
+      styleTerm =
+        SHOT_CONTEXT_CONFIG.playstyleRiskWeight *
+          (effRisk - SHOT_CONTEXT_CONFIG.refRiskAppetite) +
+        SHOT_CONTEXT_CONFIG.playstyleForwardWeight *
+          (effFwd - SHOT_CONTEXT_CONFIG.refForwardGainBonus) +
+        SHOT_CONTEXT_CONFIG.playstylePressWeight *
+          (effPress - SHOT_CONTEXT_CONFIG.refPressIntensity);
+    }
+
+    shotContextOffset = boundShotContextOffset(
+      baseShotLogit,
+      baseStaticShotOffset,
+      formTerm + styleTerm,
+      clampBounds
+    );
+  }
+
+  const staticShotNetOffset = baseStaticShotOffset + shotContextOffset;
   let dynamicShotOffset = 0;
   let dynamicShotDelta = 0;
   let successProbability = clampProb(
@@ -903,6 +1167,18 @@ export function evaluateShot(
       : []),
   ]);
 
+  const shotContextReason: ReasonFactor | null =
+    Math.abs(shotContextOffset) > 0.0005
+      ? {
+          key: "engine.reason.shotContext",
+          signedImpact: Number(shotContextOffset.toFixed(3)),
+          params: {
+            formation: shotContextFormation || "4-4-2",
+            style: (shotContextStyle || "balanced_direct").replace(/_/g, "-"),
+          },
+        }
+      : null;
+
   const reasons: ReasonFactor[] =
     context.isFreeKick && defendersInCone > 0
       ? [
@@ -913,7 +1189,12 @@ export function evaluateShot(
             params: { pct: wallBlockPct },
           },
         ].sort((a, b) => Math.abs(b.signedImpact) - Math.abs(a.signedImpact))
-      : baseReasons;
+      : shotContextReason
+        ? (baseReasons.some((r) => r.key === "engine.reason.shotContext")
+            ? baseReasons
+            : [...baseReasons.slice(0, 2), shotContextReason]
+          ).sort((a, b) => Math.abs(b.signedImpact) - Math.abs(a.signedImpact))
+        : baseReasons;
 
   return {
     value: {

@@ -749,3 +749,35 @@ export function createSeededRng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+export const NEW_ATTRIBUTE_EFFECTS = {
+  aerialScale: 15,
+  aerialCrossMax: 0.011,
+  aerialLongBallMax: 0.0045,
+  aerialCornerPassMax: 0.013,
+  aerialHeaderShotMax: 0.012,
+  workRateScale: 20,
+  workRatePressMax: 0.0085,
+  workRateRecoveryMax: 0,
+  workRateOutOfPossessionMax: 0.008,
+  offBallScale: 20,
+  offBallPassMax: 0.01,
+  offBallThroughMax: 0.012,
+  offBallShotMax: 0.013,
+} as const;
+
+export const SHOT_CONTEXT_CONFIG = {
+  maxProbImpact: 0.014,
+  maxNetOffset: 0.028,
+  netOffsetScale: 0.03,
+  refLineHeight: 0.55,
+  refLinkUpBonus: 0.04,
+  refRiskAppetite: 0.5,
+  refForwardGainBonus: 0.0,
+  refPressIntensity: 0.55,
+  formationLineHeightWeight: 0.022,
+  formationLinkUpWeight: 0.028,
+  playstyleRiskWeight: 0.018,
+  playstyleForwardWeight: 0.025,
+  playstylePressWeight: 0.012,
+} as const;

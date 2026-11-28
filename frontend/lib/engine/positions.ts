@@ -3,9 +3,11 @@ import { buildAttributeProfile, clampAttribute } from "./attributes";
 import { ENGINE_CONFIG } from "./config";
 import {
   POSITION_CODES,
+  type AnyAttributeKey,
   type AttributeKey,
   type AttributeMap,
   type EnginePlayer,
+  type OptionalAttributeKey,
   type PositionCode,
   type Zone,
   type ZoneCoord,
@@ -278,6 +280,34 @@ export const POSITION_BASELINES: Record<PositionCode, AttributeMap> = {
   }),
 };
 
+export const OPTIONAL_POSITION_BASELINES: Record<
+  PositionCode,
+  Record<OptionalAttributeKey, number>
+> = {
+  GK: { offBallMovement: 40 },
+  CB: { offBallMovement: 48 },
+  LB: { offBallMovement: 64 },
+  RB: { offBallMovement: 64 },
+  LWB: { offBallMovement: 68 },
+  RWB: { offBallMovement: 68 },
+  DM: { offBallMovement: 62 },
+  CM: { offBallMovement: 68 },
+  AM: { offBallMovement: 76 },
+  LM: { offBallMovement: 70 },
+  RM: { offBallMovement: 70 },
+  LW: { offBallMovement: 75 },
+  RW: { offBallMovement: 75 },
+  SS: { offBallMovement: 77 },
+  ST: { offBallMovement: 78 },
+};
+
+export function getOptionalPositionBaseline(
+  position: unknown
+): Record<OptionalAttributeKey, number> {
+  const norm = normalizePosition(position);
+  return { ...OPTIONAL_POSITION_BASELINES[norm.position] };
+}
+
 export const NATURAL_ZONES: Record<PositionCode, ZoneCoord[]> = {
   GK: [{ col: 0, row: 2 }],
   CB: [
@@ -413,8 +443,8 @@ export function getPositionBaseline(position: unknown): {
   return { attributes: copy, position: norm.position, warnings: norm.warnings };
 }
 
-export function relevantAttributesForZone(zone: Zone): AttributeKey[] {
-  const attrs = new Set<AttributeKey>();
+export function relevantAttributesForZone(zone: Zone): AnyAttributeKey[] {
+  const attrs = new Set<AnyAttributeKey>();
   if (zone.col === 0 && zone.row === 2) {
     attrs.add("reflexes");
     attrs.add("handling");
@@ -433,12 +463,14 @@ export function relevantAttributesForZone(zone: Zone): AttributeKey[] {
     attrs.add("composure");
     attrs.add("interceptions");
     attrs.add("pressing");
+    attrs.add("workRate");
   } else if (zone.col === 4) {
     attrs.add("passing");
     attrs.add("vision");
     attrs.add("dribbling");
     attrs.add("firstTouch");
     attrs.add("longShots");
+    attrs.add("offBallMovement");
   } else {
     // col 5: opponent box / final third
     attrs.add("finishing");
@@ -446,12 +478,14 @@ export function relevantAttributesForZone(zone: Zone): AttributeKey[] {
     attrs.add("firstTouch");
     attrs.add("composure");
     attrs.add("positioning");
+    attrs.add("offBallMovement");
   }
 
   if (zone.row === 0 || zone.row === 4) {
     attrs.add("crossing");
     attrs.add("pace");
     attrs.add("dribbling");
+    attrs.add("workRate");
   }
 
   return Array.from(attrs);

@@ -1,17 +1,44 @@
 import { z } from "zod";
 import { clampAttribute } from "./attributes";
 import { ENGINE_CONFIG } from "./config";
-import { getPositionBaseline } from "./positions";
+import { getOptionalPositionBaseline, getPositionBaseline } from "./positions";
 import {
   ATTRIBUTE_KEYS,
+  OPTIONAL_ATTRIBUTE_KEYS,
   PREFERRED_FEET,
+  type AnyAttributeKey,
   type AttributeKey,
   type AttributeMap,
   type EnginePlayer,
   type EngineResult,
+  type OptionalAttributeKey,
   type PreferredFoot,
   type RoleDefinition,
 } from "./types";
+
+const OPTIONAL_ROLE_BOOSTS: Record<string, Partial<Record<OptionalAttributeKey, number>>> = {
+  Playmaker: { offBallMovement: 6 },
+  Speedster: { offBallMovement: 7 },
+  "Clinical Finisher": { offBallMovement: 8 },
+  "Box-to-Box Engine": { offBallMovement: 7 },
+  "Target Man": { offBallMovement: 5 },
+  Poacher: { offBallMovement: 11 },
+  "Inverted Winger": { offBallMovement: 8 },
+};
+
+const OPTIONAL_STRENGTH_DELTAS: Record<string, Partial<Record<OptionalAttributeKey, number>>> = {
+  "Near-Post Movement": { offBallMovement: 11 },
+  "Half-Space Cuts": { offBallMovement: 9 },
+  Overlapping: { offBallMovement: 8 },
+  Positioning: { offBallMovement: 7 },
+  Anticipation: { offBallMovement: 6 },
+};
+
+const OPTIONAL_WEAKNESS_DELTAS: Record<string, Partial<Record<OptionalAttributeKey, number>>> = {
+  Discipline: { offBallMovement: -6 },
+  "Burst Acceleration": { offBallMovement: -5 },
+  "Hold-Up Play": { offBallMovement: -5 },
+};
 
 export const ROLES: Record<string, RoleDefinition> = Object.fromEntries(
   Object.entries(ENGINE_CONFIG.roles).map(([name, cfg]) => [
@@ -103,10 +130,11 @@ export function deriveAttributes(
 
   if (!playerInput || typeof playerInput !== "object") {
     const base = getPositionBaseline("CM");
+    const optBase = getOptionalPositionBaseline("CM");
     warnings.push("Invalid player object; fell back to CM baseline.");
     return {
       value: {
-        attributes: base.attributes,
+        attributes: { ...base.attributes, ...optBase },
         role: ROLES["None"],
         pressureTolerance: 0,
       },
@@ -120,28 +148,18 @@ export function deriveAttributes(
     : (playerInput as Record<string, unknown>);
 
   const base = getPositionBaseline(raw.position);
+  const optBase = getOptionalPositionBaseline(raw.position);
   warnings.push(...base.warnings);
 
   const { role, warnings: roleWarnings } = normalizeRole(raw.role);
   warnings.push(...roleWarnings);
 
-  const posBuckets: Record<AttributeKey, number[]> = {} as Record<
-    AttributeKey,
-    number[]
-  >;
-  const negBuckets: Record<AttributeKey, number[]> = {} as Record<
-    AttributeKey,
-    number[]
-  >;
-  const swPosBuckets: Record<AttributeKey, number[]> = {} as Record<
-    AttributeKey,
-    number[]
-  >;
-  const swNegBuckets: Record<AttributeKey, number[]> = {} as Record<
-    AttributeKey,
-    number[]
-  >;
-  for (const key of ATTRIBUTE_KEYS) {
+  const allKeys: AnyAttributeKey[] = [...ATTRIBUTE_KEYS, ...OPTIONAL_ATTRIBUTE_KEYS];
+  const posBuckets = {} as Record<AnyAttributeKey, number[]>;
+  const negBuckets = {} as Record<AnyAttributeKey, number[]>;
+  const swPosBuckets = {} as Record<AnyAttributeKey, number[]>;
+  const swNegBuckets = {} as Record<AnyAttributeKey, number[]>;
+  for (const key of allKeys) {
     posBuckets[key] = [];
     negBuckets[key] = [];
     swPosBuckets[key] = [];
@@ -153,6 +171,16 @@ export function deriveAttributes(
     if (typeof v === "number" && Number.isFinite(v)) {
       if (v > 0) posBuckets[key].push(v);
       else if (v < 0) negBuckets[key].push(v);
+    }
+  }
+  const optRoleBoosts = OPTIONAL_ROLE_BOOSTS[role.name];
+  if (optRoleBoosts) {
+    for (const [k, v] of Object.entries(optRoleBoosts)) {
+      const key = k as OptionalAttributeKey;
+      if (typeof v === "number" && Number.isFinite(v)) {
+        if (v > 0) posBuckets[key].push(v);
+        else if (v < 0) negBuckets[key].push(v);
+      }
     }
   }
 
@@ -176,6 +204,16 @@ export function deriveAttributes(
       if (typeof v === "number" && v > 0) {
         posBuckets[key].push(v);
         swPosBuckets[key].push(v);
+      }
+    }
+    const optMap = OPTIONAL_STRENGTH_DELTAS[trimmed];
+    if (optMap) {
+      for (const [k, v] of Object.entries(optMap)) {
+        const key = k as OptionalAttributeKey;
+        if (typeof v === "number" && v > 0) {
+          posBuckets[key].push(v);
+          swPosBuckets[key].push(v);
+        }
       }
     }
   }
@@ -202,6 +240,16 @@ export function deriveAttributes(
         swNegBuckets[key].push(v);
       }
     }
+    const optMap = OPTIONAL_WEAKNESS_DELTAS[trimmed];
+    if (optMap) {
+      for (const [k, v] of Object.entries(optMap)) {
+        const key = k as OptionalAttributeKey;
+        if (typeof v === "number" && v < 0) {
+          negBuckets[key].push(v);
+          swNegBuckets[key].push(v);
+        }
+      }
+    }
   }
 
   const decay = ENGINE_CONFIG.attributes.diminishingDecay;
@@ -214,11 +262,17 @@ export function deriveAttributes(
     const netDelta = Math.max(-cap, Math.min(cap, posTotal + negTotal));
     derived[key] = clampAttribute(base.attributes[key] + netDelta);
   }
+  for (const key of OPTIONAL_ATTRIBUTE_KEYS) {
+    const posTotal = Math.min(cap, stackMonotonic(posBuckets[key], decay));
+    const negTotal = Math.max(-cap, stackMonotonic(negBuckets[key], decay));
+    const netDelta = Math.max(-cap, Math.min(cap, posTotal + negTotal));
+    derived[key] = clampAttribute(optBase[key] + netDelta);
+  }
 
   // Explicit user numbers apply strength/weakness deltas on top of the explicit value (clamped 1-99)
   if (raw.explicitAttributes && typeof raw.explicitAttributes === "object") {
     for (const [k, val] of Object.entries(raw.explicitAttributes)) {
-      if (!(ATTRIBUTE_KEYS as readonly string[]).includes(k)) {
+      if (!(allKeys as readonly string[]).includes(k)) {
         warnings.push(`Unknown explicit attribute "${k}"; ignored.`);
         continue;
       }
@@ -233,7 +287,7 @@ export function deriveAttributes(
         );
         continue;
       }
-      const key = k as AttributeKey;
+      const key = k as AnyAttributeKey;
       const swPos = Math.min(cap, stackMonotonic(swPosBuckets[key], decay));
       const swNeg = Math.max(-cap, stackMonotonic(swNegBuckets[key], decay));
       const swNetDelta = Math.max(-cap, Math.min(cap, swPos + swNeg));
