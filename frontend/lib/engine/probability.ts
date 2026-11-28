@@ -9,6 +9,7 @@ import {
   NEW_ATTRIBUTE_EFFECTS,
   SHOT_CONTEXT_CONFIG,
   TEAM_LANE_OPTIONS_CONFIG,
+  TEAM_LANE_PLAYSTYLE_SPREAD_CONFIG,
 } from "./config";
 import { resolvePhase } from "./dynamicZone";
 import { computePressureResistance, effectiveAttributes } from "./effective";
@@ -853,7 +854,8 @@ export function evaluatePass(
     context.secondaryPlaystyle !== undefined;
   if (hasTeamContext) {
     const tCfg = TEAM_LANE_OPTIONS_CONFIG;
-    const attackScore = computeTeamAttackScore(
+    const spreadCfg = TEAM_LANE_PLAYSTYLE_SPREAD_CONFIG;
+    const { styleScore, attackScore } = computeTeamAttackComponents(
       context.formation,
       context.playstyle,
       context.secondaryPlaystyle,
@@ -866,23 +868,34 @@ export function evaluatePass(
     const rawMinProb =
       minLaneProb -
       attackScore * tCfg.maxMinProbShift -
+      styleScore * spreadCfg.styleGateProbShift -
       legacyBiasOffset -
       (actionType === "cross" ? attackScore * tCfg.maxCrossProbShift : 0);
     minLaneProb = Math.max(
       tCfg.minLaneProbFloor,
       Math.min(tCfg.minLaneProbCeiling, rawMinProb)
     );
+    const styleSkillShift = Math.round(styleScore * spreadCfg.styleGateSkillShift);
     throughBallVisionMin = Math.max(
       1,
-      Math.min(99, throughBallVisionMin - Math.round(attackScore * tCfg.maxThroughVisionShift))
+      Math.min(
+        99,
+        throughBallVisionMin - Math.round(attackScore * tCfg.maxThroughVisionShift) - styleSkillShift
+      )
     );
     throughBallPaceMin = Math.max(
       1,
-      Math.min(99, throughBallPaceMin - Math.round(attackScore * tCfg.maxThroughPaceShift))
+      Math.min(
+        99,
+        throughBallPaceMin - Math.round(attackScore * tCfg.maxThroughPaceShift) - styleSkillShift
+      )
     );
     longBallPassingMin = Math.max(
       1,
-      Math.min(99, longBallPassingMin - Math.round(attackScore * tCfg.maxLongPassingShift))
+      Math.min(
+        99,
+        longBallPassingMin - Math.round(attackScore * tCfg.maxLongPassingShift) - styleSkillShift
+      )
     );
   }
 

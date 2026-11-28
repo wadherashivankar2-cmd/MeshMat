@@ -35,7 +35,6 @@ Each term below is bounded (about 3 percentage points or less) and is not calibr
 
 ## Known Limits
 - **Long-ball overprediction gap:** `pass: seeded_XI_long>35m` overpredicts by `+16.83 pp` in-sample (`+17.09 pp` Fold A->B, `+16.43 pp` Fold B->A).
-- **Formation lane counts:** Only `3-5-2` and `5-4-1` change visible lane counts with setup.
 - **Attacking direction:** `/simulate` attacks left to right only.
 - **Set pieces too sparse:** Penalties (`89`) and direct free kicks (`238`) have too few samples to calibrate.
 - **Seed XI rights:** Seed XI uses real player/manager names and photos (hackathon demo only; replace before any public or commercial release).

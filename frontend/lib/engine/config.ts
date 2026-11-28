@@ -820,3 +820,14 @@ export const TEAM_LANE_OPTIONS_CONFIG = {
   minVisibleLanesClamp: 2,
   maxVisibleLanesClamp: 5,
 } as const;
+
+export const TEAM_LANE_PLAYSTYLE_SPREAD_CONFIG = {
+  playstyleAttackMinStyleScore: 0.45,
+  playstyleAttackMinAttackScore: 0.25,
+  playstyleAttackHighPressMin: 0.80,
+  playstyleAttackCompactFormMax: 0.36,
+  playstyleDefenseMaxStyleScore: -0.45,
+  playstyleDefenseMaxAttackScore: -0.20,
+  styleGateProbShift: 0.02,
+  styleGateSkillShift: 1,
+} as const;

@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { clampAttribute, ATTRIBUTE_CATALOG } from "./attributes";
 import { rateAction, type PitchPlayer } from "./actions";
-import { ENGINE_CONFIG, TEAM_LANE_OPTIONS_CONFIG } from "./config";
+import {
+  ENGINE_CONFIG,
+  TEAM_LANE_OPTIONS_CONFIG,
+  TEAM_LANE_PLAYSTYLE_SPREAD_CONFIG,
+} from "./config";
 import { deriveTeamLineHeights } from "./dynamicZone";
 import { deriveAttributes } from "./roles";
 import { getFormationEffects, teamRating } from "./formation";
@@ -729,20 +733,31 @@ export function evaluateSimulateLanes(
   });
 
   const tCfg = TEAM_LANE_OPTIONS_CONFIG;
+  const spreadCfg = TEAM_LANE_PLAYSTYLE_SPREAD_CONFIG;
   const { formScore, styleScore, attackScore } = computeTeamAttackComponents(
     formRes.value,
     primaryRes.value,
     secondaryRes.value,
     ENGINE_CONFIG.adapter.secondaryPlaystyleWeight
   );
+  const blendedPressIntensity =
+    pStyleFx.pressIntensity * (1 - secW) + sStyleFx.pressIntensity * secW;
   let dynamicMaxLanes = ENGINE_CONFIG.adapter.maxVisibleLanes;
   if (
     attackScore >= tCfg.attackingVisibleMinScore ||
     (formScore >= tCfg.attackingVisibleMinFormScore &&
-      styleScore >= tCfg.attackingVisibleMinStyleScore)
+      styleScore >= tCfg.attackingVisibleMinStyleScore) ||
+    (styleScore >= spreadCfg.playstyleAttackMinStyleScore &&
+      attackScore >= spreadCfg.playstyleAttackMinAttackScore &&
+      (blendedPressIntensity >= spreadCfg.playstyleAttackHighPressMin ||
+        formScore <= spreadCfg.playstyleAttackCompactFormMax))
   ) {
     dynamicMaxLanes = tCfg.maxAttackingVisibleLanes;
-  } else if (attackScore <= tCfg.defensiveVisibleMaxScore) {
+  } else if (
+    attackScore <= tCfg.defensiveVisibleMaxScore ||
+    (styleScore <= spreadCfg.playstyleDefenseMaxStyleScore &&
+      attackScore <= spreadCfg.playstyleDefenseMaxAttackScore)
+  ) {
     dynamicMaxLanes = tCfg.minDefensiveVisibleLanes;
   }
 
