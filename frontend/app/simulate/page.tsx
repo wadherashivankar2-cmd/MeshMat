@@ -35,6 +35,8 @@ import {
   type RiskTier,
   type ReasonFactor,
 } from "@/lib/engine";
+import { fromPitchMetres, toPitchMetres } from "@/lib/engine/adapter";
+import { computeDynamicZone, deriveTeamLineHeights, dynamicFit } from "@/lib/engine/dynamicZone";
 import { getOpponent11 } from "@/lib/opponent-shapes";
 import { computeSynchronizedStep, placePillWithoutOverlap } from "@/lib/sync-movement";
 import { useIsPortraitPitch, toDisplayCoords, toLogicalCoords, TOKEN_SIZE_STYLE } from "@/components/pitch-utils";
@@ -502,6 +504,9 @@ export default function SimulatePage() {
   // Quantitative ML, Centrality, xT & Export States
   const [showXtHeatmap, setShowXtHeatmap] = useState<boolean>(false);
   const [showHubTrap, setShowHubTrap] = useState<boolean>(false);
+  const [showZones, setShowZones] = useState<boolean>(false);
+  const [hoveredZonePlayerId, setHoveredZonePlayerId] = useState<string | null>(null);
+  const [pinnedZonePlayerId, setPinnedZonePlayerId] = useState<string | null>(null);
   const [isExportingPlaycard, setIsExportingPlaycard] = useState<boolean>(false);
   const [controlPanelCollapsed, setControlPanelCollapsed] = useState<boolean>(false);
   const [isSquadEmpty, setIsSquadEmpty] = useState<boolean>(false);
@@ -1218,6 +1223,72 @@ export default function SimulatePage() {
 
   const ballHolder = effectiveUserPlayers.find((p) => p.id === activeHolderId) || effectiveUserPlayers[0];
 
+  const userSlotAnchorsPct = useMemo(() => {
+    const stored = isHydrated ? getStoredSquad() : null;
+    const map: Record<string, { x: number; y: number; position?: string }> = {};
+    if (stored && stored.players.length > 0) {
+      for (const p of stored.players) {
+        map[p.id] = { x: p.x, y: p.y, position: p.position };
+      }
+      return map;
+    }
+    for (const p of effectiveUserPlayers) {
+      map[p.id] = { x: p.x, y: p.y, position: p.position };
+    }
+    return map;
+  }, [isHydrated, effectiveUserPlayers]);
+
+  const dynamicZonesOverlay = useMemo(() => {
+    if (!showZones || !ballHolder || effectiveUserPlayers.length === 0) return [];
+    const engUsers = toEngineTeam(effectiveUserPlayers, { isOpponent: false }).value;
+    const engOpps = toEngineTeam(effectiveOpponentPlayers, {
+      isOpponent: true,
+      opponentStrength,
+    }).value;
+    const ballM = toPitchMetres(ballHolder.x, ballHolder.y);
+    const ownM = engUsers.map((u) => ({ x: u.x, y: u.y, position: u.player.position }));
+    const oppM = engOpps.map((o) => ({ x: o.x, y: o.y, position: o.player.position }));
+    const { ownLineHeight, oppLineHeight } = deriveTeamLineHeights(ownM, oppM);
+
+    return effectiveUserPlayers.map((p, idx) => {
+      const engP = engUsers[idx];
+      const slotPct = userSlotAnchorsPct[p.id] ?? { x: p.x, y: p.y, position: p.position };
+      const slotM = { ...toPitchMetres(slotPct.x, slotPct.y), position: slotPct.position ?? p.position };
+      const playerM = engP ? { x: engP.x, y: engP.y } : toPitchMetres(p.x, p.y);
+      const ctx = {
+        ball: ballM,
+        phase: "in_possession" as const,
+        ownLineHeight,
+        oppLineHeight,
+        ownPlayers: ownM,
+        oppPlayers: oppM,
+        slotAnchor: slotM,
+      };
+      const canAlsoPlay =
+        "canAlsoPlay" in p && Array.isArray((p as { canAlsoPlay?: unknown }).canAlsoPlay)
+          ? (p as { canAlsoPlay: string[] }).canAlsoPlay
+          : [];
+      const meta = engP ? engP.player : { position: p.position, canAlsoPlay, id: p.id };
+      const bounds = computeDynamicZone(meta, slotM, ctx);
+      const fit = dynamicFit(meta, playerM, ctx);
+      const anchorPct = fromPitchMetres(bounds.anchor.x, bounds.anchor.y);
+      return {
+        playerId: p.id,
+        playerName: p.name,
+        playerNumber: p.number,
+        position: p.position,
+        roleGroup: bounds.roleGroup,
+        playerPct: { x: p.x, y: p.y },
+        anchorPct,
+        rxPct: (bounds.radiusM / ENGINE_CONFIG.pitch.lengthM) * 100,
+        ryPct: (bounds.radiusM / ENGINE_CONFIG.pitch.widthM) * 100,
+        radiusM: bounds.radiusM,
+        distanceM: fit.distanceM,
+        delta: fit.delta,
+      };
+    });
+  }, [showZones, ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, userSlotAnchorsPct]);
+
   // Shot eligibility & engine evaluation (evaluateShot)
   const shotMetrics = useMemo(() => {
     if (!ballHolder || effectiveUserPlayers.length < 2 || effectiveOpponentPlayers.length < 1) return null;
@@ -1229,6 +1300,7 @@ export default function SimulatePage() {
       opponentStrength,
       selectedManager,
       isFreeKick: scenarioMode === "free_kick",
+      slotAnchors: userSlotAnchorsPct,
     });
     if (!res.value.evaluation.unlocked) return null;
     return {
@@ -1239,7 +1311,7 @@ export default function SimulatePage() {
       reasons: res.value.evaluation.reasons,
       riskTier: res.value.evaluation.riskTier,
     };
-  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, scenarioMode]);
+  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, scenarioMode, userSlotAnchorsPct]);
 
   const handleTakeShot = useCallback(() => {
     if (!ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
@@ -1259,6 +1331,7 @@ export default function SimulatePage() {
       isFreeKick: scenarioMode === "free_kick",
       playSeed,
       stepIndex: sequenceHistory.length + shotCount,
+      slotAnchors: userSlotAnchorsPct,
     });
 
     const { outcome, chancePct, blocker, roll } = res.value;
@@ -1499,6 +1572,7 @@ export default function SimulatePage() {
       tempo,
       passDelivery: passTypeMode,
       scenarioMode,
+      slotAnchors: userSlotAnchorsPct,
     });
 
     let lanes = res.value;
@@ -1664,6 +1738,17 @@ export default function SimulatePage() {
       anchor: toDisplayCoords(anchor.x, anchor.y, isPortrait),
     };
   }, [activeTooltipLaneId, isDraggingBall, isAnimatingPass, activePathways, laneDetailsMap, activeUserPlayers, opponentPlayers, ballHolder, isPortrait]);
+
+  const activeZonePlayerId = showZones ? (hoveredZonePlayerId || pinnedZonePlayerId) : null;
+  const activeZoneTooltip = useMemo(() => {
+    if (!showZones || !activeZonePlayerId || isDraggingBall || isAnimatingPass) return null;
+    const item = dynamicZonesOverlay.find((z) => z.playerId === activeZonePlayerId);
+    if (!item) return null;
+    return {
+      ...item,
+      displayAnchor: toDisplayCoords(item.anchorPct.x, item.anchorPct.y, isPortrait),
+    };
+  }, [showZones, activeZonePlayerId, isDraggingBall, isAnimatingPass, dynamicZonesOverlay, isPortrait]);
 
   const formatEngineReason = useCallback(
     (reason: ReasonFactor) => {
@@ -2220,6 +2305,8 @@ export default function SimulatePage() {
         tempo,
         playSeed,
         stepIndex: sequenceHistory.length,
+        scenarioMode,
+        slotAnchors: userSlotAnchorsPct,
       });
 
       if (!resolved.value.success && resolved.value.interceptor) {
@@ -2905,7 +2992,10 @@ export default function SimulatePage() {
                 data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
                 data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
-                onClick={() => setPinnedLaneId(null)}
+                onClick={() => {
+                  setPinnedLaneId(null);
+                  setPinnedZonePlayerId(null);
+                }}
                 style={
                   simPitchSize
                     ? {
@@ -2939,7 +3029,7 @@ export default function SimulatePage() {
                   className="absolute inset-0 w-full h-full"
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
-                  style={{ pointerEvents: activePathways.length > 0 && !isDraggingBall ? "auto" : "none" }}
+                  style={{ pointerEvents: (activePathways.length > 0 || showZones) && !isDraggingBall ? "auto" : "none" }}
                 >
                   <defs>
                     <marker id="arrow-gold" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -2980,6 +3070,89 @@ export default function SimulatePage() {
                     <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
                     <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
                     <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+
+                    {/* Own-Team Dynamic Home Zones Overlay (toggled by Show zones) */}
+                    {showZones && dynamicZonesOverlay.length > 0 && (
+                      <g data-testid="dynamic-zones-overlay">
+                        {dynamicZonesOverlay.map((z) => {
+                          const isPos = z.delta >= 0;
+                          const stroke = isPos ? "rgba(34, 211, 238, 0.7)" : "rgba(251, 191, 36, 0.8)";
+                          const fill = isPos ? "rgba(34, 211, 238, 0.08)" : "rgba(251, 191, 36, 0.08)";
+                          const isActive = activeZonePlayerId === z.playerId;
+                          return (
+                            <g key={`zone_${z.playerId}`}>
+                              <ellipse
+                                data-testid={`zone-circle-${z.playerId}`}
+                                cx={z.anchorPct.x}
+                                cy={z.anchorPct.y}
+                                rx={z.rxPct}
+                                ry={z.ryPct}
+                                fill={fill}
+                                stroke={stroke}
+                                strokeWidth={isActive ? "0.65" : "0.35"}
+                                strokeDasharray="1.8 1.2"
+                                pointerEvents="none"
+                              />
+                              <line
+                                x1={z.anchorPct.x}
+                                y1={z.anchorPct.y}
+                                x2={z.playerPct.x}
+                                y2={z.playerPct.y}
+                                stroke={stroke}
+                                strokeWidth="0.28"
+                                strokeDasharray="0.9 0.9"
+                                opacity={0.7}
+                                pointerEvents="none"
+                              />
+                              <g
+                                data-testid={`zone-anchor-${z.playerId}`}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${z.playerName} ${z.position} zone, radius ${Math.round(z.radiusM)}m, delta ${z.delta >= 0 ? "+" : ""}${z.delta.toFixed(1)}`}
+                                onMouseEnter={() => setHoveredZonePlayerId(z.playerId)}
+                                onMouseLeave={() =>
+                                  setHoveredZonePlayerId((prev) => (prev === z.playerId ? null : prev))
+                                }
+                                onFocus={() => setHoveredZonePlayerId(z.playerId)}
+                                onBlur={() =>
+                                  setHoveredZonePlayerId((prev) => (prev === z.playerId ? null : prev))
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPinnedZonePlayerId((prev) =>
+                                    prev === z.playerId ? null : z.playerId
+                                  );
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    setPinnedZonePlayerId((prev) =>
+                                      prev === z.playerId ? null : z.playerId
+                                    );
+                                  }
+                                }}
+                                style={{ cursor: "pointer" }}
+                              >
+                                <circle
+                                  cx={z.anchorPct.x}
+                                  cy={z.anchorPct.y}
+                                  r="2.4"
+                                  fill="transparent"
+                                />
+                                <circle
+                                  cx={z.anchorPct.x}
+                                  cy={z.anchorPct.y}
+                                  r={isActive ? "1.1" : "0.75"}
+                                  fill={isPos ? "#22d3ee" : "#fbbf24"}
+                                  stroke="#0f172a"
+                                  strokeWidth="0.25"
+                                />
+                              </g>
+                            </g>
+                          );
+                        })}
+                      </g>
+                    )}
 
                     {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
                     {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
@@ -3391,6 +3564,59 @@ export default function SimulatePage() {
                   );
                 })()}
 
+                {/* Dynamic Home Zone Tooltip */}
+                {activeZoneTooltip && (
+                  <div
+                    data-testid="zone-tooltip"
+                    className={cn(
+                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-cyan-400/35 shadow-2xl backdrop-blur-md text-[11px] min-w-[165px] max-w-[220px]",
+                      activeZoneTooltip.displayAnchor.y > 60
+                        ? "-translate-y-[calc(100%+12px)]"
+                        : "translate-y-[10px]",
+                      activeZoneTooltip.displayAnchor.x > 72
+                        ? "-translate-x-[85%]"
+                        : activeZoneTooltip.displayAnchor.x < 28
+                          ? "-translate-x-[15%]"
+                          : "-translate-x-1/2"
+                    )}
+                    style={{
+                      left: `${activeZoneTooltip.displayAnchor.x}%`,
+                      top: `${activeZoneTooltip.displayAnchor.y}%`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
+                      <span className="font-bold text-white truncate">
+                        {activeZoneTooltip.playerName}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-cyan-500/20 text-cyan-200 shrink-0">
+                        {activeZoneTooltip.position} ({activeZoneTooltip.roleGroup})
+                      </span>
+                    </div>
+                    <div className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                      <div className="flex justify-between gap-2">
+                        <span>Radius</span>
+                        <span className="text-white font-bold">{activeZoneTooltip.radiusM.toFixed(1)}m</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span>Offset</span>
+                        <span className="text-white font-bold">{activeZoneTooltip.distanceM.toFixed(1)}m</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span>Zone delta</span>
+                        <span
+                          className={cn(
+                            "font-bold",
+                            activeZoneTooltip.delta >= 0 ? "text-emerald-400" : "text-amber-300"
+                          )}
+                        >
+                          {activeZoneTooltip.delta >= 0 ? "+" : ""}
+                          {activeZoneTooltip.delta.toFixed(1)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Interception Banner */}
                 {interceptionBanner && (
                   <div
@@ -3660,6 +3886,29 @@ export default function SimulatePage() {
                   );
                 })}
               </div>
+              <button
+                type="button"
+                data-testid="show-zones-toggle"
+                aria-pressed={showZones}
+                onClick={() => {
+                  setShowZones((prev) => {
+                    if (prev) {
+                      setHoveredZonePlayerId(null);
+                      setPinnedZonePlayerId(null);
+                    }
+                    return !prev;
+                  });
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded-full border text-[11px] font-bold transition-colors",
+                  showZones
+                    ? "bg-cyan-950/90 border-cyan-400/70 text-cyan-200"
+                    : "bg-slate-900 border-white/20 text-slate-100 hover:bg-slate-800"
+                )}
+              >
+                {showZones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                <span>{t["simulate.showZones"] || "Show zones"}</span>
+              </button>
             </div>
 
             {/* Coaching Insight Strip + Team Ring Legend */}

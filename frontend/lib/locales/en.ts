@@ -222,6 +222,7 @@ export const en = {
   "simulate.press": "Press",
   "simulate.finishing": "Finishing",
   "simulate.defence": "Defence",
+  "simulate.showZones": "Show zones",
   "engine.reason.passerSkill": "Passer skill ({rating})",
   "engine.reason.laneDefenders": "Defenders in lane ({count})",
   "engine.reason.defenderPressure": "Pressing distance ({distanceM}m)",
