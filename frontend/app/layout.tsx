@@ -86,12 +86,23 @@ export default function RootLayout({
                 }
                 var theme = (v2 && v2.theme) || localStorage.getItem('meshmat_theme') || 'dark';
                 document.documentElement.setAttribute('data-theme', theme);
+                var langRaw = (v2 && v2.language ? String(v2.language) : '').trim().toLowerCase();
+                var isRtl = /^(ar|arabic|العربية|ur|urdu|اردو|he|hebrew|עברית|fa|persian|فارسی|ku|kurdish|ps|pashto|sd|sindhi)/.test(langRaw);
+                if (isRtl) {
+                  document.documentElement.setAttribute('dir', 'rtl');
+                }
               } catch (e) {}
             `,
           }}
         />
       </head>
-      <body className="antialiased min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden">
+      <body
+        style={{
+          fontFamily:
+            'var(--font-inter, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Nirmala UI", "Noto Sans", "Noto Sans Arabic", "Noto Nastaliq Urdu", "Leelawadee UI", Tahoma, Arial, sans-serif)',
+        }}
+        className="antialiased min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden"
+      >
         <AppStoreProvider>
           <AuthProvider>
             <AppShell>{children}</AppShell>

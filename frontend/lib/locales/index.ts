@@ -34,7 +34,37 @@ function resolveLocaleCode(languageName?: string | null): string {
   if (l === "pl" || l.includes("polish") || l.includes("polski")) return "pl";
   if (l === "id" || l.includes("indonesian") || l.includes("bahasa indonesia")) return "id";
   if (l === "zh" || l.includes("chinese (simplified)") || l.includes("中文 (简体)") || l === "chinese" || l === "中文") return "zh";
+  if (l === "bn" || l.includes("bengali") || l.includes("বাংলা")) return "bn";
+  if (l === "ta" || l.includes("tamil") || l.includes("தமிழ்")) return "ta";
+  if (l === "te" || l.includes("telugu") || l.includes("తెలుగు")) return "te";
+  if (l === "mr" || l.includes("marathi") || l.includes("मराठी")) return "mr";
+  if (l === "gu" || l.includes("gujarati") || l.includes("ગુજરાતી")) return "gu";
+  if (l === "kn" || l.includes("kannada") || l.includes("ಕನ್ನಡ")) return "kn";
+  if (l === "ml" || l.includes("malayalam") || l.includes("മലയാളം")) return "ml";
+  if (l === "pa" || l.includes("punjabi") || l.includes("ਪੰਜਾਬੀ")) return "pa";
+  if (l === "ur" || l.includes("urdu") || l.includes("اردو")) return "ur";
+  if (l === "th" || l.includes("thai") || l.includes("ไทย")) return "th";
   return "en";
+}
+
+export type LocaleStatus = "machine";
+
+export const LOCALE_REGISTRY: Record<string, { status?: LocaleStatus }> = {
+  bn: { status: "machine" },
+  ta: { status: "machine" },
+  te: { status: "machine" },
+  mr: { status: "machine" },
+  gu: { status: "machine" },
+  kn: { status: "machine" },
+  ml: { status: "machine" },
+  pa: { status: "machine" },
+  ur: { status: "machine" },
+  th: { status: "machine" },
+};
+
+export function getLocaleStatus(languageName?: string | null): LocaleStatus | undefined {
+  const code = resolveLocaleCode(languageName);
+  return LOCALE_REGISTRY[code]?.status;
 }
 
 const LOCALE_LOADERS: Record<string, () => Promise<Record<string, string>>> = {
@@ -53,6 +83,16 @@ const LOCALE_LOADERS: Record<string, () => Promise<Record<string, string>>> = {
   pl: () => import("./pl").then((m) => m.pl),
   id: () => import("./id").then((m) => m.id),
   zh: () => import("./zh").then((m) => m.zh),
+  bn: () => import("./bn").then((m) => m.bn),
+  ta: () => import("./ta").then((m) => m.ta),
+  te: () => import("./te").then((m) => m.te),
+  mr: () => import("./mr").then((m) => m.mr),
+  gu: () => import("./gu").then((m) => m.gu),
+  kn: () => import("./kn").then((m) => m.kn),
+  ml: () => import("./ml").then((m) => m.ml),
+  pa: () => import("./pa").then((m) => m.pa),
+  ur: () => import("./ur").then((m) => m.ur),
+  th: () => import("./th").then((m) => m.th),
 };
 
 /**

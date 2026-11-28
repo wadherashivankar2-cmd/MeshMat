@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Globe, Search, Check, ChevronDown, Sparkles } from "lucide-react";
 import { LANGUAGES, LanguageOption, getStoredLanguage, setStoredLanguage, findLanguage, DEFAULT_LANGUAGE } from "@/lib/languages";
+import { getLocaleStatus } from "@/lib/locales";
 import { cn } from "@/lib/utils";
 
 interface LanguageSelectorProps {
@@ -77,6 +78,7 @@ export function LanguageSelector({
   }, [isOpen]);
 
   const activeOption = findLanguage(selectedLang) || DEFAULT_LANGUAGE;
+  const activeLocaleStatus = getLocaleStatus(activeOption.id);
 
   const filteredLanguages = LANGUAGES.filter((lang) => {
     if (!searchQuery.trim()) return true;
@@ -132,19 +134,27 @@ export function LanguageSelector({
         </button>
 
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute end-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-muted" />
+              <Search className="w-3.5 h-3.5 absolute start-3 top-3 text-muted" />
               <input
                 ref={searchInputRef}
                 type="text"
                 placeholder="Search 100+ languages..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
+                className="w-full ps-9 pe-3 py-2 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
               />
             </div>
-            <div className="overflow-y-auto max-h-72 space-y-1 pr-1 custom-scrollbar">
+            {activeLocaleStatus === "machine" && (
+              <p
+                data-testid="machine-translated-note"
+                className="px-2 text-[11px] text-muted font-medium"
+              >
+                Machine-translated, unreviewed
+              </p>
+            )}
+            <div className="overflow-y-auto max-h-72 space-y-1 pe-1 custom-scrollbar">
               {filteredLanguages.map((lang) => {
                 const isSelected = activeOption.id === lang.id;
                 return (
@@ -153,7 +163,7 @@ export function LanguageSelector({
                     type="button"
                     onClick={() => handleSelect(lang)}
                     className={cn(
-                      "w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors",
+                      "w-full text-start px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors",
                       isSelected
                         ? "bg-amber-400/15 text-amber-300 font-bold border border-amber-400/30"
                         : "hover:bg-white/[0.06] text-foreground"
@@ -198,7 +208,7 @@ export function LanguageSelector({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "w-full h-14 px-4 rounded-2xl border text-left flex items-center justify-between transition-all duration-200 select-none",
+          "w-full h-14 px-4 rounded-2xl border text-start flex items-center justify-between transition-all duration-200 select-none",
           isOpen
             ? "border-amber-400 bg-surface-2 ring-2 ring-amber-400/20 shadow-lg"
             : "border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
@@ -220,17 +230,26 @@ export function LanguageSelector({
         <ChevronDown className={cn("w-4 h-4 text-muted shrink-0 transition-transform", isOpen && "rotate-180")} />
       </button>
 
+      {activeLocaleStatus === "machine" && (
+        <p
+          data-testid="machine-translated-note"
+          className="text-[11px] text-muted font-medium px-1"
+        >
+          Machine-translated, unreviewed
+        </p>
+      )}
+
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute start-0 end-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-muted" />
+            <Search className="w-4 h-4 absolute start-3 top-3 text-muted" />
             <input
               ref={searchInputRef}
               type="text"
               placeholder="Search by English or native script (e.g. हिन्दी, Español, German)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
+              className="w-full ps-9 pe-3 py-2.5 text-xs sm:text-sm rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
             />
           </div>
 
@@ -238,7 +257,7 @@ export function LanguageSelector({
             {filteredLanguages.length} Languages Available
           </div>
 
-          <div className="overflow-y-auto max-h-60 space-y-1 pr-1 custom-scrollbar">
+          <div className="overflow-y-auto max-h-60 space-y-1 pe-1 custom-scrollbar">
             {filteredLanguages.map((lang) => {
               const isSelected = activeOption.id === lang.id;
               return (
@@ -247,7 +266,7 @@ export function LanguageSelector({
                   type="button"
                   onClick={() => handleSelect(lang)}
                   className={cn(
-                    "w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between transition-all",
+                    "w-full text-start px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between transition-all",
                     isSelected
                       ? "bg-amber-400/15 text-amber-300 font-bold border border-amber-400/40 shadow-sm"
                       : "hover:bg-white/[0.06] text-foreground border border-transparent"
