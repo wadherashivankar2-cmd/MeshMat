@@ -501,9 +501,10 @@ export interface SimulateSlotAnchorPct {
 function buildSimulateDynamicZoneContext(
   engineUsers: PitchPlayer[],
   engineOpps: PitchPlayer[],
-  holder: PitchPlayer,
+  holder: PitchPlayer | undefined,
   slotAnchorsPct?: Record<string, SimulateSlotAnchorPct>
-): DynamicZoneContext {
+): DynamicZoneContext | undefined {
+  if (!holder) return undefined;
   const ownPlayers = engineUsers.map((u) => ({
     x: u.x,
     y: u.y,
@@ -910,12 +911,12 @@ function pointToSeg(
 }
 
 export function findLaneInterceptor(
-  passer: PitchPlayer,
-  receiver: PitchPlayer,
+  passer: PitchPlayer | undefined,
+  receiver: PitchPlayer | undefined,
   defenders: Array<{ pitchPlayer: PitchPlayer; number: number; xPct: number; yPct: number }>,
   squadFormation: string
 ): InterceptorResult | null {
-  if (defenders.length === 0) return null;
+  if (defenders.length === 0 || !passer || !receiver) return null;
   const formFx = getFormationEffects(squadFormation);
   const laneHalfWidth = (5 + formFx.value.width * 3) / 2;
 
@@ -1148,12 +1149,14 @@ export function evaluateSimulateShot(
 
   const goalX = ENGINE_CONFIG.pitch.lengthM;
   const goalY = ENGINE_CONFIG.pitch.widthM / 2;
+  const shooterX = shooter?.x ?? goalX / 2;
+  const shooterY = shooter?.y ?? goalY;
   const blockers: ShotBlockerInfo[] = [];
 
   for (let i = 0; i < oppTeamRes.value.length; i++) {
     if (i === gkIdx) continue;
     const def = oppTeamRes.value[i];
-    const seg = pointToSeg(def.x, def.y, shooter.x, shooter.y, goalX, goalY);
+    const seg = pointToSeg(def.x, def.y, shooterX, shooterY, goalX, goalY);
     if (seg.t > 0.02 && seg.t < 0.98 && seg.dist <= 2.2) {
       const raw = input.opponentPlayers[i];
       blockers.push({
