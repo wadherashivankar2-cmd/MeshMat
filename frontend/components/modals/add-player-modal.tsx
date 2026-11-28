@@ -10,7 +10,7 @@ import { Camera, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { compressImageToDataUrl } from "./assign-slot-modal";
 import { PlayerTraitsFields } from "@/components/squad/player-traits-fields";
-import { validatePlayerForm, type AttributeKey } from "@/lib/engine";
+import { validatePlayerForm, type AnyAttributeKey } from "@/lib/engine";
 
 interface AddPlayerModalProps {
   isOpen: boolean;
@@ -33,7 +33,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<PlayerStatus>("starter");
   const [significantFactor, setSignificantFactor] = useState<string>("");
-  const [explicitAttributes, setExplicitAttributes] = useState<Partial<Record<AttributeKey, number>>>({});
+  const [explicitAttributes, setExplicitAttributes] = useState<Partial<Record<AnyAttributeKey, number>>>({});
   const [leadershipRole, setLeadershipRole] = useState<"none" | "captain" | "vice_captain">("none");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +97,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
         leadershipRole,
       };
       const res = await api.addPlayer(payload);
-      const createdPlayer: PlayerRosterItem & { explicitAttributes?: Partial<Record<AttributeKey, number>> } = {
+      const createdPlayer: PlayerRosterItem & { explicitAttributes?: Partial<Record<AnyAttributeKey, number>> } = {
         ...payload,
         ...res?.player,
         id: res?.player?.id || `ply_${Date.now().toString(36)}`,

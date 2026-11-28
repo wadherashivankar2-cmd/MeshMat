@@ -1299,6 +1299,7 @@ export default function SimulatePage() {
       squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
       opponentStrength,
       selectedManager,
+      playstyle,
       isFreeKick: scenarioMode === "free_kick",
       slotAnchors: userSlotAnchorsPct,
     });
@@ -1311,7 +1312,7 @@ export default function SimulatePage() {
       reasons: res.value.evaluation.reasons,
       riskTier: res.value.evaluation.riskTier,
     };
-  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, scenarioMode, userSlotAnchorsPct]);
+  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, playstyle, scenarioMode, userSlotAnchorsPct]);
 
   const handleTakeShot = useCallback(() => {
     if (!ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
@@ -1328,6 +1329,7 @@ export default function SimulatePage() {
       squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
       opponentStrength,
       selectedManager,
+      playstyle,
       isFreeKick: scenarioMode === "free_kick",
       playSeed,
       stepIndex: sequenceHistory.length + shotCount,
@@ -1367,6 +1369,7 @@ export default function SimulatePage() {
     opponentPlayers,
     opponentStrength,
     selectedManager,
+    playstyle,
     playSeed,
     sequenceHistory.length,
     shotCount,

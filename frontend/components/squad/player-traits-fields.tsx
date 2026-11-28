@@ -4,19 +4,27 @@ import React, { useMemo, useState } from "react";
 import {
   ATTRIBUTE_CATALOG,
   ATTRIBUTE_KEYS,
+  OPTIONAL_ATTRIBUTE_KEYS,
   ROLE_CATALOG_OPTIONS,
   STRENGTH_CATALOG_GROUPS,
   WEAKNESS_CATALOG_GROUPS,
   deriveAttributes,
+  getOptionalPositionBaseline,
   overallRating,
-  type AttributeKey,
+  type AnyAttributeKey,
+  type OptionalAttributeKey,
 } from "@/lib/engine";
+import { useAppStore } from "@/lib/app-store";
 import { ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ALL_VERSATILITY_POSITIONS = [
   "GK", "CB", "LB", "RB", "LWB", "RWB", "DM", "CM", "AM", "LM", "RM", "LW", "RW", "SS", "ST",
 ];
+
+const OPTIONAL_ATTR_FALLBACK_LABELS: Record<OptionalAttributeKey, string> = {
+  offBallMovement: "Off-Ball Movement",
+};
 
 export interface PlayerTraitsFieldsProps {
   name: string;
@@ -30,8 +38,8 @@ export interface PlayerTraitsFieldsProps {
   onStrengthsChange: (next: string[]) => void;
   weaknesses: string[];
   onWeaknessesChange: (next: string[]) => void;
-  explicitAttributes: Partial<Record<AttributeKey, number>>;
-  onExplicitAttributesChange: (next: Partial<Record<AttributeKey, number>>) => void;
+  explicitAttributes: Partial<Record<AnyAttributeKey, number>>;
+  onExplicitAttributesChange: (next: Partial<Record<AnyAttributeKey, number>>) => void;
 }
 
 export function PlayerTraitsFields({
@@ -49,6 +57,7 @@ export function PlayerTraitsFields({
   explicitAttributes,
   onExplicitAttributesChange,
 }: PlayerTraitsFieldsProps) {
+  const { t } = useAppStore();
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const toggle = (list: string[], setList: (v: string[]) => void, item: string) => {
@@ -82,8 +91,15 @@ export function PlayerTraitsFields({
   );
 
   const isGk = position.toUpperCase() === "GK";
-  const visibleAttrKeys = ATTRIBUTE_KEYS.filter(
-    (k) => isGk || ATTRIBUTE_CATALOG[k].category !== "goalkeeping"
+  const visibleAttrKeys: AnyAttributeKey[] = [
+    ...ATTRIBUTE_KEYS.filter(
+      (k) => isGk || ATTRIBUTE_CATALOG[k].category !== "goalkeeping"
+    ),
+    ...OPTIONAL_ATTRIBUTE_KEYS,
+  ];
+  const optBaseline = useMemo(
+    () => getOptionalPositionBaseline(position || "CM"),
+    [position]
   );
 
   return (
@@ -235,23 +251,40 @@ export function PlayerTraitsFields({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {visibleAttrKeys.map((key) => {
+                const derivedVal =
+                  typeof derivedAttrs[key] === "number"
+                    ? derivedAttrs[key]!
+                    : optBaseline[key as OptionalAttributeKey] ?? 60;
                 const val =
                   typeof explicitAttributes[key] === "number"
                     ? explicitAttributes[key]!
-                    : derivedAttrs[key];
+                    : derivedVal;
                 const isOverridden = typeof explicitAttributes[key] === "number";
+                const label =
+                  key in ATTRIBUTE_CATALOG
+                    ? ATTRIBUTE_CATALOG[key as keyof typeof ATTRIBUTE_CATALOG].label
+                    : (t as Record<string, string>)[`attr.${key}`] ||
+                      OPTIONAL_ATTR_FALLBACK_LABELS[key as OptionalAttributeKey] ||
+                      key;
                 return (
                   <div key={key} className="space-y-0.5">
                     <div className="flex justify-between text-[10px] font-mono">
                       <span className={isOverridden ? "text-amber-300 font-bold" : "text-muted"}>
-                        {ATTRIBUTE_CATALOG[key].label}
+                        {label}
                       </span>
-                      <span className="font-bold text-foreground tabular-nums">{val}</span>
+                      <span
+                        data-testid={`attr-value-${key}`}
+                        className="font-bold text-foreground tabular-nums"
+                      >
+                        {val}
+                      </span>
                     </div>
                     <input
                       type="range"
                       min={0}
                       max={100}
+                      aria-label={label}
+                      data-testid={`attr-slider-${key}`}
                       value={val}
                       onChange={(e) =>
                         onExplicitAttributesChange({

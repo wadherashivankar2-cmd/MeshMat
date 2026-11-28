@@ -362,12 +362,29 @@ export default function SquadPage() {
         } catch { }
       }
 
-      const effectiveRoster =
+      const localById = new Map<string, PlayerRosterItem>();
+      for (const lp of [
+        ...localRoster,
+        ...storedRoster,
+        ...((storedSquad?.players || []) as unknown as PlayerRosterItem[]),
+      ]) {
+        if (lp?.id) localById.set(lp.id, lp);
+      }
+
+      const rawRoster =
         fetchedRoster.length > 0
           ? fetchedRoster
           : storedRoster.length > 0
             ? storedRoster
             : localRoster;
+      const effectiveRoster = rawRoster.map((p) => {
+        const localMatch = localById.get(p.id) as (PlayerRosterItem & { explicitAttributes?: Record<string, number> }) | undefined;
+        const pAttrs = (p as PlayerRosterItem & { explicitAttributes?: Record<string, number> }).explicitAttributes;
+        if (!pAttrs && localMatch?.explicitAttributes) {
+          return { ...p, explicitAttributes: localMatch.explicitAttributes } as PlayerRosterItem;
+        }
+        return p;
+      });
 
       // 1. Priority A: Hydrate from unified store (meshmat:v2:store) or saved layout
       const localLayout =
@@ -663,9 +680,10 @@ export default function SquadPage() {
 
   // Inline update player profile
   const handleUpdatePlayer = (updatedPlayer: PlayerRosterItem) => {
-    setRoster((prev) =>
-      prev.map((p) => (p.id === updatedPlayer.id ? { ...p, ...updatedPlayer } : p))
+    const nextRoster = roster.map((p) =>
+      p.id === updatedPlayer.id ? { ...p, ...updatedPlayer } : p
     );
+    setRoster(nextRoster);
     setPitchAssignments((prev) => {
       const next = { ...prev };
       for (const [slotId, p] of Object.entries(next)) {
@@ -673,7 +691,7 @@ export default function SquadPage() {
           next[slotId] = { ...p, ...updatedPlayer };
         }
       }
-      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next, nextRoster);
       return next;
     });
   };

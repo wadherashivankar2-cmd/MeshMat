@@ -25,6 +25,7 @@ import {
   overallRating,
   toEnginePlayer,
   validatePlayerForm,
+  type AnyAttributeKey,
   type AttributeKey,
 } from "@/lib/engine";
 import { PlayerTraitsFields } from "./player-traits-fields";
@@ -94,7 +95,7 @@ export function Player3DCard({
   const [editAvatarUrl, setEditAvatarUrl] = useState<string | undefined>(player.avatarUrl);
   const [editStrengths, setEditStrengths] = useState<string[]>(player.strengths || []);
   const [editWeaknesses, setEditWeaknesses] = useState<string[]>(player.weaknesses || []);
-  const [editExplicitAttrs, setEditExplicitAttrs] = useState<Partial<Record<AttributeKey, number>>>(
+  const [editExplicitAttrs, setEditExplicitAttrs] = useState<Partial<Record<AnyAttributeKey, number>>>(
     (player as any).explicitAttributes || {}
   );
 
@@ -170,7 +171,7 @@ export function Player3DCard({
     });
     if (!validation.success || !validation.data) return;
     setSaving(true);
-    const updated: PlayerRosterItem & { explicitAttributes?: Partial<Record<AttributeKey, number>> } = {
+    const updated: PlayerRosterItem & { explicitAttributes?: Partial<Record<AnyAttributeKey, number>> } = {
       ...player,
       name: validation.data.name,
       number: validation.data.number,
