@@ -4,6 +4,7 @@ import {
   type PitchPlayer,
 } from "./actions";
 import { ENGINE_CONFIG } from "./config";
+import { computePressureResistance } from "./effective";
 import { getFormationEffects } from "./formation";
 import { getPlaystyleEffects } from "./playstyle";
 import type { EngineResult, Playstyle } from "./types";
@@ -289,14 +290,17 @@ export function evaluatePass(
   const pressScale = 1 + (effectivePressIntensity - 0.5) * pCfg.pressIntensityPressureScale;
   const pressurePenalty = rawPressure * tolScale * pressScale;
 
-  // Receiver marking pressure (mitigated by receiver's pressureTolerance)
+  // Receiver marking pressure (mitigated by receiver's pressureResistance)
   const rawMarking =
     nearestToReceiver < pCfg.pressureRadiusM
       ? (1 - nearestToReceiver / pCfg.pressureRadiusM) * (pCfg.pressureMaxPenalty * 0.55)
       : 0;
+  const receiverPressureResistance = recvAttrs
+    ? computePressureResistance(passerRate.value.receiverPressureTolerance ?? 0, recvAttrs)
+    : (passerRate.value.receiverPressureTolerance ?? 0);
   const recvTolScale = Math.max(
-    0.55,
-    1 - (passerRate.value.receiverPressureTolerance ?? 0) * 0.03
+    pCfg.recvTolMinScale,
+    1 - receiverPressureResistance * 0.03
   );
   const markingPenalty =
     rawMarking *

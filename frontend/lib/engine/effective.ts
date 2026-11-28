@@ -19,6 +19,27 @@ export interface EffectiveAttributesResult {
   zone: Zone;
   relevantAttributes: AttributeKey[];
   pressureTolerance: number;
+  pressureResistance: number;
+}
+
+/**
+ * Computes effective receiver pressure resistance from role tolerance plus a bounded
+ * monotonic contribution from effective composure, firstTouch, and strength.
+ */
+export function computePressureResistance(
+  rolePressureTolerance: number,
+  attrs: Pick<AttributeMap, "composure" | "firstTouch" | "strength">
+): number {
+  const pCfg = ENGINE_CONFIG.probability;
+  const w = pCfg.pressureResistanceWeights;
+  const weighted =
+    attrs.composure * w.composure +
+    attrs.firstTouch * w.firstTouch +
+    attrs.strength * w.strength;
+  const attrContribution =
+    pCfg.pressureResistanceCap *
+    Math.tanh((weighted - pCfg.pressureResistanceBaseline) / pCfg.pressureResistanceScale);
+  return rolePressureTolerance + attrContribution;
 }
 
 const effectiveCache = new WeakMap<
@@ -61,6 +82,7 @@ export function effectiveAttributes(
         zone: fit.zone,
         relevantAttributes: fit.relevantAttributes,
         pressureTolerance: derived.value.pressureTolerance,
+        pressureResistance: computePressureResistance(derived.value.pressureTolerance, effective),
       },
       warnings: [...derived.warnings, ...fit.warnings],
     };
@@ -91,6 +113,7 @@ export function effectiveAttributes(
       zone: fit.zone,
       relevantAttributes: fit.relevantAttributes,
       pressureTolerance: derived.value.pressureTolerance,
+      pressureResistance: computePressureResistance(derived.value.pressureTolerance, effective),
     },
     warnings: [...derived.warnings, ...fit.warnings],
   };

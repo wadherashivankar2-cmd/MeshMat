@@ -133,9 +133,19 @@ export function deriveAttributes(
     AttributeKey,
     number[]
   >;
+  const swPosBuckets: Record<AttributeKey, number[]> = {} as Record<
+    AttributeKey,
+    number[]
+  >;
+  const swNegBuckets: Record<AttributeKey, number[]> = {} as Record<
+    AttributeKey,
+    number[]
+  >;
   for (const key of ATTRIBUTE_KEYS) {
     posBuckets[key] = [];
     negBuckets[key] = [];
+    swPosBuckets[key] = [];
+    swNegBuckets[key] = [];
   }
 
   for (const [k, v] of Object.entries(role.boosts)) {
@@ -165,6 +175,7 @@ export function deriveAttributes(
       const key = k as AttributeKey;
       if (typeof v === "number" && v > 0) {
         posBuckets[key].push(v);
+        swPosBuckets[key].push(v);
       }
     }
   }
@@ -188,6 +199,7 @@ export function deriveAttributes(
       const key = k as AttributeKey;
       if (typeof v === "number" && v < 0) {
         negBuckets[key].push(v);
+        swNegBuckets[key].push(v);
       }
     }
   }
@@ -203,7 +215,7 @@ export function deriveAttributes(
     derived[key] = clampAttribute(base.attributes[key] + netDelta);
   }
 
-  // Explicit user numbers override derived ones (validated finite 0-100, clamped 1-99)
+  // Explicit user numbers apply strength/weakness deltas on top of the explicit value (clamped 1-99)
   if (raw.explicitAttributes && typeof raw.explicitAttributes === "object") {
     for (const [k, val] of Object.entries(raw.explicitAttributes)) {
       if (!(ATTRIBUTE_KEYS as readonly string[]).includes(k)) {
@@ -221,7 +233,11 @@ export function deriveAttributes(
         );
         continue;
       }
-      derived[k as AttributeKey] = clampAttribute(val);
+      const key = k as AttributeKey;
+      const swPos = Math.min(cap, stackMonotonic(swPosBuckets[key], decay));
+      const swNeg = Math.max(-cap, stackMonotonic(swNegBuckets[key], decay));
+      const swNetDelta = Math.max(-cap, Math.min(cap, swPos + swNeg));
+      derived[key] = clampAttribute(val + swNetDelta);
     }
   }
 
