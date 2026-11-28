@@ -221,14 +221,21 @@ export function evaluatePass(
   let nearestToReceiver = Infinity;
   let defendersInLane = 0;
   let laneInterceptionSum = 0;
-  let maxDefenderX = 0;
+  const defenderXs: number[] = [];
+  let hasGk = false;
   let recoveringDefPaceSum = 0;
   let recoveringDefCount = 0;
 
   for (const def of defenders) {
     const defLoc = resolvePitchPlayerZone(def);
     warnings.push(...defLoc.warnings);
-    if (defLoc.x > maxDefenderX) maxDefenderX = defLoc.x;
+    defenderXs.push(defLoc.x);
+    if (def && typeof def === "object" && "player" in def) {
+      const p = (def as PitchPlayer).player;
+      const pos = p?.position?.trim().toUpperCase();
+      const role = p?.role?.trim().toUpperCase();
+      if (pos === "GK" || role === "GK") hasGk = true;
+    }
 
     const dPasser = Math.hypot(defLoc.x - passerLoc.x, defLoc.y - passerLoc.y);
     if (dPasser < nearestToPasser) nearestToPasser = dPasser;
@@ -317,7 +324,7 @@ export function evaluatePass(
   const distLogitDelta = (baseLogit - refLogit10) / pCfg.logisticK;
   const widthBonus = (laneWidthM - 5) * pCfg.laneWidthBonusPerM;
 
-  // Through-ball pace duel & offside
+  // Through-ball pace duel & offside (Law 11: opponent half, ahead of ball, nearer goal than 2nd-last opponent; GK counts)
   let paceDuelImpact = 0;
   let offside = false;
   if (actionType === "throughBall") {
@@ -326,14 +333,17 @@ export function evaluatePass(
       recoveringDefCount > 0 ? recoveringDefPaceSum / recoveringDefCount : 68;
     paceDuelImpact = pCfg.skillMaxImpact * Math.tanh((recvPace - defPace) / pCfg.skillScale);
 
-    if (
-      !context.noOffside &&
-      defenders.length > 0 &&
-      recvLoc.x > maxDefenderX &&
-      recvLoc.x > passerLoc.x &&
-      recvLoc.x > ENGINE_CONFIG.pitch.lengthM / 2
-    ) {
-      offside = true;
+    if (!context.noOffside && defenders.length > 0) {
+      const xs = hasGk ? [...defenderXs] : [...defenderXs, ENGINE_CONFIG.pitch.lengthM];
+      xs.sort((a, b) => b - a);
+      const secondLastOpponentX = xs.length >= 2 ? xs[1] : 0;
+      if (
+        recvLoc.x > secondLastOpponentX &&
+        recvLoc.x > passerLoc.x &&
+        recvLoc.x > ENGINE_CONFIG.pitch.lengthM / 2
+      ) {
+        offside = true;
+      }
     }
   }
   const offsideImpact = offside ? -pCfg.offsidePenalty : 0;
