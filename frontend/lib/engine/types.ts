@@ -122,3 +122,43 @@ export interface ZoneFitResult {
   relevantAttributes: AttributeKey[];
   warnings: string[];
 }
+
+export type PossessionPhase = "in_possession" | "out_of_possession";
+
+export type DynamicZoneRoleGroup = "GK" | "CB" | "FB" | "MID" | "WIDE" | "FWD";
+
+export interface DynamicZoneContext {
+  ball?: { x: number; y: number } | null;
+  phase?: PossessionPhase | null;
+  possession?: "own" | "opponent" | PossessionPhase | null;
+  ownLineHeight?: number;
+  oppLineHeight?: number;
+  ownPlayers?: Array<{ x: number; y: number; position?: string }>;
+  oppPlayers?: Array<{ x: number; y: number; position?: string }>;
+  slotAnchor?: { x: number; y: number; position?: string };
+  slotAnchors?: Record<string, { x: number; y: number; position?: string }>;
+  occupiedPosition?: string;
+}
+
+export interface DynamicZoneBounds {
+  anchor: { x: number; y: number };
+  slotAnchor: { x: number; y: number };
+  radiusM: number;
+  baseRadiusM: number;
+  roleGroup: DynamicZoneRoleGroup;
+  phase: PossessionPhase | null;
+  ownLineHeight: number;
+  oppLineHeight: number;
+  dangerScore: number;
+}
+
+export interface DynamicFitResult {
+  delta: number;
+  distanceM: number;
+  radiusM: number;
+  anchor: { x: number; y: number };
+  insideZone: boolean;
+  canAlsoPlayExempt: boolean;
+  relevantAttributes: AttributeKey[];
+  zone: Zone;
+}

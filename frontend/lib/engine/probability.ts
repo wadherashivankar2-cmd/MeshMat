@@ -1,13 +1,22 @@
 import {
   rateAction,
   resolvePitchPlayerZone,
+  type ActionType,
   type PitchPlayer,
 } from "./actions";
 import { ENGINE_CONFIG } from "./config";
-import { computePressureResistance } from "./effective";
+import { resolvePhase } from "./dynamicZone";
+import { computePressureResistance, effectiveAttributes } from "./effective";
 import { getFormationEffects } from "./formation";
 import { getPlaystyleEffects } from "./playstyle";
-import type { EngineResult, Playstyle } from "./types";
+import type {
+  AttributeKey,
+  AttributeMap,
+  DynamicZoneContext,
+  EnginePlayer,
+  EngineResult,
+  Playstyle,
+} from "./types";
 
 export type RiskTier = "Defensive" | "Fair" | "Risky" | "Super Risky";
 
@@ -28,6 +37,7 @@ export interface PassContext {
   laneWidthM?: number;
   noOffside?: boolean;
   markingScale?: number;
+  dynamicZone?: DynamicZoneContext;
 }
 
 export interface PassEvaluation {
@@ -48,6 +58,7 @@ export interface ShotContext {
   isPenalty?: boolean;
   isFreeKick?: boolean;
   bodyPart?: "foot" | "head";
+  dynamicZone?: DynamicZoneContext;
 }
 
 export interface ShotEvaluation {
@@ -130,6 +141,103 @@ function topReasons(factors: ReasonFactor[]): ReasonFactor[] {
   return [...factors]
     .sort((a, b) => Math.abs(b.signedImpact) - Math.abs(a.signedImpact))
     .slice(0, 3);
+}
+
+function computeActionRatingFromAttrs(
+  attrs: AttributeMap,
+  action: ActionType,
+  recvAttrs?: AttributeMap
+): number {
+  const weights = ENGINE_CONFIG.actionWeights[action] ?? {};
+  let sum = 0;
+  let totalWeight = 0;
+  for (const [k, w] of Object.entries(weights)) {
+    if (typeof w !== "number" || w <= 0) continue;
+    const key = k as AttributeKey;
+    const attrVal =
+      action === "throughBall" && key === "pace" && recvAttrs
+        ? recvAttrs.pace
+        : attrs[key];
+    sum += attrVal * w;
+    totalWeight += w;
+  }
+  const rawRating = totalWeight > 0 ? sum / totalWeight : 50;
+  return Math.max(
+    ENGINE_CONFIG.attributes.min,
+    Math.min(ENGINE_CONFIG.attributes.max, rawRating)
+  );
+}
+
+function resolveDynamicPlayerInput(
+  input: PitchPlayer | unknown,
+  loc: { x: number; y: number },
+  dynCtx: DynamicZoneContext
+): {
+  player: EnginePlayer | unknown;
+  playerPos: { x: number; y: number };
+  context: DynamicZoneContext;
+} {
+  const isPitch =
+    input !== null && typeof input === "object" && "player" in (input as Record<string, unknown>);
+  const player = isPitch ? (input as PitchPlayer).player : input;
+  const playerId =
+    player && typeof player === "object" && "id" in player
+      ? String((player as EnginePlayer).id)
+      : undefined;
+  const slotAnchor =
+    playerId && dynCtx.slotAnchors?.[playerId]
+      ? dynCtx.slotAnchors[playerId]
+      : dynCtx.slotAnchor;
+  return {
+    player,
+    playerPos: { x: loc.x, y: loc.y },
+    context: slotAnchor ? { ...dynCtx, slotAnchor } : dynCtx,
+  };
+}
+
+function boundDynamicOffset(
+  baseLogit: number,
+  staticNetOffset: number,
+  rawDynamicOffset: number,
+  clampBounds: { min: number; max: number }
+): { offset: number; probability: number } {
+  const pCfg = ENGINE_CONFIG.probability;
+  const dzCfg = ENGINE_CONFIG.dynamicZone;
+  const staticProb = clampProb(
+    sigmoid(baseLogit + pCfg.logisticK * staticNetOffset),
+    clampBounds
+  );
+  if (!Number.isFinite(rawDynamicOffset) || Math.abs(rawDynamicOffset) < 1e-9) {
+    return { offset: 0, probability: staticProb };
+  }
+  const initialOffset = dzCfg.maxNetOffset * Math.tanh(rawDynamicOffset / dzCfg.netOffsetScale);
+  const evalAt = (off: number) =>
+    clampProb(sigmoid(baseLogit + pCfg.logisticK * (staticNetOffset + off)), clampBounds);
+
+  const initialProb = evalAt(initialOffset);
+  const maxAllowedDiff = Math.max(0, dzCfg.maxProbImpact - 1e-6);
+  if (Math.abs(initialProb - staticProb) <= maxAllowedDiff) {
+    return { offset: initialOffset, probability: initialProb };
+  }
+
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (Math.abs(evalAt(initialOffset * mid) - staticProb) <= maxAllowedDiff) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  const boundedOffset = initialOffset * lo;
+  return { offset: boundedOffset, probability: evalAt(boundedOffset) };
+}
+
+function formatZoneDeltaParam(delta: number): string {
+  const rounded = Math.round(delta * 10) / 10;
+  const val = Math.abs(rounded - Math.round(rounded)) < 0.05 ? Math.round(rounded) : rounded;
+  return val >= 0 ? `+${val}` : `${val}`;
 }
 
 export function evaluatePass(
@@ -384,7 +492,7 @@ export function evaluatePass(
     possessionLinkBonus +
     styleImpact;
 
-  const netOffset =
+  const staticNetOffset =
     passerSkillImpact +
     recvSkillImpact +
     paceDuelImpact +
@@ -395,8 +503,86 @@ export function evaluatePass(
     lanePenalty +
     offsideImpact;
 
-  const rawProb = sigmoid(baseLogit + pCfg.logisticK * netOffset);
-  const successProbability = clampProb(rawProb, pCfg.clamps.pass);
+  let dynamicOffset = 0;
+  let dynamicDeltaValue = 0;
+  let successProbability = clampProb(
+    sigmoid(baseLogit + pCfg.logisticK * staticNetOffset),
+    pCfg.clamps.pass
+  );
+
+  const dynCtx = context.dynamicZone;
+  if (
+    dynCtx &&
+    dynCtx.ball &&
+    Number.isFinite(dynCtx.ball.x) &&
+    Number.isFinite(dynCtx.ball.y) &&
+    resolvePhase(dynCtx) !== null
+  ) {
+    const passerDynIn = resolveDynamicPlayerInput(passerInput, passerLoc, dynCtx);
+    const recvDynIn = resolveDynamicPlayerInput(receiverInput, recvLoc, dynCtx);
+    const dynPasserEff = effectiveAttributes(passerDynIn.player, passerLoc.zone, {
+      playerPos: passerDynIn.playerPos,
+      context: passerDynIn.context,
+    });
+    const dynRecvEff = effectiveAttributes(recvDynIn.player, recvLoc.zone, {
+      playerPos: recvDynIn.playerPos,
+      context: recvDynIn.context,
+    });
+    warnings.push(...dynPasserEff.warnings, ...dynRecvEff.warnings);
+
+    const dynPasserAttrs = dynPasserEff.value.attributes;
+    const dynRecvAttrs = dynRecvEff.value.attributes;
+    const dynPasserRating = computeActionRatingFromAttrs(
+      dynPasserAttrs,
+      actionType,
+      dynRecvAttrs
+    );
+    const dynPasserSkillImpact =
+      pCfg.skillMaxImpact * Math.tanh((dynPasserRating - 68) / pCfg.skillScale);
+    const dynRecvSkillImpact =
+      pCfg.recvMaxImpact *
+      Math.tanh(
+        ((dynRecvAttrs.firstTouch * 0.6 + dynRecvAttrs.positioning * 0.4) - 68) / pCfg.recvScale
+      );
+    const dynRecvTol = computePressureResistance(
+      passerRate.value.receiverPressureTolerance ?? 0,
+      dynRecvAttrs
+    );
+    const dynRecvTolScale = Math.max(pCfg.recvTolMinScale, 1 - dynRecvTol * 0.03);
+    const dynMarkingPenalty =
+      rawMarking *
+      dynRecvTolScale *
+      (typeof context.markingScale === "number" && Number.isFinite(context.markingScale)
+        ? Math.max(0.5, context.markingScale)
+        : 1);
+
+    let dynPaceDuelImpact = paceDuelImpact;
+    if (actionType === "throughBall") {
+      const defPace =
+        recoveringDefCount > 0 ? recoveringDefPaceSum / recoveringDefCount : 68;
+      dynPaceDuelImpact =
+        pCfg.skillMaxImpact * Math.tanh((dynRecvAttrs.pace - defPace) / pCfg.skillScale);
+    }
+
+    const rawDynamicOffset =
+      (dynPasserSkillImpact - passerSkillImpact) +
+      (dynRecvSkillImpact - recvSkillImpact) +
+      (dynPaceDuelImpact - paceDuelImpact) -
+      (dynMarkingPenalty - markingPenalty);
+
+    const bounded = boundDynamicOffset(
+      baseLogit,
+      staticNetOffset,
+      rawDynamicOffset,
+      pCfg.clamps.pass
+    );
+    dynamicOffset = bounded.offset;
+    successProbability = bounded.probability;
+
+    const pDelta = dynPasserEff.value.dynamicDelta ?? 0;
+    const rDelta = dynRecvEff.value.dynamicDelta ?? 0;
+    dynamicDeltaValue = Math.abs(pDelta) >= Math.abs(rDelta) ? pDelta : rDelta;
+  }
 
   const rawIntercept =
     (1 - successProbability) *
@@ -478,6 +664,15 @@ export function evaluatePass(
             key: "engine.reason.offsideRisk",
             signedImpact: Number(offsideImpact.toFixed(3)),
             params: { offside: 1 },
+          },
+        ]
+      : []),
+    ...(Math.abs(dynamicOffset) > 0.0005
+      ? [
+          {
+            key: "engine.reason.zoneFit",
+            signedImpact: Number(dynamicOffset.toFixed(3)),
+            params: { delta: formatZoneDeltaParam(dynamicDeltaValue) },
           },
         ]
       : []),
@@ -609,11 +804,47 @@ export function evaluateShot(
     coneImpact = defendersInCone * pCfg.shotDefenderPenalty;
   }
 
-  const skillOffsetLogit = pCfg.logisticK * (shooterImpact - gkImpact - coneImpact);
-  const successProbability = clampProb(
-    sigmoid(baseShotLogit + skillOffsetLogit),
+  const staticShotNetOffset = shooterImpact - gkImpact - coneImpact;
+  let dynamicShotOffset = 0;
+  let dynamicShotDelta = 0;
+  let successProbability = clampProb(
+    sigmoid(baseShotLogit + pCfg.logisticK * staticShotNetOffset),
     clampBounds
   );
+
+  const dynCtx = context.dynamicZone;
+  if (
+    dynCtx &&
+    dynCtx.ball &&
+    Number.isFinite(dynCtx.ball.x) &&
+    Number.isFinite(dynCtx.ball.y) &&
+    resolvePhase(dynCtx) !== null &&
+    !isPenalty &&
+    !context.isFreeKick
+  ) {
+    const shooterDynIn = resolveDynamicPlayerInput(shooterInput, shooterLoc, dynCtx);
+    const dynShooterEff = effectiveAttributes(shooterDynIn.player, shooterLoc.zone, {
+      playerPos: shooterDynIn.playerPos,
+      context: shooterDynIn.context,
+    });
+    warnings.push(...dynShooterEff.warnings);
+    const dynShooterRating = computeActionRatingFromAttrs(
+      dynShooterEff.value.attributes,
+      "shot"
+    );
+    const dynShooterImpact = (dynShooterRating - 68) / 35;
+    const rawDynamicShotOffset = dynShooterImpact - shooterImpact;
+    const bounded = boundDynamicOffset(
+      baseShotLogit,
+      staticShotNetOffset,
+      rawDynamicShotOffset,
+      clampBounds
+    );
+    dynamicShotOffset = bounded.offset;
+    successProbability = bounded.probability;
+    dynamicShotDelta = dynShooterEff.value.dynamicDelta ?? 0;
+  }
+
   const saveProbability = clampProb(1 - successProbability, clampBounds);
 
   const probWithoutWall = clampProb(
@@ -661,6 +892,15 @@ export function evaluateShot(
             params: { count: defendersInCone },
           },
         ]),
+    ...(Math.abs(dynamicShotOffset) > 0.0005
+      ? [
+          {
+            key: "engine.reason.zoneFit",
+            signedImpact: Number(dynamicShotOffset.toFixed(3)),
+            params: { delta: formatZoneDeltaParam(dynamicShotDelta) },
+          },
+        ]
+      : []),
   ]);
 
   const reasons: ReasonFactor[] =

@@ -1,15 +1,22 @@
 import { clampAttribute } from "./attributes";
 import { ENGINE_CONFIG } from "./config";
+import { dynamicFit } from "./dynamicZone";
 import { NATURAL_ZONES, normalizePosition, zoneFit } from "./positions";
 import { deriveAttributes } from "./roles";
 import type {
   AttributeKey,
   AttributeMap,
+  DynamicZoneContext,
   EnginePlayer,
   EngineResult,
   Zone,
   ZoneCoord,
 } from "./types";
+
+export interface EffectiveDynamicInput {
+  playerPos: { x: number; y: number };
+  context: DynamicZoneContext;
+}
 
 export interface EffectiveAttributesResult {
   attributes: AttributeMap;
@@ -20,6 +27,7 @@ export interface EffectiveAttributesResult {
   relevantAttributes: AttributeKey[];
   pressureTolerance: number;
   pressureResistance: number;
+  dynamicDelta?: number;
 }
 
 /**
@@ -47,11 +55,59 @@ const effectiveCache = new WeakMap<
   Map<string, EngineResult<EffectiveAttributesResult>>
 >();
 
+function buildEffectiveResult(
+  derived: ReturnType<typeof deriveAttributes>,
+  fit: ReturnType<typeof zoneFit>,
+  dynamicDelta?: number,
+  dynamicRelevant?: AttributeKey[]
+): EngineResult<EffectiveAttributesResult> {
+  const effective: AttributeMap = { ...derived.value.attributes };
+  const relStatic = fit.penalty > 0 ? new Set(fit.relevantAttributes) : null;
+  const relDyn =
+    dynamicDelta && Math.abs(dynamicDelta) > 0
+      ? new Set(dynamicRelevant ?? fit.relevantAttributes)
+      : null;
+
+  if (relStatic || relDyn) {
+    for (const key of Object.keys(effective) as AttributeKey[]) {
+      const staticPenalty = relStatic?.has(key) ? fit.penalty : 0;
+      const dynAdjust = relDyn?.has(key) ? (dynamicDelta ?? 0) : 0;
+      if (staticPenalty !== 0 || dynAdjust !== 0) {
+        effective[key] = clampAttribute(effective[key] - staticPenalty + dynAdjust);
+      }
+    }
+  }
+
+  return {
+    value: {
+      attributes: effective,
+      penalty: fit.penalty,
+      distance: fit.distance,
+      isNatural: fit.isNatural,
+      zone: fit.zone,
+      relevantAttributes: fit.relevantAttributes,
+      pressureTolerance: derived.value.pressureTolerance,
+      pressureResistance: computePressureResistance(derived.value.pressureTolerance, effective),
+      ...(dynamicDelta !== undefined ? { dynamicDelta } : {}),
+    },
+    warnings: [...derived.warnings, ...fit.warnings],
+  };
+}
+
 export function effectiveAttributes(
   playerInput: EnginePlayer | unknown,
-  zoneInput: ZoneCoord | unknown
+  zoneInput: ZoneCoord | unknown,
+  dynamicInput?: EffectiveDynamicInput
 ): EngineResult<EffectiveAttributesResult> {
+  const hasDynamic = Boolean(
+    dynamicInput &&
+      dynamicInput.context &&
+      dynamicInput.context.ball &&
+      (dynamicInput.context.phase || dynamicInput.context.possession)
+  );
+
   if (
+    !hasDynamic &&
     playerInput !== null &&
     typeof playerInput === "object" &&
     zoneInput !== null &&
@@ -67,25 +123,7 @@ export function effectiveAttributes(
 
     const derived = deriveAttributes(playerInput);
     const fit = zoneFit(playerInput, zoneInput);
-    const effective: AttributeMap = { ...derived.value.attributes };
-    if (fit.penalty > 0) {
-      for (const key of fit.relevantAttributes) {
-        effective[key] = clampAttribute(effective[key] - fit.penalty);
-      }
-    }
-    const result: EngineResult<EffectiveAttributesResult> = {
-      value: {
-        attributes: effective,
-        penalty: fit.penalty,
-        distance: fit.distance,
-        isNatural: fit.isNatural,
-        zone: fit.zone,
-        relevantAttributes: fit.relevantAttributes,
-        pressureTolerance: derived.value.pressureTolerance,
-        pressureResistance: computePressureResistance(derived.value.pressureTolerance, effective),
-      },
-      warnings: [...derived.warnings, ...fit.warnings],
-    };
+    const result = buildEffectiveResult(derived, fit);
     if (!byZone) {
       byZone = new Map();
       effectiveCache.set(playerInput as object, byZone);
@@ -97,26 +135,16 @@ export function effectiveAttributes(
   const derived = deriveAttributes(playerInput);
   const fit = zoneFit(playerInput, zoneInput);
 
-  const effective: AttributeMap = { ...derived.value.attributes };
-  if (fit.penalty > 0) {
-    for (const key of fit.relevantAttributes) {
-      effective[key] = clampAttribute(effective[key] - fit.penalty);
-    }
+  if (hasDynamic && dynamicInput) {
+    const playerMeta =
+      playerInput && typeof playerInput === "object" && "position" in playerInput
+        ? (playerInput as Pick<EnginePlayer, "position" | "canAlsoPlay"> & { id?: string })
+        : { position: "CM", canAlsoPlay: [] };
+    const dyn = dynamicFit(playerMeta, dynamicInput.playerPos, dynamicInput.context);
+    return buildEffectiveResult(derived, fit, dyn.delta, dyn.relevantAttributes);
   }
 
-  return {
-    value: {
-      attributes: effective,
-      penalty: fit.penalty,
-      distance: fit.distance,
-      isNatural: fit.isNatural,
-      zone: fit.zone,
-      relevantAttributes: fit.relevantAttributes,
-      pressureTolerance: derived.value.pressureTolerance,
-      pressureResistance: computePressureResistance(derived.value.pressureTolerance, effective),
-    },
-    warnings: [...derived.warnings, ...fit.warnings],
-  };
+  return buildEffectiveResult(derived, fit);
 }
 
 export function overallRating(

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { clampAttribute, ATTRIBUTE_CATALOG } from "./attributes";
 import { rateAction, type PitchPlayer } from "./actions";
 import { ENGINE_CONFIG } from "./config";
+import { deriveTeamLineHeights } from "./dynamicZone";
 import { deriveAttributes } from "./roles";
 import { getFormationEffects, teamRating } from "./formation";
 import { getPlaystyleEffects, resolvePlaystyle } from "./playstyle";
@@ -20,6 +21,7 @@ import {
   ATTRIBUTE_KEYS,
   type AttributeKey,
   type AttributeMap,
+  type DynamicZoneContext,
   type EnginePlayer,
   type EngineResult,
   type Playstyle,
@@ -486,6 +488,48 @@ export function applyScenarioPositions<
   return { userPlayers, opponentPlayers };
 }
 
+export interface SimulateSlotAnchorPct {
+  x: number;
+  y: number;
+  position?: string;
+}
+
+function buildSimulateDynamicZoneContext(
+  engineUsers: PitchPlayer[],
+  engineOpps: PitchPlayer[],
+  holder: PitchPlayer,
+  slotAnchorsPct?: Record<string, SimulateSlotAnchorPct>
+): DynamicZoneContext {
+  const ownPlayers = engineUsers.map((u) => ({
+    x: u.x,
+    y: u.y,
+    position: u.player.position,
+  }));
+  const oppPlayers = engineOpps.map((o) => ({
+    x: o.x,
+    y: o.y,
+    position: o.player.position,
+  }));
+  const { ownLineHeight, oppLineHeight } = deriveTeamLineHeights(ownPlayers, oppPlayers);
+  let slotAnchors: DynamicZoneContext["slotAnchors"];
+  if (slotAnchorsPct) {
+    slotAnchors = {};
+    for (const [id, anchor] of Object.entries(slotAnchorsPct)) {
+      const m = toPitchMetres(anchor.x, anchor.y);
+      slotAnchors[id] = { x: m.x, y: m.y, position: anchor.position };
+    }
+  }
+  return {
+    ball: { x: holder.x, y: holder.y },
+    phase: "in_possession",
+    ownLineHeight,
+    oppLineHeight,
+    ownPlayers,
+    oppPlayers,
+    ...(slotAnchors ? { slotAnchors } : {}),
+  };
+}
+
 export interface EvaluateSimulateLanesInput {
   userPlayers: unknown[];
   opponentPlayers: unknown[];
@@ -499,6 +543,7 @@ export interface EvaluateSimulateLanesInput {
   passDelivery: string;
   scenarioMode?: SimScenario | string;
   maxLanes?: number;
+  slotAnchors?: Record<string, SimulateSlotAnchorPct>;
 }
 
 export function evaluateSimulateLanes(
@@ -547,6 +592,15 @@ export function evaluateSimulateLanes(
     tempo: tempoRes.value,
     noOffside: input.scenarioMode === "throw_in",
     markingScale: input.scenarioMode === "throw_in" ? 1.35 : 1,
+    dynamicZone:
+      input.scenarioMode === "throw_in" || input.scenarioMode === "free_kick"
+        ? undefined
+        : buildSimulateDynamicZoneContext(
+            engineUsers,
+            engineOpps,
+            holder,
+            input.slotAnchors
+          ),
   };
 
   let candidates: LaneEvaluationItem[] = [];
@@ -885,6 +939,8 @@ export interface ResolvePassAttemptInput {
   tempo: string;
   playSeed: number;
   stepIndex: number;
+  scenarioMode?: SimScenario | string;
+  slotAnchors?: Record<string, SimulateSlotAnchorPct>;
 }
 
 export interface ResolvePassAttemptResult {
@@ -914,6 +970,16 @@ export function resolvePassAttempt(
   const tempoRes = mapTempo(input.tempo);
   const formRes = mapSquadFormation(input.squadFormation);
 
+  const dynCtx =
+    input.scenarioMode === "throw_in" || input.scenarioMode === "free_kick"
+      ? undefined
+      : buildSimulateDynamicZoneContext(
+          userTeamRes.value,
+          oppTeamRes.value,
+          passer,
+          input.slotAnchors
+        );
+
   const evalRes = evaluatePass(passer, receiver, oppTeamRes.value, {
     passType: input.passType,
     formation: formRes.value,
@@ -922,6 +988,9 @@ export function resolvePassAttempt(
     secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
     riskAppetite: riskRes.value,
     tempo: tempoRes.value,
+    noOffside: input.scenarioMode === "throw_in",
+    markingScale: input.scenarioMode === "throw_in" ? 1.35 : 1,
+    dynamicZone: dynCtx,
   });
   warnings.push(...evalRes.warnings);
 
@@ -970,6 +1039,7 @@ export interface EvaluateSimulateShotInput {
   opponentStrength: OpponentStrength | string;
   selectedManager: string;
   isFreeKick?: boolean;
+  slotAnchors?: Record<string, SimulateSlotAnchorPct>;
 }
 
 export interface EvaluateSimulateShotResult {
@@ -997,10 +1067,19 @@ export function evaluateSimulateShot(
 
   const formRes = mapSquadFormation(input.squadFormation);
   const styleRes = mapManagerToPlaystyle(input.selectedManager);
+  const dynCtx = input.isFreeKick
+    ? undefined
+    : buildSimulateDynamicZoneContext(
+        userTeamRes.value,
+        oppTeamRes.value,
+        shooter,
+        input.slotAnchors
+      );
   const shotRes = evaluateShot(shooter, gk, defenders, {
     formation: formRes.value,
     playstyle: styleRes.value,
     isFreeKick: Boolean(input.isFreeKick),
+    dynamicZone: dynCtx,
   });
   warnings.push(...shotRes.warnings);
 
