@@ -6,8 +6,13 @@ import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import dynamic from "next/dynamic";
 import { PitchSlot } from "./pitch-slot";
 const ModalSpinner = () => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 pointer-events-none" aria-hidden="true">
+  <div
+    role="status"
+    aria-label="Loading dialog"
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 pointer-events-none"
+  >
     <div className="w-6 h-6 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
+    <span className="sr-only">Loading dialog...</span>
   </div>
 );
 
@@ -510,7 +515,7 @@ export function TacticalPitch({
               size="sm"
               aria-label="Auto-fill open slots"
               onClick={onAutoFill}
-              className="gap-1.5 text-xs font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl h-8 px-2.5 sm:px-3"
+              className="gap-1.5 text-xs font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
               title="Auto-fill open slots from squad roster"
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
@@ -523,7 +528,7 @@ export function TacticalPitch({
               aria-label="Clear pitch"
               onClick={onClearPitch}
               disabled={assignedCount === 0}
-              className="text-xs text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl h-8 px-2.5"
+              className="text-xs text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
               title="Clear all assigned players from pitch"
             >
               <Trash2 className="w-3.5 h-3.5 md:mr-1" />
@@ -535,7 +540,7 @@ export function TacticalPitch({
               size="sm"
               aria-label="Add Player"
               onClick={onOpenAddPlayerModal}
-              className="gap-1.5 text-xs font-bold shadow-lg h-8 px-2.5 sm:px-3"
+              className="gap-1.5 text-xs font-bold shadow-lg min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Add Player</span>
@@ -863,7 +868,7 @@ export function TacticalPitch({
                   <button
                     type="button"
                     onClick={onOpenAddPlayerModal}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-[11px] font-bold text-muted hover:text-white transition-all shrink-0 cursor-pointer"
+                    className="min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-xl border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-[11px] font-bold text-muted hover:text-white transition-all shrink-0 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-amber-400" />
                     <span>+ Add Player</span>
@@ -873,6 +878,16 @@ export function TacticalPitch({
                 {/* Always-visible Scrollable 4-Section Bench Roster below the pitch */}
                 {benchOpen && (
                   <div className="mt-2 pt-2 border-t border-white/10">
+                    {unassignedPlayers.length === 0 ? (
+                      <div
+                        data-testid="bench-empty-state"
+                        className="p-4 rounded-xl border border-dashed border-white/15 bg-slate-900/60 text-center space-y-2"
+                      >
+                        <p className="text-xs font-semibold text-foreground">
+                          All squad players are on the pitch. Add a player or move someone to the bench.
+                        </p>
+                      </div>
+                    ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
                       {benchGroups.map((group) => {
                         const GroupIcon = group.icon;
@@ -1005,6 +1020,7 @@ export function TacticalPitch({
                         );
                       })}
                     </div>
+                    )}
                   </div>
                 )}
               </>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
@@ -10,6 +10,7 @@ import { Theme } from "@/components/theme-switcher";
 import { Credits } from "@/components/credits";
 import { readV2Store, setStoredTheme } from "@/lib/v2-store";
 import { Button } from "@/components/ui/button";
+import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import {
   X,
   Settings,
@@ -48,6 +49,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   } = useAppStore();
 
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
+  const modalRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(isOpen, modalRef, onClose);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -95,7 +98,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default"
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t["settings.title"] || "Settings & About"}
+        tabIndex={-1}
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -114,8 +122,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/[0.08] transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-white/[0.08] transition-colors shrink-0"
             aria-label="Close settings"
           >
             <X className="w-5 h-5" />

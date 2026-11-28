@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import {
   Home,
   Users,
@@ -52,6 +53,8 @@ export function AppShell({ children }: AppShellProps) {
   const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(mobileOpen, mobileMenuRef, () => setMobileOpen(false));
 
   // Surface storage recovery/migration notice detected before hydration
   useEffect(() => {
@@ -136,6 +139,7 @@ export function AppShell({ children }: AppShellProps) {
   const sidebarWidth = isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative flex min-h-screen w-full bg-background text-foreground">
       {/* Subtle Architectural Tactical Grid + Emerald Radial Spotlight */}
       <div
@@ -236,12 +240,17 @@ export function AppShell({ children }: AppShellProps) {
             />
 
             <motion.div
+              ref={mobileMenuRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu"
+              tabIndex={-1}
               data-testid="mobile-menu-sheet"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-white/15 rounded-t-3xl shadow-2xl flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden"
+              className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-white/15 rounded-t-3xl shadow-2xl flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden focus:outline-none"
             >
               <div className="flex items-center justify-between pb-2 border-b border-white/10">
                 <span className="text-sm font-black tracking-tight text-foreground">
@@ -372,7 +381,7 @@ export function AppShell({ children }: AppShellProps) {
           className={cn(
             "flex-1 w-full min-w-0 max-w-none overflow-x-hidden",
             pathname === "/" ? "p-0" : "p-3 md:p-4",
-            hasTeam && (pathname === "/" ? "pb-16 md:pb-0" : "pb-20 md:pb-4")
+            hasTeam && (pathname === "/" ? "pb-20 md:pb-0" : "pb-24 md:pb-4")
           )}
         >
           {children}
@@ -421,12 +430,13 @@ export function AppShell({ children }: AppShellProps) {
             type="button"
             onClick={() => setStorageNotice(null)}
             aria-label="Dismiss notice"
-            className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-white/10 flex items-center justify-center text-amber-300 shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-lg hover:bg-white/10 flex items-center justify-center text-amber-300 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
     </div>
+    </MotionConfig>
   );
 }

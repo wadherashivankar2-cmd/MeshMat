@@ -83,7 +83,7 @@ export function DrillAnimator({
       // 1. Sync to backend API if available
       try {
         await api.planPracticeSession(planPayload);
-      } catch (e) {}
+      } catch (e) { }
 
       // 2. Persist in localStorage for instant offline access in /training
       if (typeof window !== "undefined") {
@@ -96,7 +96,7 @@ export function DrillAnimator({
             createdAt: new Date().toISOString(),
           });
           localStorage.setItem("meshmat_planned_drills", JSON.stringify(list));
-        } catch {}
+        } catch { }
       }
 
       setAddedSuccess(true);
@@ -212,8 +212,9 @@ export function DrillAnimator({
             <div className="flex items-center gap-1.5 sm:gap-2">
               {/* Play / Pause Toggle */}
               <button
+                type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="px-2.5 py-1 rounded-xl text-xs font-bold border border-white/10 bg-surface-2 hover:bg-white/10 text-foreground flex items-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold border border-white/10 bg-surface-2 hover:bg-white/10 text-foreground flex items-center justify-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 title={isPlaying ? "Pause drill loop" : "Play drill loop"}
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-primary" />}
@@ -223,9 +224,10 @@ export function DrillAnimator({
               {/* Speed Toggle: 0.5x Slow-Mo / 1x Live */}
               <div className="flex items-center p-0.5 rounded-xl bg-surface-2 border border-white/10 text-xs">
                 <button
+                  type="button"
                   onClick={() => setSpeed(0.5)}
                   className={cn(
-                    "px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     speed === 0.5 ? "bg-primary text-slate-950 shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="0.5x Slow-Motion Analysis"
@@ -233,9 +235,10 @@ export function DrillAnimator({
                   0.5x
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSpeed(1)}
                   className={cn(
-                    "px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     speed === 1 ? "bg-primary text-slate-950 shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="1x Match Speed"
@@ -249,12 +252,14 @@ export function DrillAnimator({
                 {[0, 1, 2].map((idx) => (
                   <button
                     key={`step_btn_${idx}`}
+                    type="button"
+                    aria-label={`Drill step ${idx + 1}`}
                     onClick={() => {
                       setCurrentStepIdx(idx);
                       setIsPlaying(false);
                     }}
                     className={cn(
-                      "w-6 h-6 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-6 sm:h-6 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                       currentStepIdx === idx
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black scale-105"
                         : "border-white/10 text-muted bg-surface-2 hover:text-foreground"

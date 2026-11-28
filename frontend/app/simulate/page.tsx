@@ -58,6 +58,7 @@ import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
@@ -311,7 +312,7 @@ const PASS_TIER_COLORS: Record<
     stroke: "#fb7185",
     marker: "url(#arrow-super-risky)",
     markerId: "arrow-super-risky",
-    text: "#fb7185",
+    text: "#fda4af",
     bg: "rgba(76,5,25,0.95)",
     labelKey: "simulate.superRisky",
     fallbackLabel: "Super Risky",
@@ -511,7 +512,23 @@ export default function SimulatePage() {
   const [controlPanelCollapsed, setControlPanelCollapsed] = useState<boolean>(false);
   const [isSquadEmpty, setIsSquadEmpty] = useState<boolean>(false);
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
-  useEffect(() => { setIsHydrated(true); }, []);
+  const [firstVisitHintDismissed, setFirstVisitHintDismissed] = useState<boolean>(true);
+  useEffect(() => {
+    setIsHydrated(true);
+    try {
+      setFirstVisitHintDismissed(
+        localStorage.getItem("meshmat:simulate-hint-dismissed") === "1"
+      );
+    } catch {
+      setFirstVisitHintDismissed(false);
+    }
+  }, []);
+  const dismissFirstVisitHint = useCallback(() => {
+    setFirstVisitHintDismissed(true);
+    try {
+      localStorage.setItem("meshmat:simulate-hint-dismissed", "1");
+    } catch { }
+  }, []);
 
   // Multi-Move Play Sequence Recorder State (up to 5 consecutive moves)
   const [isRecordingPlay, setIsRecordingPlay] = useState<boolean>(false);
@@ -786,6 +803,10 @@ export default function SimulatePage() {
 
   const isPortrait = useIsPortraitPitch();
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
+  const mobileControlsRef = useRef<HTMLDivElement>(null);
+  const demoConfirmRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(mobileControlsOpen, mobileControlsRef, () => setMobileControlsOpen(false));
+  useDialogFocusTrap(demoConfirmOpen, demoConfirmRef, () => setDemoConfirmOpen(false));
 
   useEffect(() => {
     const el = simPitchWrapperRef.current;
@@ -2727,7 +2748,7 @@ export default function SimulatePage() {
       {/* Global Tactical Loader */}
       <TacticalLoader
         isLoading={loading}
-        delayMs={150}
+        delayMs={100}
         label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with Tactical Engine...`}
       />
 
@@ -2916,7 +2937,7 @@ export default function SimulatePage() {
                     setOwnScore(0);
                     setOppScore(0);
                   }}
-                  className="px-2 py-1 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors"
+                  className="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors"
                 >
                   {t["simulate.resetScore"] || "Reset score"}
                 </button>
@@ -2925,18 +2946,22 @@ export default function SimulatePage() {
                 </span>
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
+                    aria-label="1x simulation speed"
                     onClick={() => setSpeed(1)}
                     className={cn(
-                      "px-2 py-0.5 rounded text-[10px] font-bold border",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded text-[10px] font-bold border",
                       speed === 1 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
                     )}
                   >
                     1x
                   </button>
                   <button
+                    type="button"
+                    aria-label="2x simulation speed"
                     onClick={() => setSpeed(2)}
                     className={cn(
-                      "px-2 py-0.5 rounded text-[10px] font-bold border",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded text-[10px] font-bold border",
                       speed === 2 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
                     )}
                   >
@@ -2957,8 +2982,8 @@ export default function SimulatePage() {
                   { label: t["simulate.opp"] || "Opp", color: "#FBBF24", data: ratingsStrip.opp },
                 ] as const
               ).map((side) => (
-                <div key={side.label} className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[240px]">
-                  <span className="font-black uppercase w-7 shrink-0" style={{ color: side.color }}>
+                <div key={side.label} className="grid grid-cols-[28px_1fr_1fr] sm:flex items-center gap-2 sm:gap-3 flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[240px]">
+                  <span className="font-black uppercase w-7 shrink-0 row-span-2 sm:row-span-1" style={{ color: side.color }}>
                     {side.label}
                   </span>
                   {(
@@ -3496,13 +3521,14 @@ export default function SimulatePage() {
                         {activeTooltipInfo.targetName}
                       </span>
                       <span
+                        data-testid="lane-tooltip-tier"
                         className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase shrink-0"
                         style={{
                           backgroundColor: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].bg,
                           color: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].text,
                         }}
                       >
-                        {activeTooltipInfo.riskTier}
+                        {`${t["simulate.tierLabel"] || "Tier"}: ${activeTooltipInfo.riskTier}`}
                       </span>
                     </div>
                     <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
@@ -3544,7 +3570,7 @@ export default function SimulatePage() {
                           {t["simulate.shoot"] || "Shoot"} · EV {shotMetrics.expectedValue.toFixed(2)}
                         </span>
                         <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-white/15 text-white">
-                          {shotMetrics.riskTier}
+                          {`${t["simulate.tierLabel"] || "Tier"}: ${shotMetrics.riskTier}`}
                         </span>
                       </div>
                       <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
@@ -3914,6 +3940,26 @@ export default function SimulatePage() {
               </button>
             </div>
 
+            {isHydrated && !firstVisitHintDismissed && (
+              <div
+                data-testid="simulate-first-visit-hint"
+                className="w-full shrink-0 mt-2 px-3 py-2 rounded-xl bg-emerald-950/75 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+              >
+                <span className="leading-snug">
+                  {t["simulate.firstVisitHint"] ||
+                    "Tap or drag a lane to pass. Tiers show odds: Defensive (78%+), Fair (58%+), Risky (35%+), Super Risky (<35%)."}
+                </span>
+                <button
+                  type="button"
+                  data-testid="dismiss-simulate-hint"
+                  onClick={dismissFirstVisitHint}
+                  className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 transition-colors"
+                >
+                  {t["simulate.dismissHint"] || "Got it"}
+                </button>
+              </div>
+            )}
+
             {/* Coaching Insight Strip + Team Ring Legend */}
             <div className="w-full shrink-0 mt-2 px-3 py-2 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
@@ -3953,9 +3999,14 @@ export default function SimulatePage() {
 
           {/* RIGHT: 280px Collapsible Control Panel (Bottom Sheet on < 1024px) */}
           <div
+            ref={mobileControlsRef}
+            role={mobileControlsOpen ? "dialog" : undefined}
+            aria-modal={mobileControlsOpen ? "true" : undefined}
+            aria-label={mobileControlsOpen ? "Simulation Controls" : undefined}
+            tabIndex={mobileControlsOpen ? -1 : undefined}
             data-testid="simulate-controls-panel"
             className={cn(
-              "shrink-0 transition-all duration-200 border bg-surface p-4 flex-col gap-3 shadow-2xl",
+              "shrink-0 transition-all duration-200 border bg-surface p-4 flex-col gap-3 shadow-2xl focus:outline-none",
               mobileControlsOpen
                 ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-3xl max-h-[72dvh] overflow-y-auto border-white/15 pb-6"
                 : "hidden lg:flex rounded-2xl lg:h-full lg:overflow-y-auto",
@@ -3981,6 +4032,7 @@ export default function SimulatePage() {
               </button>
               <button
                 type="button"
+                aria-label={controlPanelCollapsed ? "Expand controls panel" : "Collapse controls panel"}
                 onClick={() => setControlPanelCollapsed(!controlPanelCollapsed)}
                 className="hidden lg:flex p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
                 title={controlPanelCollapsed ? "Expand panel" : "Collapse panel"}
@@ -4217,10 +4269,15 @@ export default function SimulatePage() {
         <div
           role="dialog"
           aria-modal="true"
+          aria-label="Load Demo Mode?"
           data-testid="demo-confirm-dialog"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3">
+          <div
+            ref={demoConfirmRef}
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3 focus:outline-none"
+          >
             <h2 className="text-base font-bold text-foreground">Load Demo Mode?</h2>
             <p className="text-xs text-muted">
               Active team <span className="font-semibold text-foreground">{session?.team?.name}</span> is currently loaded. Loading demo mode will switch to the Seed XI and demo tactical settings.

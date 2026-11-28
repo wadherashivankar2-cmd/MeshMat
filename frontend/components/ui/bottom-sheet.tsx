@@ -1,9 +1,86 @@
 "use client";
 
 import * as React from "react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function useDialogFocusTrap(
+  isOpen: boolean,
+  containerRef: React.RefObject<HTMLElement | null>,
+  onClose: () => void
+) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevActive = document.activeElement as HTMLElement | null;
+    const container = containerRef.current;
+
+    const focusFirst = () => {
+      if (!container) return;
+      if (container.contains(document.activeElement)) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        container.focus();
+      }
+    };
+
+    const raf = requestAnimationFrame(focusFirst);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !container) return;
+
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        container.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (e.shiftKey) {
+        if (!active || active === first || !container.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !container.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      if (
+        prevActive &&
+        typeof prevActive.focus === "function" &&
+        !document.activeElement?.closest('[role="dialog"]')
+      ) {
+        prevActive.focus();
+      }
+    };
+  }, [isOpen, containerRef]);
+}
 
 export interface BottomSheetProps {
   isOpen: boolean;
@@ -15,21 +92,17 @@ export interface BottomSheetProps {
 }
 
 export function BottomSheet({ isOpen, onClose, title, description, children, className }: BottomSheetProps) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(isOpen, sheetRef, onClose);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
     if (isOpen) {
       document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
     }
     return () => {
       document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -44,12 +117,14 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
 
       {/* Sheet / Dialog surface */}
       <div
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={title ? "sheet-title" : undefined}
         className={cn(
           "relative z-10 w-full max-w-lg bg-surface/95 border border-white/15 rounded-t-2xl sm:rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)] p-6",
-          "max-h-[90vh] overflow-y-auto card-metallic",
+          "max-h-[90vh] overflow-y-auto card-metallic focus:outline-none",
           "animate-in fade-in-0 zoom-in-95 duration-200",
           className
         )}
@@ -70,8 +145,9 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
             {description && <p className="text-xs text-muted mt-0.5">{description}</p>}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+            className="p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />

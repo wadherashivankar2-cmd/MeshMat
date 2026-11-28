@@ -247,7 +247,16 @@ export const en = {
   "simulate.opponentLevelLabel": "Opponent level",
   "simulate.opponentLevelHint": "Calibrated to Professional (74) match data",
   "credits.title": "Data and credits",
-  "credits.statement": "Engine fitted to StatsBomb open data. Data provided by StatsBomb."
+  "credits.statement": "Engine fitted to StatsBomb open data. Data provided by StatsBomb.",
+  "error.retry": "Retry",
+  "error.friendlyTitle": "{route} hit a snag",
+  "error.friendlyBody": "Something went wrong while loading this view. Your saved squad data is safe.",
+  "squad.benchEmpty": "All squad players are on the pitch. Add a player or move someone to the bench.",
+  "improve.noDrillsMatch": "No drills match your current filter.",
+  "improve.resetFilter": "Reset filter",
+  "simulate.firstVisitHint": "Tap or drag a lane to pass. Tiers show odds: Defensive (78%+), Fair (58%+), Risky (35%+), Super Risky (<35%).",
+  "simulate.dismissHint": "Got it",
+  "simulate.tierLabel": "Tier"
 } as const;
 
 export type TranslationKey = keyof typeof en;

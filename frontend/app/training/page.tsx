@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
@@ -12,6 +12,7 @@ import {
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -49,6 +50,8 @@ export default function TrainingPage() {
   // Complete Modal State
   const [completingSession, setCompletingSession] = useState<TrainingSession | null>(null);
   const [selectedAttendees, setSelectedAttendees] = useState<string[]>([]);
+  const attendanceDialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(Boolean(completingSession), attendanceDialogRef, () => setCompletingSession(null));
 
   // Hydration guard: read localStorage after mount from single store (key: meshmat:v2:store)
   useLayoutEffect(() => {
@@ -303,14 +306,17 @@ export default function TrainingPage() {
             className="space-y-4"
           >
             {todayList.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3">
-                <Calendar className="w-8 h-8 text-muted mx-auto" />
+              <div
+                data-testid="training-empty-today"
+                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
+              >
+                <Calendar className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">{t["training.noSessionsToday"] || "No sessions scheduled for today."}</p>
                 <Button
                   onClick={() => setActiveTab("schedule")}
                   variant="primary"
                   size="sm"
-                  className="gap-2 font-black"
+                  className="min-h-[44px] gap-2 font-black"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Schedule One Now</span>
@@ -366,14 +372,17 @@ export default function TrainingPage() {
             className="space-y-4"
           >
             {upcomingList.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3">
-                <Calendar className="w-8 h-8 text-muted mx-auto" />
-                <p className="text-sm font-bold text-foreground">No upcoming sessions scheduled.</p>
+              <div
+                data-testid="training-empty-upcoming"
+                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
+              >
+                <Calendar className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
+                <p className="text-sm font-bold text-foreground">{t["training.noUpcomingSessions"] || "No upcoming sessions scheduled."}</p>
                 <Button
                   onClick={() => setActiveTab("schedule")}
                   variant="primary"
                   size="sm"
-                  className="gap-2 font-black"
+                  className="min-h-[44px] gap-2 font-black"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Schedule First Session</span>
@@ -429,9 +438,12 @@ export default function TrainingPage() {
             className="space-y-4"
           >
             {completedList.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3">
-                <CheckCircle2 className="w-8 h-8 text-muted mx-auto" />
-                <p className="text-sm font-bold text-foreground">No completed sessions logged yet.</p>
+              <div
+                data-testid="training-empty-completed"
+                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
+              >
+                <CheckCircle2 className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
+                <p className="text-sm font-bold text-foreground">{t["training.noCompletedSessions"] || "No completed sessions logged yet."}</p>
                 <p className="text-xs text-muted">
                   Record squad attendance.
                 </p>
@@ -491,7 +503,14 @@ export default function TrainingPage() {
       {/* Attendance Multi-Select Modal */}
       {completingSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-lg p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-5">
+          <div
+            ref={attendanceDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Record Attendance"
+            tabIndex={-1}
+            className="w-full max-w-lg p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-5 focus:outline-none"
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-foreground">
@@ -502,8 +521,10 @@ export default function TrainingPage() {
                 </p>
               </div>
               <button
+                type="button"
+                aria-label="Close attendance dialog"
                 onClick={() => setCompletingSession(null)}
-                className="text-muted hover:text-foreground"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -522,11 +543,14 @@ export default function TrainingPage() {
                 {(squad.length > 0 ? squad : SAMPLE_NEUTRAL_XI).map((p) => {
                   const isChecked = selectedAttendees.includes(p.id);
                   return (
-                    <div
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isChecked}
                       key={p.id}
                       onClick={() => toggleAttendee(p.id)}
                       className={cn(
-                        "p-2 rounded-xl border flex items-center justify-between cursor-pointer transition-colors",
+                        "w-full min-h-[44px] p-2 rounded-xl border flex items-center justify-between cursor-pointer transition-colors text-left",
                         isChecked
                           ? "bg-primary/10 border-primary/40 text-foreground"
                           : "bg-surface-2 border-white/5 text-muted hover:border-white/20"
@@ -557,7 +581,7 @@ export default function TrainingPage() {
                       >
                         {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

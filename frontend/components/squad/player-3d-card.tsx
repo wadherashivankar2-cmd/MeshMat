@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { PlayerRosterItem, api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import {
   X,
   RotateCw,
@@ -105,6 +106,8 @@ export function Player3DCard({
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(isOpen, dialogRef, onClose);
 
   // Sync state if player prop changes
   useEffect(() => {
@@ -241,10 +244,12 @@ export function Player3DCard({
 
       {/* 3D Perspective Card Container with Luxurious Golden Rim Glow on Hover */}
       <div
-        className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto"
+        ref={dialogRef}
+        className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto focus:outline-none"
         style={{ perspective: "1200px" }}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={`${player.name} Tactical Card`}
       >
         <div
@@ -278,7 +283,7 @@ export function Player3DCard({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-muted hover:text-white hover:bg-white/10 transition-colors"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-white hover:bg-white/10 transition-colors shrink-0"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />

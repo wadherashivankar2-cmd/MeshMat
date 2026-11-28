@@ -11,8 +11,13 @@ import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOl
 import dynamic from "next/dynamic";
 import { computeSquadOverview } from "@/lib/engine";
 const ModalSpinner = () => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 pointer-events-none" aria-hidden="true">
+  <div
+    role="status"
+    aria-label="Loading dialog"
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 pointer-events-none"
+  >
     <div className="w-6 h-6 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
+    <span className="sr-only">Loading dialog...</span>
   </div>
 );
 
@@ -792,7 +797,7 @@ export default function SquadPage() {
             <Button
               variant="primary"
               size="sm"
-              className="gap-1.5 text-xs font-black h-7 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
+              className="gap-1.5 text-xs font-black min-h-[44px] sm:min-h-0 sm:h-8 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
             >
               <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
               <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
@@ -805,7 +810,7 @@ export default function SquadPage() {
               size="sm"
               aria-label="Add Player"
               onClick={() => setAddModalOpen(true)}
-              className="gap-1.5 text-xs font-bold h-7 px-2.5 border-white/20 hover:border-amber-400"
+              className="gap-1.5 text-xs font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 border-white/20 hover:border-amber-400"
             >
               <UserPlus className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">{t["squad.addPlayer"] || t.addPlayer || "Add Player"}</span>
@@ -817,7 +822,7 @@ export default function SquadPage() {
             size="sm"
             aria-label="Sync team roster"
             onClick={() => fetchSquadData(currentTeamId)}
-            className="gap-1 text-xs text-muted hover:text-white h-7 px-2"
+            className="gap-1 text-xs text-muted hover:text-white min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2"
             title="Sync team roster & layout"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -848,7 +853,7 @@ export default function SquadPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={() => fetchSquadData(currentTeamId)} className="text-xs h-7 font-bold">
+          <Button variant="outline" size="sm" onClick={() => fetchSquadData(currentTeamId)} className="text-xs min-h-[44px] sm:min-h-0 sm:h-8 font-bold">
             Retry
           </Button>
         </div>
@@ -951,8 +956,9 @@ export default function SquadPage() {
             <strong>{activeArmbandRole === "captain" ? "Captain (C)" : "Vice-Captain (VC)"}</strong>
           </span>
           <button
+            type="button"
             onClick={() => setActiveArmbandRole(null)}
-            className="text-[10px] uppercase font-black text-amber-300 hover:text-white px-2 py-0.5 rounded bg-slate-950/80 border border-amber-400/40 hover:border-white transition-colors"
+            className="text-[10px] uppercase font-black text-amber-300 hover:text-white min-h-[44px] sm:min-h-0 px-3 py-1 sm:px-2 sm:py-0.5 rounded bg-slate-950/80 border border-amber-400/40 hover:border-white transition-colors"
           >
             Cancel
           </button>

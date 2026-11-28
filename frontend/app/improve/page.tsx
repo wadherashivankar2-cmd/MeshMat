@@ -38,6 +38,7 @@ export default function ImprovePage() {
   const [isLogging, setIsLogging] = useState<boolean>(false);
   const [loggedNotification, setLoggedNotification] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
+  const [drillSearch, setDrillSearch] = useState<string>("");
 
   // SSR Hydration Safe Load of Squad Roster
   useEffect(() => {
@@ -111,19 +112,28 @@ export default function ImprovePage() {
   const categories = ["All", "Technical", "Tactical", "Physical", "Vision", "Defending", "Finishing"];
 
   const filteredDrills = useMemo(() => {
-    if (activeCategory === "All") return DRILLS_CATALOG;
-    return DRILLS_CATALOG.filter((d) => d.category === activeCategory);
-  }, [activeCategory]);
+    const q = drillSearch.trim().toLowerCase();
+    return DRILLS_CATALOG.filter((d) => {
+      if (activeCategory !== "All" && d.category !== activeCategory) return false;
+      if (!q) return true;
+      return (
+        d.title.toLowerCase().includes(q) ||
+        d.category.toLowerCase().includes(q) ||
+        d.benefitBadge.toLowerCase().includes(q)
+      );
+    });
+  }, [activeCategory, drillSearch]);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 select-none"
+      className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-3 space-y-4 select-none"
     >
       <TacticalLoader
         isLoading={loading}
+        delayMs={100}
         label="Loading..."
       />
 
@@ -134,7 +144,7 @@ export default function ImprovePage() {
             <Sparkles className="w-5 h-5 text-slate-950" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
               {t["title.improve"] || t["improve.title"] || t.titleImprove || "Improve"}
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
                 Drills
@@ -149,7 +159,7 @@ export default function ImprovePage() {
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs font-bold gap-1.5 border border-white/10 hover:border-primary/50 text-foreground"
+              className="min-h-[44px] sm:min-h-0 text-xs font-bold gap-1.5 border border-white/10 hover:border-primary/50 text-foreground"
             >
               <Target className="w-3.5 h-3.5 text-primary" />
               <span>{t["title.training"] || t["training.title"] || "Training Ground"}</span>
@@ -168,6 +178,7 @@ export default function ImprovePage() {
             Player
           </label>
           <select
+            aria-label="Select player"
             value={selectedPlayerId}
             onChange={(e) => setSelectedPlayerId(e.target.value)}
             className="w-full h-11 px-3.5 rounded-xl bg-surface-2 border border-white/10 text-foreground font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner"
@@ -198,8 +209,9 @@ export default function ImprovePage() {
               {customInput && (
                 <button
                   type="button"
+                  aria-label="Clear weakness input"
                   onClick={() => setCustomInput("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-foreground focus:outline-none"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-xs text-muted hover:text-foreground"
                 >
                   ✕
                 </button>
@@ -238,20 +250,30 @@ export default function ImprovePage() {
       {/* 12 Selectable Player Weaknesses & Attributes Section */}
       <div className="space-y-4 pt-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-xl font-black text-foreground tracking-tight">
               Drill Protocols
             </h3>
+            <input
+              type="search"
+              aria-label="Filter drills"
+              data-testid="improve-drill-search"
+              value={drillSearch}
+              onChange={(e) => setDrillSearch(e.target.value)}
+              placeholder="Filter drills..."
+              className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-48"
+            />
           </div>
 
           {/* Category Filter Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 w-full sm:w-auto min-w-0 max-w-full">
             {categories.map((cat) => (
               <button
+                type="button"
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
                 className={cn(
-                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border focus:outline-none focus:ring-2 focus:ring-primary/50",
+                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border",
                   activeCategory === cat
                     ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
                     : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
@@ -266,19 +288,37 @@ export default function ImprovePage() {
         {/* 12 Drills Interactive Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {filteredDrills.length === 0 ? (
-            <div className="col-span-full p-12 text-center rounded-2xl bg-surface border border-dashed border-white/10 space-y-2">
-              <Target className="w-8 h-8 text-muted mx-auto" />
-              <p className="text-sm font-bold text-foreground">No drills found.</p>
+            <div
+              data-testid="improve-empty-state"
+              className="col-span-full p-8 sm:p-12 text-center rounded-2xl bg-surface border border-dashed border-white/10 space-y-3"
+            >
+              <Target className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
+              <p className="text-sm font-bold text-foreground">
+                {t["improve.noDrillsMatch"] || "No drills match your current filter."}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveCategory("All");
+                  setDrillSearch("");
+                }}
+                className="min-h-[44px]"
+              >
+                {t["improve.resetFilter"] || "Reset filter"}
+              </Button>
             </div>
           ) : (
             filteredDrills.map((drill, index) => {
               const isSelected = selectedDrill.id === drill.id;
               return (
-                <div
+                <button
+                  type="button"
                   key={drill.id}
                   onClick={() => setSelectedDrill(drill)}
                   className={cn(
-                    "cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden",
+                    "cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden text-left w-full",
                     "hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]",
                     isSelected
                       ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-0.5"
@@ -314,7 +354,7 @@ export default function ImprovePage() {
                       {drill.duration}m
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })
           )}
