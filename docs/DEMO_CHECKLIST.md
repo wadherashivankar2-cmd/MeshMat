@@ -1,6 +1,7 @@
 # MeshMat Pre-Demo Checklist
 
 ## 1. Environment & Browser Setup
+- [ ] **Kill Stray Servers:** Stop any leftover local `next` / `uvicorn` / `node` dev servers before testing or presenting.
 - [ ] **Fresh Browser Profile:** Open a clean Chrome/Edge profile (no extensions, no cached dev service workers, no saved passwords).
 - [ ] **Clear Storage:** Open DevTools Console on the target origin and run:
   ```js
@@ -8,13 +9,14 @@
   sessionStorage.clear();
   ```
 - [ ] **Screen Resolution:** Set display to `1366×768` or `1920×1080` at `100%` OS scaling so pitch markings, HUD pills, and modals fit cleanly without clipping.
-- [ ] **Battery & Power:** Plug in the laptop charger and confirm battery is `>80%` with power-saver mode disabled.
+- [ ] **Laptop Battery & Power:** Plug in the laptop charger and confirm battery is `>80%` with power-saver mode disabled.
+- [ ] **Phone Battery & Brightness:** Charge the backup/mobile demo phone (`>80%`) and set screen brightness high (`>=80%`) with auto-lock disabled.
 
 ## 2. Deployed URL & Dry Run
-- [ ] **Open Deployed URL:** Navigate to `<DEPLOYED_URL>/simulate?demo=1`.
+- [ ] **Test `?demo=1` on Deployed URL:** Navigate to `<DEPLOYED_URL>/simulate?demo=1` and confirm it loads cleanly.
 - [ ] **Verify Demo Mode:** Confirm the **Demo mode** badge and **Reset demo** button are visible, with `Pep Guardiola`, `Balanced`, `Normal`, `Professional`, and `4-4-2 Mid-Block` active.
 - [ ] **Run Demo Path Once:**
-  1. Click the **Angelo Stiller (#6) -> Edinson Cavani (#9)** passing lane (`69%`, `Fair`).
+  1. Click the **Angelo Stiller (#6) -> Edinson Cavani (#9)** passing lane (`70%`, `Fair`).
   2. Click **Shoot** (`26%`) and confirm **GOAL** appears (`Own 1 - 0 Opp`).
   3. Click **Reset demo** and confirm score resets to `0 - 0` and the initial lane reappears.
   4. Check `/squad` and `/training` load with zero console errors.

@@ -20,9 +20,25 @@ Fitted to 268,000 real passes and 6,600 shots from StatsBomb open data, with a h
 - **Held-Out Check (2-Fold Split):**
   - **Fold A (`179` matches) -> Fold B (`85` matches):** `15/24` cells inside Fold B 95% CI.
   - **Fold B (`85` matches) -> Fold A (`179` matches):** `8/24` cells inside Fold A 95% CI.
-- **Long-Ball Gap (`pass: seeded_XI_long>35m`):** The engine overpredicts long balls >35m by **`+16.84 pp`** in-sample (`66.35%` Engine Strong vs `49.51%` data, 95% CI `[48.86%, 50.16%]`), **`+17.08 pp`** in Fold A->B (`66.51%` vs `49.43%`), and **`+16.42 pp`** in Fold B->A (`65.96%` vs `49.54%`).
+  - The two directions gave `15/24` and `8/24`, so held-out fit is partial and the engine should be treated as approximate.
+- **Long-Ball Gap (`pass: seeded_XI_long>35m`):** The engine overpredicts long balls >35m by **`+16.83 pp`** in-sample (`66.34%` Engine Strong vs `49.51%` data, 95% CI `[48.86%, 50.16%]`), **`+17.09 pp`** in Fold A->B (`66.52%` vs `49.43%`), and **`+16.43 pp`** in Fold B->A (`65.97%` vs `49.54%`).
 - **Sparse Set Pieces:** With only `89` penalties (`20` in Fold B) and `238` direct free kicks (`69` in Fold B), set pieces are too sparse to call calibrated.
 - **No Tracking Data & Attempted Events Only:** Event data logs attempted passes/shots only and lacks full 22-player tracking coordinates.
+
+## Design Assumptions (Not Fitted to Data)
+Each term below is bounded (about 3 percentage points or less) and is not calibrated against StatsBomb:
+- **Pressure resistance:** Derived from receiver `composure`, `firstTouch`, and `strength` under nearby marking pressure.
+- **Dynamic home zones:** Phase- and ball-shifted home-zone anchors with bounded `+/-6` attribute adjustments.
+- **`offBallMovement` and `aerial`/`workRate` terms:** Unmarked receiver movement, aerial duel, and work-rate adjustments.
+- **Shot context:** Bounded shot-probability offsets from team formation and manager playstyle.
+- **Team-driven lane options:** Formation and playstyle adjustments to visible lane counts and unlock thresholds.
+
+## Known Limits
+- **Long-ball overprediction gap:** `pass: seeded_XI_long>35m` overpredicts by `+16.83 pp` in-sample (`+17.09 pp` Fold A->B, `+16.43 pp` Fold B->A).
+- **Formation lane counts:** Only `3-5-2` and `5-4-1` change visible lane counts with setup.
+- **Attacking direction:** `/simulate` attacks left to right only.
+- **Set pieces too sparse:** Penalties (`89`) and direct free kicks (`238`) have too few samples to calibrate.
+- **Seed XI rights:** Seed XI uses real player/manager names and photos (hackathon demo only; replace before any public or commercial release).
 
 ## Data Credit
 Data provided by StatsBomb Open Data (`https://github.com/statsbomb/open-data`).

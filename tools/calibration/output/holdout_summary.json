@@ -9,8 +9,8 @@
         "dataRate": 0.494297,
         "ciLow": 0.482219,
         "ciHigh": 0.506381,
-        "strongRate": 0.6650778921430159,
-        "diffPp": 17.08,
+        "strongRate": 0.6652454505754827,
+        "diffPp": 17.09,
         "inside": false
       },
       {
@@ -18,8 +18,8 @@
         "dataRate": 0.181118,
         "ciLow": 0.150367,
         "ciHigh": 0.216554,
-        "strongRate": 0.2219,
-        "diffPp": 4.08,
+        "strongRate": 0.2205,
+        "diffPp": 3.94,
         "inside": false
       },
       {
@@ -27,8 +27,8 @@
         "dataRate": 0.763931,
         "ciLow": 0.758144,
         "ciHigh": 0.769622,
-        "strongRate": 0.73425,
-        "diffPp": -2.97,
+        "strongRate": 0.7333,
+        "diffPp": -3.06,
         "inside": false
       },
       {
@@ -36,8 +36,8 @@
         "dataRate": 0.85041,
         "ciLow": 0.846031,
         "ciHigh": 0.854686,
-        "strongRate": 0.8211,
-        "diffPp": -2.93,
+        "strongRate": 0.821,
+        "diffPp": -2.94,
         "inside": false
       },
       {
@@ -45,8 +45,8 @@
         "dataRate": 0.828322,
         "ciLow": 0.82342,
         "ciHigh": 0.833115,
-        "strongRate": 0.80255,
-        "diffPp": -2.58,
+        "strongRate": 0.8024,
+        "diffPp": -2.59,
         "inside": false
       }
     ],
@@ -56,8 +56,8 @@
         "dataRate": 0.85041,
         "ciLow": 0.846031,
         "ciHigh": 0.854686,
-        "strongRate": 0.8211,
-        "diffPp": -2.93,
+        "strongRate": 0.821,
+        "diffPp": -2.94,
         "inside": false
       },
       {
@@ -74,8 +74,8 @@
         "dataRate": 0.842471,
         "ciLow": 0.836455,
         "ciHigh": 0.848307,
-        "strongRate": 0.83745,
-        "diffPp": -0.5,
+        "strongRate": 0.8373,
+        "diffPp": -0.52,
         "inside": true
       },
       {
@@ -83,8 +83,8 @@
         "dataRate": 0.668244,
         "ciLow": 0.655164,
         "ciHigh": 0.681069,
-        "strongRate": 0.6769,
-        "diffPp": 0.87,
+        "strongRate": 0.6771,
+        "diffPp": 0.89,
         "inside": true
       },
       {
@@ -92,8 +92,8 @@
         "dataRate": 0.445547,
         "ciLow": 0.431292,
         "ciHigh": 0.459892,
-        "strongRate": 0.44355,
-        "diffPp": -0.2,
+        "strongRate": 0.44375,
+        "diffPp": -0.18,
         "inside": true
       },
       {
@@ -110,8 +110,8 @@
         "dataRate": 0.316969,
         "ciLow": 0.296295,
         "ciHigh": 0.338392,
-        "strongRate": 0.3173,
-        "diffPp": 0.03,
+        "strongRate": 0.31685,
+        "diffPp": -0.01,
         "inside": true
       },
       {
@@ -119,8 +119,8 @@
         "dataRate": 0.828322,
         "ciLow": 0.82342,
         "ciHigh": 0.833115,
-        "strongRate": 0.80255,
-        "diffPp": -2.58,
+        "strongRate": 0.8024,
+        "diffPp": -2.59,
         "inside": false
       },
       {
@@ -128,8 +128,8 @@
         "dataRate": 0.896976,
         "ciLow": 0.894154,
         "ciHigh": 0.899732,
-        "strongRate": 0.8772,
-        "diffPp": -1.98,
+        "strongRate": 0.8771,
+        "diffPp": -1.99,
         "inside": false
       },
       {
@@ -137,8 +137,8 @@
         "dataRate": 0.763931,
         "ciLow": 0.758144,
         "ciHigh": 0.769622,
-        "strongRate": 0.73425,
-        "diffPp": -2.97,
+        "strongRate": 0.7333,
+        "diffPp": -3.06,
         "inside": false
       },
       {
@@ -146,8 +146,8 @@
         "dataRate": 0.75291,
         "ciLow": 0.745388,
         "ciHigh": 0.760281,
-        "strongRate": 0.7341,
-        "diffPp": -1.88,
+        "strongRate": 0.73355,
+        "diffPp": -1.94,
         "inside": false
       },
       {
@@ -164,8 +164,8 @@
         "dataRate": 0.494297,
         "ciLow": 0.482219,
         "ciHigh": 0.506381,
-        "strongRate": 0.6650778921430159,
-        "diffPp": 17.08,
+        "strongRate": 0.6652454505754827,
+        "diffPp": 17.09,
         "inside": false
       },
       {
@@ -173,8 +173,8 @@
         "dataRate": 0.181118,
         "ciLow": 0.150367,
         "ciHigh": 0.216554,
-        "strongRate": 0.2219,
-        "diffPp": 4.08,
+        "strongRate": 0.2205,
+        "diffPp": 3.94,
         "inside": false
       },
       {
@@ -182,8 +182,8 @@
         "dataRate": 0.095355,
         "ciLow": 0.077077,
         "ciHigh": 0.117415,
-        "strongRate": 0.10285,
-        "diffPp": 0.75,
+        "strongRate": 0.10235,
+        "diffPp": 0.7,
         "inside": true
       },
       {
@@ -191,8 +191,8 @@
         "dataRate": 0.037543,
         "ciLow": 0.024921,
         "ciHigh": 0.056188,
-        "strongRate": 0.03385,
-        "diffPp": -0.37,
+        "strongRate": 0.034,
+        "diffPp": -0.35,
         "inside": true
       },
       {
@@ -209,8 +209,8 @@
         "dataRate": 0.068966,
         "ciLow": 0.019121,
         "ciHigh": 0.219646,
-        "strongRate": 0.05235,
-        "diffPp": -1.66,
+        "strongRate": 0.05305,
+        "diffPp": -1.59,
         "inside": true
       },
       {
@@ -218,8 +218,8 @@
         "dataRate": 0.040603,
         "ciLow": 0.029338,
         "ciHigh": 0.055945,
-        "strongRate": 0.03535,
-        "diffPp": -0.53,
+        "strongRate": 0.0355,
+        "diffPp": -0.51,
         "inside": true
       },
       {
@@ -227,8 +227,8 @@
         "dataRate": 0.128594,
         "ciLow": 0.111181,
         "ciHigh": 0.148279,
-        "strongRate": 0.13975,
-        "diffPp": 1.12,
+        "strongRate": 0.1386,
+        "diffPp": 1.0,
         "inside": true
       },
       {
@@ -236,7 +236,7 @@
         "dataRate": 0.85,
         "ciLow": 0.639581,
         "ciHigh": 0.947631,
-        "strongRate": 0.69565,
+        "strongRate": 0.6957,
         "diffPp": -15.43,
         "inside": true
       },
@@ -245,8 +245,8 @@
         "dataRate": 0.032258,
         "ciLow": 0.005717,
         "ciHigh": 0.161941,
-        "strongRate": 0.0762,
-        "diffPp": 4.39,
+        "strongRate": 0.07655,
+        "diffPp": 4.43,
         "inside": true
       },
       {
@@ -254,8 +254,8 @@
         "dataRate": 0,
         "ciLow": 0,
         "ciHigh": 0.124555,
-        "strongRate": 0.0222,
-        "diffPp": 2.22,
+        "strongRate": 0.0223,
+        "diffPp": 2.23,
         "inside": true
       },
       {
@@ -263,8 +263,8 @@
         "dataRate": 0.028986,
         "ciLow": 0.007985,
         "ciHigh": 0.099666,
-        "strongRate": 0.05785662372667428,
-        "diffPp": 2.89,
+        "strongRate": 0.058000071777420066,
+        "diffPp": 2.9,
         "inside": true
       }
     ]
@@ -279,8 +279,8 @@
         "dataRate": 0.495412,
         "ciLow": 0.487749,
         "ciHigh": 0.503077,
-        "strongRate": 0.6596281471058862,
-        "diffPp": 16.42,
+        "strongRate": 0.6596907253688149,
+        "diffPp": 16.43,
         "inside": false
       },
       {
@@ -288,7 +288,7 @@
         "dataRate": 0.695652,
         "ciLow": 0.579164,
         "ciHigh": 0.791504,
-        "strongRate": 0.85,
+        "strongRate": 0.84995,
         "diffPp": 15.43,
         "inside": false
       },
@@ -297,7 +297,7 @@
         "dataRate": 0.08,
         "ciLow": 0.03718,
         "ciHigh": 0.163748,
-        "strongRate": 0.01985,
+        "strongRate": 0.01975,
         "diffPp": -6.02,
         "inside": false
       },
@@ -335,8 +335,8 @@
         "dataRate": 0.905697,
         "ciLow": 0.90358,
         "ciHigh": 0.907772,
-        "strongRate": 0.91745,
-        "diffPp": 1.18,
+        "strongRate": 0.91755,
+        "diffPp": 1.19,
         "inside": false
       },
       {
@@ -344,7 +344,7 @@
         "dataRate": 0.834792,
         "ciLow": 0.830748,
         "ciHigh": 0.838757,
-        "strongRate": 0.84475,
+        "strongRate": 0.8448,
         "diffPp": 1.0,
         "inside": false
       },
@@ -353,7 +353,7 @@
         "dataRate": 0.683632,
         "ciLow": 0.675255,
         "ciHigh": 0.691891,
-        "strongRate": 0.6635,
+        "strongRate": 0.66355,
         "diffPp": -2.01,
         "inside": false
       },
@@ -362,8 +362,8 @@
         "dataRate": 0.442514,
         "ciLow": 0.433593,
         "ciHigh": 0.451472,
-        "strongRate": 0.4465,
-        "diffPp": 0.4,
+        "strongRate": 0.4467,
+        "diffPp": 0.42,
         "inside": true
       },
       {
@@ -380,8 +380,8 @@
         "dataRate": 0.310157,
         "ciLow": 0.296369,
         "ciHigh": 0.32429,
-        "strongRate": 0.32225,
-        "diffPp": 1.21,
+        "strongRate": 0.32185,
+        "diffPp": 1.17,
         "inside": true
       },
       {
@@ -389,8 +389,8 @@
         "dataRate": 0.802782,
         "ciLow": 0.799155,
         "ciHigh": 0.806359,
-        "strongRate": 0.8184,
-        "diffPp": 1.56,
+        "strongRate": 0.81845,
+        "diffPp": 1.57,
         "inside": false
       },
       {
@@ -398,7 +398,7 @@
         "dataRate": 0.874654,
         "ciLow": 0.87248,
         "ciHigh": 0.876797,
-        "strongRate": 0.8886,
+        "strongRate": 0.88855,
         "diffPp": 1.39,
         "inside": false
       },
@@ -407,8 +407,8 @@
         "dataRate": 0.730988,
         "ciLow": 0.726671,
         "ciHigh": 0.735262,
-        "strongRate": 0.7556,
-        "diffPp": 2.46,
+        "strongRate": 0.7544,
+        "diffPp": 2.34,
         "inside": false
       },
       {
@@ -416,8 +416,8 @@
         "dataRate": 0.749667,
         "ciLow": 0.744604,
         "ciHigh": 0.754662,
-        "strongRate": 0.74295,
-        "diffPp": -0.67,
+        "strongRate": 0.7427,
+        "diffPp": -0.7,
         "inside": false
       },
       {
@@ -425,8 +425,8 @@
         "dataRate": 0.836658,
         "ciLow": 0.834777,
         "ciHigh": 0.838522,
-        "strongRate": 0.86635,
-        "diffPp": 2.97,
+        "strongRate": 0.86625,
+        "diffPp": 2.96,
         "inside": false
       },
       {
@@ -434,8 +434,8 @@
         "dataRate": 0.495412,
         "ciLow": 0.487749,
         "ciHigh": 0.503077,
-        "strongRate": 0.6596281471058862,
-        "diffPp": 16.42,
+        "strongRate": 0.6596907253688149,
+        "diffPp": 16.43,
         "inside": false
       },
       {
@@ -443,8 +443,8 @@
         "dataRate": 0.204724,
         "ciLow": 0.181047,
         "ciHigh": 0.230626,
-        "strongRate": 0.18865,
-        "diffPp": -1.61,
+        "strongRate": 0.18665,
+        "diffPp": -1.81,
         "inside": true
       },
       {
@@ -452,8 +452,8 @@
         "dataRate": 0.095114,
         "ciLow": 0.081432,
         "ciHigh": 0.110817,
-        "strongRate": 0.09905,
-        "diffPp": 0.39,
+        "strongRate": 0.09825,
+        "diffPp": 0.31,
         "inside": true
       },
       {
@@ -461,8 +461,8 @@
         "dataRate": 0.035714,
         "ciLow": 0.026336,
         "ciHigh": 0.048266,
-        "strongRate": 0.03785,
-        "diffPp": 0.21,
+        "strongRate": 0.0377,
+        "diffPp": 0.2,
         "inside": true
       },
       {
@@ -470,7 +470,7 @@
         "dataRate": 0.012987,
         "ciLow": 0.005965,
         "ciHigh": 0.028041,
-        "strongRate": 0.01735,
+        "strongRate": 0.0174,
         "diffPp": 0.44,
         "inside": true
       },
@@ -479,8 +479,8 @@
         "dataRate": 0.058824,
         "ciLow": 0.023111,
         "ciHigh": 0.141717,
-        "strongRate": 0.0599,
-        "diffPp": 0.11,
+        "strongRate": 0.06085,
+        "diffPp": 0.2,
         "inside": true
       },
       {
@@ -488,7 +488,7 @@
         "dataRate": 0.030234,
         "ciLow": 0.023189,
         "ciHigh": 0.039334,
-        "strongRate": 0.04045,
+        "strongRate": 0.0404,
         "diffPp": 1.02,
         "inside": false
       },
@@ -497,8 +497,8 @@
         "dataRate": 0.148356,
         "ciLow": 0.134451,
         "ciHigh": 0.163428,
-        "strongRate": 0.12725,
-        "diffPp": -2.11,
+        "strongRate": 0.12635,
+        "diffPp": -2.2,
         "inside": false
       },
       {
@@ -506,7 +506,7 @@
         "dataRate": 0.695652,
         "ciLow": 0.579164,
         "ciHigh": 0.791504,
-        "strongRate": 0.85,
+        "strongRate": 0.84995,
         "diffPp": 15.43,
         "inside": false
       },
@@ -515,7 +515,7 @@
         "dataRate": 0.08,
         "ciLow": 0.03718,
         "ciHigh": 0.163748,
-        "strongRate": 0.01985,
+        "strongRate": 0.01975,
         "diffPp": -6.02,
         "inside": false
       },

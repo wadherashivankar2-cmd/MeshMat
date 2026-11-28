@@ -240,3 +240,15 @@ To test out-of-sample generalization without touching the shipped full-data conf
 - **In-sample fit vs held-out check:** Tight pass intervals (`n > 40,000`) shift by ~1–4 pp between international tournaments (Fold A) and modern club/Euro 2024 play (Fold B), and small-sample cells in Fold B (20 penalties, 69 free kicks) cause higher variance when training on Fold B.
 - **Attempted passes only:** Event logs record attempted passes and shots, not unattempted options.
 - **No tracking data:** Defender and presser placements in `compare.ts` are sampled from `laneContext`, not 22-player tracking coordinates.
+
+---
+
+## 8. Design Assumptions (Not Fitted to Data)
+
+Each term below is bounded (about 3 percentage points or less) and is not calibrated against StatsBomb. These constants were added without a `CONFIG_VERSION` bump because they are uncalibrated design values:
+
+- **Pressure resistance:** Derived from receiver `composure`, `firstTouch`, and `strength` under nearby marking pressure.
+- **Dynamic home zones:** Phase- and ball-shifted home-zone anchors with bounded `+/-6` attribute adjustments.
+- **`offBallMovement` and `aerial`/`workRate` terms:** Unmarked receiver movement, aerial duel, and work-rate adjustments.
+- **Shot context:** Bounded shot-probability offsets from team formation and manager playstyle.
+- **Team-driven lane options:** Formation and playstyle adjustments to visible lane counts and unlock thresholds.

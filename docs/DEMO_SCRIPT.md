@@ -11,9 +11,9 @@
   > "Coaches and amateur teams talk about tactics in vague words—'press higher' or 'play safer'—without seeing the trade-offs. MeshMat turns player profiles, formations, and manager playstyles into a live, deterministic tactical simulation. Here is our Seed XI in a 4-3-3 Attack."
 
 ## 0:30 – 1:15 | Live Tactical Lanes & Engine Transparency
-- **Click:** Navigate to `/simulate?demo=1` (if not already there). Point out the **Demo mode** badge and **Reset demo** button. Hover or tap the lane from **Angelo Stiller (#6)** to **Edinson Cavani (#9)** (`69%`, `Fair` risk tier).
+- **Click:** Navigate to `/simulate?demo=1` (if not already there). Point out the **Demo mode** badge and **Reset demo** button. Hover or tap the lane from **Angelo Stiller (#6)** to **Edinson Cavani (#9)** (`70%`, `Fair` risk tier).
 - **What to say:**
-  > "In `/simulate?demo=1`, we're facing a Professional 4-4-2 mid-block under Pep Guardiola's Tiki-Taka. Every passing lane is evaluated in pure TypeScript—not an LLM guess—showing a 69% completion probability, a Fair risk tier, and the top signed factors behind that number."
+  > "In `/simulate?demo=1`, we're facing a Professional 4-4-2 mid-block under Pep Guardiola's Tiki-Taka. Every passing lane is evaluated in pure TypeScript—not an LLM guess—showing a 70% completion probability, a Fair risk tier, and the top signed factors behind that number."
 
 ## 1:15 – 2:15 | Deterministic Play Execution & Goal
 - **Click:**
@@ -21,7 +21,12 @@
   2. Wait for the synchronized movement and pass to complete.
   3. Click **Shoot** (`shoot-option`, `26%` chance) when Cavani receives the ball.
 - **What to say:**
-  > "Watch the defensive block shift as the pass completes. Now Cavani has a 26% shot window. With `playSeed = 16`, the seeded PRNG resolves this sequence to a Goal—and because it's deterministic, clicking **Reset demo** and running it again produces the exact same result. Across 500 seeds for this setup, 18.6% (93/500) end in a goal, so this is one illustrative outcome rather than a guaranteed play."
+  > "Watch the defensive block shift as the pass completes. Now Cavani has a 26% shot window. With `playSeed = 16`, the seeded PRNG resolves this sequence to a Goal—and because it's deterministic, clicking **Reset demo** and running it again produces the exact same result. Across 500 seeds for this setup, 69.0% (345/500) complete the pass and 18.6% (93/500) end in a goal, so this is one illustrative outcome rather than a guaranteed play."
+
+## Optional (If Time Permits) | Dynamic Zones & Formation Lane Counts
+- **Click:** Toggle **Show zones** on `/simulate?demo=1` to display dynamic home-zone anchors, then compare **3-5-2** + **Gegenpressing** against **4-3-3** + **Low Block** to show how setup changes visible lane counts.
+- **What to say:**
+  > "Players also have dynamic home zones that shift with the ball, and switching between 3-5-2 gegenpressing and 4-3-3 low block changes the number of visible passing lanes."
 
 ## 2:15 – 3:00 | Training Ground & Calibration Honesty
 - **Click:** Click **Reset demo** to show clean state restoration, then click **Training** (`/training`) to show scheduled drills and attendance tracking.
