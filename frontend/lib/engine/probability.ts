@@ -8,6 +8,7 @@ import {
   ENGINE_CONFIG,
   NEW_ATTRIBUTE_EFFECTS,
   SHOT_CONTEXT_CONFIG,
+  TEAM_LANE_OPTIONS_CONFIG,
 } from "./config";
 import { resolvePhase } from "./dynamicZone";
 import { computePressureResistance, effectiveAttributes } from "./effective";
@@ -126,6 +127,78 @@ export function classifyRiskTier(successProbability: number): RiskTier {
   if (successProbability >= t.fairMin) return "Fair";
   if (successProbability >= t.riskyMin) return "Risky";
   return "Super Risky";
+}
+
+function clampSignedUnit(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(-1, Math.min(1, v));
+}
+
+/**
+ * Computes formation, playstyle, and combined attacking-vs-defensive context scores in [-1, +1].
+ */
+export function computeTeamAttackComponents(
+  formationInput?: string,
+  playstyleInput?: Playstyle | string,
+  secondaryPlaystyleInput?: Playstyle | string,
+  secondaryPlaystyleWeight?: number
+): { formScore: number; styleScore: number; attackScore: number } {
+  const cfg = TEAM_LANE_OPTIONS_CONFIG;
+  let formScore = 0;
+  if (formationInput !== undefined) {
+    const f = getFormationEffects(formationInput).value;
+    const rawForm =
+      ((f.lineHeight - cfg.refLineHeight) / cfg.lineHeightScale) * cfg.formLineWeight +
+      ((f.linkUpBonus - cfg.refLinkUpBonus) / cfg.linkUpScale) * cfg.formLinkWeight;
+    formScore = clampSignedUnit(rawForm);
+  }
+
+  let styleScore = 0;
+  if (playstyleInput !== undefined || secondaryPlaystyleInput !== undefined) {
+    const primary = getPlaystyleEffects(playstyleInput ?? "balanced_direct").value;
+    let risk = primary.riskAppetite;
+    let fwd = primary.forwardGainBonus;
+    let press = primary.pressIntensity;
+    if (secondaryPlaystyleInput !== undefined) {
+      const sec = getPlaystyleEffects(secondaryPlaystyleInput).value;
+      const w =
+        typeof secondaryPlaystyleWeight === "number" && Number.isFinite(secondaryPlaystyleWeight)
+          ? Math.max(0, Math.min(1, secondaryPlaystyleWeight))
+          : ENGINE_CONFIG.adapter.secondaryPlaystyleWeight;
+      const pw = 1 - w;
+      risk = primary.riskAppetite * pw + sec.riskAppetite * w;
+      fwd = primary.forwardGainBonus * pw + sec.forwardGainBonus * w;
+      press = primary.pressIntensity * pw + sec.pressIntensity * w;
+    }
+    const rawStyle =
+      ((risk - cfg.refRiskAppetite) / cfg.riskAppetiteScale) * cfg.styleRiskWeight +
+      ((fwd - cfg.refForwardGainBonus) / cfg.forwardGainScale) * cfg.styleForwardWeight +
+      ((press - cfg.refPressIntensity) / cfg.pressIntensityScale) * cfg.stylePressWeight;
+    styleScore = clampSignedUnit(rawStyle);
+  }
+
+  const attackScore = clampSignedUnit(
+    formScore * cfg.formationWeight + styleScore * cfg.playstyleWeight
+  );
+  return { formScore, styleScore, attackScore };
+}
+
+/**
+ * Computes a bounded attacking-vs-defensive team context index in [-1, +1]
+ * from formation and playstyle effects. Returns 0 when neither is provided.
+ */
+export function computeTeamAttackScore(
+  formationInput?: string,
+  playstyleInput?: Playstyle | string,
+  secondaryPlaystyleInput?: Playstyle | string,
+  secondaryPlaystyleWeight?: number
+): number {
+  return computeTeamAttackComponents(
+    formationInput,
+    playstyleInput,
+    secondaryPlaystyleInput,
+    secondaryPlaystyleWeight
+  ).attackScore;
 }
 
 function pointToSegmentDist(
@@ -769,20 +842,57 @@ export function evaluatePass(
   // Unlock rules
   const unlockOffset =
     formFx.value.laneUnlockThresholdOffset + effectiveLaneUnlockOffset;
-  const minLaneProb = Math.max(0.1, pCfg.unlockThresholds.baseLaneProbMin + unlockOffset);
+  let minLaneProb = Math.max(0.1, pCfg.unlockThresholds.baseLaneProbMin + unlockOffset);
+  let throughBallVisionMin = pCfg.unlockThresholds.throughBallVision;
+  let throughBallPaceMin = pCfg.unlockThresholds.throughBallReceiverPace;
+  let longBallPassingMin = pCfg.unlockThresholds.longBallLongPassing;
+
+  const hasTeamContext =
+    context.formation !== undefined ||
+    context.playstyle !== undefined ||
+    context.secondaryPlaystyle !== undefined;
+  if (hasTeamContext) {
+    const tCfg = TEAM_LANE_OPTIONS_CONFIG;
+    const attackScore = computeTeamAttackScore(
+      context.formation,
+      context.playstyle,
+      context.secondaryPlaystyle,
+      context.secondaryPlaystyleWeight
+    );
+    const legacyBiasOffset =
+      attackScore > 0 && effectiveLaneUnlockOffset > 0
+        ? attackScore * effectiveLaneUnlockOffset
+        : 0;
+    const rawMinProb =
+      minLaneProb -
+      attackScore * tCfg.maxMinProbShift -
+      legacyBiasOffset -
+      (actionType === "cross" ? attackScore * tCfg.maxCrossProbShift : 0);
+    minLaneProb = Math.max(
+      tCfg.minLaneProbFloor,
+      Math.min(tCfg.minLaneProbCeiling, rawMinProb)
+    );
+    throughBallVisionMin = Math.max(
+      1,
+      Math.min(99, throughBallVisionMin - Math.round(attackScore * tCfg.maxThroughVisionShift))
+    );
+    throughBallPaceMin = Math.max(
+      1,
+      Math.min(99, throughBallPaceMin - Math.round(attackScore * tCfg.maxThroughPaceShift))
+    );
+    longBallPassingMin = Math.max(
+      1,
+      Math.min(99, longBallPassingMin - Math.round(attackScore * tCfg.maxLongPassingShift))
+    );
+  }
 
   let unlocked = successProbability >= minLaneProb && !offside;
   if (actionType === "throughBall") {
-    const visionOk =
-      passerRate.value.actorAttributes.vision >=
-      pCfg.unlockThresholds.throughBallVision;
-    const paceOk =
-      (recvAttrs?.pace ?? 0) >= pCfg.unlockThresholds.throughBallReceiverPace;
+    const visionOk = passerRate.value.actorAttributes.vision >= throughBallVisionMin;
+    const paceOk = (recvAttrs?.pace ?? 0) >= throughBallPaceMin;
     unlocked = unlocked && visionOk && paceOk;
   } else if (actionType === "longBall") {
-    const longPassOk =
-      passerRate.value.actorAttributes.longPassing >=
-      pCfg.unlockThresholds.longBallLongPassing;
+    const longPassOk = passerRate.value.actorAttributes.longPassing >= longBallPassingMin;
     unlocked = unlocked && longPassOk;
   }
 

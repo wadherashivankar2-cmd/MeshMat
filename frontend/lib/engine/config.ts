@@ -781,3 +781,42 @@ export const SHOT_CONTEXT_CONFIG = {
   playstyleForwardWeight: 0.025,
   playstylePressWeight: 0.012,
 } as const;
+
+export const TEAM_LANE_OPTIONS_CONFIG = {
+  refLineHeight: 0.55,
+  lineHeightScale: 0.25,
+  refLinkUpBonus: 0.04,
+  linkUpScale: 0.12,
+  formLineWeight: 0.65,
+  formLinkWeight: 0.35,
+
+  refRiskAppetite: 0.50,
+  riskAppetiteScale: 0.32,
+  refForwardGainBonus: 0.0,
+  forwardGainScale: 0.12,
+  refPressIntensity: 0.55,
+  pressIntensityScale: 0.40,
+  styleRiskWeight: 0.50,
+  styleForwardWeight: 0.35,
+  stylePressWeight: 0.15,
+
+  formationWeight: 0.50,
+  playstyleWeight: 0.50,
+
+  maxMinProbShift: 0.09,
+  maxThroughVisionShift: 4,
+  maxThroughPaceShift: 4,
+  maxLongPassingShift: 4,
+  maxCrossProbShift: 0.04,
+  minLaneProbFloor: 0.16,
+  minLaneProbCeiling: 0.78,
+
+  attackingVisibleMinScore: 0.58,
+  attackingVisibleMinFormScore: 0.60,
+  attackingVisibleMinStyleScore: 0.10,
+  defensiveVisibleMaxScore: -0.50,
+  maxAttackingVisibleLanes: 5,
+  minDefensiveVisibleLanes: 3,
+  minVisibleLanesClamp: 2,
+  maxVisibleLanesClamp: 5,
+} as const;

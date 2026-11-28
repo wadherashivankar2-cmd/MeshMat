@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { clampAttribute, ATTRIBUTE_CATALOG } from "./attributes";
 import { rateAction, type PitchPlayer } from "./actions";
-import { ENGINE_CONFIG } from "./config";
+import { ENGINE_CONFIG, TEAM_LANE_OPTIONS_CONFIG } from "./config";
 import { deriveTeamLineHeights } from "./dynamicZone";
 import { deriveAttributes } from "./roles";
 import { getFormationEffects, teamRating } from "./formation";
@@ -9,6 +9,7 @@ import { getPlaystyleEffects, resolvePlaystyle } from "./playstyle";
 import { overallRating } from "./effective";
 import { NATURAL_ZONES, getPositionBaseline, normalizePosition, zoneFit } from "./positions";
 import {
+  computeTeamAttackComponents,
   evaluateAllLanes,
   evaluatePass,
   evaluateShot,
@@ -607,6 +608,7 @@ export function evaluateSimulateLanes(
   };
 
   let candidates: LaneEvaluationItem[] = [];
+  let fallbackPool: LaneEvaluationItem[] = [];
 
   if (input.scenarioMode === "throw_in") {
     const passRes = evaluateAllLanes(holder, teammates, engineOpps, {
@@ -614,17 +616,18 @@ export function evaluateSimulateLanes(
       passType: "pass",
     });
     warnings.push(...passRes.warnings);
-    candidates = passRes.value.filter(
-      (item) =>
-        item.evaluation.unlocked &&
-        item.evaluation.distanceM <= ENGINE_CONFIG.probability.mediumPassMaxM
+    const shortPool = passRes.value.filter(
+      (item) => item.evaluation.distanceM <= ENGINE_CONFIG.probability.mediumPassMaxM
     );
+    fallbackPool = shortPool.length >= 2 ? shortPool : passRes.value;
+    candidates = shortPool.filter((item) => item.evaluation.unlocked);
   } else if (input.scenarioMode === "free_kick") {
     const crossRes = evaluateAllLanes(holder, teammates, engineOpps, {
       ...baseContext,
       passType: "cross",
     });
     warnings.push(...crossRes.warnings);
+    fallbackPool = crossRes.value;
     candidates = crossRes.value.filter((item) => item.evaluation.unlocked);
   } else if (deliveryRes.value === "auto") {
     const passRes = evaluateAllLanes(holder, teammates, engineOpps, {
@@ -636,6 +639,7 @@ export function evaluateSimulateLanes(
       passType: "throughBall",
     });
     warnings.push(...passRes.warnings, ...throughRes.warnings);
+    fallbackPool = passRes.value;
     candidates = [...passRes.value, ...throughRes.value].filter(
       (item) => item.evaluation.unlocked
     );
@@ -645,7 +649,22 @@ export function evaluateSimulateLanes(
       passType: deliveryRes.value,
     });
     warnings.push(...forcedRes.warnings);
+    fallbackPool = forcedRes.value;
     candidates = forcedRes.value.filter((item) => item.evaluation.unlocked);
+  }
+
+  // Ensure at least minVisibleLanesClamp (2) unique-receiver lanes when >=2 teammates exist
+  const minFloor = Math.min(TEAM_LANE_OPTIONS_CONFIG.minVisibleLanesClamp, teammates.length);
+  const uniqueCandidateReceivers = new Set(candidates.map((c) => c.targetId));
+  if (uniqueCandidateReceivers.size < minFloor && fallbackPool.length > 0) {
+    const sortedFallback = [...fallbackPool]
+      .filter((c) => !c.evaluation.offside && !uniqueCandidateReceivers.has(c.targetId))
+      .sort((a, b) => b.evaluation.successProbability - a.evaluation.successProbability);
+    for (const item of sortedFallback) {
+      if (uniqueCandidateReceivers.size >= minFloor) break;
+      candidates.push(item);
+      uniqueCandidateReceivers.add(item.targetId);
+    }
   }
 
   // Compute progressionValue and expectedValue = success * progressionValue^w
@@ -708,10 +727,31 @@ export function evaluateSimulateLanes(
     };
   });
 
+  const tCfg = TEAM_LANE_OPTIONS_CONFIG;
+  const { formScore, styleScore, attackScore } = computeTeamAttackComponents(
+    formRes.value,
+    primaryRes.value,
+    secondaryRes.value,
+    ENGINE_CONFIG.adapter.secondaryPlaystyleWeight
+  );
+  let dynamicMaxLanes = ENGINE_CONFIG.adapter.maxVisibleLanes;
+  if (
+    attackScore >= tCfg.attackingVisibleMinScore ||
+    (formScore >= tCfg.attackingVisibleMinFormScore &&
+      styleScore >= tCfg.attackingVisibleMinStyleScore)
+  ) {
+    dynamicMaxLanes = tCfg.maxAttackingVisibleLanes;
+  } else if (attackScore <= tCfg.defensiveVisibleMaxScore) {
+    dynamicMaxLanes = tCfg.minDefensiveVisibleLanes;
+  }
+
   const limit =
     typeof input.maxLanes === "number" && input.maxLanes > 0
       ? input.maxLanes
-      : ENGINE_CONFIG.adapter.maxVisibleLanes;
+      : Math.max(
+          tCfg.minVisibleLanesClamp,
+          Math.min(tCfg.maxVisibleLanesClamp, dynamicMaxLanes)
+        );
 
   // Tier-diverse selection:
   // 1. Always keep at least one safe option (Defensive or highest probability)
@@ -759,6 +799,15 @@ export function evaluateSimulateLanes(
       if (oneRisky) {
         picked.push(oneRisky);
         usedReceivers.add(oneRisky.targetId);
+      }
+    }
+    // Guarantee minimum visible floor (2) when enough unique receivers exist
+    if (picked.length < Math.min(tCfg.minVisibleLanesClamp, teammates.length)) {
+      for (const item of sortedByProb) {
+        if (picked.length >= Math.min(tCfg.minVisibleLanesClamp, teammates.length)) break;
+        if (usedReceivers.has(item.targetId)) continue;
+        picked.push(item);
+        usedReceivers.add(item.targetId);
       }
     }
   } else {
