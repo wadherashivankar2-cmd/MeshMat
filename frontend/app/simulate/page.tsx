@@ -2642,6 +2642,9 @@ export default function SimulatePage() {
         toId,
         passMode,
         playstyle,
+        formationId: squadFormationId,
+        playSeed,
+        prefersReducedMotion,
       });
 
       const newStepData = {
@@ -4194,7 +4197,9 @@ export default function SimulatePage() {
                         left: `${displayPos.x}%`,
                         top: `${displayPos.y}%`,
                         transform: "translate3d(-50%, -50%, 0)",
-                        transition: "left 600ms ease-in-out, top 600ms ease-in-out",
+                        transition: prefersReducedMotion
+                          ? "none"
+                          : "left 600ms cubic-bezier(0.4, 0, 0.2, 1), top 600ms cubic-bezier(0.4, 0, 0.2, 1)",
                       }}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -4277,7 +4282,9 @@ export default function SimulatePage() {
                           left: `${oppDisplayPos.x}%`,
                           top: `${oppDisplayPos.y}%`,
                           transform: "translate3d(-50%, -50%, 0)",
-                          transition: "left 600ms ease-in-out, top 600ms ease-in-out",
+                          transition: prefersReducedMotion
+                            ? "none"
+                            : "left 600ms cubic-bezier(0.4, 0, 0.2, 1), top 600ms cubic-bezier(0.4, 0, 0.2, 1)",
                         }}
                       >
                         <div className="relative flex flex-col items-center">
