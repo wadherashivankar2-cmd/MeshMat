@@ -2,11 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
-import { CreateTeamModal } from "@/components/modals/create-team-modal";
-import { JoinTeamModal } from "@/components/modals/join-team-modal";
+
+const CreateTeamModal = dynamic(
+  () => import("@/components/modals/create-team-modal").then((m) => m.CreateTeamModal),
+  { ssr: false }
+);
+const JoinTeamModal = dynamic(
+  () => import("@/components/modals/join-team-modal").then((m) => m.JoinTeamModal),
+  { ssr: false }
+);
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";

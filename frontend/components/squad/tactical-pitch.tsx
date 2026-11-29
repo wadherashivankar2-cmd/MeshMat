@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import dynamic from "next/dynamic";
@@ -189,9 +189,7 @@ export function TacticalPitch({
     externalFormationName || FORMATIONS[DEFAULT_FORMATION_ID].name
   );
   const [isBenchDragOver, setIsBenchDragOver] = useState(false);
-  const [benchOpen, setBenchOpen] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 768 : true
-  );
+  const [benchOpen, setBenchOpen] = useState(false);
   const [draggedPlayer, setDraggedPlayer] = useState<PlayerRosterItem | null>(null);
   const [activeDrag, setActiveDrag] = useState<
     | { kind: "pitch_slot"; sourceSlotId: string; player: PlayerRosterItem }
@@ -206,7 +204,15 @@ export function TacticalPitch({
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
 
-  useEffect(() => {
+  const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  useIsoLayout(() => {
+    if (window.innerWidth >= 768) {
+      setBenchOpen(true);
+    }
+  }, []);
+
+  useIsoLayout(() => {
     const el = pitchBoxContainerRef.current;
     if (!el) return;
     const updateSize = () => {
@@ -472,22 +478,18 @@ export function TacticalPitch({
 
   return (
     <div className="relative w-full h-full flex flex-col justify-between overflow-hidden">
-      {/* 85% STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.jpg */}
+      {/* 85% STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.webp */}
       <div
         className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-gradient-to-b from-[#06130b] via-emerald-950/50 to-[#06130b]"
       >
-        {backdropReady && (
-          <img
-            src="/images/football_sta.webp"
-            alt="Stadium backdrop"
-            decoding="async"
-            onLoad={() => setBackdropLoaded(true)}
-            className={cn(
-              "absolute inset-0 w-full h-full object-cover object-center -z-10 pointer-events-none transition-opacity duration-500",
-              backdropLoaded ? "opacity-100" : "opacity-0"
-            )}
-          />
-        )}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "absolute inset-0 bg-cover bg-center -z-10 pointer-events-none transition-opacity duration-500",
+            backdropReady ? "opacity-100" : "opacity-0"
+          )}
+          style={backdropReady ? { backgroundImage: "url('/images/football_sta.webp')" } : undefined}
+        />
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are unmistakably visible */}
         <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
@@ -574,7 +576,7 @@ export function TacticalPitch({
           <div
             ref={pitchRef}
             data-drop-pitch="true"
-            className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
+            className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30 aspect-[68/105] sm:aspect-[105/68]"
             style={
               pitchBoxSize
                 ? {
@@ -584,7 +586,6 @@ export function TacticalPitch({
                   containerType: "inline-size",
                 }
                 : {
-                  aspectRatio: isPortrait ? "68 / 105" : "105 / 68",
                   width: "100%",
                   maxHeight: "100%",
                   backgroundColor: "var(--pitch-a)",
@@ -961,6 +962,10 @@ export function TacticalPitch({
                                           <img
                                             src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
                                             alt={player.name}
+                                            width={40}
+                                            height={40}
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-full object-cover object-top"
                                           />
                                         ) : (

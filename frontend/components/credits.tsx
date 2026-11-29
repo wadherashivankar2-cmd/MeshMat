@@ -32,6 +32,10 @@ export function Credits({ variant = "section" }: CreditsProps) {
             <img
               src="/images/statsbomb-logo.png"
               alt="StatsBomb"
+              width={64}
+              height={16}
+              loading="lazy"
+              decoding="async"
               className="h-4 w-auto object-contain"
               onError={() => setLogoAvailable(false)}
             />
@@ -59,6 +63,10 @@ export function Credits({ variant = "section" }: CreditsProps) {
             <img
               src="/images/statsbomb-logo.png"
               alt="StatsBomb"
+              width={80}
+              height={20}
+              loading="lazy"
+              decoding="async"
               className="h-5 w-auto object-contain"
               onError={() => setLogoAvailable(false)}
             />

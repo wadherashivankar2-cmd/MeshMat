@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export function useIsPortraitPitch(): boolean {
   const [isPortrait, setIsPortrait] = useState(false);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const check = () => setIsPortrait(window.innerWidth < 640);
     check();
     window.addEventListener("resize", check);

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
@@ -117,9 +118,11 @@ function mapPlayersToSlotsByPosition(
 }
 
 export default function SquadPage() {
-  const { session } = useAuth();
+  const router = useRouter();
+  const { session, hydrated: authHydrated } = useAuth();
   const { region, setCaptainId, setViceCaptainId, t } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
+  const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,7 +145,7 @@ export default function SquadPage() {
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
 
-  // Prefetch AddPlayerModal chunk during idle after render
+  // Prefetch AddPlayerModal chunk and likely next routes during idle after render
   useEffect(() => {
     const w = window as unknown as {
       requestIdleCallback?: (cb: () => void) => number;
@@ -150,6 +153,9 @@ export default function SquadPage() {
     };
     const prefetch = () => {
       void import("@/components/modals/add-player-modal");
+      router.prefetch("/simulate");
+      router.prefetch("/training");
+      router.prefetch("/improve");
     };
     if (typeof w.requestIdleCallback === "function") {
       const id = w.requestIdleCallback(prefetch);
@@ -157,7 +163,7 @@ export default function SquadPage() {
     }
     const tid = setTimeout(prefetch, 200);
     return () => clearTimeout(tid);
-  }, []);
+  }, [router]);
 
   // Defer stadium backdrop image until after first paint & load settle
   const [backdropReady, setBackdropReady] = useState(false);
@@ -193,10 +199,10 @@ export default function SquadPage() {
   } | null>(null);
   const undoTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // First-visit hint (dismissible & remembered)
+  // First-visit hint (dismissible & remembered; read before paint to prevent CLS)
   const [squadHintHydrated, setSquadHintHydrated] = useState(false);
   const [squadHintDismissed, setSquadHintDismissed] = useState(true);
-  useEffect(() => {
+  useIsoLayout(() => {
     setSquadHintHydrated(true);
     try {
       setSquadHintDismissed(localStorage.getItem("meshmat:squad-hint-dismissed") === "1");
@@ -363,8 +369,46 @@ export default function SquadPage() {
     [region, roster, currentCaptain?.id, currentViceCaptain?.id]
   );
 
+  // Hydrate immediately from local squad store before first paint if available (avoids Skeleton LCP delay)
+  useIsoLayout(() => {
+    try {
+      const storedSquad = getStoredSquad();
+      const storedRoster = (storedSquad?.roster || []).filter((p) => !isOldNeutralPlayer(p)) as unknown as PlayerRosterItem[];
+      if (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0 && storedRoster.length > 0) {
+        const restoredFId = storedSquad.formationId || DEFAULT_FORMATION_ID;
+        const restoredFName = storedSquad.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
+        const baseSlots = (FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]).slots.map((s) => ({ ...s }));
+        const restoredSlots: FormationSlot[] =
+          storedSquad.players.length >= 11
+            ? storedSquad.players.map((p) => ({
+                id: p.slotId || `pos_${p.number}`,
+                label: p.position || p.slotLabel || "POS",
+                role: inferTacticalRole(p.x, p.y).role,
+                x: p.x,
+                y: p.y,
+              }))
+            : baseSlots;
+        const restoredAssignments: Record<string, PlayerRosterItem> = {};
+        for (const sp of storedSquad.players) {
+          const match = storedRoster.find((ply) => ply.id === sp.id);
+          if (match) restoredAssignments[sp.slotId || `pos_${sp.number}`] = match;
+        }
+        setRoster(storedRoster);
+        setPlacedSlots(restoredSlots);
+        setFormationId(restoredFId);
+        setFormationName(restoredFName);
+        setPitchAssignments(restoredAssignments);
+        setLoading(false);
+      }
+    } catch { }
+  }, [currentTeamId]);
+
   const fetchSquadData = async (targetTeamId: string) => {
-    setLoading(true);
+    const storedBefore = getStoredSquad();
+    const hasLocalAlready = Boolean(storedBefore && Array.isArray(storedBefore.players) && storedBefore.players.length > 0);
+    if (!hasLocalAlready) {
+      setLoading(true);
+    }
     setError(null);
     try {
       // Fetch full squad (roster + graph-persisted layout)
@@ -794,18 +838,13 @@ export default function SquadPage() {
         className="fixed inset-0 -z-10 pointer-events-none bg-gradient-to-b from-slate-950 via-emerald-950/60 to-slate-950"
         aria-hidden="true"
       >
-        {backdropReady && (
-          <img
-            src="/images/football_sta.webp"
-            alt="Stadium backdrop"
-            decoding="async"
-            onLoad={() => setBackdropLoaded(true)}
-            className={cn(
-              "absolute inset-0 w-full h-full object-cover object-center -z-20 transition-opacity duration-500",
-              backdropLoaded ? "opacity-100" : "opacity-0"
-            )}
-          />
-        )}
+        <div
+          className={cn(
+            "absolute inset-0 bg-cover bg-center -z-20 transition-opacity duration-500",
+            backdropReady ? "opacity-100" : "opacity-0"
+          )}
+          style={backdropReady ? { backgroundImage: "url('/images/football_sta.webp')" } : undefined}
+        />
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are clearly visible */}
         <div className="absolute inset-0 bg-slate-950/45" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
@@ -865,7 +904,7 @@ export default function SquadPage() {
       </div>
 
       {/* Auth / Error Warning (if any) */}
-      {(!session?.team || error?.includes("401") || error?.toLowerCase().includes("session") || error?.toLowerCase().includes("auth")) ? (
+      {(authHydrated && (!session?.team || error?.includes("401") || error?.toLowerCase().includes("session") || error?.toLowerCase().includes("auth"))) ? (
         <div className="shrink-0 p-3 rounded-2xl border border-amber-400/50 bg-amber-950/40 text-foreground flex items-center justify-between gap-3 shadow-lg backdrop-blur-xl">
           <div className="flex items-center gap-2.5">
             <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
@@ -891,26 +930,6 @@ export default function SquadPage() {
           </Button>
         </div>
       ) : null}
-
-      {/* First-visit Squad Hint */}
-      {squadHintHydrated && !squadHintDismissed && (
-        <div
-          data-testid="squad-first-visit-hint"
-          className="w-full shrink-0 px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
-        >
-          <span className="leading-snug">
-            Tap or drag players to fill pitch slots, and drag C or VC to assign armbands.
-          </span>
-          <button
-            type="button"
-            data-testid="dismiss-squad-hint"
-            onClick={dismissSquadHint}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
-          >
-            {t["simulate.dismissHint"] || "Got it"}
-          </button>
-        </div>
-      )}
 
       {/* TACTILE DRAGGABLE ARMBAND DOCK (Captain C & Vice-Captain VC) */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/85 backdrop-blur-xl shadow-lg">
@@ -939,8 +958,10 @@ export default function SquadPage() {
             <div className="relative shrink-0">
               {currentCaptain?.avatarUrl ? (
                 <img
-                  src={currentCaptain.avatarUrl}
+                  src={currentCaptain.avatarUrl.replace(/\.jpg$/i, ".webp")}
                   alt={currentCaptain.name}
+                  width={32}
+                  height={32}
                   className="w-8 h-8 rounded-full object-cover object-top border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
                 />
               ) : (
@@ -976,8 +997,10 @@ export default function SquadPage() {
             <div className="relative shrink-0">
               {currentViceCaptain?.avatarUrl ? (
                 <img
-                  src={currentViceCaptain.avatarUrl}
+                  src={currentViceCaptain.avatarUrl.replace(/\.jpg$/i, ".webp")}
                   alt={currentViceCaptain.name}
+                  width={32}
+                  height={32}
                   className="w-8 h-8 rounded-full object-cover object-top border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
                 />
               ) : (
@@ -1181,6 +1204,26 @@ export default function SquadPage() {
           </div>
         </aside>
       </div>
+
+      {/* First-visit Squad Hint (below pitch so it never shifts pitch CLS) */}
+      {squadHintHydrated && !squadHintDismissed && (
+        <div
+          data-testid="squad-first-visit-hint"
+          className="w-full shrink-0 px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+        >
+          <span className="leading-snug">
+            Tap or drag players to fill pitch slots, and drag C or VC to assign armbands.
+          </span>
+          <button
+            type="button"
+            data-testid="dismiss-squad-hint"
+            onClick={dismissSquadHint}
+            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
+          >
+            {t["simulate.dismissHint"] || "Got it"}
+          </button>
+        </div>
+      )}
 
       {/* Add Player Modal */}
       {addModalOpen && (

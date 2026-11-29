@@ -400,6 +400,84 @@ interface SequenceStep {
   insight: string;
 }
 
+const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+const SimPitchMarkings = memo(function SimPitchMarkings() {
+  return (
+    <>
+      <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+      <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+      <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+      <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+    </>
+  );
+});
+
+const SimRatingsStrip = memo(function SimRatingsStrip({
+  ownLabel,
+  oppLabel,
+  passingLabel,
+  pressLabel,
+  finishingLabel,
+  defenceLabel,
+  own,
+  opp,
+}: {
+  ownLabel: string;
+  oppLabel: string;
+  passingLabel: string;
+  pressLabel: string;
+  finishingLabel: string;
+  defenceLabel: string;
+  own: { passing: number; press: number; finishing: number; defence: number };
+  opp: { passing: number; press: number; finishing: number; defence: number };
+}) {
+  const sides = [
+    { label: ownLabel, color: "#22D3EE", data: own },
+    { label: oppLabel, color: "#FBBF24", data: opp },
+  ] as const;
+
+  return (
+    <div
+      data-testid="ratings-strip"
+      className="w-full shrink-0 mb-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] font-mono tabular-nums"
+    >
+      {sides.map((side) => (
+        <div key={side.label} className="grid grid-cols-[28px_1fr_1fr] sm:flex items-center gap-2 sm:gap-3 flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[240px]">
+          <span className="font-black uppercase w-7 shrink-0 row-span-2 sm:row-span-1" style={{ color: side.color }}>
+            {side.label}
+          </span>
+          {(
+            [
+              { key: passingLabel, val: side.data.passing },
+              { key: pressLabel, val: side.data.press },
+              { key: finishingLabel, val: side.data.finishing },
+              { key: defenceLabel, val: side.data.defence },
+            ] as const
+          ).map((bar) => (
+            <div key={bar.key} className="flex items-center gap-1.5 flex-1 min-w-[54px]">
+              <span className="text-muted truncate">{bar.key}</span>
+              <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden min-w-[20px]">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${bar.val}%`, backgroundColor: side.color }}
+                />
+              </div>
+              <span className="font-bold text-foreground w-5 text-right">{bar.val}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+});
+
 export default function SimulatePage() {
   const { session, hydrated: authHydrated, loginDemo } = useAuth();
   const currentTeamId = session?.team?.id || "team_demo";
@@ -520,7 +598,7 @@ export default function SimulatePage() {
   const [laneTooltipPos, setLaneTooltipPos] = useState<{ left: number; top: number } | null>(null);
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [firstVisitHintDismissed, setFirstVisitHintDismissed] = useState<boolean>(true);
-  useEffect(() => {
+  useIsoLayout(() => {
     setIsHydrated(true);
     try {
       setFirstVisitHintDismissed(
@@ -815,7 +893,7 @@ export default function SimulatePage() {
   useDialogFocusTrap(mobileControlsOpen, mobileControlsRef, () => setMobileControlsOpen(false));
   useDialogFocusTrap(demoConfirmOpen, demoConfirmRef, () => setDemoConfirmOpen(false));
 
-  useEffect(() => {
+  useIsoLayout(() => {
     const el = simPitchWrapperRef.current;
     if (!el) return;
     const updateSize = () => {
@@ -2874,6 +2952,8 @@ export default function SimulatePage() {
                   <img
                     src={(TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg").replace(/\.jpg$/i, ".webp")}
                     alt={currentActiveManager.manager}
+                    width={32}
+                    height={32}
                     className="w-8 h-8 rounded-lg object-cover object-top border border-amber-400/50 shadow-sm shrink-0"
                   />
                   <div className="min-w-0">
@@ -3047,42 +3127,16 @@ export default function SimulatePage() {
             </div>
 
             {/* Team Ratings Strip (Own vs Opp, 4 compact bars 0-100, tabular numbers) */}
-            <div
-              data-testid="ratings-strip"
-              className="w-full shrink-0 mb-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] font-mono tabular-nums"
-            >
-              {(
-                [
-                  { label: t["simulate.own"] || "Own", color: "#22D3EE", data: ratingsStrip.own },
-                  { label: t["simulate.opp"] || "Opp", color: "#FBBF24", data: ratingsStrip.opp },
-                ] as const
-              ).map((side) => (
-                <div key={side.label} className="grid grid-cols-[28px_1fr_1fr] sm:flex items-center gap-2 sm:gap-3 flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[240px]">
-                  <span className="font-black uppercase w-7 shrink-0 row-span-2 sm:row-span-1" style={{ color: side.color }}>
-                    {side.label}
-                  </span>
-                  {(
-                    [
-                      { key: t["simulate.passing"] || "Passing", val: side.data.passing },
-                      { key: t["simulate.press"] || "Press", val: side.data.press },
-                      { key: t["simulate.finishing"] || "Finishing", val: side.data.finishing },
-                      { key: t["simulate.defence"] || "Defence", val: side.data.defence },
-                    ] as const
-                  ).map((bar) => (
-                    <div key={bar.key} className="flex items-center gap-1.5 flex-1 min-w-[54px]">
-                      <span className="text-muted truncate">{bar.key}</span>
-                      <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden min-w-[20px]">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{ width: `${bar.val}%`, backgroundColor: side.color }}
-                        />
-                      </div>
-                      <span className="font-bold text-foreground w-5 text-right">{bar.val}</span>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
+            <SimRatingsStrip
+              ownLabel={t["simulate.own"] || "Own"}
+              oppLabel={t["simulate.opp"] || "Opp"}
+              passingLabel={t["simulate.passing"] || "Passing"}
+              pressLabel={t["simulate.press"] || "Press"}
+              finishingLabel={t["simulate.finishing"] || "Finishing"}
+              defenceLabel={t["simulate.defence"] || "Defence"}
+              own={ratingsStrip.own}
+              opp={ratingsStrip.opp}
+            />
 
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
             <div
@@ -3093,7 +3147,10 @@ export default function SimulatePage() {
                 data-testid="sim-pitch"
                 data-last-pass-mode={sequenceHistory[sequenceHistory.length - 1]?.passMode ?? ""}
                 data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
-                className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
+                className={cn(
+                  "relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none",
+                  !simPitchSize && "aspect-[68/105] h-[380px] w-auto max-w-full sm:h-auto sm:w-full sm:aspect-[105/68]"
+                )}
                 data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
                 onClick={() => {
                   setHoveredLaneId(null);
@@ -3108,9 +3165,6 @@ export default function SimulatePage() {
                       containerType: "inline-size",
                     }
                     : {
-                      aspectRatio: isPortrait ? "68 / 105" : "105 / 68",
-                      width: "100%",
-                      maxHeight: "100%",
                       containerType: "inline-size",
                     }
                 }
@@ -3158,22 +3212,7 @@ export default function SimulatePage() {
 
                   {/* Pitch Border */}
                   <g transform={isPortrait ? "translate(0, 100) rotate(-90)" : undefined}>
-                    <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    {/* Halfway Line */}
-                    <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    {/* Center Circle */}
-                    <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
-
-                    {/* Left Penalty Box */}
-                    <rect x="4" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    <rect x="4" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    <circle cx="15" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
-
-                    {/* Right Penalty Box */}
-                    <rect x="80" y="24" width="16" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    <rect x="90" y="36" width="6" height="28" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
-                    <circle cx="85" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+                    <SimPitchMarkings />
 
                     {/* Own-Team Dynamic Home Zones Overlay (toggled by Show zones) */}
                     {showZones && dynamicZonesOverlay.length > 0 && (
@@ -3906,7 +3945,7 @@ export default function SimulatePage() {
                             )}
                           >
                             {p.avatarUrl ? (
-                              <img src={p.avatarUrl.replace(/\.jpg$/i, ".webp")} alt={p.name} className="w-full h-full object-cover object-top" />
+                              <img src={p.avatarUrl.replace(/\.jpg$/i, ".webp")} alt={p.name} width={44} height={44} className="w-full h-full object-cover object-top" />
                             ) : (
                               <span>{p.number}</span>
                             )}
