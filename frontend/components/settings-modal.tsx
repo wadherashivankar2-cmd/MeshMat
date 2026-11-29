@@ -315,8 +315,26 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <Button
               variant="outline"
               size="md"
+              data-testid="leave-team-btn"
               onClick={async () => {
+                const prevSession = session;
+                const prevStoreRaw = typeof window !== "undefined" ? localStorage.getItem("meshmat:v2:store") : null;
+                const prevToken = typeof window !== "undefined" ? localStorage.getItem("meshmat_session_token") : null;
+                const prevPath = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/squad";
                 await logout();
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(
+                    new CustomEvent("meshmat:team-left", {
+                      detail: {
+                        teamName: prevSession.team.name,
+                        prevSession,
+                        prevStoreRaw,
+                        prevToken,
+                        prevPath,
+                      },
+                    })
+                  );
+                }
                 onClose();
                 router.push("/");
               }}

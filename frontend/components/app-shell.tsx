@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   Settings,
+  RotateCcw,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
@@ -40,7 +41,7 @@ const useIsomorphicLayoutEffect =
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, hydrated: authHydrated } = useAuth();
+  const { session, hydrated: authHydrated, loginDemo, refreshSession } = useAuth();
   const { t, language, setLanguage, region, setRegion } = useAppStore();
 
   const hasTeam = Boolean(authHydrated && session?.team);
@@ -53,8 +54,58 @@ export function AppShell({ children }: AppShellProps) {
   const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
+  const [leaveTeamUndo, setLeaveTeamUndo] = useState<{
+    teamName: string;
+    prevSession: any;
+    prevStoreRaw: string | null;
+    prevToken: string | null;
+    prevPath: string;
+  } | null>(null);
+  const leaveTeamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   useDialogFocusTrap(mobileOpen, mobileMenuRef, () => setMobileOpen(false));
+
+  useEffect(() => {
+    const onTeamLeft = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (!detail?.prevSession?.team) return;
+      if (leaveTeamTimerRef.current) clearTimeout(leaveTeamTimerRef.current);
+      setLeaveTeamUndo(detail);
+      leaveTeamTimerRef.current = setTimeout(() => {
+        setLeaveTeamUndo(null);
+      }, 6000);
+    };
+    window.addEventListener("meshmat:team-left", onTeamLeft);
+    return () => {
+      window.removeEventListener("meshmat:team-left", onTeamLeft);
+      if (leaveTeamTimerRef.current) clearTimeout(leaveTeamTimerRef.current);
+    };
+  }, []);
+
+  const handleUndoLeaveTeam = async () => {
+    if (!leaveTeamUndo) return;
+    if (leaveTeamTimerRef.current) clearTimeout(leaveTeamTimerRef.current);
+    const snap = leaveTeamUndo;
+    setLeaveTeamUndo(null);
+    try {
+      if (snap.prevStoreRaw !== null) {
+        localStorage.setItem("meshmat:v2:store", snap.prevStoreRaw);
+      }
+      if (snap.prevToken) {
+        localStorage.setItem("meshmat_session_token", snap.prevToken);
+      }
+    } catch { }
+    if (snap.prevSession?.team?.is_demo) {
+      try {
+        await loginDemo(snap.prevSession.member?.display_name || "Demo Coach");
+        if (snap.prevStoreRaw !== null) {
+          localStorage.setItem("meshmat:v2:store", snap.prevStoreRaw);
+        }
+      } catch { }
+    }
+    await refreshSession();
+    router.push(snap.prevPath && snap.prevPath !== "/" ? snap.prevPath : "/squad");
+  };
 
   // Surface storage recovery/migration notice detected before hydration
   useEffect(() => {
@@ -417,6 +468,26 @@ export function AppShell({ children }: AppShellProps) {
       {/* Global Settings & Join Team Modals */}
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
+
+      {/* Leave Team Undo Toast */}
+      {leaveTeamUndo && (
+        <div
+          role="status"
+          data-testid="leave-team-toast"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
+        >
+          <span className="font-medium">Left {leaveTeamUndo.teamName}.</span>
+          <button
+            type="button"
+            data-testid="leave-team-undo-btn"
+            onClick={() => void handleUndoLeaveTeam()}
+            className="min-h-[44px] sm:min-h-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-black hover:bg-amber-300 active:scale-95 transition-all duration-150 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
 
       {/* Storage Recovery / Migration Notice */}
       {storageNotice && (

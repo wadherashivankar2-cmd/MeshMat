@@ -129,22 +129,22 @@ export default function ImprovePage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-3 space-y-4 select-none"
+      className="w-full max-w-6xl mx-auto px-0 py-2 space-y-3 select-none"
     >
       <TacticalLoader
         isLoading={loading}
-        delayMs={100}
+        delayMs={150}
         label="Loading..."
       />
 
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
             <Sparkles className="w-5 h-5 text-slate-950" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight flex items-center gap-2">
               {t["title.improve"] || t["improve.title"] || t.titleImprove || "Improve"}
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
                 Drills
@@ -273,7 +273,7 @@ export default function ImprovePage() {
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
                 className={cn(
-                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap border",
+                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all duration-150 active:scale-[0.97] whitespace-nowrap border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   activeCategory === cat
                     ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
                     : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
@@ -318,7 +318,7 @@ export default function ImprovePage() {
                   key={drill.id}
                   onClick={() => setSelectedDrill(drill)}
                   className={cn(
-                    "cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden text-left w-full",
+                    "cursor-pointer p-4 rounded-2xl border transition-all duration-150 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden text-left w-full active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     "hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]",
                     isSelected
                       ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-0.5"

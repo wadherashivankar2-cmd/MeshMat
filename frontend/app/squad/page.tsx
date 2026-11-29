@@ -183,14 +183,33 @@ export default function SquadPage() {
     };
   }, []);
 
-  // Undo Clear snapshot & 5-second toast timer
+  // Undo Clear / Bench All snapshot & 5-second toast timer
   const [undoSnapshot, setUndoSnapshot] = useState<{
+    message: string;
     roster: PlayerRosterItem[];
     pitchAssignments: Record<string, PlayerRosterItem>;
     captainId: string | null;
     viceCaptainId: string | null;
   } | null>(null);
   const undoTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // First-visit hint (dismissible & remembered)
+  const [squadHintHydrated, setSquadHintHydrated] = useState(false);
+  const [squadHintDismissed, setSquadHintDismissed] = useState(true);
+  useEffect(() => {
+    setSquadHintHydrated(true);
+    try {
+      setSquadHintDismissed(localStorage.getItem("meshmat:squad-hint-dismissed") === "1");
+    } catch {
+      setSquadHintDismissed(false);
+    }
+  }, []);
+  const dismissSquadHint = useCallback(() => {
+    setSquadHintDismissed(true);
+    try {
+      localStorage.setItem("meshmat:squad-hint-dismissed", "1");
+    } catch { }
+  }, []);
 
   // Armband Dock Drag/Assign State
   const [activeArmbandRole, setActiveArmbandRole] = useState<"captain" | "vice_captain" | null>(null);
@@ -614,9 +633,22 @@ export default function SquadPage() {
     });
   };
 
-  // Move every fielded player to the bench
+  // Move every fielded player to the bench, with 5s Undo toast
   const handleBenchAll = () => {
     if (Object.keys(pitchAssignments).length === 0) return;
+
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setUndoSnapshot({
+      message: "All fielded players moved to bench.",
+      roster: [...roster],
+      pitchAssignments: { ...pitchAssignments },
+      captainId: currentCaptain?.id || null,
+      viceCaptainId: currentViceCaptain?.id || null,
+    });
+    undoTimerRef.current = setTimeout(() => {
+      setUndoSnapshot(null);
+    }, 5000);
+
     const benchedRoster = roster.map((p) => ({
       ...p,
       status: "bench" as PlayerStatus,
@@ -642,6 +674,7 @@ export default function SquadPage() {
 
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     setUndoSnapshot({
+      message: "Squad cleared from pitch and bench.",
       roster: [...roster],
       pitchAssignments: { ...pitchAssignments },
       captainId: currentCaptain?.id || null,
@@ -750,7 +783,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] overflow-y-auto flex flex-col px-0 py-1 gap-2">
+    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] overflow-y-auto flex flex-col px-0 py-2 gap-3">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
@@ -785,7 +818,7 @@ export default function SquadPage() {
             M
           </div>
           <div className="flex items-center gap-2">
-            <h1 className="text-sm sm:text-base font-black tracking-tight text-white">
+            <h1 className="text-base sm:text-lg font-black tracking-tight text-white">
               {t["title.squad"] || t["squad.title"] || t.squadTitle || "Tactical Squad Board"}
             </h1>
           </div>
@@ -858,6 +891,26 @@ export default function SquadPage() {
           </Button>
         </div>
       ) : null}
+
+      {/* First-visit Squad Hint */}
+      {squadHintHydrated && !squadHintDismissed && (
+        <div
+          data-testid="squad-first-visit-hint"
+          className="w-full shrink-0 px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+        >
+          <span className="leading-snug">
+            Tap or drag players to fill pitch slots, and drag C or VC to assign armbands.
+          </span>
+          <button
+            type="button"
+            data-testid="dismiss-squad-hint"
+            onClick={dismissSquadHint}
+            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
+          >
+            {t["simulate.dismissHint"] || "Got it"}
+          </button>
+        </div>
+      )}
 
       {/* TACTILE DRAGGABLE ARMBAND DOCK (Captain C & Vice-Captain VC) */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/85 backdrop-blur-xl shadow-lg">
@@ -1092,7 +1145,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleBenchAll}
                 disabled={Object.keys(pitchAssignments).length === 0}
-                className="w-full h-10 px-4 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-amber-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-amber-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5 text-amber-400" />
                 <span>Bench All</span>
@@ -1102,7 +1155,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleClearPitch}
                 disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
-                className="w-full h-10 px-4 rounded-2xl border border-white/15 bg-surface/85 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.06] hover:border-red-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-white/15 bg-surface/85 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.06] hover:border-red-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -1119,7 +1172,7 @@ export default function SquadPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="w-full gap-2 text-xs font-bold h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
+                className="w-full gap-2 text-xs font-bold min-h-[44px] sm:min-h-0 sm:h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
@@ -1176,14 +1229,19 @@ export default function SquadPage() {
           }}
         />
       )}
-      {/* 5-second Undo Clear Toast */}
+      {/* 5-second Undo Clear / Bench All Toast */}
       {undoSnapshot && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white animate-in fade-in slide-in-from-bottom-4">
-          <span className="font-medium">Squad cleared from pitch and bench.</span>
+        <div
+          role="status"
+          data-testid="squad-undo-toast"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
+        >
+          <span className="font-medium">{undoSnapshot.message}</span>
           <button
             type="button"
+            data-testid="squad-undo-btn"
             onClick={handleUndoClear}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black hover:bg-amber-300 transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-black hover:bg-amber-300 active:scale-95 transition-all duration-150 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Undo</span>

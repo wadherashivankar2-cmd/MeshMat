@@ -39,7 +39,25 @@ export default function TrainingPage() {
   // Sessions Store
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
   const [squad, setSquad] = useState<PlayerRosterItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [trainingHintHydrated, setTrainingHintHydrated] = useState(false);
+  const [trainingHintDismissed, setTrainingHintDismissed] = useState(true);
+
+  useEffect(() => {
+    setTrainingHintHydrated(true);
+    try {
+      setTrainingHintDismissed(localStorage.getItem("meshmat:training-hint-dismissed") === "1");
+    } catch {
+      setTrainingHintDismissed(false);
+    }
+  }, []);
+
+  const dismissTrainingHint = useCallback(() => {
+    setTrainingHintDismissed(true);
+    try {
+      localStorage.setItem("meshmat:training-hint-dismissed", "1");
+    } catch { }
+  }, []);
 
   // Form State for "Schedule"
   const [formDate, setFormDate] = useState<string>("");
@@ -65,29 +83,38 @@ export default function TrainingPage() {
 
   // Load squad for attendee multi-select
   useEffect(() => {
+    let active = true;
     async function loadSquad() {
-      if (typeof window !== "undefined") {
-        try {
-          const rawRoster = localStorage.getItem(`meshmat:squad-roster:${currentTeamId}`);
-          if (rawRoster) {
-            const parsed = JSON.parse(rawRoster);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setSquad(parsed);
-              return;
+      setLoading(true);
+      try {
+        if (typeof window !== "undefined") {
+          try {
+            const rawRoster = localStorage.getItem(`meshmat:squad-roster:${currentTeamId}`);
+            if (rawRoster) {
+              const parsed = JSON.parse(rawRoster);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                if (active) setSquad(parsed);
+                return;
+              }
             }
+          } catch { }
+        }
+        try {
+          const res = await api.getSquad(currentTeamId);
+          if (res && Array.isArray(res.roster) && res.roster.length > 0) {
+            if (active) setSquad(res.roster);
+            return;
           }
         } catch { }
+        if (active) setSquad(SAMPLE_NEUTRAL_XI);
+      } finally {
+        if (active) setLoading(false);
       }
-      try {
-        const res = await api.getSquad(currentTeamId);
-        if (res && Array.isArray(res.roster) && res.roster.length > 0) {
-          setSquad(res.roster);
-          return;
-        }
-      } catch { }
-      setSquad(SAMPLE_NEUTRAL_XI);
     }
     loadSquad();
+    return () => {
+      active = false;
+    };
   }, [currentTeamId]);
 
   // Save sessions to single store (key: meshmat:v2:store)
@@ -164,15 +191,16 @@ export default function TrainingPage() {
   const completedList = sessions.filter((s) => s.status === "completed");
 
   return (
-    <div className="w-full max-w-none px-0 py-3 space-y-6 select-none font-sans">
+    <div className="w-full max-w-none px-0 py-2 space-y-3 select-none font-sans">
+      <TacticalLoader isLoading={loading} delayMs={150} label="Loading Training Sessions..." />
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md">
             <Target className="w-5 h-5 text-slate-950" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+            <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
               {t["title.training"] || t["training.title"] || t.titleTraining || t.drillsTitle || "Training Grounds"}
             </h1>
             <p className="text-xs text-muted">
@@ -192,10 +220,11 @@ export default function TrainingPage() {
             ] as const
           ).map((tabItem) => (
             <button
+              type="button"
               key={tabItem.id}
               onClick={() => setActiveTab(tabItem.id)}
               className={cn(
-                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200",
+                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
                 activeTab === tabItem.id
                   ? "bg-primary text-slate-950 shadow-md font-black"
                   : "text-muted hover:text-foreground"
@@ -216,6 +245,26 @@ export default function TrainingPage() {
           ))}
         </div>
       </div>
+
+      {/* First-visit Training Hint */}
+      {trainingHintHydrated && !trainingHintDismissed && (
+        <div
+          data-testid="training-first-visit-hint"
+          className="w-full px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+        >
+          <span className="leading-snug">
+            Schedule a session under Schedule, then log player attendance under Today or Upcoming.
+          </span>
+          <button
+            type="button"
+            data-testid="dismiss-training-hint"
+            onClick={dismissTrainingHint}
+            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
+          >
+            {t["simulate.dismissHint"] || "Got it"}
+          </button>
+        </div>
+      )}
 
       {/* Main Tab Content with Framer Motion */}
       <AnimatePresence mode="wait">
@@ -349,7 +398,7 @@ export default function TrainingPage() {
                         variant="primary"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
-                        className="text-xs font-black gap-1.5"
+                        className="min-h-[44px] sm:min-h-0 text-xs font-black gap-1.5"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>
@@ -415,7 +464,7 @@ export default function TrainingPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
-                        className="text-xs font-bold gap-1.5"
+                        className="min-h-[44px] sm:min-h-0 text-xs font-bold gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
                         <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>

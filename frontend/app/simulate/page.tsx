@@ -95,6 +95,8 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  HelpCircle,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -511,6 +513,11 @@ export default function SimulatePage() {
   const [isExportingPlaycard, setIsExportingPlaycard] = useState<boolean>(false);
   const [controlPanelCollapsed, setControlPanelCollapsed] = useState<boolean>(false);
   const [isSquadEmpty, setIsSquadEmpty] = useState<boolean>(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const shortcutsDialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(shortcutsOpen, shortcutsDialogRef, () => setShortcutsOpen(false));
+  const laneTooltipRef = useRef<HTMLDivElement>(null);
+  const [laneTooltipPos, setLaneTooltipPos] = useState<{ left: number; top: number } | null>(null);
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [firstVisitHintDismissed, setFirstVisitHintDismissed] = useState<boolean>(true);
   useEffect(() => {
@@ -1035,15 +1042,41 @@ export default function SimulatePage() {
     }
   }, [authHydrated, session?.team, applyDemoPreset]);
 
-  // Keyboard shortcuts: Space = Play/Pause, ArrowRight = Next, ArrowLeft = Prev
+  // Keyboard shortcuts: Space = Play/Pause, R = Replay, N = New seed, Z = Toggle zones, ? = Help, Arrows = Step
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
+      ) {
         return;
       }
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+      if (shortcutsOpen || document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      const keyLower = e.key.toLowerCase();
       if (e.code === "Space") {
+        if (target?.closest?.("button, a, [role='button']")) return;
         e.preventDefault();
         setIsPlaying((prev) => !prev);
+      } else if (keyLower === "r" && !e.shiftKey) {
+        e.preventDefault();
+        handleReset();
+      } else if (keyLower === "n" && !e.shiftKey) {
+        e.preventDefault();
+        handleNewSeed();
+      } else if (keyLower === "z" && !e.shiftKey) {
+        e.preventDefault();
+        setShowZones((prev) => !prev);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         handleNextStep();
@@ -1054,7 +1087,7 @@ export default function SimulatePage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleNextStep, handlePrevStep]);
+  }, [shortcutsOpen, handleReset, handleNewSeed, handleNextStep, handlePrevStep]);
 
   // Quick switch handlers
   const handleModeSwitch = (mode: SimScenarioMode) => {
@@ -1707,7 +1740,7 @@ export default function SimulatePage() {
   const activePathways: TacticalPathway[] = laneEvalMemo.pathways;
   const laneDetailsMap = laneEvalMemo.details;
 
-  const activeTooltipLaneId = hoveredLaneId || pinnedLaneId;
+  const activeTooltipLaneId = pinnedLaneId ?? hoveredLaneId;
   const activeTooltipInfo = useMemo(() => {
     if (!activeTooltipLaneId || isDraggingBall || isAnimatingPass) return null;
     const pathway = activePathways.find((p) => p.id === activeTooltipLaneId);
@@ -1762,6 +1795,36 @@ export default function SimulatePage() {
       anchor: toDisplayCoords(anchor.x, anchor.y, isPortrait),
     };
   }, [activeTooltipLaneId, isDraggingBall, isAnimatingPass, activePathways, laneDetailsMap, activeUserPlayers, opponentPlayers, ballHolder, isPortrait]);
+
+  useLayoutEffect(() => {
+    if (!activeTooltipInfo || !laneTooltipRef.current || !pitchRef.current) {
+      setLaneTooltipPos(null);
+      return;
+    }
+    const pitchRect = pitchRef.current.getBoundingClientRect();
+    const tipRect = laneTooltipRef.current.getBoundingClientRect();
+    const w = tipRect.width || 210;
+    const h = tipRect.height || 100;
+    const anchorClientX = pitchRect.left + (activeTooltipInfo.anchor.x / 100) * pitchRect.width;
+    const anchorClientY = pitchRect.top + (activeTooltipInfo.anchor.y / 100) * pitchRect.height;
+
+    const minClientX = Math.max(8, pitchRect.left + 4);
+    const maxClientX = Math.max(minClientX, Math.min(window.innerWidth - 8, pitchRect.right - 4) - w);
+    const minClientY = Math.max(8, pitchRect.top + 4);
+    const maxClientY = Math.max(minClientY, Math.min(window.innerHeight - 8, pitchRect.bottom - 4) - h);
+
+    const desiredLeft = anchorClientX - w / 2;
+    const fitsAbove = anchorClientY - h - 14 >= minClientY;
+    const desiredTop = fitsAbove ? anchorClientY - h - 14 : anchorClientY + 14;
+
+    const clampedClientX = Math.min(Math.max(desiredLeft, minClientX), maxClientX);
+    const clampedClientY = Math.min(Math.max(desiredTop, minClientY), maxClientY);
+
+    setLaneTooltipPos({
+      left: Math.round(clampedClientX - pitchRect.left),
+      top: Math.round(clampedClientY - pitchRect.top),
+    });
+  }, [activeTooltipInfo]);
 
   const activeZonePlayerId = showZones ? (hoveredZonePlayerId || pinnedZonePlayerId) : null;
   const activeZoneTooltip = useMemo(() => {
@@ -2744,11 +2807,11 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-full max-w-none mx-0 px-0 py-4 space-y-4 overflow-x-hidden">
+    <div className="w-full max-w-none mx-0 px-0 py-2 space-y-3 overflow-x-hidden">
       {/* Global Tactical Loader */}
       <TacticalLoader
         isLoading={loading}
-        delayMs={100}
+        delayMs={150}
         label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with Tactical Engine...`}
       />
 
@@ -2888,6 +2951,18 @@ export default function SimulatePage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  data-testid="shortcuts-help-btn"
+                  aria-label="Keyboard shortcuts"
+                  title="Keyboard shortcuts (?)"
+                  onClick={() => setShortcutsOpen(true)}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 text-xs font-black text-muted hover:text-foreground"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="sr-only sm:not-sr-only sm:ml-1">?</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   data-testid="mobile-controls-btn"
                   onClick={() => setMobileControlsOpen(true)}
                   className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-foreground border-primary/40"
@@ -3021,6 +3096,7 @@ export default function SimulatePage() {
                 className="relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none"
                 data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
                 onClick={() => {
+                  setHoveredLaneId(null);
                   setPinnedLaneId(null);
                   setPinnedZonePlayerId(null);
                 }}
@@ -3241,6 +3317,7 @@ export default function SimulatePage() {
                               data-delivery={deliveryLabel}
                               data-tier={tierLabel}
                               data-ev={laneMeta?.expectedValue !== undefined ? laneMeta.expectedValue.toFixed(3) : undefined}
+                              className="group/lane cursor-pointer outline-none focus-visible:outline-none"
                               onMouseEnter={() => setHoveredLaneId(pathway.id)}
                               onMouseLeave={() => setHoveredLaneId((prev) => (prev === pathway.id ? null : prev))}
                               onFocus={() => setHoveredLaneId(pathway.id)}
@@ -3253,6 +3330,7 @@ export default function SimulatePage() {
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === " ") {
                                   e.preventDefault();
+                                  e.stopPropagation();
                                   handleSelectPathway(pathway);
                                 }
                               }}
@@ -3269,6 +3347,7 @@ export default function SimulatePage() {
                                 strokeDasharray={pathway.pass_mode === "through_ball" ? "4 3" : undefined}
                                 markerEnd={c.marker}
                                 opacity={isSelected ? 1 : 0.92}
+                                className="transition-all duration-150 ease-out group-hover/lane:opacity-100 group-focus-visible/lane:opacity-100 group-active/lane:opacity-75 group-hover/lane:[filter:drop-shadow(0_0_4px_currentColor)] group-focus-visible/lane:[filter:drop-shadow(0_0_5px_#10b981)]"
                               />
                               {/* Percentage only pill (tap to toggle tooltip, >=44px hit target) */}
                               <g
@@ -3276,6 +3355,7 @@ export default function SimulatePage() {
                                 transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  setHoveredLaneId(null);
                                   setPinnedLaneId((prev) => (prev === pathway.id ? null : pathway.id));
                                 }}
                               >
@@ -3291,7 +3371,7 @@ export default function SimulatePage() {
                                   fill={c.bg}
                                   stroke={c.stroke}
                                   strokeWidth="0.3"
-                                  className="shadow-sm"
+                                  className="shadow-sm transition-opacity duration-150 group-hover/lane:opacity-95 group-active/lane:opacity-75"
                                 />
                                 <text
                                   x={midX} y={midY + 0.6}
@@ -3496,40 +3576,54 @@ export default function SimulatePage() {
                   </g>
                 </svg>
 
-                {/* Lane Tooltip (Hover or Tap, anchored away from tokens) */}
+                {/* Lane Tooltip (Hover, Focus, or Tap; viewport & pitch edge clamped) */}
                 {activeTooltipInfo && (
                   <div
+                    ref={laneTooltipRef}
                     data-testid="lane-tooltip"
                     className={cn(
-                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px]",
-                      (isPortrait ? activeTooltipInfo.anchor.y >= 22 : activeTooltipInfo.anchor.y > 60)
-                        ? "-translate-y-[calc(100%+18px)]"
-                        : "translate-y-[14px]",
-                      activeTooltipInfo.anchor.x > 72
-                        ? "-translate-x-[85%]"
-                        : activeTooltipInfo.anchor.x < 28
-                          ? "-translate-x-[15%]"
-                          : "-translate-x-1/2"
+                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] transition-opacity duration-150",
+                      !laneTooltipPos && (
+                        (isPortrait ? activeTooltipInfo.anchor.y >= 22 : activeTooltipInfo.anchor.y > 60)
+                          ? "-translate-y-[calc(100%+18px)]"
+                          : "translate-y-[14px]"
+                      ),
+                      !laneTooltipPos && (
+                        activeTooltipInfo.anchor.x > 72
+                          ? "-translate-x-[85%]"
+                          : activeTooltipInfo.anchor.x < 28
+                            ? "-translate-x-[15%]"
+                            : "-translate-x-1/2"
+                      )
                     )}
-                    style={{
-                      left: `${activeTooltipInfo.anchor.x}%`,
-                      top: `${activeTooltipInfo.anchor.y}%`,
-                    }}
+                    style={
+                      laneTooltipPos
+                        ? { left: `${laneTooltipPos.left}px`, top: `${laneTooltipPos.top}px` }
+                        : { left: `${activeTooltipInfo.anchor.x}%`, top: `${activeTooltipInfo.anchor.y}%` }
+                    }
                   >
                     <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/10">
                       <span className="font-bold text-white truncate">
                         {activeTooltipInfo.targetName}
                       </span>
-                      <span
-                        data-testid="lane-tooltip-tier"
-                        className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase shrink-0"
-                        style={{
-                          backgroundColor: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].bg,
-                          color: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].text,
-                        }}
-                      >
-                        {`${t["simulate.tierLabel"] || "Tier"}: ${activeTooltipInfo.riskTier}`}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          data-testid="lane-tooltip-prob"
+                          className="font-mono font-black text-emerald-300 text-[10px]"
+                        >
+                          {activeTooltipInfo.pathway.success_prob}%
+                        </span>
+                        <span
+                          data-testid="lane-tooltip-tier"
+                          className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase"
+                          style={{
+                            backgroundColor: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].bg,
+                            color: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].text,
+                          }}
+                        >
+                          {`${t["simulate.tierLabel"] || "Tier"}: ${activeTooltipInfo.riskTier}`}
+                        </span>
+                      </div>
                     </div>
                     <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
                       {activeTooltipInfo.reasons.slice(0, 3).map((r) => (
@@ -3776,7 +3870,7 @@ export default function SimulatePage() {
                     <div
                       key={`user_${p.id}`}
                       data-testid={`user-player-${p.id}`}
-                      className="absolute z-20 cursor-pointer group select-none min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      className="absolute z-20 cursor-pointer group select-none min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       style={{
                         left: `${displayPos.x}%`,
                         top: `${displayPos.y}%`,
@@ -3802,7 +3896,7 @@ export default function SimulatePage() {
                           <div
                             style={TOKEN_SIZE_STYLE}
                             className={cn(
-                              "rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-200 group-hover:scale-110 overflow-hidden",
+                              "rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95 overflow-hidden",
                               "border-[3px] border-[#22D3EE] shadow-[0_0_12px_rgba(34,211,238,0.55)]",
                               hasBall
                                 ? "bg-amber-400 scale-110"
@@ -4260,6 +4354,58 @@ export default function SimulatePage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts Help Dialog */}
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            ref={shortcutsDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shortcuts-dialog-title"
+            data-testid="shortcuts-dialog"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-white/15 bg-surface p-5 shadow-2xl space-y-4 focus:outline-none"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <h2 id="shortcuts-dialog-title" className="text-base font-black text-foreground">
+                Keyboard Shortcuts
+              </h2>
+              <button
+                type="button"
+                aria-label="Close shortcuts"
+                data-testid="close-shortcuts-btn"
+                onClick={() => setShortcutsOpen(false)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors duration-150 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="space-y-2 text-xs">
+              {[
+                { key: "Space", desc: "Play / Pause" },
+                { key: "R", desc: "Replay sequence" },
+                { key: "N", desc: "New seed" },
+                { key: "Z", desc: "Toggle zones" },
+                { key: "← / →", desc: "Previous / Next step" },
+                { key: "?", desc: "Show or hide shortcuts" },
+                { key: "Esc", desc: "Close dialog" },
+              ].map((item) => (
+                <li key={item.key} className="flex items-center justify-between gap-3">
+                  <span className="text-muted">{item.desc}</span>
+                  <kbd className="px-2 py-0.5 rounded-md bg-surface-2 border border-white/15 font-mono font-bold text-foreground text-[11px]">
+                    {item.key}
+                  </kbd>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
