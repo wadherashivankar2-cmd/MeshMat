@@ -199,7 +199,7 @@ app = FastAPI(lifespan=lifespan)
 
 ## 8. Query Execution and Cypher Compatibility
 
-Relate implements **Cypher 25** compliance against openCypher standards and is continuously validated against the openCypher Technology Compatibility Kit (TCK).
+Relate implements **Cypher 25** compliance against openCypher standards and is continuously tested against the openCypher Technology Compatibility Kit (TCK).
 
 ### Supported Query Clauses
 - **Data Reading:** `MATCH`, `OPTIONAL MATCH`, `WHERE`, `WITH`, `RETURN`, `ORDER BY`, `SKIP`, `LIMIT`, `DISTINCT`.

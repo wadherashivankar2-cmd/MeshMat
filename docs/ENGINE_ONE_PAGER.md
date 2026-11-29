@@ -1,7 +1,7 @@
 # MeshMat Tactical Engine — One-Pager for Judges
 
 ## What the Engine Does
-The MeshMat engine (`frontend/lib/engine/`, Config `1.3.1`) is a pure TypeScript tactical rating and simulation engine with no browser or DOM dependencies. It converts player profiles, pitch coordinates, formations, and manager playstyles into deterministic probabilities for passes, through balls, long balls, crosses, dribbles, and shots, and resolves outcomes using a seeded `mulberry32` PRNG.
+The MeshMat engine (`frontend/lib/engine/`, Config `1.3.1`) is a pure TypeScript tactical rating and simulation engine with no browser or DOM dependencies. It converts player profiles, pitch coordinates, formations, and manager playstyles into deterministic probabilities for passes, through balls, long balls, crosses, dribbles, and shots, and resolves outcomes using a seeded `mulberry32` PRNG. Engine is frozen: see `docs/ENGINE_FREEZE.md`.
 
 ## Inputs
 - **Player Profiles:** Canonical position (`15` positions), tactical role (`19` roles), strengths (`+6` to `+12`), weaknesses (`-6` to `-12`), `canAlsoPlay` positions, and optional explicit attribute overrides (`1–99`).
@@ -21,7 +21,7 @@ Fitted to 268,000 real passes and 6,600 shots from StatsBomb open data, with a h
   - **Fold A (`179` matches) -> Fold B (`85` matches):** `15/24` cells inside Fold B 95% CI.
   - **Fold B (`85` matches) -> Fold A (`179` matches):** `8/24` cells inside Fold A 95% CI.
   - The two directions gave `15/24` and `8/24`, so held-out fit is partial and the engine should be treated as approximate.
-- **Long-Ball Gap (`pass: seeded_XI_long>35m`):** The engine overpredicts long balls >35m by **`+16.83 pp`** in-sample (`66.34%` Engine Strong vs `49.51%` data, 95% CI `[48.86%, 50.16%]`), **`+17.09 pp`** in Fold A->B (`66.52%` vs `49.43%`), and **`+16.43 pp`** in Fold B->A (`65.97%` vs `49.54%`).
+- **Long-Ball Limit (`pass: seeded_XI_long>35m`):** The seeded XI (elite passers, `longPassing` 88) gives `66.34%` vs `49.51%` data (`+16.83 pp`); all-average passers give `48.75%` (`-0.76 pp`), so the pooled gap is mostly a comparison artifact. Per-band errors of about `+/-10 pp` remain a known limit (`30-35m` `+9.7 pp`, `35-40m` `-8.3 pp`, `40-50m` `-10.7 pp`, `50+m` `+10.4 pp`, in-sample) because the same long-ball logits also set `own_third` and `att_third`, which would leave their intervals if refit.
 - **Sparse Set Pieces:** With only `89` penalties (`20` in Fold B) and `238` direct free kicks (`69` in Fold B), set pieces are too sparse to call calibrated.
 - **No Tracking Data & Attempted Events Only:** Event data logs attempted passes/shots only and lacks full 22-player tracking coordinates.
 
@@ -34,7 +34,7 @@ Each term below is bounded (about 3 percentage points or less) and is not calibr
 - **Team-driven lane options:** Formation and playstyle adjustments to visible lane counts and unlock thresholds.
 
 ## Known Limits
-- **Long-ball overprediction gap:** `pass: seeded_XI_long>35m` overpredicts by `+16.83 pp` in-sample (`+17.09 pp` Fold A->B, `+16.43 pp` Fold B->A).
+- **Long-ball limit:** Seeded XI (`longPassing` 88) gives `66.34%` vs `49.51%` data (`+16.83 pp`), whereas all-average passers give `48.75%` (`-0.76 pp`), so the pooled gap is mostly a comparison artifact; per-band errors of about `+/-10 pp` (`30-35` `+9.7`, `35-40` `-8.3`, `40-50` `-10.7`, `50+` `+10.4 pp`, in-sample) remain because the same long-ball logits also set `own_third` and `att_third`, which would leave their intervals if refit.
 - **Attacking direction:** `/simulate` attacks left to right only.
 - **Set pieces too sparse:** Penalties (`89`) and direct free kicks (`238`) have too few samples to calibrate.
 - **Seed XI rights:** Seed XI uses real player/manager names and photos (hackathon demo only; replace before any public or commercial release).

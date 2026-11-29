@@ -1,7 +1,8 @@
 # MeshMat Tactical Rating & Simulation Engine
 
 **Config Version:** `1.3.1`  
-**Source of Truth:** `frontend/lib/engine/config.ts` (validated with Zod on import)
+**Source of Truth:** `frontend/lib/engine/config.ts` (checked with Zod on import)  
+Engine is frozen: see `docs/ENGINE_FREEZE.md`.
 
 This engine turns player profiles, positions, tactical formations, and manager playstyles into deterministic probabilities for passes, through balls, long balls, crosses, dribbles, and shots. It uses pure TypeScript functions with no browser/DOM dependencies so it can run on the server, in unit tests, or inside a Web Worker.
 
@@ -165,7 +166,8 @@ The pitch is `105` metres long (`x`: `0` = own goal line -> `105` = opponent goa
 | `low_block` / `gegenpressing` | `low_block.laneUnlockOffset=0.24, shortLinkBonus=-0.07, forwardGainBonus=0.0`; `gegenpressing.laneUnlockOffset=0.08, forwardGainBonus=0.04, carrierPressureBias=0.12` | Preserve `5-4-1 low_block` lock & all-pairs manager distinctness |
 
 ### Known Limits
-- **Selected Competitions Only:** Calibration uses 264 matches from 5 modern men's competitions (WC 2018/2022, Euro 2020/2024, Bundesliga 2023/24); youth/amateur/women's base rates may differ.
+- **Empirical Scope:** Fitted to 268,000 real passes and 6,600 shots from StatsBomb open data, with a held-out check (264 matches from 5 modern men's competitions: WC 2018/2022, Euro 2020/2024, Bundesliga 2023/24); youth/amateur/women's base rates may differ.
+- **Long-Ball Limit (`pass: seeded_XI_long>35m`):** The seeded XI (elite passers, `longPassing` 88) gives `66.34%` vs `49.51%` data (`+16.83 pp`), while all-average passers give `48.75%` (`-0.76 pp`), so the pooled gap is mostly a comparison artifact. Per-band errors of about `+/-10 pp` remain a known limit (`30-35` `+9.7`, `35-40` `-8.3`, `40-50` `-10.7`, `50+` `+10.4 pp`, in-sample) because the same long-ball logits also set `own_third` and `att_third`, which would leave their intervals if refit.
 - **No Tracking Data:** Event data lacks full 22-player coordinates for passes, so `compare.ts` samples synthetic defender/presser placements from `laneContext`.
 - **Attempted Passes Only:** StatsBomb event logs record attempted passes and shots, not unattempted passing options or off-ball runs.
 

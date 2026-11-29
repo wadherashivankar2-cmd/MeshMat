@@ -11,7 +11,7 @@
   > "Coaches and amateur teams talk about tactics in vague words—'press higher' or 'play safer'—without seeing the trade-offs. MeshMat turns player profiles, formations, and manager playstyles into a live, deterministic tactical simulation. Here is our Seed XI in a 4-3-3 Attack."
 
 ## 0:30 – 1:15 | Live Tactical Lanes & Engine Transparency
-- **Click:** Navigate to `/simulate?demo=1` (if not already there). Point out the **Demo mode** badge and **Reset demo** button. Hover or tap the lane from **Angelo Stiller (#6)** to **Edinson Cavani (#9)** (`70%`, `Fair` risk tier).
+- **Click:** Navigate to `/simulate?demo=1` (if not already there). Point out the **Demo mode** badge and **Reset demo** button, and note that first-visit hints on `/squad`, `/simulate`, and `/training` are dismissible. Hover, focus, or tap the lane from **Angelo Stiller (#6)** to **Edinson Cavani (#9)** (`70%`, `Fair` risk tier). Desktop keyboard shortcuts are also available (`Space` play/pause, `R` replay, `N` new seed, `Z` toggle zones, `?` shortcut help).
 - **What to say:**
   > "In `/simulate?demo=1`, we're facing a Professional 4-4-2 mid-block under Pep Guardiola's Tiki-Taka. Every passing lane is evaluated in pure TypeScript—not an LLM guess—showing a 70% completion probability, a Fair risk tier, and the top signed factors behind that number."
 
