@@ -673,13 +673,36 @@ export default function SimulatePage() {
   const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null);
   const [sequenceHistory, setSequenceHistory] = useState<SequenceStep[]>([]);
   const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
+  const [noBallTransition, setNoBallTransition] = useState<boolean>(false);
   const [isReturning, setIsReturning] = useState<boolean>(false);
   const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState<boolean>(false);
   const [hoveredLaneId, setHoveredLaneId] = useState<string | null>(null);
   const [pinnedLaneId, setPinnedLaneId] = useState<string | null>(null);
   const [playSeed, setPlaySeed] = useState<number>(42);
   const [isPlayEnded, setIsPlayEnded] = useState<boolean>(false);
-  const [interceptionBanner, setInterceptionBanner] = useState<{ name: string; interceptorId: string } | null>(null);
+  const [interceptionBanner, setInterceptionBanner] = useState<{
+    name: string;
+    interceptorId: string | null;
+    chance: number;
+    point: { x: number; y: number };
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+  } | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
+  const passAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const interceptionRafRef = useRef<number | null>(null);
+  const lastDragClientPosRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   // Self-Contained Dropdown State & Click-Outside/Escape Listener
   type SimDropdownType = "mode" | "playstyle" | "block" | "playbook" | "passtype" | "manager" | null;
@@ -986,14 +1009,30 @@ export default function SimulatePage() {
   }, [isPlaying, speed]);
 
   const clearManualPass = useCallback(() => {
+    if (passAnimTimerRef.current) {
+      clearTimeout(passAnimTimerRef.current);
+      passAnimTimerRef.current = null;
+    }
+    if (returnTimerRef.current) {
+      clearTimeout(returnTimerRef.current);
+      returnTimerRef.current = null;
+    }
+    if (interceptionRafRef.current !== null) {
+      cancelAnimationFrame(interceptionRafRef.current);
+      interceptionRafRef.current = null;
+    }
     pathwayPrefetchCache.current.clear();
     setInteractiveStep(null);
     setManualHolderId(null);
     setManualBallPos(null);
     setManualInsight(null);
     setIsDraggingBall(false);
+    setIsAnimatingPass(false);
+    setNoBallTransition(false);
+    setIsReturning(false);
     setDragPos(null);
     setHoveredTargetId(null);
+    setHoveredGoal(false);
     setThroughTargetId(null);
     setSelectedPasserId(null);
     setSelectedPathwayId(null);
@@ -1298,7 +1337,7 @@ export default function SimulatePage() {
     }
 
     return stepPlayers || [];
-  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty]);
+  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty, isHydrated]);
 
   const opponentPlayers = useMemo(() => {
     const base =
@@ -2452,7 +2491,8 @@ export default function SimulatePage() {
       toId: string,
       passMode: "pass" | "through_ball",
       _dropCoords?: { x: number; y: number },
-      pathwayContext?: TacticalPathway
+      pathwayContext?: TacticalPathway,
+      options?: { fromDrag?: boolean }
     ) => {
       if (!toId || fromId === toId || isPlayEnded) return;
 
@@ -2474,19 +2514,115 @@ export default function SimulatePage() {
         slotAnchors: userSlotAnchorsPct,
       });
 
-      if (!resolved.value.success && resolved.value.interceptor) {
+      const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
+      const pToPre = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
+
+      if (!resolved.value.success) {
         const ic = resolved.value.interceptor;
-        setManualBallPos({ x: ic.xPct, y: ic.yPct });
+        const chancePct = Math.round(resolved.value.evaluation.successProbability * 100);
+        const clampPct = (v: number) => Math.max(6, Math.min(94, v));
+        const round1 = (v: number) => Math.round(v * 10) / 10;
+
+        let interceptPoint = {
+          x: round1(clampPct((pFrom.x + pToPre.x) / 2)),
+          y: round1(clampPct((pFrom.y + pToPre.y) / 2)),
+        };
+
+        if (ic) {
+          const dx = pToPre.x - pFrom.x;
+          const dy = pToPre.y - pFrom.y;
+          const lenSq = dx * dx + dy * dy;
+          if (lenSq > 1e-6) {
+            const rawT = ((ic.xPct - pFrom.x) * dx + (ic.yPct - pFrom.y) * dy) / lenSq;
+            const tProj = Math.max(0.2, Math.min(0.85, rawT));
+            const projX = pFrom.x + tProj * dx;
+            const projY = pFrom.y + tProj * dy;
+            if (ic.onLane) {
+              interceptPoint = { x: round1(clampPct(projX)), y: round1(clampPct(projY)) };
+            } else {
+              interceptPoint = {
+                x: round1(clampPct(projX + (ic.xPct - projX) * 0.25)),
+                y: round1(clampPct(projY + (ic.yPct - projY) * 0.25)),
+              };
+            }
+          } else {
+            interceptPoint = { x: round1(clampPct(ic.xPct)), y: round1(clampPct(ic.yPct)) };
+          }
+        }
+
+        const nextOppsOnIntercept = ic
+          ? opponentPlayers.map((opp) =>
+              opp.id === ic.id ? { ...opp, x: interceptPoint.x, y: interceptPoint.y } : opp
+            )
+          : opponentPlayers;
+
+        const bannerName = ic ? ic.name : "Opposition";
+        const insightText = ic
+          ? `${(t["simulate.interceptedBy"] || "Intercepted by {name}").replace("{name}", ic.name)}, ${chancePct}% chance`
+          : `Pass lost, ${chancePct}% chance`;
+
+        setInteractiveStep({
+          userPlayers: activeUserPlayers,
+          opponentPlayers: nextOppsOnIntercept,
+          ballPos: interceptPoint,
+          ballHolderId: "",
+          passingOptions: [],
+          pathways: [],
+          insight: insightText,
+        });
+        setManualHolderId(null);
         setSelectedPasserId(null);
         setSelectedPathwayId(null);
-        setIsAnimatingPass(true);
         setIsPlaying(false);
         setIsPlayEnded(true);
-        setInterceptionBanner({ name: ic.name, interceptorId: ic.id });
-        setManualInsight(
-          (t["simulate.interceptedBy"] || "Intercepted by {name}").replace("{name}", ic.name)
-        );
-        setTimeout(() => setIsAnimatingPass(false), 600);
+        setInterceptionBanner({
+          name: bannerName,
+          interceptorId: ic ? ic.id : null,
+          chance: chancePct,
+          point: interceptPoint,
+          from: { x: pFrom.x, y: pFrom.y },
+          to: { x: pToPre.x, y: pToPre.y },
+        });
+        setManualInsight(insightText);
+
+        if (passAnimTimerRef.current) {
+          clearTimeout(passAnimTimerRef.current);
+          passAnimTimerRef.current = null;
+        }
+        if (interceptionRafRef.current !== null) {
+          cancelAnimationFrame(interceptionRafRef.current);
+          interceptionRafRef.current = null;
+        }
+
+        if (prefersReducedMotion) {
+          setNoBallTransition(true);
+          setManualBallPos(interceptPoint);
+          setIsAnimatingPass(false);
+        } else if (options?.fromDrag) {
+          // Place at passer's feet for 1 frame so drag-release animates forward along the pass line to the interception point
+          setNoBallTransition(true);
+          setManualBallPos({ x: pFrom.x, y: pFrom.y });
+          setIsAnimatingPass(true);
+          interceptionRafRef.current = requestAnimationFrame(() => {
+            interceptionRafRef.current = requestAnimationFrame(() => {
+              interceptionRafRef.current = null;
+              setNoBallTransition(false);
+              setManualBallPos(interceptPoint);
+            });
+          });
+          passAnimTimerRef.current = setTimeout(() => {
+            setIsAnimatingPass(false);
+            passAnimTimerRef.current = null;
+          }, 560);
+        } else {
+          setNoBallTransition(false);
+          setManualBallPos(interceptPoint);
+          setIsAnimatingPass(true);
+          passAnimTimerRef.current = setTimeout(() => {
+            setIsAnimatingPass(false);
+            passAnimTimerRef.current = null;
+          }, 560);
+        }
         return;
       }
 
@@ -2520,14 +2656,25 @@ export default function SimulatePage() {
 
       setInteractiveStep(newStepData);
       setManualHolderId(syncOut.ballHolderId);
+      setNoBallTransition(prefersReducedMotion);
       setManualBallPos(syncOut.ballPos);
       setManualInsight(syncOut.insight);
       setSelectedPasserId(null);
       setSelectedPathwayId(pathwayContext?.id || null);
-      setIsAnimatingPass(true);
-      setTimeout(() => setIsAnimatingPass(false), 600);
+      if (passAnimTimerRef.current) {
+        clearTimeout(passAnimTimerRef.current);
+        passAnimTimerRef.current = null;
+      }
+      if (prefersReducedMotion) {
+        setIsAnimatingPass(false);
+      } else {
+        setIsAnimatingPass(true);
+        passAnimTimerRef.current = setTimeout(() => {
+          setIsAnimatingPass(false);
+          passAnimTimerRef.current = null;
+        }, 600);
+      }
 
-      const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
       const pTo = syncOut.userPlayers.find((p) => p.id === toId) || syncOut.userPlayers[0];
 
       const node: SequenceStep = {
@@ -2582,6 +2729,7 @@ export default function SimulatePage() {
       opponentPlayers,
       sequenceHistory.length,
       isRecordingPlay,
+      prefersReducedMotion,
       t,
     ]
   );
@@ -2665,8 +2813,8 @@ export default function SimulatePage() {
   // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
   const handlePlayerClick = useCallback(
     (clickedPlayerId: string) => {
-      // If user is currently dragging ball, ignore player click to avoid conflict
-      if (isDraggingBall) return;
+      // If user is currently dragging ball or just released a drag, ignore player click to avoid conflict
+      if (isDraggingBall || suppressNextClickRef.current || isPlayEnded) return;
 
       // If no passer currently selected:
       if (!selectedPasserId) {
@@ -2687,7 +2835,7 @@ export default function SimulatePage() {
       const chosenMode = resolveUiPassMode(selectedPasserId, clickedPlayerId);
       executePassStep(selectedPasserId, clickedPlayerId, chosenMode);
     },
-    [isDraggingBall, selectedPasserId, activeUserPlayers, resolveUiPassMode, executePassStep]
+    [isDraggingBall, isPlayEnded, selectedPasserId, activeUserPlayers, resolveUiPassMode, executePassStep]
   );
 
   // Double-click teammate pass execution
@@ -2754,78 +2902,143 @@ export default function SimulatePage() {
     clearManualPass();
   }, [clearManualPass]);
 
-  // Drag-and-Drop Ball Coordinates & Magnet Snapping
-  const updateDragCoordinates = useCallback(
+  // Drag-and-Drop Ball Coordinates & Magnet Snapping (synchronous resolution for fast drops & mobile tap targets)
+  const resolveDragAtClientPos = useCallback(
     (clientX: number, clientY: number) => {
-      if (!pitchRef.current) return;
+      if (!pitchRef.current) return null;
       const rect = pitchRef.current.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
       const rawDx = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 4), 96);
       const rawDy = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
       const { x: px, y: py } = toLogicalCoords(rawDx, rawDy, isPortrait);
 
       const fromId = selectedPasserId || ballHolder?.id;
-      const teammates = activeUserPlayers.filter((p) => p.id !== fromId);
+      const teammates = effectiveUserPlayers.filter((p) => p.id !== fromId);
 
-      // Check magnet snap to teammate (within 8.5% radius)
+      // Magnet snap: match within 8.5% logical pitch OR 28px screen radius (covers full 44x44 tap targets on mobile)
       let closestTeammate: SimPlayerCoordinates | null = null;
-      let minDist = 8.5;
+      let bestScore = Infinity;
 
-      for (const t of teammates) {
-        const d = Math.hypot(t.x - px, t.y - py);
-        if (d < minDist) {
-          minDist = d;
-          closestTeammate = t;
+      for (const tm of teammates) {
+        const dLogical = Math.hypot(tm.x - px, tm.y - py);
+        const disp = toDisplayCoords(tm.x, tm.y, isPortrait);
+        const tmClientX = rect.left + (disp.x / 100) * rect.width;
+        const tmClientY = rect.top + (disp.y / 100) * rect.height;
+        const dPx = Math.hypot(tmClientX - clientX, tmClientY - clientY);
+        if (dLogical < 8.5 || dPx <= 28) {
+          const normScore = Math.min(dLogical / 8.5, dPx / 28);
+          if (normScore < bestScore) {
+            bestScore = normScore;
+            closestTeammate = tm;
+          }
         }
       }
 
       if (closestTeammate) {
-        setHoveredTargetId(closestTeammate.id);
-        setHoveredGoal(false);
-        setThroughTargetId(null);
-        setDragPos({ x: closestTeammate.x, y: closestTeammate.y });
-      } else if (shotMetrics && px >= 92 && py >= 40 && py <= 60) {
-        setHoveredTargetId(null);
-        setHoveredGoal(true);
-        setThroughTargetId(null);
-        setDragPos({ x: 98.5, y: 50 });
-      } else {
-        setHoveredTargetId(null);
-        setHoveredGoal(false);
-        setThroughTargetId(null);
-        setDragPos({ x: px, y: py });
+        return {
+          targetId: closestTeammate.id,
+          isGoal: false,
+          pos: { x: closestTeammate.x, y: closestTeammate.y },
+        };
       }
+      if (shotMetrics && px >= 92 && py >= 40 && py <= 60) {
+        return {
+          targetId: null,
+          isGoal: true,
+          pos: { x: 98.5, y: 50 },
+        };
+      }
+      return {
+        targetId: null,
+        isGoal: false,
+        pos: { x: px, y: py },
+      };
     },
-    [selectedPasserId, ballHolder, activeUserPlayers, shotMetrics, isPortrait]
+    [selectedPasserId, ballHolder, effectiveUserPlayers, shotMetrics, isPortrait]
   );
 
-  const finishBallDrag = useCallback(() => {
-    setIsDraggingBall(false);
-    const fromId = selectedPasserId || ballHolder?.id;
+  const updateDragCoordinates = useCallback(
+    (clientX: number, clientY: number) => {
+      lastDragClientPosRef.current = { x: clientX, y: clientY };
+      const hit = resolveDragAtClientPos(clientX, clientY);
+      if (!hit) return;
+      setHoveredTargetId(hit.targetId);
+      setHoveredGoal(hit.isGoal);
+      setThroughTargetId(null);
+      setDragPos(hit.pos);
+    },
+    [resolveDragAtClientPos]
+  );
 
-    if (hoveredGoal && shotMetrics) {
-      handleTakeShot();
-    } else if (hoveredTargetId && fromId && ballHolder) {
-      executePassStep(fromId, hoveredTargetId, resolveUiPassMode(fromId, hoveredTargetId));
-    } else {
-      // Return to holder animated with ease-in-out
-      setIsReturning(true);
+  const finishBallDrag = useCallback(
+    (clientX?: number, clientY?: number) => {
+      setIsDraggingBall(false);
+      const fromId = selectedPasserId || ballHolder?.id;
+      const coords =
+        typeof clientX === "number" &&
+        typeof clientY === "number" &&
+        Number.isFinite(clientX) &&
+        Number.isFinite(clientY) &&
+        (clientX !== 0 || clientY !== 0)
+          ? { x: clientX, y: clientY }
+          : lastDragClientPosRef.current;
+
+      const resolvedHit = coords ? resolveDragAtClientPos(coords.x, coords.y) : null;
+      const targetId = resolvedHit ? resolvedHit.targetId : hoveredTargetId;
+      const hitGoal = resolvedHit ? resolvedHit.isGoal : hoveredGoal;
+
+      suppressNextClickRef.current = true;
       setTimeout(() => {
-        setIsReturning(false);
-      }, 600);
-    }
+        suppressNextClickRef.current = false;
+      }, 120);
 
-    setHoveredTargetId(null);
-    setHoveredGoal(false);
-    setThroughTargetId(null);
-    setDragPos(null);
-  }, [selectedPasserId, ballHolder, hoveredTargetId, hoveredGoal, shotMetrics, handleTakeShot, resolveUiPassMode, executePassStep]);
+      if (hitGoal && shotMetrics) {
+        handleTakeShot();
+      } else if (targetId && fromId && ballHolder) {
+        executePassStep(fromId, targetId, resolveUiPassMode(fromId, targetId), undefined, undefined, {
+          fromDrag: true,
+        });
+      } else {
+        // Return to holder animated with ease-in-out
+        if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+        setIsReturning(true);
+        returnTimerRef.current = setTimeout(() => {
+          setIsReturning(false);
+          returnTimerRef.current = null;
+        }, prefersReducedMotion ? 0 : 600);
+      }
+
+      lastDragClientPosRef.current = null;
+      setHoveredTargetId(null);
+      setHoveredGoal(false);
+      setThroughTargetId(null);
+      setDragPos(null);
+    },
+    [
+      selectedPasserId,
+      ballHolder,
+      hoveredTargetId,
+      hoveredGoal,
+      shotMetrics,
+      prefersReducedMotion,
+      resolveDragAtClientPos,
+      handleTakeShot,
+      resolveUiPassMode,
+      executePassStep,
+    ]
+  );
 
   const handleBallPointerDown = (e: React.PointerEvent) => {
+    if (isPlayEnded || isPlaying || isShooting || isAnimatingPass) return;
     e.preventDefault();
     e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch { }
+    if (returnTimerRef.current) {
+      clearTimeout(returnTimerRef.current);
+      returnTimerRef.current = null;
+    }
     setIsReturning(false);
     setSelectedPasserId(null);
     setIsDraggingBall(true);
@@ -2842,6 +3055,14 @@ export default function SimulatePage() {
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch { }
+    finishBallDrag(e.clientX, e.clientY);
+  };
+
+  const handleBallPointerCancel = (e: React.PointerEvent) => {
+    if (!isDraggingBall) return;
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch { }
     finishBallDrag();
   };
 
@@ -2851,6 +3072,11 @@ export default function SimulatePage() {
   };
 
   const handlePitchPointerUp = (e: React.PointerEvent) => {
+    if (!isDraggingBall) return;
+    finishBallDrag(e.clientX, e.clientY);
+  };
+
+  const handlePitchPointerCancel = () => {
     if (!isDraggingBall) return;
     finishBallDrag();
   };
@@ -3171,7 +3397,7 @@ export default function SimulatePage() {
                 ref={pitchRef}
                 onPointerMove={handlePitchPointerMove}
                 onPointerUp={handlePitchPointerUp}
-                onPointerCancel={handlePitchPointerUp}
+                onPointerCancel={handlePitchPointerCancel}
               >
                 {/* Turf Mowing Stripes */}
                 <div
@@ -3493,6 +3719,56 @@ export default function SimulatePage() {
                         );
                       })}
 
+                    {/* Interception trajectory & marker */}
+                    {interceptionBanner && (
+                      <g data-testid="interception-point" pointerEvents="none">
+                        <line
+                          x1={interceptionBanner.from.x}
+                          y1={interceptionBanner.from.y}
+                          x2={interceptionBanner.point.x}
+                          y2={interceptionBanner.point.y}
+                          stroke="#fb7185"
+                          strokeWidth={1.3}
+                          vectorEffect="non-scaling-stroke"
+                          strokeDasharray="3 2"
+                        />
+                        <line
+                          x1={interceptionBanner.point.x}
+                          y1={interceptionBanner.point.y}
+                          x2={interceptionBanner.to.x}
+                          y2={interceptionBanner.to.y}
+                          stroke="rgba(251,113,133,0.35)"
+                          strokeWidth={0.9}
+                          vectorEffect="non-scaling-stroke"
+                          strokeDasharray="2 2"
+                        />
+                        <circle
+                          cx={interceptionBanner.point.x}
+                          cy={interceptionBanner.point.y}
+                          r="2.4"
+                          fill="rgba(244,63,94,0.28)"
+                          stroke="#fb7185"
+                          strokeWidth="0.6"
+                        />
+                        <line
+                          x1={interceptionBanner.point.x - 1.2}
+                          y1={interceptionBanner.point.y - 1.2}
+                          x2={interceptionBanner.point.x + 1.2}
+                          y2={interceptionBanner.point.y + 1.2}
+                          stroke="#fff1f2"
+                          strokeWidth="0.55"
+                        />
+                        <line
+                          x1={interceptionBanner.point.x + 1.2}
+                          y1={interceptionBanner.point.y - 1.2}
+                          x2={interceptionBanner.point.x - 1.2}
+                          y2={interceptionBanner.point.y + 1.2}
+                          stroke="#fff1f2"
+                          strokeWidth="0.55"
+                        />
+                      </g>
+                    )}
+
                     {/* Aiming Line while dragging ball */}
                     {isDraggingBall && ballHolder && dragPos && (
                       <g>
@@ -3783,13 +4059,15 @@ export default function SimulatePage() {
                 {interceptionBanner && (
                   <div
                     data-testid="interception-banner"
-                    className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md bg-rose-500/95 text-white border-rose-200 flex items-center gap-2"
+                    className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md bg-rose-500/95 text-white border-rose-200 flex items-center gap-2 whitespace-nowrap"
                   >
                     <span>
-                      {(t["simulate.interceptedBy"] || "Intercepted by {name}").replace(
-                        "{name}",
-                        interceptionBanner.name
-                      )}
+                      {interceptionBanner.interceptorId
+                        ? `${(t["simulate.interceptedBy"] || "Intercepted by {name}").replace(
+                            "{name}",
+                            interceptionBanner.name
+                          )}, ${interceptionBanner.chance}% chance`
+                        : `Pass lost, ${interceptionBanner.chance}% chance`}
                     </span>
                   </div>
                 )}
@@ -3835,19 +4113,21 @@ export default function SimulatePage() {
                         left: `${ballDisplayPos.x}%`,
                         top: `${ballDisplayPos.y}%`,
                         transform:
-                          isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget
+                          isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget || isPlayEnded || Boolean(interceptionBanner)
                             ? "translate3d(-50%, -50%, 0)"
                             : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
-                        transition: isDraggingBall
+                        transition: isDraggingBall || noBallTransition || prefersReducedMotion
                           ? "none"
                           : isShooting || shotBallTarget
                             ? "left 500ms ease-out, top 500ms ease-out, transform 200ms ease-out"
-                            : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
+                            : interceptionBanner
+                              ? "left 480ms ease-out, top 480ms ease-out, transform 200ms ease-out"
+                              : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
                       }}
                       onPointerDown={handleBallPointerDown}
                       onPointerMove={handleBallPointerMove}
                       onPointerUp={handleBallPointerUp}
-                      onPointerCancel={handleBallPointerUp}
+                      onPointerCancel={handleBallPointerCancel}
                       title="Drag to pass"
                     >
                       <div className="relative flex items-center justify-center">
@@ -3900,7 +4180,7 @@ export default function SimulatePage() {
 
                 {/* 11 User Players */}
                 {userPlayers.map((p) => {
-                  const hasBall = p.id === activeHolderId;
+                  const hasBall = !isPlayEnded && !interceptionBanner && p.id === activeHolderId;
                   const isHoveredTarget = p.id === hoveredTargetId;
                   const isSelectedPasser = p.id === selectedPasserId;
                   const displayPos = toDisplayCoords(p.x, p.y, isPortrait);
@@ -4006,7 +4286,8 @@ export default function SimulatePage() {
                             className={cn(
                               "rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
-                              blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse"
+                              blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
+                              interceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
                             )}
                           >
                             <span>{opp.number}</span>
