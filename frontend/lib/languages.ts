@@ -227,11 +227,11 @@ export function findLanguage(search: string): LanguageOption | undefined {
   const s = search.trim().toLowerCase();
   return LANGUAGES.find(
     (l) =>
-      l.name.toLowerCase() === s ||
-      l.englishName.toLowerCase() === s ||
       l.id.toLowerCase() === s ||
       l.code.toLowerCase() === s ||
+      l.name.toLowerCase() === s ||
+      l.englishName.toLowerCase() === s ||
       l.nativeName.toLowerCase() === s ||
-      l.label.toLowerCase().includes(s)
+      l.label.toLowerCase() === s
   );
 }

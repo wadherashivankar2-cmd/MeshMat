@@ -4,7 +4,11 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["lib/engine/**/*.test.ts"],
+    include: [
+      "lib/engine/**/*.test.ts",
+      "lib/locales-batch1.test.ts",
+      "lib/languages.test.ts",
+    ],
     testTimeout: 30000,
   },
   resolve: {
