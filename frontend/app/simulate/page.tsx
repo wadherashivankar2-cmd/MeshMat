@@ -39,7 +39,13 @@ import { fromPitchMetres, toPitchMetres } from "@/lib/engine/adapter";
 import { computeDynamicZone, deriveTeamLineHeights, dynamicFit } from "@/lib/engine/dynamicZone";
 import { getOpponent11 } from "@/lib/opponent-shapes";
 import { computeSynchronizedStep, placePillWithoutOverlap } from "@/lib/sync-movement";
-import { useIsPortraitPitch, toDisplayCoords, toLogicalCoords, TOKEN_SIZE_STYLE } from "@/components/pitch-utils";
+import { useIsPortraitPitch, toDisplayCoords, toLogicalCoords } from "@/components/pitch-utils";
+import {
+  createEmptyRecordedPlay,
+  parseRecordedPlayState,
+  type RecordedActionStep,
+  type RecordedPlayState,
+} from "./replay";
 import {
   api,
   PlayerRosterItem,
@@ -97,6 +103,9 @@ import {
   EyeOff,
   HelpCircle,
   X,
+  SkipBack,
+  SkipForward,
+  Square,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -428,6 +437,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   defenceLabel,
   own,
   opp,
+  stacked = false,
 }: {
   ownLabel: string;
   oppLabel: string;
@@ -437,6 +447,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   defenceLabel: string;
   own: { passing: number; press: number; finishing: number; defence: number };
   opp: { passing: number; press: number; finishing: number; defence: number };
+  stacked?: boolean;
 }) {
   const sides = [
     { label: ownLabel, color: "#22D3EE", data: own },
@@ -445,12 +456,25 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
 
   return (
     <div
-      data-testid="ratings-strip"
-      className="w-full shrink-0 mb-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] font-mono tabular-nums"
+      data-testid={stacked ? "ratings-strip-panel" : "ratings-strip"}
+      className={cn(
+        "w-full shrink-0 rounded-xl bg-surface/85 border border-white/10 text-[10px] font-mono tabular-nums",
+        stacked ? "p-2 flex flex-col gap-1.5" : "mb-1 px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-1"
+      )}
     >
       {sides.map((side) => (
-        <div key={side.label} className="grid grid-cols-[28px_1fr_1fr] sm:flex items-center gap-2 sm:gap-3 flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[240px]">
-          <span className="font-black uppercase w-7 shrink-0 row-span-2 sm:row-span-1" style={{ color: side.color }}>
+        <div
+          key={side.label}
+          className={cn(
+            stacked
+              ? "grid grid-cols-2 gap-x-2 gap-y-1"
+              : "grid grid-cols-[28px_1fr_1fr] sm:flex items-center gap-2 flex-1 min-w-0 basis-full sm:basis-auto"
+          )}
+        >
+          <span
+            className={cn("font-black uppercase shrink-0", stacked ? "col-span-2" : "w-7 row-span-2 sm:row-span-1")}
+            style={{ color: side.color }}
+          >
             {side.label}
           </span>
           {(
@@ -461,9 +485,9 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
               { key: defenceLabel, val: side.data.defence },
             ] as const
           ).map((bar) => (
-            <div key={bar.key} className="flex items-center gap-1.5 flex-1 min-w-[54px]">
+            <div key={bar.key} className="flex items-center gap-1 flex-1 min-w-[40px]">
               <span className="text-muted truncate">{bar.key}</span>
-              <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden min-w-[20px]">
+              <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden min-w-[14px]">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{ width: `${bar.val}%`, backgroundColor: side.color }}
@@ -578,6 +602,7 @@ export default function SimulatePage() {
         if (stored.freeKickType) setFreeKickType(stored.freeKickType as FreeKickType);
         if (stored.lastRun) setSimData(stored.lastRun);
         if (Array.isArray(stored.recordedMoves)) setRecordedMoves(stored.recordedMoves);
+        setRecordedPlay(parseRecordedPlayState((stored as Record<string, unknown>).recordedSequence));
       }
     } catch { }
   }, []);
@@ -633,6 +658,68 @@ export default function SimulatePage() {
   >([]);
   const [isReplayingSequence, setIsReplayingSequence] = useState<boolean>(false);
   const [replayStepIdx, setReplayStepIdx] = useState<number>(-1);
+
+  // Versioned Full-Sequence Action Recorder & Video-Style Replay (D13c)
+  const [recordedPlay, setRecordedPlay] = useState<RecordedPlayState>(() => createEmptyRecordedPlay());
+  const [isReplayMode, setIsReplayMode] = useState<boolean>(false);
+  const [isReplayPlaying, setIsReplayPlaying] = useState<boolean>(false);
+  const [replayCursor, setReplayCursor] = useState<number>(0);
+  const [replaySpeed, setReplaySpeed] = useState<0.5 | 1 | 2>(1);
+  const [replayEmptyMsg, setReplayEmptyMsg] = useState<string | null>(null);
+  const recordingStartMsRef = useRef<number | null>(null);
+  const recordedPlayRef = useRef<RecordedPlayState>(recordedPlay);
+  recordedPlayRef.current = recordedPlay;
+
+  const persistRecordedPlay = useCallback(
+    (next: RecordedPlayState) => {
+      recordedPlayRef.current = next;
+      setRecordedPlay(next);
+      persistSimulateSetting({ recordedSequence: next } as unknown as Partial<SimulateStoreData>);
+    },
+    [persistSimulateSetting]
+  );
+
+  const clearRecordedPlay = useCallback(() => {
+    recordingStartMsRef.current = null;
+    setIsReplayMode(false);
+    setIsReplayPlaying(false);
+    setReplayCursor(0);
+    setReplayEmptyMsg(null);
+    persistRecordedPlay(createEmptyRecordedPlay());
+  }, [persistRecordedPlay]);
+
+  const appendRecordedStep = useCallback(
+    (
+      initial: {
+        userPlayers: SimPlayerCoordinates[];
+        opponentPlayers: any[];
+        ballPos: { x: number; y: number };
+        ballHolderId: string;
+        ownScore: number;
+        oppScore: number;
+      },
+      stepPayload: Omit<RecordedActionStep, "stepIndex" | "timestampMs">
+    ) => {
+      const now = Date.now();
+      if (recordingStartMsRef.current === null || recordedPlayRef.current.steps.length === 0) {
+        recordingStartMsRef.current = now;
+      }
+      const prev = recordedPlayRef.current;
+      const nextStep: RecordedActionStep = {
+        ...stepPayload,
+        stepIndex: prev.steps.length + 1,
+        timestampMs: Math.max(0, now - recordingStartMsRef.current),
+      };
+      const nextState: RecordedPlayState = {
+        version: prev.version,
+        initialState: prev.initialState ?? initial,
+        steps: [...prev.steps, nextStep],
+      };
+      setReplayEmptyMsg(null);
+      persistRecordedPlay(nextState);
+    },
+    [persistRecordedPlay]
+  );
 
   // Synchronize multi-move recorded play sequence to unified v2 store
   useEffect(() => {
@@ -922,8 +1009,17 @@ export default function SimulatePage() {
     const updateSize = () => {
       const w = el.clientWidth;
       const h = el.clientHeight;
-      if (w <= 0 || h <= 0) return;
-      const ratio = isPortrait ? 68 / 105 : 105 / 68;
+      if (w <= 0) return;
+      if (isPortrait) {
+        // Mobile portrait (< 640px): fill 100% of available width with exact 68:105 aspect ratio
+        setSimPitchSize({
+          width: Math.floor(w),
+          height: Math.floor(w / (68 / 105)),
+        });
+        return;
+      }
+      if (h <= 0) return;
+      const ratio = 105 / 68;
       if (w / h > ratio) {
         setSimPitchSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
       } else {
@@ -934,7 +1030,32 @@ export default function SimulatePage() {
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loading, steps.length, isPortrait]);
+  }, [loading, steps.length, isPortrait, controlPanelCollapsed, isReplayMode, firstVisitHintDismissed]);
+
+  // Video-style Replay Playback Loop (re-uses stored 22-player & ball snapshots; never re-runs engine)
+  useEffect(() => {
+    if (!isReplayMode || !isReplayPlaying) return;
+    const total = recordedPlay.steps.length;
+    if (total === 0) {
+      setIsReplayPlaying(false);
+      return;
+    }
+    if (replayCursor >= total) {
+      setIsReplayPlaying(false);
+      return;
+    }
+    const stepDelayMs = prefersReducedMotion ? 160 / replaySpeed : 900 / replaySpeed;
+    const timer = setTimeout(() => {
+      setReplayCursor((c) => {
+        const next = Math.min(total, c + 1);
+        if (next >= total) {
+          setIsReplayPlaying(false);
+        }
+        return next;
+      });
+    }, stepDelayMs);
+    return () => clearTimeout(timer);
+  }, [isReplayMode, isReplayPlaying, replayCursor, replaySpeed, recordedPlay.steps.length, prefersReducedMotion]);
 
   const playRef = useRef({
     executePassStep: null as null | ((fromId: string, toId: string, mode: "pass" | "through_ball", drop?: { x: number; y: number }, pw?: TacticalPathway) => void),
@@ -1055,6 +1176,7 @@ export default function SimulatePage() {
 
   const handleReset = useCallback(() => {
     clearManualPass();
+    clearRecordedPlay();
     setCurrentStepIdx(0);
     setIsPlaying(false);
     setIsPlayEnded(false);
@@ -1067,7 +1189,26 @@ export default function SimulatePage() {
     setShotTooltipOpen(false);
     setOwnScore(0);
     setOppScore(0);
-  }, [clearManualPass]);
+  }, [clearManualPass, clearRecordedPlay]);
+
+  const handleStartReplay = useCallback(() => {
+    if (recordedPlay.steps.length === 0) {
+      setReplayEmptyMsg("No actions recorded yet. Make a pass or shot first, then click Run This on Play.");
+      return;
+    }
+    setReplayEmptyMsg(null);
+    setIsPlaying(false);
+    setActiveTab("pitch");
+    setReplayCursor(0);
+    setIsReplayMode(true);
+    setIsReplayPlaying(true);
+  }, [recordedPlay.steps.length]);
+
+  const handleExitReplay = useCallback(() => {
+    setIsReplayPlaying(false);
+    setIsReplayMode(false);
+    setReplayCursor(0);
+  }, []);
 
   const handleNewSeed = useCallback(() => {
     const nextSeed = Math.floor(Math.random() * 999999) + 1;
@@ -1164,8 +1305,13 @@ export default function SimulatePage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
+      if (isReplayMode && e.key === "Escape" && !shortcutsOpen && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault();
+        handleExitReplay();
+        return;
+      }
       if (
-        target instanceof HTMLInputElement ||
+        (target instanceof HTMLInputElement && target.type !== "range") ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         target?.isContentEditable
@@ -1178,6 +1324,37 @@ export default function SimulatePage() {
         return;
       }
       if (shortcutsOpen || document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      if (isReplayMode) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          handleExitReplay();
+          return;
+        }
+        if (e.code === "Space") {
+          if (target?.closest?.("button, a, [role='button']")) return;
+          e.preventDefault();
+          setIsReplayPlaying((prev) => {
+            if (!prev && replayCursor >= recordedPlay.steps.length) {
+              setReplayCursor(0);
+            }
+            return !prev;
+          });
+          return;
+        }
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setIsReplayPlaying(false);
+          setReplayCursor((c) => Math.min(recordedPlay.steps.length, c + 1));
+          return;
+        }
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setIsReplayPlaying(false);
+          setReplayCursor((c) => Math.max(0, c - 1));
+          return;
+        }
         return;
       }
       const keyLower = e.key.toLowerCase();
@@ -1204,7 +1381,17 @@ export default function SimulatePage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [shortcutsOpen, handleReset, handleNewSeed, handleNextStep, handlePrevStep]);
+  }, [
+    shortcutsOpen,
+    isReplayMode,
+    replayCursor,
+    recordedPlay.steps.length,
+    handleExitReplay,
+    handleReset,
+    handleNewSeed,
+    handleNextStep,
+    handlePrevStep,
+  ]);
 
   // Quick switch handlers
   const handleModeSwitch = (mode: SimScenarioMode) => {
@@ -1486,7 +1673,7 @@ export default function SimulatePage() {
   }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, playstyle, scenarioMode, userSlotAnchorsPct]);
 
   const handleTakeShot = useCallback(() => {
-    if (!ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
+    if (isReplayMode || !ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
     setIsPlaying(false);
     setIsShooting(true);
     setShotResult(null);
@@ -1524,6 +1711,48 @@ export default function SimulatePage() {
     setShotBallTarget(targetCoords);
     setShotCount((c) => c + 1);
 
+    const nextOwnScore = outcome === "goal" ? ownScore + 1 : ownScore;
+    const recordedOpps =
+      outcome === "saved"
+        ? effectiveOpponentPlayers.map((opp, idx) =>
+            idx === 0 || opp.position === "GK" ? { ...opp, x: targetCoords.x, y: targetCoords.y } : opp
+          )
+        : effectiveOpponentPlayers;
+
+    appendRecordedStep(
+      {
+        userPlayers: effectiveUserPlayers,
+        opponentPlayers: effectiveOpponentPlayers,
+        ballPos: manualBallPos ?? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 },
+        ballHolderId: ballHolder.id,
+        ownScore,
+        oppScore,
+      },
+      {
+        actionType: "shot",
+        fromId: ballHolder.id,
+        fromName: ballHolder.name,
+        toId: "goal",
+        toName: "Goal",
+        mode: scenarioMode,
+        risk: passRisk,
+        seed: playSeed,
+        scenario: selectedScenarioId,
+        playstyle,
+        opponentShape,
+        outcome,
+        chancePct,
+        blockedDefenderId: outcome === "blocked" && blocker ? blocker.id : null,
+        userPlayers: effectiveUserPlayers,
+        opponentPlayers: recordedOpps,
+        ballPos: targetCoords,
+        ballHolderId: ballHolder.id,
+        ownScore: nextOwnScore,
+        oppScore,
+        insight: `${ballHolder.name.split(" ").pop()} shot: ${outcome} (${chancePct}%)`,
+      }
+    );
+
     setTimeout(() => {
       setIsShooting(false);
       setShotResult({ outcome, chance: chancePct });
@@ -1532,18 +1761,28 @@ export default function SimulatePage() {
       }
     }, 500);
   }, [
+    isReplayMode,
     ballHolder,
     shotMetrics,
     isShooting,
     isPlayEnded,
-    activeUserPlayers,
-    opponentPlayers,
+    effectiveUserPlayers,
+    effectiveOpponentPlayers,
     opponentStrength,
     selectedManager,
     playstyle,
+    scenarioMode,
+    passRisk,
     playSeed,
+    selectedScenarioId,
+    opponentShape,
     sequenceHistory.length,
     shotCount,
+    userSlotAnchorsPct,
+    manualBallPos,
+    ownScore,
+    oppScore,
+    appendRecordedStep,
   ]);
 
   const handleApplyScenario = useCallback(
@@ -2482,7 +2721,8 @@ export default function SimulatePage() {
   const handleClearSequence = useCallback(() => {
     setRecordedMoves([]);
     setReplayStepIdx(-1);
-  }, []);
+    clearRecordedPlay();
+  }, [clearRecordedPlay]);
 
   // Rule-based synchronized movement step execution with deterministic engine resolution
   const executePassStep = useCallback(
@@ -2494,7 +2734,7 @@ export default function SimulatePage() {
       pathwayContext?: TacticalPathway,
       options?: { fromDrag?: boolean }
     ) => {
-      if (!toId || fromId === toId || isPlayEnded) return;
+      if (isReplayMode || !toId || fromId === toId || isPlayEnded) return;
 
       const resolved = resolvePassAttempt({
         userPlayers: activeUserPlayers,
@@ -2584,6 +2824,44 @@ export default function SimulatePage() {
           to: { x: pToPre.x, y: pToPre.y },
         });
         setManualInsight(insightText);
+
+        appendRecordedStep(
+          {
+            userPlayers: activeUserPlayers,
+            opponentPlayers,
+            ballPos: manualBallPos ?? { x: pFrom.x + 1.8, y: pFrom.y + 2.0 },
+            ballHolderId: fromId,
+            ownScore,
+            oppScore,
+          },
+          {
+            actionType: passMode,
+            fromId,
+            fromName: pFrom.name,
+            toId,
+            toName: pToPre.name,
+            mode: scenarioMode,
+            risk: passRisk,
+            seed: playSeed,
+            scenario: selectedScenarioId,
+            playstyle,
+            opponentShape,
+            outcome: ic ? "intercepted" : "lost",
+            chancePct,
+            interceptorName: bannerName,
+            interceptorId: ic ? ic.id : null,
+            interceptionPoint: interceptPoint,
+            fromCoords: { x: pFrom.x, y: pFrom.y },
+            toCoords: { x: pToPre.x, y: pToPre.y },
+            userPlayers: activeUserPlayers,
+            opponentPlayers: nextOppsOnIntercept,
+            ballPos: interceptPoint,
+            ballHolderId: "",
+            ownScore,
+            oppScore,
+            insight: insightText,
+          }
+        );
 
         if (passAnimTimerRef.current) {
           clearTimeout(passAnimTimerRef.current);
@@ -2697,6 +2975,39 @@ export default function SimulatePage() {
 
       setSequenceHistory((prev) => [...prev, node]);
 
+      appendRecordedStep(
+        {
+          userPlayers: activeUserPlayers,
+          opponentPlayers,
+          ballPos: manualBallPos ?? { x: pFrom.x + 1.8, y: pFrom.y + 2.0 },
+          ballHolderId: fromId,
+          ownScore,
+          oppScore,
+        },
+        {
+          actionType: passMode,
+          fromId,
+          fromName: pFrom.name,
+          toId,
+          toName: pTo.name,
+          mode: scenarioMode,
+          risk: passRisk,
+          seed: playSeed,
+          scenario: selectedScenarioId,
+          playstyle,
+          opponentShape,
+          outcome: "completed",
+          chancePct: Math.round(resolved.value.evaluation.successProbability * 100),
+          userPlayers: syncOut.userPlayers,
+          opponentPlayers: syncOut.opponentPlayers,
+          ballPos: syncOut.ballPos,
+          ballHolderId: syncOut.ballHolderId,
+          ownScore,
+          oppScore,
+          insight: syncOut.insight,
+        }
+      );
+
       if (isRecordingPlay) {
         setRecordedMoves((prev) => {
           if (prev.length >= 5) return prev;
@@ -2719,6 +3030,7 @@ export default function SimulatePage() {
       }
     },
     [
+      isReplayMode,
       isPlayEnded,
       playstyle,
       opponentShape,
@@ -2728,11 +3040,18 @@ export default function SimulatePage() {
       passRisk,
       tempo,
       playSeed,
+      scenarioMode,
+      selectedScenarioId,
+      userSlotAnchorsPct,
       activeUserPlayers,
       opponentPlayers,
+      manualBallPos,
+      ownScore,
+      oppScore,
       sequenceHistory.length,
       isRecordingPlay,
       prefersReducedMotion,
+      appendRecordedStep,
       t,
     ]
   );
@@ -2816,8 +3135,8 @@ export default function SimulatePage() {
   // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
   const handlePlayerClick = useCallback(
     (clickedPlayerId: string) => {
-      // If user is currently dragging ball or just released a drag, ignore player click to avoid conflict
-      if (isDraggingBall || suppressNextClickRef.current || isPlayEnded) return;
+      // If replaying or currently dragging ball or just released a drag, ignore player click
+      if (isReplayMode || isDraggingBall || suppressNextClickRef.current || isPlayEnded) return;
 
       // If no passer currently selected:
       if (!selectedPasserId) {
@@ -2838,12 +3157,13 @@ export default function SimulatePage() {
       const chosenMode = resolveUiPassMode(selectedPasserId, clickedPlayerId);
       executePassStep(selectedPasserId, clickedPlayerId, chosenMode);
     },
-    [isDraggingBall, isPlayEnded, selectedPasserId, activeUserPlayers, resolveUiPassMode, executePassStep]
+    [isReplayMode, isDraggingBall, isPlayEnded, selectedPasserId, activeUserPlayers, resolveUiPassMode, executePassStep]
   );
 
   // Double-click teammate pass execution
   const handleTeammateDoubleClick = useCallback(
     (targetId: string) => {
+      if (isReplayMode) return;
       const fromId = selectedPasserId || activeHolderId;
       if (!fromId || targetId === fromId) return;
       const targetPlayer = activeUserPlayers.find((u) => u.id === targetId);
@@ -2852,12 +3172,13 @@ export default function SimulatePage() {
       const chosenMode = resolveUiPassMode(fromId, targetId);
       executePassStep(fromId, targetId, chosenMode);
     },
-    [selectedPasserId, activeHolderId, activeUserPlayers, resolveUiPassMode, executePassStep]
+    [isReplayMode, selectedPasserId, activeHolderId, activeUserPlayers, resolveUiPassMode, executePassStep]
   );
 
   // Execute one of the 4 Tactical Pathways
   const handleSelectPathway = useCallback(
     (pathway: TacticalPathway) => {
+      if (isReplayMode) return;
       executePassStep(
         pathway.from_player_id,
         pathway.to_player_id,
@@ -2866,7 +3187,7 @@ export default function SimulatePage() {
         pathway
       );
     },
-    [executePassStep]
+    [isReplayMode, executePassStep]
   );
 
   // Undo Step in sequence timeline
@@ -2903,7 +3224,8 @@ export default function SimulatePage() {
   const handleResetSequence = useCallback(() => {
     setSequenceHistory([]);
     clearManualPass();
-  }, [clearManualPass]);
+    clearRecordedPlay();
+  }, [clearManualPass, clearRecordedPlay]);
 
   // Drag-and-Drop Ball Coordinates & Magnet Snapping (synchronous resolution for fast drops & mobile tap targets)
   const resolveDragAtClientPos = useCallback(
@@ -3032,7 +3354,7 @@ export default function SimulatePage() {
   );
 
   const handleBallPointerDown = (e: React.PointerEvent) => {
-    if (isPlayEnded || isPlaying || isShooting || isAnimatingPass) return;
+    if (isReplayMode || isPlayEnded || isPlaying || isShooting || isAnimatingPass) return;
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -3084,8 +3406,14 @@ export default function SimulatePage() {
     finishBallDrag();
   };
 
-  // Ball position: anchored beside active ball carrier feet when not dragging/shooting
-  const ballPos =
+  const activeReplayStep: RecordedActionStep | null =
+    isReplayMode && replayCursor > 0 ? recordedPlay.steps[replayCursor - 1] ?? null : null;
+  const activeReplaySnapshot = isReplayMode
+    ? activeReplayStep ?? recordedPlay.initialState
+    : null;
+
+  // Ball position: anchored beside active ball carrier feet when not dragging/shooting (or replayed snapshot)
+  const liveBallPos =
     isDraggingBall && dragPos
       ? dragPos
       : shotBallTarget ||
@@ -3094,8 +3422,43 @@ export default function SimulatePage() {
         ? { x: ballHolder.x + 1.8, y: ballHolder.y + 2.0 }
         : currentStep?.ballPos || { x: 50, y: 50 });
 
-  const userPlayers = effectiveUserPlayers;
-  const oppPlayersForRender = effectiveOpponentPlayers;
+  const ballPos = activeReplaySnapshot ? activeReplaySnapshot.ballPos : liveBallPos;
+  const userPlayers = activeReplaySnapshot ? activeReplaySnapshot.userPlayers : effectiveUserPlayers;
+  const oppPlayersForRender = activeReplaySnapshot
+    ? activeReplaySnapshot.opponentPlayers
+    : effectiveOpponentPlayers;
+  const displayHolderId = activeReplaySnapshot ? activeReplaySnapshot.ballHolderId : activeHolderId;
+  const displayOwnScore = activeReplaySnapshot ? activeReplaySnapshot.ownScore : ownScore;
+  const displayOppScore = activeReplaySnapshot ? activeReplaySnapshot.oppScore : oppScore;
+  const displayBlockedDefenderId = isReplayMode
+    ? activeReplayStep?.blockedDefenderId ?? null
+    : blockedDefenderId;
+  const displayInterceptionBanner = isReplayMode
+    ? activeReplayStep &&
+      (activeReplayStep.outcome === "intercepted" || activeReplayStep.outcome === "lost")
+      ? {
+          name: activeReplayStep.interceptorName || "Opposition",
+          interceptorId: activeReplayStep.interceptorId ?? null,
+          chance: activeReplayStep.chancePct ?? 0,
+          point: activeReplayStep.interceptionPoint ?? activeReplayStep.ballPos,
+          from: activeReplayStep.fromCoords ?? activeReplayStep.ballPos,
+          to: activeReplayStep.toCoords ?? activeReplayStep.ballPos,
+        }
+      : null
+    : interceptionBanner;
+  const displayShotResult = isReplayMode
+    ? activeReplayStep && activeReplayStep.actionType === "shot"
+      ? {
+          outcome: activeReplayStep.outcome as "goal" | "saved" | "blocked" | "off_target",
+          chance: activeReplayStep.chancePct ?? 0,
+        }
+      : null
+    : shotResult;
+  const displayInsight = isReplayMode
+    ? activeReplayStep
+      ? activeReplayStep.insight
+      : "Replay ready"
+    : manualInsight || currentStep?.insight || simData?.coachingExplanation || "Tactical progression active.";
   const passingOptions = useMemo(
     () =>
       activePathways.map((pw, idx) => ({
@@ -3114,7 +3477,7 @@ export default function SimulatePage() {
   const setPieceAssignments = simData?.setPieceAssignments;
 
   return (
-    <div className="w-full max-w-none mx-0 px-0 py-2 space-y-3 overflow-x-hidden">
+    <div className="w-full max-w-none mx-0 px-0 py-0 space-y-1.5 lg:space-y-0 overflow-x-hidden">
       {/* Global Tactical Loader */}
       <TacticalLoader
         isLoading={loading}
@@ -3170,20 +3533,20 @@ export default function SimulatePage() {
           </div>
         </div>
       ) : (
-        /* 2-Column Responsive Layout: Left Pitch, Right 280px Collapsible Control Panel */
-        <div className="flex flex-col lg:flex-row gap-3 items-stretch w-full lg:h-[calc(100dvh-5.5rem)] lg:overflow-hidden">
+        /* 2-Column Responsive Layout: Left Pitch, Right Collapsible Control Panel */
+        <div className="flex flex-col lg:flex-row gap-2 items-stretch w-full lg:h-[calc(100dvh-5.625rem)] lg:overflow-hidden">
           {/* LEFT: Pitch Canvas Container (fills available height, 105:68, never cropped) */}
           <div className="flex-1 w-full flex flex-col items-center min-w-0 min-h-0">
-            {/* Persistent Active Manager Directive Banner (compact) */}
+            {/* Persistent Active Manager Directive Banner (mobile/tablet above pitch; shown in controls panel on lg:) */}
             {currentActiveManager && (
-              <div className="w-full mb-2 px-3 py-1.5 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="lg:hidden w-full mb-1 px-2.5 py-1 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <img
                     src={(TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg").replace(/\.jpg$/i, ".webp")}
                     alt={currentActiveManager.manager}
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-lg object-cover object-top border border-amber-400/50 shadow-sm shrink-0"
+                    width={28}
+                    height={28}
+                    className="w-7 h-7 rounded-lg object-cover object-top border border-amber-400/50 shadow-sm shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -3194,35 +3557,173 @@ export default function SimulatePage() {
                         {currentActiveManager.playstyle.toUpperCase().replace("_", " ")}
                       </span>
                     </div>
-                    <p className="text-[11px] text-foreground/80 font-medium truncate">
+                    <p className="text-[10px] text-foreground/80 font-medium truncate">
                       {currentActiveManager.instruction}
                     </p>
                   </div>
                 </div>
+              </div>
+            )}
 
-                <div className="flex items-center gap-2 shrink-0">
+            {/* Friendly Empty Recording Notice */}
+            {replayEmptyMsg && (
+              <div
+                data-testid="replay-empty-msg"
+                role="status"
+                className="w-full mb-1 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs flex items-center justify-between gap-2"
+              >
+                <span>{replayEmptyMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setReplayEmptyMsg(null)}
+                  aria-label="Dismiss replay notice"
+                  className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-lg hover:bg-white/10 text-amber-200 flex items-center justify-center"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Video-Style Replay Controls Bar */}
+            {isReplayMode && (
+              <div
+                data-testid="replay-controls"
+                className="w-full shrink-0 mb-1 px-2.5 py-1.5 rounded-2xl bg-amber-950/70 border border-amber-400/45 shadow-lg flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    data-testid="replay-badge"
+                    className="bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5"
+                  >
+                    Replay
+                  </Badge>
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => handleRunCoachPlay()}
-                    className="text-[11px] font-black px-3 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-105 transition-all gap-1"
+                    data-testid="replay-play-pause"
+                    onClick={() => {
+                      if (!isReplayPlaying && replayCursor >= recordedPlay.steps.length) {
+                        setReplayCursor(0);
+                      }
+                      setIsReplayPlaying((p) => !p);
+                    }}
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1"
                   >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>Run This on Play</span>
+                    {isReplayPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                    <span>{isReplayPlaying ? "Pause" : "Play"}</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="replay-restart"
+                    aria-label="Restart replay"
+                    onClick={() => {
+                      setReplayCursor(0);
+                      setIsReplayPlaying(true);
+                    }}
+                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 text-xs font-bold gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span className="hidden sm:inline">Restart</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="replay-step-back"
+                    aria-label="Step back"
+                    disabled={replayCursor <= 0}
+                    onClick={() => {
+                      setIsReplayPlaying(false);
+                      setReplayCursor((c) => Math.max(0, c - 1));
+                    }}
+                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 px-2"
+                  >
+                    <SkipBack className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="replay-step-forward"
+                    aria-label="Step forward"
+                    disabled={replayCursor >= recordedPlay.steps.length}
+                    onClick={() => {
+                      setIsReplayPlaying(false);
+                      setReplayCursor((c) => Math.min(recordedPlay.steps.length, c + 1));
+                    }}
+                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 px-2"
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {([0.5, 1, 2] as const).map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        data-testid={`replay-speed-${spd}`}
+                        onClick={() => setReplaySpeed(spd)}
+                        className={cn(
+                          "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded text-[10px] font-mono font-bold border",
+                          replaySpeed === spd
+                            ? "bg-amber-400 text-slate-950 border-amber-300"
+                            : "border-white/15 text-amber-100/80 hover:text-white"
+                        )}
+                      >
+                        {spd}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-1 min-w-[160px] items-center gap-2">
+                  <input
+                    type="range"
+                    min={0}
+                    max={recordedPlay.steps.length}
+                    step={1}
+                    value={replayCursor}
+                    data-testid="replay-scrubber"
+                    aria-label="Replay step scrubber"
+                    onChange={(e) => {
+                      setIsReplayPlaying(false);
+                      setReplayCursor(Number(e.target.value));
+                    }}
+                    className="flex-1 accent-amber-400 cursor-pointer"
+                  />
+                  <span data-testid="replay-step-label" className="text-[11px] font-mono font-bold text-amber-200 whitespace-nowrap">
+                    Step {replayCursor}/{recordedPlay.steps.length}
+                  </span>
+                  {activeReplayStep && (
+                    <Badge
+                      data-testid="replay-outcome-badge"
+                      className="bg-amber-950 text-amber-200 border border-amber-400/40 text-[10px] font-mono uppercase px-1.5 py-0.5 whitespace-nowrap"
+                    >
+                      {activeReplayStep.outcome}
+                    </Badge>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="replay-exit"
+                    onClick={handleExitReplay}
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1 border-amber-300/50 text-amber-100 hover:bg-amber-400/20"
+                  >
+                    <Square className="w-3 h-3" />
+                    <span>Exit</span>
                   </Button>
                 </div>
               </div>
             )}
 
             {/* Play, Pause, Replay Floating Glassmorphic Controls Dock */}
-            <div className="w-full shrink-0 flex flex-wrap items-center justify-between gap-2 mb-2 px-3 py-1.5 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 mb-1 px-2 py-1 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
                   size="sm"
+                  disabled={isReplayMode}
                   onClick={() => setIsPlaying(!isPlaying)}
                   className={cn(
-                    "min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-black min-w-[84px] sm:min-w-[90px] gap-1.5 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
+                    "min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-black min-w-[68px] sm:px-2 gap-1 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
                     isPlaying && "ring-2 ring-emerald-400/50 bg-emerald-500/20 text-white border-emerald-400/70"
                   )}
                 >
@@ -3240,20 +3741,30 @@ export default function SimulatePage() {
                   variant="outline"
                   size="sm"
                   onClick={handleReset}
-                  disabled={isPlaying}
-                  className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                  disabled={isPlaying || isReplayMode}
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 text-xs font-bold gap-1 text-muted hover:text-foreground"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Replay</span>
                 </Button>
                 <Button
+                  variant="primary"
+                  size="sm"
+                  data-testid="run-this-on-play-btn"
+                  onClick={handleStartReplay}
+                  className="text-[11px] font-black px-2.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>Run This on Play</span>
+                </Button>
+                <Button
                   variant="outline"
                   size="sm"
                   onClick={handleNewSeed}
-                  disabled={isPlaying}
+                  disabled={isPlaying || isReplayMode}
                   data-testid="new-seed-btn"
                   title={`Seed: ${playSeed}`}
-                  className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 text-xs font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
                 >
                   <span>{t["simulate.newSeed"] || "New seed"}</span>
                 </Button>
@@ -3264,17 +3775,17 @@ export default function SimulatePage() {
                   aria-label="Keyboard shortcuts"
                   title="Keyboard shortcuts (?)"
                   onClick={() => setShortcutsOpen(true)}
-                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 text-xs font-black text-muted hover:text-foreground"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-1.5 text-xs font-black text-muted hover:text-foreground"
                 >
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="sr-only sm:not-sr-only sm:ml-1">?</span>
+                  <span className="sr-only sm:not-sr-only sm:ml-0.5">?</span>
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   data-testid="mobile-controls-btn"
                   onClick={() => setMobileControlsOpen(true)}
-                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 text-foreground border-primary/40"
+                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1 text-foreground border-primary/40"
                 >
                   <Activity className="w-3.5 h-3.5 text-primary" />
                   <span>Controls</span>
@@ -3283,17 +3794,17 @@ export default function SimulatePage() {
                   <>
                     <Badge
                       data-testid="demo-mode-badge"
-                      className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[11px] font-bold px-2 py-0.5"
+                      className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-bold px-1.5 py-0.5 whitespace-nowrap"
                     >
-                      Demo mode
+                      Demo
                     </Badge>
                     <Button
                       variant="outline"
                       size="sm"
                       data-testid="reset-demo-btn"
                       onClick={() => void applyDemoPreset()}
-                      disabled={isPlaying}
-                      className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10"
+                      disabled={isPlaying || isReplayMode}
+                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 text-xs font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10 whitespace-nowrap"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Reset demo</span>
@@ -3302,31 +3813,32 @@ export default function SimulatePage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1">
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
-                  className="px-2.5 py-1 rounded-lg bg-surface-2 border border-white/10 text-[11px] font-mono font-black flex items-center gap-1.5"
+                  className="px-2 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[11px] font-mono font-black flex items-center gap-1 whitespace-nowrap"
                 >
                   <span className="text-[#22D3EE]">{t["simulate.own"] || "Own"}</span>
-                  <span className="text-foreground">{ownScore}</span>
+                  <span className="text-foreground">{displayOwnScore}</span>
                   <span className="text-muted">-</span>
-                  <span className="text-foreground">{oppScore}</span>
+                  <span className="text-foreground">{displayOppScore}</span>
                   <span className="text-[#FBBF24]">{t["simulate.opp"] || "Opp"}</span>
                 </div>
                 <button
                   type="button"
                   data-testid="reset-score-btn"
+                  disabled={isReplayMode}
                   onClick={() => {
                     setOwnScore(0);
                     setOppScore(0);
                   }}
-                  className="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors"
+                  className="min-h-[44px] sm:min-h-0 px-2 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors whitespace-nowrap"
                 >
                   {t["simulate.resetScore"] || "Reset score"}
                 </button>
-                <span className="text-[11px] font-mono text-muted">
-                  Step {currentStepIdx + 1} of {steps.length || 1}
+                <span className="text-[11px] font-mono text-muted whitespace-nowrap">
+                  Step {isReplayMode ? replayCursor : currentStepIdx + 1} of {isReplayMode ? recordedPlay.steps.length : steps.length || 1}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -3334,7 +3846,7 @@ export default function SimulatePage() {
                     aria-label="1x simulation speed"
                     onClick={() => setSpeed(1)}
                     className={cn(
-                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded text-[10px] font-bold border",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded text-[10px] font-bold border",
                       speed === 1 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
                     )}
                   >
@@ -3345,7 +3857,7 @@ export default function SimulatePage() {
                     aria-label="2x simulation speed"
                     onClick={() => setSpeed(2)}
                     className={cn(
-                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded text-[10px] font-bold border",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded text-[10px] font-bold border",
                       speed === 2 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
                     )}
                   >
@@ -3355,30 +3867,36 @@ export default function SimulatePage() {
               </div>
             </div>
 
-            {/* Team Ratings Strip (Own vs Opp, 4 compact bars 0-100, tabular numbers) */}
-            <SimRatingsStrip
-              ownLabel={t["simulate.own"] || "Own"}
-              oppLabel={t["simulate.opp"] || "Opp"}
-              passingLabel={t["simulate.passing"] || "Passing"}
-              pressLabel={t["simulate.press"] || "Press"}
-              finishingLabel={t["simulate.finishing"] || "Finishing"}
-              defenceLabel={t["simulate.defence"] || "Defence"}
-              own={ratingsStrip.own}
-              opp={ratingsStrip.opp}
-            />
+            {/* Team Ratings Strip (shown above pitch on mobile/tablet; in right controls panel on desktop lg:) */}
+            <div className="lg:hidden w-full">
+              <SimRatingsStrip
+                ownLabel={t["simulate.own"] || "Own"}
+                oppLabel={t["simulate.opp"] || "Opp"}
+                passingLabel={t["simulate.passing"] || "Passing"}
+                pressLabel={t["simulate.press"] || "Press"}
+                finishingLabel={t["simulate.finishing"] || "Finishing"}
+                defenceLabel={t["simulate.defence"] || "Defence"}
+                own={ratingsStrip.own}
+                opp={ratingsStrip.opp}
+              />
+            </div>
 
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
             <div
               ref={simPitchWrapperRef}
-              className="flex-1 min-h-[380px] sm:min-h-[540px] w-full flex items-center justify-center relative"
+              className="w-full lg:flex-1 lg:min-h-0 flex items-center justify-center relative"
+              style={isPortrait && simPitchSize ? { minHeight: `${simPitchSize.height}px` } : undefined}
             >
               <div
                 data-testid="sim-pitch"
                 data-last-pass-mode={sequenceHistory[sequenceHistory.length - 1]?.passMode ?? ""}
                 data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
+                data-replay-mode={isReplayMode ? "true" : "false"}
+                data-replay-step={isReplayMode ? String(replayCursor) : undefined}
+                data-replay-outcome={isReplayMode ? (activeReplayStep?.outcome ?? "initial") : undefined}
                 className={cn(
                   "relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none",
-                  !simPitchSize && "aspect-[68/105] h-[380px] w-auto max-w-full sm:h-auto sm:w-full sm:aspect-[105/68]"
+                  !simPitchSize && "w-full aspect-[68/105] sm:aspect-[105/68]"
                 )}
                 data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
                 onClick={() => {
@@ -3416,7 +3934,7 @@ export default function SimulatePage() {
                   className="absolute inset-0 w-full h-full"
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
-                  style={{ pointerEvents: (activePathways.length > 0 || showZones) && !isDraggingBall ? "auto" : "none" }}
+                  style={{ pointerEvents: !isReplayMode && (activePathways.length > 0 || showZones) && !isDraggingBall ? "auto" : "none" }}
                 >
                   <defs>
                     <marker id="arrow-gold" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -3527,7 +4045,7 @@ export default function SimulatePage() {
                     )}
 
                     {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-                    {activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
+                    {!isReplayMode && activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
                       (() => {
                         const allTokens = [
                           ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
@@ -3723,49 +4241,49 @@ export default function SimulatePage() {
                       })}
 
                     {/* Interception trajectory & marker */}
-                    {interceptionBanner && (
+                    {displayInterceptionBanner && (
                       <g data-testid="interception-point" pointerEvents="none">
                         <line
-                          x1={interceptionBanner.from.x}
-                          y1={interceptionBanner.from.y}
-                          x2={interceptionBanner.point.x}
-                          y2={interceptionBanner.point.y}
+                          x1={displayInterceptionBanner.from.x}
+                          y1={displayInterceptionBanner.from.y}
+                          x2={displayInterceptionBanner.point.x}
+                          y2={displayInterceptionBanner.point.y}
                           stroke="#fb7185"
                           strokeWidth={1.3}
                           vectorEffect="non-scaling-stroke"
                           strokeDasharray="3 2"
                         />
                         <line
-                          x1={interceptionBanner.point.x}
-                          y1={interceptionBanner.point.y}
-                          x2={interceptionBanner.to.x}
-                          y2={interceptionBanner.to.y}
+                          x1={displayInterceptionBanner.point.x}
+                          y1={displayInterceptionBanner.point.y}
+                          x2={displayInterceptionBanner.to.x}
+                          y2={displayInterceptionBanner.to.y}
                           stroke="rgba(251,113,133,0.35)"
                           strokeWidth={0.9}
                           vectorEffect="non-scaling-stroke"
                           strokeDasharray="2 2"
                         />
                         <circle
-                          cx={interceptionBanner.point.x}
-                          cy={interceptionBanner.point.y}
+                          cx={displayInterceptionBanner.point.x}
+                          cy={displayInterceptionBanner.point.y}
                           r="2.4"
                           fill="rgba(244,63,94,0.28)"
                           stroke="#fb7185"
                           strokeWidth="0.6"
                         />
                         <line
-                          x1={interceptionBanner.point.x - 1.2}
-                          y1={interceptionBanner.point.y - 1.2}
-                          x2={interceptionBanner.point.x + 1.2}
-                          y2={interceptionBanner.point.y + 1.2}
+                          x1={displayInterceptionBanner.point.x - 1.2}
+                          y1={displayInterceptionBanner.point.y - 1.2}
+                          x2={displayInterceptionBanner.point.x + 1.2}
+                          y2={displayInterceptionBanner.point.y + 1.2}
                           stroke="#fff1f2"
                           strokeWidth="0.55"
                         />
                         <line
-                          x1={interceptionBanner.point.x + 1.2}
-                          y1={interceptionBanner.point.y - 1.2}
-                          x2={interceptionBanner.point.x - 1.2}
-                          y2={interceptionBanner.point.y + 1.2}
+                          x1={displayInterceptionBanner.point.x + 1.2}
+                          y1={displayInterceptionBanner.point.y - 1.2}
+                          x2={displayInterceptionBanner.point.x - 1.2}
+                          y2={displayInterceptionBanner.point.y + 1.2}
                           stroke="#fff1f2"
                           strokeWidth="0.55"
                         />
@@ -3820,7 +4338,7 @@ export default function SimulatePage() {
                     })()}
 
                     {/* Shoot Option: Goal-ward white dashed lane + chance pill */}
-                    {shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
+                    {!isReplayMode && shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
                       <g
                         onMouseEnter={() => setShotTooltipOpen(true)}
                         onMouseLeave={() => setShotTooltipOpen(false)}
@@ -3900,7 +4418,7 @@ export default function SimulatePage() {
                     ref={laneTooltipRef}
                     data-testid="lane-tooltip"
                     className={cn(
-                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] transition-opacity duration-150",
+                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[clamp(10px,1.25cqi,12px)] min-w-[175px] max-w-[min(245px,62cqi)] transition-opacity duration-150",
                       !laneTooltipPos && (
                         (isPortrait ? activeTooltipInfo.anchor.y >= 22 : activeTooltipInfo.anchor.y > 60)
                           ? "-translate-y-[calc(100%+18px)]"
@@ -4059,71 +4577,80 @@ export default function SimulatePage() {
                 )}
 
                 {/* Interception Banner */}
-                {interceptionBanner && (
+                {displayInterceptionBanner && (
                   <div
                     data-testid="interception-banner"
                     className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md bg-rose-500/95 text-white border-rose-200 flex items-center gap-2 whitespace-nowrap"
                   >
                     <span>
-                      {interceptionBanner.interceptorId
+                      {displayInterceptionBanner.interceptorId
                         ? `${(t["simulate.interceptedBy"] || "Intercepted by {name}").replace(
                             "{name}",
-                            interceptionBanner.name
-                          )}, ${interceptionBanner.chance}% chance`
-                        : `Pass lost, ${interceptionBanner.chance}% chance`}
+                            displayInterceptionBanner.name
+                          )}, ${displayInterceptionBanner.chance}% chance`
+                        : `Pass lost, ${displayInterceptionBanner.chance}% chance`}
                     </span>
                   </div>
                 )}
 
                 {/* Short Shot Result Banner (Part 6) */}
-                {shotResult && (
+                {displayShotResult && (
                   <div
                     data-testid="shot-result-banner"
                     className={cn(
                       "absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95",
-                      shotResult.outcome === "goal"
+                      displayShotResult.outcome === "goal"
                         ? "bg-emerald-500/95 text-slate-950 border-emerald-200"
-                        : shotResult.outcome === "saved"
+                        : displayShotResult.outcome === "saved"
                           ? "bg-amber-400/95 text-slate-950 border-amber-200"
                           : "bg-slate-900/95 text-white border-white/30"
                     )}
                   >
                     <span>
-                      {shotResult.outcome === "goal"
+                      {displayShotResult.outcome === "goal"
                         ? t["simulate.goal"] || "Goal!"
-                        : shotResult.outcome === "saved"
+                        : displayShotResult.outcome === "saved"
                           ? t["simulate.saved"] || "Saved"
-                          : shotResult.outcome === "blocked"
+                          : displayShotResult.outcome === "blocked"
                             ? t["simulate.blocked"] || "Blocked"
                             : t["simulate.offTarget"] || "Off Target"}
                     </span>
-                    <span className="opacity-75">({shotResult.chance}%)</span>
+                    <span className="opacity-75">({displayShotResult.chance}%)</span>
                   </div>
                 )}
 
                 {/* Animated & Draggable Inline SVG Football (22px, at holder's feet, below name label in z-order) */}
                 {(() => {
                   const ballDisplayPos = toDisplayCoords(ballPos.x, ballPos.y, isPortrait);
+                  const isCenteredBall =
+                    isDraggingBall ||
+                    isAnimatingPass ||
+                    isReturning ||
+                    isShooting ||
+                    Boolean(shotBallTarget) ||
+                    isPlayEnded ||
+                    Boolean(displayInterceptionBanner) ||
+                    (isReplayMode && activeReplayStep?.actionType === "shot");
                   return (
                     <div
                       ref={ballOuterRef}
                       data-testid="sim-ball"
                       className={cn(
-                        "absolute select-none cursor-grab active:cursor-grabbing touch-none pointer-events-auto min-w-[44px] min-h-[44px] flex items-center justify-center",
+                        "absolute select-none touch-none min-w-[44px] min-h-[44px] flex items-center justify-center",
+                        isReplayMode ? "cursor-default pointer-events-none" : "cursor-grab active:cursor-grabbing pointer-events-auto",
                         isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget ? "z-40" : "z-[25]"
                       )}
                       style={{
                         left: `${ballDisplayPos.x}%`,
                         top: `${ballDisplayPos.y}%`,
-                        transform:
-                          isDraggingBall || isAnimatingPass || isReturning || isShooting || shotBallTarget || isPlayEnded || Boolean(interceptionBanner)
-                            ? "translate3d(-50%, -50%, 0)"
-                            : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
+                        transform: isCenteredBall
+                          ? "translate3d(-50%, -50%, 0)"
+                          : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
                         transition: isDraggingBall || noBallTransition || prefersReducedMotion
                           ? "none"
                           : isShooting || shotBallTarget
                             ? "left 500ms ease-out, top 500ms ease-out, transform 200ms ease-out"
-                            : interceptionBanner
+                            : displayInterceptionBanner
                               ? "left 480ms ease-out, top 480ms ease-out, transform 200ms ease-out"
                               : "left 600ms ease-in-out, top 600ms ease-in-out, transform 200ms ease-out",
                       }}
@@ -4131,7 +4658,7 @@ export default function SimulatePage() {
                       onPointerMove={handleBallPointerMove}
                       onPointerUp={handleBallPointerUp}
                       onPointerCancel={handleBallPointerCancel}
-                      title="Drag to pass"
+                      title={isReplayMode ? "Replay mode" : "Drag to pass"}
                     >
                       <div className="relative flex items-center justify-center">
                         <div
@@ -4147,7 +4674,7 @@ export default function SimulatePage() {
                           width="22"
                           height="22"
                           viewBox="0 0 24 24"
-                          className="w-[22px] h-[22px] transition-transform duration-150 hover:scale-105 active:scale-95"
+                          className="w-[clamp(18px,2.4cqi,26px)] h-[clamp(18px,2.4cqi,26px)] transition-transform duration-150 hover:scale-105 active:scale-95"
                           style={{ filter: "drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7))" }}
                         >
                           <defs>
@@ -4183,16 +4710,21 @@ export default function SimulatePage() {
 
                 {/* 11 User Players */}
                 {userPlayers.map((p) => {
-                  const hasBall = !isPlayEnded && !interceptionBanner && p.id === activeHolderId;
-                  const isHoveredTarget = p.id === hoveredTargetId;
-                  const isSelectedPasser = p.id === selectedPasserId;
+                  const hasBall =
+                    !(isReplayMode ? Boolean(displayInterceptionBanner) : isPlayEnded || Boolean(interceptionBanner)) &&
+                    p.id === displayHolderId;
+                  const isHoveredTarget = !isReplayMode && p.id === hoveredTargetId;
+                  const isSelectedPasser = !isReplayMode && p.id === selectedPasserId;
                   const displayPos = toDisplayCoords(p.x, p.y, isPortrait);
 
                   return (
                     <div
                       key={`user_${p.id}`}
                       data-testid={`user-player-${p.id}`}
-                      className="absolute z-20 cursor-pointer group select-none min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className={cn(
+                        "absolute z-20 group select-none min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        isReplayMode ? "cursor-default pointer-events-none" : "cursor-pointer"
+                      )}
                       style={{
                         left: `${displayPos.x}%`,
                         top: `${displayPos.y}%`,
@@ -4218,9 +4750,9 @@ export default function SimulatePage() {
                         )}
                         <div className="relative">
                           <div
-                            style={TOKEN_SIZE_STYLE}
+                            style={{ width: "clamp(24px, 4.5cqi, 46px)", height: "clamp(24px, 4.5cqi, 46px)" }}
                             className={cn(
-                              "rounded-full flex items-center justify-center font-black text-[10px] sm:text-xs text-slate-950 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95 overflow-hidden",
+                              "rounded-full flex items-center justify-center font-black text-[clamp(10px,1.4cqi,13px)] text-slate-950 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95 overflow-hidden",
                               "border-[3px] border-[#22D3EE] shadow-[0_0_12px_rgba(34,211,238,0.55)]",
                               hasBall
                                 ? "bg-amber-400 scale-110"
@@ -4248,7 +4780,7 @@ export default function SimulatePage() {
                         </div>
                         <div
                           className={cn(
-                            "relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow select-none",
+                            "relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[clamp(8px,1.25cqi,11px)] font-bold text-white whitespace-nowrap shadow select-none",
                             hasBall || isSelectedPasser || isHoveredTarget ? "block" : "hidden sm:block"
                           )}
                         >
@@ -4289,17 +4821,17 @@ export default function SimulatePage() {
                       >
                         <div className="relative flex flex-col items-center">
                           <div
-                            style={{ width: "clamp(16px, 3.6cqi, 28px)", height: "clamp(16px, 3.6cqi, 28px)" }}
+                            style={{ width: "clamp(20px, 3.8cqi, 38px)", height: "clamp(20px, 3.8cqi, 38px)" }}
                             className={cn(
-                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[9px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[clamp(9px,1.2cqi,11px)] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
-                              blockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
-                              interceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
+                              displayBlockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
+                              displayInterceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
                             )}
                           >
                             <span>{opp.number}</span>
                           </div>
-                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded text-[7px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded text-[clamp(7px,1.05cqi,10px)] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
                             {opp.name}
                           </div>
                         </div>
@@ -4313,7 +4845,7 @@ export default function SimulatePage() {
             {/* Lane Legend Strip (always visible below pitch, never covers tokens) */}
             <div
               data-testid="lane-legend"
-              className="w-full shrink-0 mt-2 px-3 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
+              className="w-full shrink-0 mt-1 px-2.5 py-1 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
             >
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {(["defensive", "fair", "risky", "super_risky"] as const).map((level) => {
@@ -4335,6 +4867,19 @@ export default function SimulatePage() {
                     </div>
                   );
                 })}
+              </div>
+              <div className="hidden lg:flex items-center gap-2 text-[10px] font-mono font-bold text-muted ml-auto mr-1">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#22D3EE]" />
+                  <span>Own</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#FBBF24]" />
+                  <span>Opp</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+                  {currentStep?.phase || "Buildup"}
+                </span>
               </div>
               <button
                 type="button"
@@ -4364,7 +4909,7 @@ export default function SimulatePage() {
             {isHydrated && !firstVisitHintDismissed && (
               <div
                 data-testid="simulate-first-visit-hint"
-                className="w-full shrink-0 mt-2 px-3 py-2 rounded-xl bg-emerald-950/75 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+                className="w-full shrink-0 mt-1 px-3 py-1.5 rounded-xl bg-emerald-950/75 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
               >
                 <span className="leading-snug">
                   {t["simulate.firstVisitHint"] ||
@@ -4381,14 +4926,14 @@ export default function SimulatePage() {
               </div>
             )}
 
-            {/* Coaching Insight Strip + Team Ring Legend */}
-            <div className="w-full shrink-0 mt-2 px-3 py-2 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
+            {/* Coaching Insight Strip + Team Ring Legend (mobile/tablet; condensed into panel + legend on desktop) */}
+            <div className="lg:hidden w-full shrink-0 mt-1 px-2.5 py-1 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
-                <Compass className="w-4 h-4 text-primary shrink-0" />
+                <Compass className="w-3.5 h-3.5 text-primary shrink-0" />
                 <p className="text-xs font-medium text-foreground/90 truncate">
-                  {(manualInsight || currentStep?.insight || simData?.coachingExplanation || "Tactical progression active.")
+                  {displayInsight
                     .split(/\s+/)
-                    .slice(0, 5)
+                    .slice(0, 7)
                     .join(" ")}
                 </p>
               </div>
@@ -4418,7 +4963,7 @@ export default function SimulatePage() {
             />
           )}
 
-          {/* RIGHT: 280px Collapsible Control Panel (Bottom Sheet on < 1024px) */}
+          {/* RIGHT: Collapsible Control Panel (Bottom Sheet on < 1024px) */}
           <div
             ref={mobileControlsRef}
             role={mobileControlsOpen ? "dialog" : undefined}
@@ -4427,14 +4972,14 @@ export default function SimulatePage() {
             tabIndex={mobileControlsOpen ? -1 : undefined}
             data-testid="simulate-controls-panel"
             className={cn(
-              "shrink-0 transition-all duration-200 border bg-surface p-4 flex-col gap-3 shadow-2xl focus:outline-none",
+              "shrink-0 transition-all duration-200 border bg-surface flex-col gap-2.5 shadow-2xl focus:outline-none",
               mobileControlsOpen
-                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-3xl max-h-[72dvh] overflow-y-auto border-white/15 pb-6"
+                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-3xl max-h-[72dvh] overflow-y-auto border-white/15 p-4 pb-6"
                 : "hidden lg:flex rounded-2xl lg:h-full lg:overflow-y-auto",
-              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-14 items-center" : "lg:w-[280px]"
+              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-10 p-1.5 items-center" : "lg:w-[236px] p-3"
             )}
           >
-            <div className="w-full flex items-center justify-between pb-2 border-b border-white/10">
+            <div className="w-full flex items-center justify-between pb-1.5 border-b border-white/10">
               {(!controlPanelCollapsed || mobileControlsOpen) && (
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-primary" />
@@ -4453,9 +4998,10 @@ export default function SimulatePage() {
               </button>
               <button
                 type="button"
+                data-testid="toggle-controls-panel"
                 aria-label={controlPanelCollapsed ? "Expand controls panel" : "Collapse controls panel"}
                 onClick={() => setControlPanelCollapsed(!controlPanelCollapsed)}
-                className="hidden lg:flex p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
+                className="hidden lg:flex min-w-[32px] min-h-[32px] items-center justify-center p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
                 title={controlPanelCollapsed ? "Expand panel" : "Collapse panel"}
               >
                 {controlPanelCollapsed ? (
@@ -4467,7 +5013,35 @@ export default function SimulatePage() {
             </div>
 
             {(!controlPanelCollapsed || mobileControlsOpen) && (
-              <div className="space-y-3.5 w-full">
+              <div className="space-y-3 w-full">
+                {currentActiveManager && (
+                  <div className="hidden lg:flex items-center gap-2 px-2 py-1.5 rounded-xl bg-surface-2 border border-amber-400/25">
+                    <img
+                      src={(TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg").replace(/\.jpg$/i, ".webp")}
+                      alt={currentActiveManager.manager}
+                      width={24}
+                      height={24}
+                      className="w-6 h-6 rounded-md object-cover object-top border border-amber-400/50 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black text-amber-400 uppercase truncate">{currentActiveManager.manager}</p>
+                      <p className="text-[9px] text-foreground/75 truncate">{currentActiveManager.instruction}</p>
+                    </div>
+                  </div>
+                )}
+                <div className="hidden lg:block">
+                  <SimRatingsStrip
+                    stacked
+                    ownLabel={t["simulate.own"] || "Own"}
+                    oppLabel={t["simulate.opp"] || "Opp"}
+                    passingLabel={t["simulate.passing"] || "Passing"}
+                    pressLabel={t["simulate.press"] || "Press"}
+                    finishingLabel={t["simulate.finishing"] || "Finishing"}
+                    defenceLabel={t["simulate.defence"] || "Defence"}
+                    own={ratingsStrip.own}
+                    opp={ratingsStrip.opp}
+                  />
+                </div>
                 {/* 1. Match Scenario */}
                 <div className="space-y-1">
                   <label className="text-[10px] font-black uppercase tracking-wider text-muted">
