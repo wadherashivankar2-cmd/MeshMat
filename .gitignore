@@ -61,3 +61,6 @@ temp/
 
 # Calibration raw open data
 tools/calibration/raw/
+
+test-results/
+playwright-report/
