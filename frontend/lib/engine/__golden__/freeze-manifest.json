@@ -1,0 +1,19 @@
+{
+  "files": {
+    "frontend/lib/engine/actions.ts": "e5bd08a673bcf48dabf98d36adf5c701504593d2c712f31eb766e43811e1b1d1",
+    "frontend/lib/engine/adapter.ts": "e602e9e94290611717875f61956e80487b67d102016f128c9d2815af0c767b7a",
+    "frontend/lib/engine/attributes.ts": "e7612f6ca8226ae3b7b6caa5a6ac37850cef7cdbe1370978f99690bfdc9e2663",
+    "frontend/lib/engine/config.ts": "fba19aaae8011d047450ff6499414ed1fc8159e61f7802e2447c285608a34177",
+    "frontend/lib/engine/dynamicZone.ts": "1b96c59fd14283b46ba31bf413a079bf94810fbe9eaacf81a62c009f6cd96f53",
+    "frontend/lib/engine/effective.ts": "d030411b3088a17ab7e7af7c2964c13f4acac53cf92723db1e5f33b1f7799f7f",
+    "frontend/lib/engine/formation.ts": "5806487b066a89879756d6e7d5906a916b1b467fb8993479699e3407077a3731",
+    "frontend/lib/engine/index.ts": "0db9d1cd9e3dc332535fa0b00602cff0bbbfb054785c1a077dc88f3d94b7016a",
+    "frontend/lib/engine/playstyle.ts": "fe355a4c01779124033825b7f4e3d5570e5b745e17bb5e7ad24c3853fa4b3084",
+    "frontend/lib/engine/positions.ts": "6cd8cd1bcaa73bbaa36f00e5b0cbb4c450fa13e5fed046837ea64a1567b747b0",
+    "frontend/lib/engine/probability.ts": "d27fd7c58f5e32a597a9cbaf6bfd3f38001d81c1dc0464f330e74a2735c52f9c",
+    "frontend/lib/engine/rng.ts": "e8e330ec58b43697ae945fb6844c14351026550796f96625fe7d736148e75ff2",
+    "frontend/lib/engine/roles.ts": "3b9a55b7c7900512e39e9fc0b2223cff4a809650f2dc7d6d61ea508568071e22",
+    "frontend/lib/engine/types.ts": "bd23f2a81cd097c9447735ffac162fddcec72919b1c6f9c92f781bca7fdc5fa3",
+    "tools/calibration/output/base_rates.json": "5c83bdb85740bfc9f52097772d2829b98ae2bfe07c990ec99b452f622d169c12"
+  }
+}
