@@ -1990,7 +1990,37 @@ export default function SimulatePage() {
     });
 
     let lanes = res.value;
-    if (
+    if (scenarioMode === "open_play" && passTypeMode === "through" && lanes.length > 0) {
+      // Only genuine forward unlocked through-ball candidates are evaluated as throughBall;
+      // backward/sideways or locked lanes remain ordinary passes.
+      const passLanes = evaluateSimulateLanes({
+        userPlayers: settledSnapshot.userPlayers,
+        opponentPlayers: settledSnapshot.opponentPlayers,
+        ballHolderId: settledSnapshot.ballHolderId,
+        squadFormation: squadFormationId,
+        opponentStrength,
+        selectedManager,
+        playstyle,
+        passRisk,
+        tempo,
+        passDelivery: "feet",
+        scenarioMode,
+        slotAnchors: userSlotAnchorsPct,
+      }).value;
+      const engineUsers = toEngineTeam(settledSnapshot.userPlayers, { isOpponent: false }).value;
+      const holder = engineUsers.find((p) => p.player.id === settledSnapshot.ballHolderId);
+      if (holder) {
+        const throughMap = new Map(
+          lanes
+            .filter((item) => {
+              const recv = engineUsers.find((u) => u.player.id === item.targetId);
+              return Boolean(recv && recv.x > holder.x + 2.0 && item.evaluation.unlocked);
+            })
+            .map((item) => [item.targetId, item])
+        );
+        lanes = passLanes.map((pItem) => throughMap.get(pItem.targetId) ?? pItem);
+      }
+    } else if (
       scenarioMode === "open_play" &&
       passTypeMode === "auto" &&
       lanes.length > 0 &&
@@ -3068,8 +3098,16 @@ export default function SimulatePage() {
   const resolveUiPassMode = useCallback(
     (fromId: string, toId: string): "pass" | "through_ball" => {
       if (passTypeMode === "feet") return "pass";
-      if (passTypeMode === "through") return "through_ball";
       if (scenarioMode === "throw_in") return "pass";
+      if (passTypeMode === "through") {
+        const matched = activePathways.find(
+          (p) => p.from_player_id === fromId && p.to_player_id === toId
+        );
+        if (matched) return matched.pass_mode;
+        const fromP = effectiveUserPlayers.find((p) => p.id === fromId);
+        const toP = effectiveUserPlayers.find((p) => p.id === toId);
+        return fromP && toP && toP.x > fromP.x + 2 ? "through_ball" : "pass";
+      }
 
       const engineUsers = toEngineTeam(effectiveUserPlayers, { isOpponent: false }).value;
       const engineOpps = toEngineTeam(effectiveOpponentPlayers, {
@@ -4449,6 +4487,14 @@ export default function SimulatePage() {
                           className="font-mono font-black text-emerald-300 text-[10px]"
                         >
                           {activeTooltipInfo.pathway.success_prob}%
+                        </span>
+                        <span
+                          data-testid="lane-tooltip-type"
+                          className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-white/10 text-slate-200"
+                        >
+                          {activeTooltipInfo.passType === "throughBall" || activeTooltipInfo.pathway.pass_mode === "through_ball"
+                            ? "Through Ball"
+                            : "Pass"}
                         </span>
                         <span
                           data-testid="lane-tooltip-tier"
