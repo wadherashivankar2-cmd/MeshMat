@@ -537,6 +537,34 @@ function main() {
       avgRate: evalScenarioFkShot("Average"),
       strongRate: evalScenarioFkShot("Strong"),
     },
+    ...(raw.passes.long_by_band
+      ? [
+          {
+            cell: "pass: avg_passers_by_band: 30-35m",
+            data: raw.passes.long_by_band["30-35m"],
+            avgRate: evalCellPassDist(30, 35, "longBall", -1, "Average", 113),
+            strongRate: evalCellPassDist(30, 35, "longBall", -1, "Strong", 113),
+          },
+          {
+            cell: "pass: avg_passers_by_band: 35-40m",
+            data: raw.passes.long_by_band["35-40m"],
+            avgRate: evalCellPassDist(35, 40, "longBall", -1, "Average", 114),
+            strongRate: evalCellPassDist(35, 40, "longBall", -1, "Strong", 114),
+          },
+          {
+            cell: "pass: avg_passers_by_band: 40-50m",
+            data: raw.passes.long_by_band["40-50m"],
+            avgRate: evalCellPassDist(40, 50, "longBall", -1, "Average", 115),
+            strongRate: evalCellPassDist(40, 50, "longBall", -1, "Strong", 115),
+          },
+          {
+            cell: "pass: avg_passers_by_band: 50+m",
+            data: raw.passes.long_by_band["50+m"],
+            avgRate: evalCellPassDist(50, 60, "longBall", -1, "Average", 116),
+            strongRate: evalCellPassDist(50, 60, "longBall", -1, "Strong", 116),
+          },
+        ]
+      : []),
   ];
 
   if (process.argv.includes("--json")) {

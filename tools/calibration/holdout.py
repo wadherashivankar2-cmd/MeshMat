@@ -113,6 +113,12 @@ def extract_fold(match_ids: list[int], label: str, out_path: Path) -> dict:
                 "not_under_pressure": ebr.wilson_ci(int(pass_df[~pass_df["under_pressure"]]["success"].sum()), int((~pass_df["under_pressure"]).sum())),
             },
             "long_over_35m": ebr.wilson_ci(int(pass_df[pass_df["dist_m"] > 35.0]["success"].sum()), int((pass_df["dist_m"] > 35.0).sum())),
+            "long_by_band": {
+                "30-35m": ebr.wilson_ci(int(pass_df[(pass_df["dist_m"] >= 30.0) & (pass_df["dist_m"] < 35.0)]["success"].sum()), int(((pass_df["dist_m"] >= 30.0) & (pass_df["dist_m"] < 35.0)).sum())),
+                "35-40m": ebr.wilson_ci(int(pass_df[(pass_df["dist_m"] >= 35.0) & (pass_df["dist_m"] < 40.0)]["success"].sum()), int(((pass_df["dist_m"] >= 35.0) & (pass_df["dist_m"] < 40.0)).sum())),
+                "40-50m": ebr.wilson_ci(int(pass_df[(pass_df["dist_m"] >= 40.0) & (pass_df["dist_m"] < 50.0)]["success"].sum()), int(((pass_df["dist_m"] >= 40.0) & (pass_df["dist_m"] < 50.0)).sum())),
+                "50+m": ebr.wilson_ci(int(pass_df[pass_df["dist_m"] >= 50.0]["success"].sum()), int((pass_df["dist_m"] >= 50.0).sum())),
+            },
         },
         "shots": {
             "non_penalty_non_fk_overall": ebr.wilson_ci(int(open_shots["success"].sum()), len(open_shots)),
@@ -139,7 +145,8 @@ def fit_on_fold(fold_rates: dict, fold_path: Path) -> None:
 
 
 def summarize_holdout(name: str, rows: list[dict]) -> dict:
-    inside_cnt = sum(1 for r in rows if r["inside"])
+    core_rows = [r for r in rows if not r["cell"].startswith("pass: avg_passers_by_band:")]
+    inside_cnt = sum(1 for r in core_rows if r["inside"])
     misses = [
         {
             "cell": r["cell"],
@@ -153,11 +160,11 @@ def summarize_holdout(name: str, rows: list[dict]) -> dict:
         for r in rows
     ]
     top_misses = sorted(
-        [m for m in misses if not m["inside"]],
+        [m for m in misses if not m["inside"] and not m["cell"].startswith("pass: avg_passers_by_band:")],
         key=lambda x: abs(x["diffPp"]),
         reverse=True,
     )[:5]
-    print(f"\n=== {name}: {inside_cnt}/{len(rows)} cells INSIDE 95% Wilson CI ===")
+    print(f"\n=== {name}: {inside_cnt}/{len(core_rows)} existing cells INSIDE 95% Wilson CI ===")
     print("Cell | Data Rate | 95% Wilson CI | Engine (Strong) | Diff (pp) | Status")
     print("---|---|---|---|---|---")
     for m in misses:
