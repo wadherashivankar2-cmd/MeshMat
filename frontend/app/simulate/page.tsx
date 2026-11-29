@@ -382,12 +382,12 @@ function computeProgressionValueAndW(
     Math.min(
       1.6,
       progCfg.baseValue +
-        progCfg.metresGainWeight *
-          (0.35 + blendedDirectness * progCfg.directnessShift) *
-          metresGain +
-        progCfg.lineBreakBonus * lineBreak +
-        progCfg.zoneThreatWeight * zoneThreat +
-        shortLinkPref
+      progCfg.metresGainWeight *
+      (0.35 + blendedDirectness * progCfg.directnessShift) *
+      metresGain +
+      progCfg.lineBreakBonus * lineBreak +
+      progCfg.zoneThreatWeight * zoneThreat +
+      shortLinkPref
     )
   );
   return { progressionValue, w };
@@ -1433,6 +1433,7 @@ export default function SimulatePage() {
   // Own XI always renders from the squad store, with step/manager play positions applied on top
   const activeUserPlayers = useMemo(() => {
     const stored = isHydrated ? getStoredSquad() : null;
+    const hasPlaymaker06 = Boolean(stored?.players.some((pl) => pl.id === "ply_06"));
     const rawBase =
       stored && stored.players.length > 0
         ? stored.players.map((p, idx) => ({
@@ -1443,7 +1444,7 @@ export default function SimulatePage() {
           x: p.x,
           y: p.y,
           role: p.position,
-          isBallHolder: idx === 5 || p.id === "ply_06",
+          isBallHolder: hasPlaymaker06 ? p.id === "ply_06" : idx === 5,
           tacticalRole: p.significantFactor || "Playmaker",
           significantFactor: p.significantFactor || "Anchor",
           strengths: p.strengths,
@@ -1715,8 +1716,8 @@ export default function SimulatePage() {
     const recordedOpps =
       outcome === "saved"
         ? effectiveOpponentPlayers.map((opp, idx) =>
-            idx === 0 || opp.position === "GK" ? { ...opp, x: targetCoords.x, y: targetCoords.y } : opp
-          )
+          idx === 0 || opp.position === "GK" ? { ...opp, x: targetCoords.x, y: targetCoords.y } : opp
+        )
         : effectiveOpponentPlayers;
 
     appendRecordedStep(
@@ -2792,8 +2793,8 @@ export default function SimulatePage() {
 
         const nextOppsOnIntercept = ic
           ? opponentPlayers.map((opp) =>
-              opp.id === ic.id ? { ...opp, x: interceptPoint.x, y: interceptPoint.y } : opp
-            )
+            opp.id === ic.id ? { ...opp, x: interceptPoint.x, y: interceptPoint.y } : opp
+          )
           : opponentPlayers;
 
         const bannerName = ic ? ic.name : "Opposition";
@@ -3301,10 +3302,10 @@ export default function SimulatePage() {
       const fromId = selectedPasserId || ballHolder?.id;
       const coords =
         typeof clientX === "number" &&
-        typeof clientY === "number" &&
-        Number.isFinite(clientX) &&
-        Number.isFinite(clientY) &&
-        (clientX !== 0 || clientY !== 0)
+          typeof clientY === "number" &&
+          Number.isFinite(clientX) &&
+          Number.isFinite(clientY) &&
+          (clientX !== 0 || clientY !== 0)
           ? { x: clientX, y: clientY }
           : lastDragClientPosRef.current;
 
@@ -3437,21 +3438,21 @@ export default function SimulatePage() {
     ? activeReplayStep &&
       (activeReplayStep.outcome === "intercepted" || activeReplayStep.outcome === "lost")
       ? {
-          name: activeReplayStep.interceptorName || "Opposition",
-          interceptorId: activeReplayStep.interceptorId ?? null,
-          chance: activeReplayStep.chancePct ?? 0,
-          point: activeReplayStep.interceptionPoint ?? activeReplayStep.ballPos,
-          from: activeReplayStep.fromCoords ?? activeReplayStep.ballPos,
-          to: activeReplayStep.toCoords ?? activeReplayStep.ballPos,
-        }
+        name: activeReplayStep.interceptorName || "Opposition",
+        interceptorId: activeReplayStep.interceptorId ?? null,
+        chance: activeReplayStep.chancePct ?? 0,
+        point: activeReplayStep.interceptionPoint ?? activeReplayStep.ballPos,
+        from: activeReplayStep.fromCoords ?? activeReplayStep.ballPos,
+        to: activeReplayStep.toCoords ?? activeReplayStep.ballPos,
+      }
       : null
     : interceptionBanner;
   const displayShotResult = isReplayMode
     ? activeReplayStep && activeReplayStep.actionType === "shot"
       ? {
-          outcome: activeReplayStep.outcome as "goal" | "saved" | "blocked" | "off_target",
-          chance: activeReplayStep.chancePct ?? 0,
-        }
+        outcome: activeReplayStep.outcome as "goal" | "saved" | "blocked" | "off_target",
+        chance: activeReplayStep.chancePct ?? 0,
+      }
       : null
     : shotResult;
   const displayInsight = isReplayMode
@@ -4585,9 +4586,9 @@ export default function SimulatePage() {
                     <span>
                       {displayInterceptionBanner.interceptorId
                         ? `${(t["simulate.interceptedBy"] || "Intercepted by {name}").replace(
-                            "{name}",
-                            displayInterceptionBanner.name
-                          )}, ${displayInterceptionBanner.chance}% chance`
+                          "{name}",
+                          displayInterceptionBanner.name
+                        )}, ${displayInterceptionBanner.chance}% chance`
                         : `Pass lost, ${displayInterceptionBanner.chance}% chance`}
                     </span>
                   </div>
