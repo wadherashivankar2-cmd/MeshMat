@@ -1,23 +1,39 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { TacticalLoader } from "@/components/tactical-loader";
+import React, { useEffect, useState } from "react";
+import { GraphExplorer } from "@/components/graph/graph-explorer";
+import {
+  getOfflineSnapshot,
+  loadGraphSnapshot,
+  type GraphLoadResult,
+} from "@/lib/graph/client";
 
 export default function IntelligencePage() {
-  const router = useRouter();
+  const [graphState, setGraphState] = useState<GraphLoadResult>(() => ({
+    mode: "snapshot",
+    snapshot: getOfflineSnapshot(),
+  }));
 
   useEffect(() => {
-    router.replace("/simulate?tab=rangnick");
-  }, [router]);
+    const hasConfiguredApi = Boolean(process.env.NEXT_PUBLIC_API_URL?.trim());
+    const wantsLive =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("live") === "1";
 
-  return (
-    <div className="min-h-[70vh] flex items-center justify-center">
-      <TacticalLoader
-        isLoading={true}
-        delayMs={0}
-        label="Redirecting to Coach Rangnick Tactical Intelligence..."
-      />
-    </div>
-  );
+    if (!hasConfiguredApi && !wantsLive) {
+      return;
+    }
+
+    let active = true;
+    loadGraphSnapshot().then((result) => {
+      if (active) {
+        setGraphState(result);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return <GraphExplorer mode={graphState.mode} snapshot={graphState.snapshot} />;
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -400,6 +401,15 @@ export default function HomePage() {
       </section>
 
       <Credits variant="footer" />
+
+      <footer className="pb-4 flex justify-center">
+        <Link
+          href="/intelligence"
+          className="min-h-[44px] inline-flex items-center px-3 text-xs font-mono text-muted hover:text-foreground underline underline-offset-4 transition-colors"
+        >
+          Relate graph
+        </Link>
+      </footer>
 
       {/* Modals & Loaders */}
       <CreateTeamModal

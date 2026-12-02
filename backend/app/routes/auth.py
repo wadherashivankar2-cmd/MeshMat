@@ -169,7 +169,7 @@ def try_demo(
         set_session_cookie(response, token)
         return {
             "status": "ok",
-            "member": updated_session.member.model_dump(),
+            "member": member_info.model_copy(update={"role": updated_session.role}).model_dump(),
             "token": token,
             "is_demo": True,
         }
