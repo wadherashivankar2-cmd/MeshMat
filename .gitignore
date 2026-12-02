@@ -37,6 +37,9 @@ ENV/
 # Databases & local stores
 data/access.db
 data/access.db*
+data/runtime/
+backend/data/graph.rl
+backend/data/access.db*
 *.sqlite
 *.sqlite3
 *.db

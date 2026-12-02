@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 # Ensure backend directory is in sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.relate_client import RelateClient, get_relate_client
+from app.relate_client import DEFAULT_RUNTIME_GRAPH_PATH, RelateClient, get_relate_client
 from app import queries
 
 
@@ -295,7 +295,7 @@ def seed_database(client: Optional[RelateClient] = None, db_path: Optional[str] 
 
 def main():
     parser = argparse.ArgumentParser(description="Seed Relate graph with football intelligence demo data")
-    parser.add_argument("--db-path", default=os.getenv("RELATE_GRAPH_PATH", "data/graph.rl"), help="Path to Relate database file")
+    parser.add_argument("--db-path", default=os.getenv("RELATE_GRAPH_PATH", str(DEFAULT_RUNTIME_GRAPH_PATH)), help="Path to Relate database file")
     args = parser.parse_args()
 
     print(f"[*] Seeding Relate database at: {args.db_path}")

@@ -17,7 +17,21 @@ import sqlite3
 import threading
 import time
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_SQLITE_PATH = REPO_ROOT / "data" / "runtime" / "access.db"
+
+
+def resolve_sqlite_path(db_path: Optional[str] = None) -> str:
+    """Resolve the SQLite path independently of current working directory."""
+    if db_path is not None:
+        return str(db_path)
+    env_path = os.getenv("ACCESS_DB_PATH") or os.getenv("SQLITE_DB_PATH")
+    if env_path:
+        return env_path
+    return str(DEFAULT_SQLITE_PATH)
 
 
 # ---------------------------------------------------------------------------
@@ -160,13 +174,17 @@ class Neo4jAuraGraphAdapter(GraphAdapter):
 # ---------------------------------------------------------------------------
 
 class SQLiteRelationalAdapter(RelationalAdapter):
-    """SQLite adapter backed by data/access.db (local dev / hackathon)."""
+    """SQLite adapter backed by data/runtime/access.db (local dev / hackathon)."""
 
-    def __init__(self, db_path: str = "data/access.db"):
-        self._db_path = db_path
+    def __init__(self, db_path: Optional[str] = None):
+        self._db_path = resolve_sqlite_path(db_path)
         self._lock = threading.Lock()
 
     def _conn(self) -> sqlite3.Connection:
+        if self._db_path != ":memory:":
+            parent = os.path.dirname(self._db_path)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
         conn = sqlite3.connect(self._db_path, timeout=10)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")

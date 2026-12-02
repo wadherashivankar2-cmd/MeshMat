@@ -15,8 +15,43 @@ Handles:
 
 import concurrent.futures
 import os
+import shutil
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 import relate
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SEED_GRAPH_PATH = REPO_ROOT / "data" / "seed" / "graph.rl"
+DEFAULT_RUNTIME_GRAPH_PATH = REPO_ROOT / "data" / "runtime" / "graph.rl"
+
+
+def resolve_graph_path(db_path: Optional[str] = None) -> str:
+    """Resolve the Relate graph store path independently of current working directory."""
+    if db_path is not None:
+        return str(db_path)
+    env_path = os.getenv("RELATE_GRAPH_PATH")
+    if env_path:
+        return env_path
+    return str(DEFAULT_RUNTIME_GRAPH_PATH)
+
+
+def ensure_runtime_graph(
+    target_path: Path | str = DEFAULT_RUNTIME_GRAPH_PATH,
+    seed_path: Path | str = DEFAULT_SEED_GRAPH_PATH,
+) -> bool:
+    """Copy the committed seed graph to the runtime path if missing. Returns True if copied."""
+    target_str = str(target_path)
+    if target_str == ":memory:":
+        return False
+    target = Path(target_str)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        return False
+    seed = Path(seed_path)
+    if seed.exists():
+        shutil.copy2(seed, target)
+        return True
+    return False
 
 
 class RelateClientError(Exception):
@@ -40,11 +75,7 @@ class RelateClient:
     _instance: Optional["RelateClient"] = None
 
     def __init__(self, db_path: Optional[str] = None):
-        if db_path is None:
-            # Respect RELATE_GRAPH_PATH env var, defaulting to data/graph.rl
-            self.db_path = os.getenv("RELATE_GRAPH_PATH", "data/graph.rl")
-        else:
-            self.db_path = db_path
+        self.db_path = resolve_graph_path(db_path)
         self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate_worker")
         self._conn: Optional[relate.Connection] = None
 
@@ -87,6 +118,9 @@ class RelateClient:
     def _do_connect(self) -> relate.Connection:
         if self._conn is None:
             if self.db_path != ":memory:":
+                resolved = Path(self.db_path).resolve()
+                if resolved == DEFAULT_RUNTIME_GRAPH_PATH.resolve():
+                    ensure_runtime_graph(resolved, DEFAULT_SEED_GRAPH_PATH)
                 parent = os.path.dirname(self.db_path)
                 if parent and not os.path.exists(parent):
                     os.makedirs(parent, exist_ok=True)
