@@ -1,0 +1,103 @@
+/* D17a Cosmetic FX Styles: transform & opacity only, full prefers-reduced-motion support */
+
+.fx-flip-scene {
+  perspective: 900px;
+}
+
+.fx-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fx-flip-inner[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.fx-flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: opacity 200ms ease;
+}
+
+.fx-flip-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-flip-scene {
+    perspective: none;
+  }
+  .fx-flip-inner {
+    transform-style: flat;
+    transition: none;
+  }
+  .fx-flip-inner[data-flipped="true"] {
+    transform: none;
+  }
+  .fx-flip-face {
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    transition: none;
+  }
+  .fx-flip-face-back {
+    transform: none;
+  }
+}
+
+/* Blueprint pitch line reveal */
+@keyframes fx-blueprint-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0.45;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.fx-blueprint-active path,
+.fx-blueprint-active rect,
+.fx-blueprint-active line,
+.fx-blueprint-active circle {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: fx-blueprint-draw 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-blueprint-active path,
+  .fx-blueprint-active rect,
+  .fx-blueprint-active line,
+  .fx-blueprint-active circle {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
+
+/* Gravity fall & fade */
+@keyframes fx-gravity-fall {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--fx-dx, 0px), var(--fx-dy, 240px), 0) scale(0.82);
+    opacity: 0;
+  }
+}
+
+.fx-gravity-token {
+  animation: fx-gravity-fall 640ms cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-gravity-token {
+    animation: none;
+    opacity: 0;
+  }
+}

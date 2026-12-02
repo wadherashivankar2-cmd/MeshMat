@@ -43,6 +43,8 @@ import { cn } from "@/lib/utils";
 import { useIsPortraitPitch, toLogicalCoords } from "@/components/pitch-utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { overallRating, toEnginePlayer } from "@/lib/engine";
+import { useBlueprintReveal } from "@/components/fx/blueprint-reveal";
+import { FlipCard } from "@/components/fx/flip-card";
 
 export interface TacticalPitchProps {
   roster: PlayerRosterItem[];
@@ -201,6 +203,7 @@ export function TacticalPitch({
   const [selectedBenchPlayer, setSelectedBenchPlayer] = useState<PlayerRosterItem | null>(null);
   const suppressNextClickRef = useRef(false);
   const isPortrait = useIsPortraitPitch();
+  const blueprintActive = useBlueprintReveal();
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -614,6 +617,10 @@ export function TacticalPitch({
                 ))}
 
                 {/* Pitch Outer Boundary Line (fills the 105 x 68 container with 0 margin) */}
+                <g
+                  data-testid="pitch-blueprint-lines"
+                  className={blueprintActive ? "fx-blueprint-active" : undefined}
+                >
                 <rect
                   x="0"
                   y="0"
@@ -621,6 +628,7 @@ export function TacticalPitch({
                   height="68"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.5"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
 
                 {/* Halfway Line */}
@@ -631,6 +639,7 @@ export function TacticalPitch({
                   y2="68"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.35"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
 
                 {/* Center Circle & Spot */}
@@ -640,6 +649,7 @@ export function TacticalPitch({
                   r="9.15"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.35"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
                 <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
 
@@ -651,6 +661,7 @@ export function TacticalPitch({
                   height="40.4"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.35"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
                 <rect
                   x="0"
@@ -659,6 +670,7 @@ export function TacticalPitch({
                   height="18.4"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.3"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
                 <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
                 <path
@@ -666,6 +678,7 @@ export function TacticalPitch({
                   stroke="var(--pitch-line)"
                   strokeWidth="0.3"
                   fill="none"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
 
                 {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
@@ -676,6 +689,7 @@ export function TacticalPitch({
                   height="40.4"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.35"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
                 <rect
                   x="99.5"
@@ -684,6 +698,7 @@ export function TacticalPitch({
                   height="18.4"
                   stroke="var(--pitch-line)"
                   strokeWidth="0.3"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
                 <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
                 <path
@@ -691,13 +706,15 @@ export function TacticalPitch({
                   stroke="var(--pitch-line)"
                   strokeWidth="0.3"
                   fill="none"
+                  pathLength={blueprintActive ? 1 : undefined}
                 />
 
                 {/* Corner Arcs */}
-                <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
-                <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
-                <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
-                <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                </g>
               </g>
             </svg>
 
@@ -889,26 +906,26 @@ export function TacticalPitch({
                         </p>
                       </div>
                     ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
-                      {benchGroups.map((group) => {
-                        const GroupIcon = group.icon;
-                        return (
-                          <div
-                            key={group.key}
-                            className={cn(
-                              "rounded-[16px] border bg-slate-900/75 backdrop-blur-xl p-2.5 flex flex-col gap-2",
-                              group.border
-                            )}
-                          >
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
-                                <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
-                                <span className="text-xs font-bold text-foreground">{group.title}</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
+                        {benchGroups.map((group) => {
+                          const GroupIcon = group.icon;
+                          return (
+                            <div
+                              key={group.key}
+                              className={cn(
+                                "rounded-[16px] border bg-slate-900/75 backdrop-blur-xl p-2.5 flex flex-col gap-2",
+                                group.border
+                              )}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-1.5">
+                                  <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
+                                  <span className="text-xs font-bold text-foreground">{group.title}</span>
+                                </div>
+                                <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
+                                  {group.players.length}
+                                </span>
                               </div>
-                              <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
-                                {group.players.length}
-                              </span>
-                            </div>
 
                             {group.players.length > 0 ? (
                               <div className="grid grid-cols-1 gap-1.5">
@@ -946,85 +963,87 @@ export function TacticalPitch({
                                     )}
                                     title={`Tap to select ${player.name}, or drag onto slot`}
                                   >
-                                    <div className="relative shrink-0">
-                                      <div
-                                        className={cn(
-                                          "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
-                                          player.leadershipRole === "captain"
-                                            ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
-                                            : player.leadershipRole === "vice_captain"
-                                              ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
-                                              : "border-white/25",
-                                          getAvatarColorClass(player.name || player.id)
-                                        )}
-                                      >
-                                        {player.avatarUrl ? (
-                                          <img
-                                            src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
-                                            alt={player.name}
-                                            width={40}
-                                            height={40}
-                                            loading="lazy"
-                                            decoding="async"
-                                            className="w-full h-full object-cover object-top"
-                                          />
-                                        ) : (
-                                          <span>{getPlayerInitials(player.name)}</span>
-                                        )}
-                                      </div>
-                                      {player.leadershipRole === "captain" && (
-                                        <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
-                                          C
-                                        </span>
-                                      )}
-                                      {player.leadershipRole === "vice_captain" && (
-                                        <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
-                                          VC
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center justify-between gap-1">
-                                        <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
-                                          {player.name}
-                                        </span>
-                                        <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
-                                          #{player.number}
-                                        </span>
-                                      </div>
-                                      <div className="flex items-center gap-1.5 mt-0.5">
-                                        <span
-                                          data-testid={`bench-ovr-${player.id}`}
-                                          className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                                    <FlipCard player={player}>
+                                      <div className="relative shrink-0">
+                                        <div
+                                          className={cn(
+                                            "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
+                                            player.leadershipRole === "captain"
+                                              ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
+                                              : player.leadershipRole === "vice_captain"
+                                                ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
+                                                : "border-white/25",
+                                            getAvatarColorClass(player.name || player.id)
+                                          )}
                                         >
-                                          {overallRating(toEnginePlayer(player).value, player.position).value}
-                                        </span>
-                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
-                                          {player.position}
-                                        </span>
+                                          {player.avatarUrl ? (
+                                            <img
+                                              src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
+                                              alt={player.name}
+                                              width={40}
+                                              height={40}
+                                              loading="lazy"
+                                              decoding="async"
+                                              className="w-full h-full object-cover object-top"
+                                            />
+                                          ) : (
+                                            <span>{getPlayerInitials(player.name)}</span>
+                                          )}
+                                        </div>
                                         {player.leadershipRole === "captain" && (
-                                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
+                                          <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
                                             C
                                           </span>
                                         )}
                                         {player.leadershipRole === "vice_captain" && (
-                                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
+                                          <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
                                             VC
                                           </span>
                                         )}
                                       </div>
-                                    </div>
+
+                                      <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between gap-1">
+                                          <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                                            {player.name}
+                                          </span>
+                                          <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
+                                            #{player.number}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                          <span
+                                            data-testid={`bench-ovr-${player.id}`}
+                                            className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                                          >
+                                            {overallRating(toEnginePlayer(player).value, player.position).value}
+                                          </span>
+                                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
+                                            {player.position}
+                                          </span>
+                                          {player.leadershipRole === "captain" && (
+                                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
+                                              C
+                                            </span>
+                                          )}
+                                          {player.leadershipRole === "vice_captain" && (
+                                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
+                                              VC
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </FlipCard>
                                   </div>
                                 ))}
-                              </div>
-                            ) : (
-                              <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                                </div>
+                              ) : (
+                                <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                 )}

@@ -10,6 +10,12 @@ import {
 } from "@/lib/graph/client";
 import { GRAPH_STRINGS, type GraphNodeType } from "@/lib/graph/strings";
 import { cn } from "@/lib/utils";
+import { Layers } from "lucide-react";
+import {
+  computeExplodedLayout,
+  ExplodedLayerBackdrops,
+} from "@/components/fx/exploded-graph-view";
+import { FX_STRINGS } from "@/components/fx/strings";
 
 const NODE_COLORS: Record<
   GraphNodeType,
@@ -132,6 +138,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(
     defaultSelectedKey
   );
+  const [exploded, setExploded] = useState(false);
 
   const activeKey =
     selectedKey && model.nodesByKey[selectedKey]
@@ -162,6 +169,15 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
 
     return { positions: pos, svgWidth: width, svgHeight: height };
   }, [model]);
+
+  const explodedLayout = useMemo(
+    () => (exploded ? computeExplodedLayout(model.nodes, COLUMNS) : null),
+    [exploded, model.nodes]
+  );
+
+  const activePositions = explodedLayout ? explodedLayout.positions : positions;
+  const activeWidth = explodedLayout ? explodedLayout.svgWidth : svgWidth;
+  const activeHeight = explodedLayout ? explodedLayout.svgHeight : svgHeight;
 
   const connectedEdges = useMemo(() => {
     if (!selectedNode) return [];
@@ -223,6 +239,22 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-muted">
+          <button
+            type="button"
+            data-testid="exploded-view-toggle"
+            aria-pressed={exploded}
+            aria-label={FX_STRINGS.explodedView.toggleAriaLabel}
+            onClick={() => setExploded((prev) => !prev)}
+            className={cn(
+              "min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
+              exploded
+                ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/60"
+                : "bg-white/5 text-foreground border-white/15 hover:bg-white/10"
+            )}
+          >
+            <Layers className="w-4 h-4" />
+            <span>{FX_STRINGS.explodedView.toggleLabel}</span>
+          </button>
           <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10">
             {GRAPH_STRINGS.sourceLabel}:{" "}
             <strong className="text-foreground">{snapshot.source}</strong>
@@ -278,41 +310,53 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
       <div className="rounded-2xl bg-[#0B1117] border border-white/10 shadow-2xl overflow-x-auto">
         <svg
           data-testid="relate-graph-svg"
-          width={svgWidth}
-          height={svgHeight}
-          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          data-exploded={exploded ? "true" : "false"}
+          width={activeWidth}
+          height={activeHeight}
+          viewBox={`0 0 ${activeWidth} ${activeHeight}`}
           role="img"
           aria-label="Relate 7-hop tactical intelligence graph"
           className="block select-none"
         >
-          {/* Column headers */}
-          {COLUMNS.map((type, idx) => (
-            <text
-              key={type}
-              x={PAD_X + idx * COL_GAP + NODE_W / 2}
-              y={24}
-              textAnchor="middle"
-              fill="#94a3b8"
-              fontSize={11}
-              fontWeight={700}
-              fontFamily="monospace"
-            >
-              {GRAPH_STRINGS.nodeTypeLabels[type].toUpperCase()}
-            </text>
-          ))}
+          {/* Column headers or Exploded Layer Rail & Plates */}
+          {!exploded &&
+            COLUMNS.map((type, idx) => (
+              <text
+                key={type}
+                x={PAD_X + idx * COL_GAP + NODE_W / 2}
+                y={24}
+                textAnchor="middle"
+                fill="#94a3b8"
+                fontSize={12}
+                fontWeight={700}
+                fontFamily="monospace"
+              >
+                {GRAPH_STRINGS.nodeTypeLabels[type].toUpperCase()}
+              </text>
+            ))}
+
+          {exploded && explodedLayout && (
+            <ExplodedLayerBackdrops
+              layers={explodedLayout.layers}
+              nodeColors={NODE_COLORS}
+            />
+          )}
 
           {/* Edges */}
           {model.edges.map((edge: GraphEdge) => {
-            const fromPos = positions[edge.fromKey];
-            const toPos = positions[edge.toKey];
+            const fromPos = activePositions[edge.fromKey];
+            const toPos = activePositions[edge.toKey];
             if (!fromPos || !toPos) return null;
 
-            const x1 = fromPos.x + NODE_W;
-            const y1 = fromPos.y + NODE_H / 2;
-            const x2 = toPos.x;
-            const y2 = toPos.y + NODE_H / 2;
+            const x1 = exploded ? fromPos.x + NODE_W / 2 : fromPos.x + NODE_W;
+            const y1 = exploded ? fromPos.y + NODE_H : fromPos.y + NODE_H / 2;
+            const x2 = exploded ? toPos.x + NODE_W / 2 : toPos.x;
+            const y2 = exploded ? toPos.y : toPos.y + NODE_H / 2;
             const mx = (x1 + x2) / 2;
             const my = (y1 + y2) / 2;
+            const edgePath = exploded
+              ? `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`
+              : `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
             const isHighlighted = connectedEdgeKeys.has(edge.key);
             const dimmed = Boolean(selectedNode && !isHighlighted);
 
@@ -325,7 +369,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               >
                 <title>{`${edge.fromKey} —[${edge.label}]→ ${edge.toKey}`}</title>
                 <path
-                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+                  d={edgePath}
                   fill="none"
                   stroke={isHighlighted ? "#34d399" : "#475569"}
                   strokeWidth={isHighlighted ? 2.2 : 1.2}
@@ -361,7 +405,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
 
           {/* Nodes */}
           {model.nodes.map((node) => {
-            const pos = positions[node.key];
+            const pos = activePositions[node.key];
             if (!pos) return null;
             const c = NODE_COLORS[node.type];
             const isSelected = selectedNode?.key === node.key;

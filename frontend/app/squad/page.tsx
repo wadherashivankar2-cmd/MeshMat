@@ -33,6 +33,11 @@ import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
 import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  GravityOverlay,
+  capturePitchTokenClones,
+  type GravityCloneItem,
+} from "@/components/fx/gravity-overlay";
 
 const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
 
@@ -144,6 +149,7 @@ export default function SquadPage() {
 
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [gravityItems, setGravityItems] = useState<GravityCloneItem[]>([]);
 
   // Prefetch AddPlayerModal chunk and likely next routes during idle after render
   useEffect(() => {
@@ -381,12 +387,12 @@ export default function SquadPage() {
         const restoredSlots: FormationSlot[] =
           storedSquad.players.length >= 11
             ? storedSquad.players.map((p) => ({
-                id: p.slotId || `pos_${p.number}`,
-                label: p.position || p.slotLabel || "POS",
-                role: inferTacticalRole(p.x, p.y).role,
-                x: p.x,
-                y: p.y,
-              }))
+              id: p.slotId || `pos_${p.number}`,
+              label: p.position || p.slotLabel || "POS",
+              role: inferTacticalRole(p.x, p.y).role,
+              x: p.x,
+              y: p.y,
+            }))
             : baseSlots;
         const restoredAssignments: Record<string, PlayerRosterItem> = {};
         for (const sp of storedSquad.players) {
@@ -693,6 +699,9 @@ export default function SquadPage() {
       setUndoSnapshot(null);
     }, 5000);
 
+    const clones = capturePitchTokenClones(pitchAssignments);
+    if (clones.length > 0) setGravityItems(clones);
+
     const benchedRoster = roster.map((p) => ({
       ...p,
       status: "bench" as PlayerStatus,
@@ -727,6 +736,9 @@ export default function SquadPage() {
     undoTimerRef.current = setTimeout(() => {
       setUndoSnapshot(null);
     }, 5000);
+
+    const clones = capturePitchTokenClones(pitchAssignments);
+    if (clones.length > 0) setGravityItems(clones);
 
     setRoster([]);
     setPitchAssignments({});
@@ -1050,29 +1062,29 @@ export default function SquadPage() {
             className="w-full shrink-0 px-3.5 py-2 rounded-xl bg-surface/90 border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums"
           >
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase text-muted font-bold">Team OVR</span>
-              <span className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-black">
+              <span className="text-xs uppercase text-muted font-bold">Team OVR</span>
+              <span data-testid="squad-team-ovr" className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-black">
                 {ov.teamOverall}
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div data-testid="squad-ovr-bar" className="flex items-center gap-3">
               {[
-                { label: "GK", val: ov.gk, cls: "text-amber-300" },
-                { label: "DEF", val: ov.def, cls: "text-sky-300" },
-                { label: "MID", val: ov.mid, cls: "text-emerald-300" },
-                { label: "ATT", val: ov.att, cls: "text-rose-300" },
+                { label: "GK", val: ov.gk, cls: "text-amber-300", tid: "squad-ovr-gk" },
+                { label: "DEF", val: ov.def, cls: "text-sky-300", tid: "squad-ovr-def" },
+                { label: "MID", val: ov.mid, cls: "text-emerald-300", tid: "squad-ovr-mid" },
+                { label: "ATT", val: ov.att, cls: "text-rose-300", tid: "squad-ovr-att" },
               ].map((line) => (
                 <div key={line.label} className="flex items-center gap-1">
-                  <span className="text-muted text-[10px]">{line.label}</span>
-                  <span className={cn("font-black", line.cls)}>{line.val}</span>
+                  <span className="text-muted text-xs">{line.label}</span>
+                  <span data-testid={line.tid} className={cn("font-black text-xs", line.cls)}>{line.val}</span>
                 </div>
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase text-muted font-bold">Formation Fit</span>
+              <span className="text-xs uppercase text-muted font-bold">Formation Fit</span>
               <span
                 className={cn(
-                  "px-2 py-0.5 rounded-lg font-black",
+                  "px-2 py-0.5 rounded-lg font-black text-xs",
                   ov.formationFitPct >= 90
                     ? "bg-emerald-500/20 text-emerald-300"
                     : "bg-amber-500/20 text-amber-300"
@@ -1291,6 +1303,7 @@ export default function SquadPage() {
           </button>
         </div>
       )}
+      <GravityOverlay items={gravityItems} onDone={() => setGravityItems([])} />
     </div>
   );
 }
