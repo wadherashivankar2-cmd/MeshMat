@@ -1300,7 +1300,7 @@ export default function SquadPage() {
               const nextAssignments = { ...pitchAssignments, [matchingSlot.id]: assignedPlayer };
               setRoster(nextRoster);
               setPitchAssignments(nextAssignments);
-              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments);
+              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
             } else {
               const benchPlayer: PlayerRosterItem = {
                 ...normalized,
@@ -1310,7 +1310,7 @@ export default function SquadPage() {
               };
               const nextRoster = [...roster, benchPlayer];
               setRoster(nextRoster);
-              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments);
+              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments, nextRoster);
             }
           }}
         />

@@ -1,16 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { Camera, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Camera, X, ChevronDown, ChevronUp } from "lucide-react";
 import { compressImageToDataUrl } from "./assign-slot-modal";
 import { PlayerTraitsFields } from "@/components/squad/player-traits-fields";
-import { validatePlayerForm, type AnyAttributeKey } from "@/lib/engine";
+import { validatePlayerForm, overallRating, type AnyAttributeKey } from "@/lib/engine";
 
 interface AddPlayerModalProps {
   isOpen: boolean;
@@ -35,9 +34,30 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
   const [significantFactor, setSignificantFactor] = useState<string>("");
   const [explicitAttributes, setExplicitAttributes] = useState<Partial<Record<AnyAttributeKey, number>>>({});
   const [leadershipRole, setLeadershipRole] = useState<"none" | "captain" | "vice_captain">("none");
+  const [moreOpen, setMoreOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const previewOvr = useMemo(
+    () =>
+      overallRating(
+        {
+          id: "preview",
+          name: name || "Preview",
+          position: position || "CM",
+          canAlsoPlay,
+          role: significantFactor || "None",
+          strengths,
+          weaknesses,
+          preferredFoot,
+          explicitAttributes:
+            Object.keys(explicitAttributes).length > 0 ? explicitAttributes : undefined,
+        },
+        position || "CM"
+      ).value,
+    [name, position, canAlsoPlay, significantFactor, strengths, weaknesses, preferredFoot, explicitAttributes]
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -124,6 +144,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
       setSignificantFactor("");
       setExplicitAttributes({});
       setLeadershipRole("none");
+      setMoreOpen(false);
       setNumber((n) => n + 1);
       onClose();
     } catch (err: any) {
@@ -195,7 +216,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="block text-xs font-bold text-foreground mb-1">
               {t["addPlayer.numberLabel"] || "Number"}
@@ -227,60 +248,89 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
               ))}
             </select>
           </div>
-
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-1">
-              Preferred Foot
-            </label>
-            <select
-              value={preferredFoot}
-              onChange={(e) => setPreferredFoot(e.target.value as "Right" | "Left" | "Both")}
-              className="w-full h-10 px-2.5 text-sm font-bold rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"
-            >
-              <option value="Right">Right</option>
-              <option value="Left">Left</option>
-              <option value="Both">Both</option>
-            </select>
-          </div>
         </div>
 
-        <PlayerTraitsFields
-          name={name}
-          position={position}
-          preferredFoot={preferredFoot}
-          role={significantFactor}
-          onRoleChange={setSignificantFactor}
-          canAlsoPlay={canAlsoPlay}
-          onCanAlsoPlayChange={setCanAlsoPlay}
-          strengths={strengths}
-          onStrengthsChange={setStrengths}
-          weaknesses={weaknesses}
-          onWeaknessesChange={setWeaknesses}
-          explicitAttributes={explicitAttributes}
-          onExplicitAttributesChange={setExplicitAttributes}
-        />
-
-        <div>
-          <label className="block text-xs font-bold text-foreground mb-1">
-            {t["addPlayer.statusLabel"] || "Squad Status"}
-          </label>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as PlayerStatus)}
-            className="w-full h-10 px-3 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"
+        {/* Live Overall Rating Preview */}
+        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
+          <span className="text-xs font-bold text-emerald-300">Live Overall Preview ({position || "CM"})</span>
+          <span
+            data-testid="form-ovr-preview"
+            className="px-2.5 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-sm tabular-nums"
           >
-            <option value="starter">{t["addPlayer.statusStarter"] || "Starter"}</option>
-            <option value="bench">{t["addPlayer.statusBench"] || "Bench"}</option>
-            <option value="reserve">{t["addPlayer.statusReserve"] || "Reserve"}</option>
-          </select>
+            {previewOvr}
+          </span>
+        </div>
+
+        <p className="text-xs text-muted">Unset values use position defaults.</p>
+
+        {/* Collapsed More options section */}
+        <div className="rounded-xl border border-white/10 bg-white/[0.02]">
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            data-testid="add-player-more-options"
+            onClick={() => setMoreOpen((prev) => !prev)}
+            className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between text-xs font-bold text-foreground hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer"
+          >
+            <span>More options</span>
+            {moreOpen ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
+          </button>
+
+          {moreOpen && (
+            <div className="px-3 pb-3 pt-1 space-y-3 border-t border-white/10">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Preferred Foot
+                </label>
+                <select
+                  value={preferredFoot}
+                  onChange={(e) => setPreferredFoot(e.target.value as "Right" | "Left" | "Both")}
+                  className="w-full h-10 px-2.5 text-sm font-bold rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"
+                >
+                  <option value="Right">Right</option>
+                  <option value="Left">Left</option>
+                  <option value="Both">Both</option>
+                </select>
+              </div>
+
+              <PlayerTraitsFields
+                name={name}
+                position={position}
+                preferredFoot={preferredFoot}
+                role={significantFactor}
+                onRoleChange={setSignificantFactor}
+                canAlsoPlay={canAlsoPlay}
+                onCanAlsoPlayChange={setCanAlsoPlay}
+                strengths={strengths}
+                onStrengthsChange={setStrengths}
+                weaknesses={weaknesses}
+                onWeaknessesChange={setWeaknesses}
+                explicitAttributes={explicitAttributes}
+                onExplicitAttributesChange={setExplicitAttributes}
+                hidePreview
+              />
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  {t["addPlayer.statusLabel"] || "Squad Status"}
+                </label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as PlayerStatus)}
+                  className="w-full h-10 px-3 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"
+                >
+                  <option value="starter">{t["addPlayer.statusStarter"] || "Starter"}</option>
+                  <option value="bench">{t["addPlayer.statusBench"] || "Bench"}</option>
+                  <option value="reserve">{t["addPlayer.statusReserve"] || "Reserve"}</option>
+                </select>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="pt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} className="h-10 rounded-xl px-4">
-            {t["addPlayer.cancelBtn"] || "Cancel"}
-          </Button>
           <Button type="submit" variant="primary" loading={loading} className="h-10 rounded-xl px-5 font-black">
-            {t["addPlayer.submitBtn"] || "Add Player"}
+            Save
           </Button>
         </div>
       </form>

@@ -40,6 +40,7 @@ export interface PlayerTraitsFieldsProps {
   onWeaknessesChange: (next: string[]) => void;
   explicitAttributes: Partial<Record<AnyAttributeKey, number>>;
   onExplicitAttributesChange: (next: Partial<Record<AnyAttributeKey, number>>) => void;
+  hidePreview?: boolean;
 }
 
 export function PlayerTraitsFields({
@@ -56,6 +57,7 @@ export function PlayerTraitsFields({
   onWeaknessesChange,
   explicitAttributes,
   onExplicitAttributesChange,
+  hidePreview = false,
 }: PlayerTraitsFieldsProps) {
   const { t } = useAppStore();
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -105,15 +107,17 @@ export function PlayerTraitsFields({
   return (
     <div className="space-y-3">
       {/* Live Overall Rating Preview */}
-      <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
-        <span className="text-xs font-bold text-emerald-300">Live Overall Preview ({position || "CM"})</span>
-        <span
-          data-testid="form-ovr-preview"
-          className="px-2.5 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-sm tabular-nums"
-        >
-          {previewOvr}
-        </span>
-      </div>
+      {!hidePreview && (
+        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
+          <span className="text-xs font-bold text-emerald-300">Live Overall Preview ({position || "CM"})</span>
+          <span
+            data-testid="form-ovr-preview"
+            className="px-2.5 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-sm tabular-nums"
+          >
+            {previewOvr}
+          </span>
+        </div>
+      )}
 
       {/* All 19 Roles with 3-word effect hint */}
       <div>
