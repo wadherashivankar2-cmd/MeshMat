@@ -1033,6 +1033,28 @@ export default function SimulatePage() {
           setPieceType: fk,
         };
         const res = await api.simulateTactics(currentTeamId, req);
+        const demoUrlActive =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("demo") === "1";
+        if (!isDemoMode && !demoUrlActive && res.steps && res.steps.length > 0) {
+          const storedPlayers = getStoredSquad()?.players;
+          const sourcePlayers =
+            storedPlayers && storedPlayers.length > 0
+              ? storedPlayers
+              : res.steps[0].userPlayers;
+          const gk =
+            sourcePlayers?.find((pl) => pl.position === "GK") || sourcePlayers?.[0];
+          if (gk) {
+            res.steps[0] = {
+              ...res.steps[0],
+              ballHolderId: gk.id,
+              userPlayers: res.steps[0].userPlayers.map((up) => ({
+                ...up,
+                isBallHolder: up.id === gk.id,
+              })),
+            };
+          }
+        }
         setSimData(res);
         persistSimulateSetting({ lastRun: res });
         setCurrentStepIdx(0);
@@ -1043,7 +1065,7 @@ export default function SimulatePage() {
         setLoading(false);
       }
     },
-    [currentTeamId, scenarioMode, playstyle, opponentShape, throwInZone, freeKickType]
+    [currentTeamId, scenarioMode, playstyle, opponentShape, throwInZone, freeKickType, isDemoMode]
   );
 
   // Initial simulation fetch
@@ -1497,7 +1519,14 @@ export default function SimulatePage() {
   // Own XI always renders from the squad store, with step/manager play positions applied on top
   const activeUserPlayers = useMemo(() => {
     const stored = isHydrated ? getStoredSquad() : null;
+    const demoActive =
+      isDemoMode ||
+      (isHydrated &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("demo") === "1");
     const hasPlaymaker06 = Boolean(stored?.players.some((pl) => pl.id === "ply_06"));
+    const gkPlayer =
+      stored?.players.find((pl) => pl.position === "GK") || stored?.players[0];
     const rawBase =
       stored && stored.players.length > 0
         ? stored.players.map((p, idx) => ({
@@ -1508,7 +1537,11 @@ export default function SimulatePage() {
           x: p.x,
           y: p.y,
           role: p.position,
-          isBallHolder: hasPlaymaker06 ? p.id === "ply_06" : idx === 5,
+          isBallHolder: demoActive
+            ? hasPlaymaker06
+              ? p.id === "ply_06"
+              : idx === 5
+            : p.id === gkPlayer?.id,
           tacticalRole: p.significantFactor || "Playmaker",
           significantFactor: p.significantFactor || "Anchor",
           strengths: p.strengths,
@@ -1552,7 +1585,7 @@ export default function SimulatePage() {
           x: slot.x,
           y: slot.y,
           role: slot.label,
-          isBallHolder: basePlayers.length === 5,
+          isBallHolder: demoActive ? basePlayers.length === 5 : basePlayers.length === 0,
           tacticalRole: "Support",
           significantFactor: "Anchor",
           strengths: [],
@@ -1589,7 +1622,7 @@ export default function SimulatePage() {
     }
 
     return stepPlayers || [];
-  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty, isHydrated]);
+  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty, isHydrated, isDemoMode]);
 
   const opponentPlayers = useMemo(() => {
     const base =
@@ -4135,7 +4168,7 @@ export default function SimulatePage() {
                                     );
                                   }
                                 }}
-                                style={{ cursor: "pointer" }}
+                                style={{ cursor: "pointer", scrollMarginBottom: "84px" }}
                               >
                                 <circle
                                   cx={z.anchorPct.x}
@@ -4214,6 +4247,7 @@ export default function SimulatePage() {
                               tabIndex={0}
                               aria-label={`${actionPrefix} ${target.name}, ${pathway.success_prob}%, ${tierLabel}`}
                               data-testid={`lane-${pathway.to_player_id}`}
+                              data-from-id={pathway.from_player_id}
                               data-delivery={deliveryLabel}
                               data-tier={tierLabel}
                               data-ev={laneMeta?.expectedValue !== undefined ? laneMeta.expectedValue.toFixed(3) : undefined}
@@ -4234,7 +4268,7 @@ export default function SimulatePage() {
                                   handleSelectPathway(pathway);
                                 }
                               }}
-                              style={{ cursor: "pointer" }}
+                              style={{ cursor: "pointer", scrollMarginBottom: "84px" }}
                             >
                               {/* Hit target */}
                               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
@@ -4253,6 +4287,7 @@ export default function SimulatePage() {
                               <g
                                 data-testid={`lane-pill-${pathway.to_player_id}`}
                                 transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}
+                                style={{ scrollMarginBottom: "84px" }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setHoveredLaneId(null);
@@ -4843,6 +4878,8 @@ export default function SimulatePage() {
                     <div
                       key={`user_${p.id}`}
                       data-testid={`user-player-${p.id}`}
+                      data-position={p.position}
+                      data-ball-holder={hasBall ? "true" : "false"}
                       className={cn(
                         "absolute z-20 group select-none min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                         isReplayMode ? "cursor-default pointer-events-none" : "cursor-pointer"
@@ -5226,6 +5263,28 @@ export default function SimulatePage() {
                       </option>
                     ))}
                   </select>
+                  {isHydrated && (() => {
+                    const mgr = TACTICAL_MANAGERS.find((m) => m.name === selectedManager);
+                    if (!mgr || mgr.defaultPlaystyle === playstyle) return null;
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                        <span
+                          data-testid="style-override-note"
+                          className="text-xs text-amber-300/90 leading-snug"
+                        >
+                          {`Style override (manager: ${mgr.name})`}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="reset-manager-style-btn"
+                          onClick={() => handlePlaystyleSwitch(mgr.defaultPlaystyle)}
+                          className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                        >
+                          Reset to manager style
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* 3. Opponent Shape */}
@@ -5270,8 +5329,13 @@ export default function SimulatePage() {
                       </option>
                     ))}
                   </select>
-                  <p className="text-[10px] text-muted/80 leading-tight">
-                    {t["simulate.opponentLevelHint"] || "Calibrated to Professional (74) match data"}
+                  <p
+                    data-testid="opponent-strength-hint"
+                    className="text-[10px] text-muted/80 leading-tight"
+                  >
+                    {`Opponent strength ${
+                      ENGINE_CONFIG.adapter.opponentStrengthPresets[opponentStrength] ?? 74
+                    } (rates fitted to StatsBomb data)`}
                   </p>
                 </div>
 
