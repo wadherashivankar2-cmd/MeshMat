@@ -507,27 +507,26 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
           ))}
         </div>
       ))}
-      <div
-        data-testid="sim-manager-fit"
-        className={cn(
-          "flex items-center gap-1.5 text-[10px] font-mono",
-          stacked ? "pt-1 border-t border-white/10 justify-between" : "shrink-0 pl-2 border-l border-white/10"
-        )}
-      >
-        <span className="text-muted">{MANAGER_FIT_LABEL}</span>
-        <span
-          className={cn(
-            "px-1.5 py-0.5 rounded font-bold border",
-            ownManagerFit > 0
-              ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
-              : ownManagerFit < 0
-                ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
-                : "bg-white/10 text-muted border-white/15"
-          )}
+      {stacked && (
+        <div
+          data-testid="sim-manager-fit"
+          className="flex items-center gap-1.5 text-[10px] font-mono pt-1 border-t border-white/10 justify-between"
         >
-          {formatManagerFit(ownManagerFit)}
-        </span>
-      </div>
+          <span className="text-muted">{MANAGER_FIT_LABEL}</span>
+          <span
+            className={cn(
+              "px-1.5 py-0.5 rounded font-bold border",
+              ownManagerFit > 0
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                : ownManagerFit < 0
+                  ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                  : "bg-white/10 text-muted border-white/15"
+            )}
+          >
+            {formatManagerFit(ownManagerFit)}
+          </span>
+        </div>
+      )}
     </div>
   );
 });
@@ -5076,7 +5075,27 @@ export default function SimulatePage() {
                 </span>
               </div>
             </div>
-            <ManagerGuide selectedManager={selectedManager} />
+            <div className="w-full flex flex-col gap-1.5">
+              <div
+                data-testid="sim-manager-fit"
+                className="lg:hidden w-full px-2.5 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono"
+              >
+                <span className="text-muted">{MANAGER_FIT_LABEL}</span>
+                <span
+                  className={cn(
+                    "px-1.5 py-0.5 rounded font-bold border",
+                    ownManagerFit > 0
+                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                      : ownManagerFit < 0
+                        ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                        : "bg-white/10 text-muted border-white/15"
+                  )}
+                >
+                  {formatManagerFit(ownManagerFit)}
+                </span>
+              </div>
+              <ManagerGuide selectedManager={selectedManager} />
+            </div>
           </div>
 
           {/* Mobile/Tablet (< 1024px) Bottom Sheet Backdrop for Controls */}
