@@ -13,12 +13,23 @@ export function ThemeSwitcher({ className }: { className?: string }) {
 
   useEffect(() => {
     setMounted(true);
-    const v2 = readV2Store();
-    const saved = v2.theme || (localStorage.getItem("meshmat_theme") as Theme) || "dark";
-    if (["dark", "light", "vibrant"].includes(saved)) {
-      setTheme(saved as Theme);
-      document.documentElement.setAttribute("data-theme", saved);
-    }
+    const syncFromDomOrStorage = () => {
+      const attr = document.documentElement.getAttribute("data-theme") as Theme | null;
+      const v2 = readV2Store();
+      const saved = attr || v2.theme || (localStorage.getItem("meshmat_theme") as Theme) || "dark";
+      if (["dark", "light", "vibrant"].includes(saved)) {
+        setTheme(saved as Theme);
+        if (!attr) document.documentElement.setAttribute("data-theme", saved);
+      }
+    };
+    syncFromDomOrStorage();
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(syncFromDomOrStorage);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
   }, []);
 
   const handleSelect = (newTheme: Theme) => {

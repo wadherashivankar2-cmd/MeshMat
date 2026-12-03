@@ -31,7 +31,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer } from "lucide-react";
+import { downloadSquadReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import {
   GravityOverlay,
@@ -204,6 +205,53 @@ export default function SquadPage() {
     viceCaptainId: string | null;
   } | null>(null);
   const undoTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [printToast, setPrintToast] = useState<string | null>(null);
+  const printToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
+    };
+  }, []);
+
+  const handlePrintSquad = async () => {
+    const assignedIds = new Set(Object.values(pitchAssignments).map((p) => p.id));
+    const starters = placedSlots
+      .filter((slot) => Boolean(pitchAssignments[slot.id]))
+      .map((slot) => {
+        const p = pitchAssignments[slot.id];
+        return {
+          slotLabel: slot.label,
+          number: p.number,
+          name: p.name,
+          x: slot.x,
+          y: slot.y,
+          isCaptain: p.leadershipRole === "captain",
+          isViceCaptain: p.leadershipRole === "vice_captain",
+        };
+      });
+    const bench = roster
+      .filter((p) => !assignedIds.has(p.id))
+      .map((p) => ({
+        number: p.number,
+        name: p.name,
+        position: p.position,
+      }));
+
+    if (starters.length === 0 && bench.length === 0) {
+      if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
+      setPrintToast("Squad is empty — add players to print.");
+      printToastTimerRef.current = setTimeout(() => setPrintToast(null), 4000);
+      return;
+    }
+
+    await downloadSquadReceipt({
+      teamName: session?.team?.name || "MeshMat FC",
+      formationName,
+      starters,
+      bench,
+    });
+  };
 
   // First-visit hint (dismissible & remembered; read before paint to prevent CLS)
   const [squadHintHydrated, setSquadHintHydrated] = useState(false);
@@ -1226,6 +1274,16 @@ export default function SquadPage() {
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
               </button>
+
+              <button
+                type="button"
+                data-testid="print-squad-btn"
+                onClick={() => void handlePrintSquad()}
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Printer className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Print squad</span>
+              </button>
             </div>
 
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.07] text-[11px] text-[#8B98A5] leading-relaxed">
@@ -1332,6 +1390,16 @@ export default function SquadPage() {
             <RotateCcw className="w-3 h-3" />
             <span>Undo</span>
           </button>
+        </div>
+      )}
+      {/* Empty Squad Print Toast */}
+      {printToast && (
+        <div
+          role="status"
+          data-testid="print-squad-toast"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
+        >
+          <span className="font-medium">{printToast}</span>
         </div>
       )}
       <GravityOverlay items={gravityItems} onDone={() => setGravityItems([])} />

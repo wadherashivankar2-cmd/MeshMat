@@ -23,6 +23,7 @@ import { useAppStore } from "@/lib/app-store";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { LightSwitchCord } from "@/components/fx/light-switch-cord";
 import { LanguageSelector } from "@/components/language-selector";
 import { CountrySelector } from "@/components/country-selector";
 import { Button } from "@/components/ui/button";
@@ -389,41 +390,47 @@ export function AppShell({ children }: AppShellProps) {
             </span>
           </div>
 
-          {/* Mobile (< 640px) Menu Button */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl border border-white/10 bg-surface-2 text-muted hover:text-foreground transition-colors flex items-center justify-center shrink-0"
-            aria-label="Open menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          {/* Right Controls: Mobile Menu (< 640px) + Desktop Controls (>= 640px) + Light-switch Cord */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Desktop Controls (>= 640px): Theme toggle, Enter Team / active team badge, Settings gear */}
+            <div className="hidden sm:flex items-center gap-2 shrink-0">
+              {/* Theme toggle */}
+              <ThemeSwitcher />
 
-          {/* Right Controls (>= 640px): Theme toggle, Enter Team / active team badge, Settings gear */}
-          <div className="hidden sm:flex items-center gap-2 shrink-0">
-            {/* Theme toggle */}
-            <ThemeSwitcher />
+              {/* Enter Team button */}
+              <Button
+                variant={hasTeam ? "outline" : "primary"}
+                size="sm"
+                onClick={() => setJoinTeamModalOpen(true)}
+                className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm h-9"
+              >
+                <span>{hasTeam && session?.team?.name ? session.team.name : (t["nav.enterTeam"] || "Enter Team")}</span>
+              </Button>
 
-            {/* Enter Team button */}
-            <Button
-              variant={hasTeam ? "outline" : "primary"}
-              size="sm"
-              onClick={() => setJoinTeamModalOpen(true)}
-              className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm h-9"
-            >
-              <span>{hasTeam && session?.team?.name ? session.team.name : (t["nav.enterTeam"] || "Enter Team")}</span>
-            </Button>
+              {/* Settings gear */}
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                title="Settings & Calibration"
+                aria-label="Open settings"
+                className="w-9 h-9 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-foreground/80 hover:rotate-45 transition-transform" />
+              </button>
+            </div>
 
-            {/* Settings gear */}
+            {/* Mobile (< 640px) Menu Button */}
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
-              title="Settings & Calibration"
-              aria-label="Open settings"
-              className="w-9 h-9 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
+              onClick={() => setMobileOpen(true)}
+              className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl border border-white/10 bg-surface-2 text-muted hover:text-foreground transition-colors flex items-center justify-center shrink-0"
+              aria-label="Open menu"
             >
-              <Settings className="w-4 h-4 text-foreground/80 hover:rotate-45 transition-transform" />
+              <Menu className="w-5 h-5" />
             </button>
+
+            {/* Light-switch cord (top-right corner, visible on Home and app shell) */}
+            <LightSwitchCord />
           </div>
         </header>
 
