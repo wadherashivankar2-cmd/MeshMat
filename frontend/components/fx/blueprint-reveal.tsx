@@ -6,6 +6,19 @@ import { prefersReducedMotion } from "./reduced-motion";
 import "./fx.css";
 
 /**
+ * Clears the session flag so the blueprint reveal plays on the next /squad visit
+ * (used when launching Demo XI or creating/joining a team).
+ */
+export function triggerBlueprintReveal(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(FX_STRINGS.blueprintReveal.sessionKey);
+  } catch {
+    // ignore
+  }
+}
+
+/**
  * Returns true for ~1.2s once per browser session on /squad (never on /simulate?demo=1
  * and never under prefers-reduced-motion: reduce). Does not block LCP or interaction.
  */

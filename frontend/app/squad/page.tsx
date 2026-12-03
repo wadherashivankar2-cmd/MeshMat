@@ -537,13 +537,44 @@ export default function SquadPage() {
     }
   };
 
-  // Seed XI: REPLACES the roster with the exact 13 seed players (11 starters + 2 bench)
+  // Seed XI: ADDS seed players only into EMPTY pitch slots and bench; never removes or replaces user-placed players
   const handleSeedXI = () => {
-    const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES].map((p) => ({ ...p }));
-    const seededMap = mapPlayersToSlotsByPosition(placedSlots, SAMPLE_NEUTRAL_XI);
-    setRoster(allSeeds);
-    setPitchAssignments(seededMap);
-    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, seededMap, allSeeds);
+    const existingIds = new Set<string>(roster.map((p) => p.id));
+    Object.values(pitchAssignments).forEach((p) => {
+      if (p) existingIds.add(p.id);
+    });
+
+    const newStarterSeeds = SAMPLE_NEUTRAL_XI.filter((p) => !existingIds.has(p.id)).map((p) => ({
+      ...p,
+    }));
+    const newBenchSeeds = SAMPLE_BENCH_RESERVES.filter((p) => !existingIds.has(p.id)).map((p) => ({
+      ...p,
+    }));
+
+    const emptySlots = placedSlots.filter((s) => !pitchAssignments[s.id]);
+    const addedMap =
+      emptySlots.length > 0 && newStarterSeeds.length > 0
+        ? mapPlayersToSlotsByPosition(emptySlots, newStarterSeeds)
+        : {};
+    const assignedNewIds = new Set(Object.values(addedMap).map((p) => p.id));
+
+    const addedRosterEntries: PlayerRosterItem[] = [
+      ...newStarterSeeds.map((p) => ({
+        ...p,
+        status: (assignedNewIds.has(p.id) ? "active" : "bench") as PlayerStatus,
+      })),
+      ...newBenchSeeds.map((p) => ({
+        ...p,
+        status: "bench" as PlayerStatus,
+      })),
+    ];
+
+    const nextAssignments = { ...pitchAssignments, ...addedMap };
+    const nextRoster = [...roster, ...addedRosterEntries];
+
+    setRoster(nextRoster);
+    setPitchAssignments(nextAssignments);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
   };
 
   useEffect(() => {
@@ -1100,7 +1131,7 @@ export default function SquadPage() {
       {/* PITCH & SIDE PANEL LAYOUT */}
       <div className="w-full flex flex-col lg:flex-row gap-3 items-stretch">
         {/* Pitch Container: zero margin inside stadium card, fills viewport height while allowing bench scroll below */}
-        <div className="flex-1 min-h-[540px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
+        <div className="flex-1 min-h-[650px] sm:min-h-[560px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
           <TacticalPitch
             roster={roster}
             pitchAssignments={pitchAssignments}

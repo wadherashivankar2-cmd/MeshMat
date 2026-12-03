@@ -23,6 +23,7 @@ import { Credits } from "@/components/credits";
 import { api } from "@/lib/api";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
+import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -100,6 +101,7 @@ export default function HomePage() {
           localStorage.removeItem(`meshmat:squad-layout:team_demo_${region}`);
         } catch { }
       }
+      triggerBlueprintReveal();
       router.push("/squad");
     } catch {
       setFullscreenLoading(false);
@@ -118,6 +120,7 @@ export default function HomePage() {
     setJoinError(null);
     try {
       await joinTeam(code, "Player");
+      triggerBlueprintReveal();
       router.push("/squad");
     } catch (err: any) {
       setJoinError(err?.message || "Invalid team code");

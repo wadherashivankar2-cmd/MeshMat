@@ -574,7 +574,7 @@ export function TacticalPitch({
         {/* INNER GREEN PITCH CANVAS WITH FREE-FORM DRAG & DROP - One 105:68 box sized by real free space */}
         <div
           ref={pitchBoxContainerRef}
-          className="relative z-10 w-full flex-1 min-h-0 flex items-center justify-center p-0"
+          className="relative z-10 w-full flex-1 min-h-[460px] sm:min-h-0 flex items-center justify-center p-0"
         >
           <div
             ref={pitchRef}

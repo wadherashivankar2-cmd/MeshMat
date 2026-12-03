@@ -11,6 +11,7 @@ import { Copy, Check, ShieldAlert, ArrowRight, Sparkles, Globe } from "lucide-re
 import { LanguageSelector } from "@/components/language-selector";
 import { api } from "@/lib/api";
 import { clearStoredSquad } from "@/lib/v2-store";
+import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 
 const COUNTRIES = [
   { id: "India", label: "India", flag: "🇮🇳" },
@@ -95,6 +96,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
     setCreatedInfo(null);
     setTeamName("");
     setOwnerName("");
+    triggerBlueprintReveal();
     router.push("/squad");
   };
 
@@ -178,7 +180,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               required
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
-              placeholder={t["createTeam.teamNamePlaceholder"] || "e.g. Manchester Red XI"}
+              placeholder="Team name"
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
@@ -192,7 +194,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               required
               value={ownerName}
               onChange={(e) => setOwnerName(e.target.value)}
-              placeholder={t["createTeam.yourNamePlaceholder"] || "e.g. Alex Ferguson"}
+              placeholder="Your name"
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             />
           </div>
@@ -243,6 +245,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                 value={language}
                 onChange={(l) => setLanguage(l)}
                 label={t["createTeam.preferredLanguage"] || "Preferred Language"}
+                usePortal
               />
             </div>
           </div>

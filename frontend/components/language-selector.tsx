@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { Globe, Search, Check, ChevronDown, Sparkles } from "lucide-react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { Globe, Search, Check, ChevronDown } from "lucide-react";
 import { LANGUAGES, LanguageOption, getStoredLanguage, setStoredLanguage, findLanguage, DEFAULT_LANGUAGE } from "@/lib/languages";
 import { getLocaleStatus } from "@/lib/locales";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ interface LanguageSelectorProps {
   className?: string;
   label?: string;
   hideSublines?: boolean;
+  usePortal?: boolean;
 }
 
 export function LanguageSelector({
@@ -22,13 +24,48 @@ export function LanguageSelector({
   className,
   label = "Preferred Language",
   hideSublines = false,
+  usePortal = false,
 }: LanguageSelectorProps) {
   // Always default to English on SSR to ensure identical hydration tree
   const [selectedLang, setSelectedLang] = useState<string>(value || "English");
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [dropdownPos, setDropdownPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current || typeof window === "undefined") return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const margin = 8;
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    const width = Math.min(rect.width, window.innerWidth - margin * 2);
+    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+    if (spaceBelow >= 240 || spaceBelow >= spaceAbove) {
+      setDropdownPos({
+        top: rect.bottom + 6,
+        left,
+        width,
+        maxHeight: Math.max(180, Math.min(340, spaceBelow)),
+      });
+    } else {
+      setDropdownPos({
+        bottom: window.innerHeight - rect.top + 6,
+        left,
+        width,
+        maxHeight: Math.max(180, Math.min(340, spaceAbove)),
+      });
+    }
+  }, []);
 
   useEffect(() => {
     if (value) {
@@ -53,10 +90,15 @@ export function LanguageSelector({
     return () => window.removeEventListener("meshmat:language_changed", handleLangChange);
   }, []);
 
-  // Close when clicking outside or pressing Escape
+  // Close when clicking outside or pressing Escape, and keep portaled menu positioned
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(target) &&
+        (!portalRef.current || !portalRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
@@ -67,15 +109,20 @@ export function LanguageSelector({
       }
     };
     if (isOpen) {
+      updatePosition();
       document.addEventListener("mousedown", handleClickOutside);
       document.addEventListener("keydown", handleKeyDown);
+      window.addEventListener("resize", updatePosition);
+      window.addEventListener("scroll", updatePosition, true);
       setTimeout(() => searchInputRef.current?.focus(), 50);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePosition]);
 
   const activeOption = findLanguage(selectedLang) || DEFAULT_LANGUAGE;
   const activeLocaleStatus = getLocaleStatus(activeOption.id);
@@ -198,13 +245,14 @@ export function LanguageSelector({
           </label>
           {!hideSublines && (
             <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
-              55+ Global
+              Languages
             </span>
           )}
         </div>
       )}
 
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
@@ -239,8 +287,76 @@ export function LanguageSelector({
         </p>
       )}
 
-      {isOpen && (
-        <div className="absolute start-0 end-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+      {isOpen &&
+        usePortal &&
+        dropdownPos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={portalRef}
+            data-testid="language-selector-menu"
+            style={{
+              top: dropdownPos.top,
+              bottom: dropdownPos.bottom,
+              left: dropdownPos.left,
+              width: dropdownPos.width,
+              maxHeight: dropdownPos.maxHeight,
+            }}
+            className="fixed rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[200] p-3 flex flex-col gap-2 pointer-events-auto"
+          >
+            <div className="relative shrink-0">
+              <Search className="w-4 h-4 absolute start-3 top-3 text-muted" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search by English or native script (e.g. हिन्दी, Español, German)..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full ps-9 pe-3 py-2.5 text-xs sm:text-sm rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
+              />
+            </div>
+
+            <div className="text-[10px] font-mono text-muted uppercase tracking-wider px-1 shrink-0">
+              {filteredLanguages.length} Languages Available
+            </div>
+
+            <div className="overflow-y-auto flex-1 min-h-0 space-y-1 pe-1 custom-scrollbar">
+              {filteredLanguages.map((lang) => {
+                const isSelected = activeOption.id === lang.id;
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    onClick={() => handleSelect(lang)}
+                    className={cn(
+                      "w-full text-start px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between transition-all",
+                      isSelected
+                        ? "bg-amber-400/15 text-amber-300 font-bold border border-amber-400/40 shadow-sm"
+                        : "hover:bg-white/[0.06] text-foreground border border-transparent"
+                    )}
+                  >
+                    <div className="flex items-center gap-2 truncate">
+                      <span className="font-extrabold text-foreground">{lang.nativeName}</span>
+                      <span className="text-xs text-muted font-normal">({lang.name})</span>
+                    </div>
+                    {isSelected && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
+                  </button>
+                );
+              })}
+              {filteredLanguages.length === 0 && (
+                <div className="py-6 text-center text-xs text-muted">
+                  No matching language found. Try searching by native script or English.
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+      {isOpen && !usePortal && (
+        <div
+          data-testid="language-selector-menu"
+          className="absolute start-0 end-0 top-full mt-2 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150"
+        >
           <div className="relative">
             <Search className="w-4 h-4 absolute start-3 top-3 text-muted" />
             <input

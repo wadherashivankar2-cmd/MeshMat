@@ -36,6 +36,6 @@ export function toLogicalCoords(
 }
 
 export const TOKEN_SIZE_STYLE = {
-  width: "clamp(18px, 4.2cqi, 44px)",
-  height: "clamp(18px, 4.2cqi, 44px)",
+  width: "clamp(38px, 6.2cqi, 64px)",
+  height: "clamp(38px, 6.2cqi, 64px)",
 } as const;
