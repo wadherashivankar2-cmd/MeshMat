@@ -42,3 +42,14 @@
   *"The tactical engine runs 100% client-side in TypeScript with zero backend dependency, so the simulation and Seed XI still work offline."*
 - **If the screen freezes or browser crashes:**  
   Switch immediately to the pre-recorded backup video and say: *"I have a backup recording of the exact same `?demo=1` run so we don't lose time."*
+
+---
+
+## 60-Second Graph Segment | Relate Knowledge Graph & Offline Fallback
+- **Click:**
+  1. Start with the backend running and sign in via demo login (`POST /api/auth/demo` / Launch Demo XI).
+  2. Open `/intelligence` and point out the **Live graph** badge.
+  3. Click a pattern or symptom node in the graph explorer to show its connected edges and player report evidence.
+  4. Stop the backend server and reload `/intelligence` to show the **Offline snapshot** badge and fallback graph.
+- **What to say:**
+  > "Here on `/intelligence`, the **Live graph** badge confirms we're querying the embedded Relate single-file store (`data/runtime/`). Clicking any node reveals the Cypher-backed chain from player struggle reports to symptoms, patterns, tactical adjustments, and drills with real evidence counts. If I stop the backend and reload, `/intelligence` switches cleanly to **Offline snapshot** so the graph explorer still works without a server."
