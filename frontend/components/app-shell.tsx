@@ -46,6 +46,9 @@ export function AppShell({ children }: AppShellProps) {
   const { t, language, setLanguage, region, setRegion } = useAppStore();
 
   const hasTeam = Boolean(authHydrated && session?.team);
+  const isHome = pathname === "/";
+  const rawTeamName = session?.team?.name?.trim() || "";
+  const shortTeamName = rawTeamName.length > 16 ? `${rawTeamName.slice(0, 15)}…` : rawTeamName;
 
   // Render sidebar at server default (expanded: false) to prevent hydration mismatch
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -203,8 +206,8 @@ export function AppShell({ children }: AppShellProps) {
         }}
         aria-hidden="true"
       />
-      {/* 1. PERSISTENT DESKTOP LEFT SIDEBAR: ONLY SHOWN AFTER TEAM IS ENTERED OR JOINED */}
-      {hasTeam && (
+      {/* 1. PERSISTENT DESKTOP LEFT SIDEBAR: ONLY SHOWN ON WORKSPACE ROUTES WHEN A TEAM EXISTS */}
+      {hasTeam && !isHome && (
         <aside
           className="hidden md:flex flex-col h-screen sticky top-0 border-r border-white/10 bg-surface/95 backdrop-blur-xl z-40 shrink-0 overflow-hidden"
           style={{
@@ -335,18 +338,20 @@ export function AppShell({ children }: AppShellProps) {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
-                  <Button
-                    variant={hasTeam ? "outline" : "primary"}
-                    onClick={() => {
-                      setMobileOpen(false);
-                      setJoinTeamModalOpen(true);
-                    }}
-                    className="min-h-[44px] text-xs font-black justify-center"
-                  >
-                    <span className="truncate">
-                      {hasTeam && session?.team?.name ? session.team.name : (t["nav.enterTeam"] || "Enter Team")}
-                    </span>
-                  </Button>
+                  {hasTeam && !isHome && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setJoinTeamModalOpen(true);
+                      }}
+                      title={rawTeamName}
+                      aria-label={`Active team: ${rawTeamName}`}
+                      className="min-h-[44px] text-xs font-black justify-center"
+                    >
+                      <span className="truncate">{shortTeamName}</span>
+                    </Button>
+                  )}
 
                   <Button
                     variant="outline"
@@ -354,7 +359,10 @@ export function AppShell({ children }: AppShellProps) {
                       setMobileOpen(false);
                       setSettingsOpen(true);
                     }}
-                    className="min-h-[44px] text-xs font-bold justify-center gap-2"
+                    className={cn(
+                      "min-h-[44px] text-xs font-bold justify-center gap-2",
+                      !(hasTeam && !isHome) && "col-span-2"
+                    )}
                   >
                     <Settings className="w-4 h-4" />
                     <span>{t["nav.settings"] || "Settings"}</span>
@@ -397,15 +405,20 @@ export function AppShell({ children }: AppShellProps) {
               {/* Theme toggle */}
               <ThemeSwitcher />
 
-              {/* Enter Team button */}
-              <Button
-                variant={hasTeam ? "outline" : "primary"}
-                size="sm"
-                onClick={() => setJoinTeamModalOpen(true)}
-                className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm h-9"
-              >
-                <span>{hasTeam && session?.team?.name ? session.team.name : (t["nav.enterTeam"] || "Enter Team")}</span>
-              </Button>
+              {/* Active team badge: only on workspace routes when a team exists */}
+              {hasTeam && !isHome && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="header-team-badge"
+                  onClick={() => setJoinTeamModalOpen(true)}
+                  title={rawTeamName}
+                  aria-label={`Active team: ${rawTeamName}`}
+                  className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm min-h-[44px] max-w-[160px]"
+                >
+                  <span className="truncate">{shortTeamName}</span>
+                </Button>
+              )}
 
               {/* Settings gear */}
               <button
@@ -438,8 +451,8 @@ export function AppShell({ children }: AppShellProps) {
         <main
           className={cn(
             "flex-1 w-full min-w-0 max-w-none overflow-x-hidden",
-            pathname === "/" ? "p-0" : "p-3 md:p-4",
-            hasTeam && (pathname === "/" ? "pb-20 md:pb-0" : "pb-24 md:pb-4")
+            isHome ? "p-0" : "p-3 md:p-4",
+            hasTeam && !isHome && "pb-24 md:pb-4"
           )}
         >
           {children}
@@ -447,7 +460,7 @@ export function AppShell({ children }: AppShellProps) {
       </div>
 
       {/* 4. MOBILE/TABLET (< 768px) FIXED BOTTOM TAB BAR */}
-      {hasTeam && (
+      {hasTeam && !isHome && (
         <nav
           aria-label="Primary mobile navigation"
           className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-surface/95 backdrop-blur-xl flex items-center justify-around px-1 pb-[env(safe-area-inset-bottom)] shadow-2xl"

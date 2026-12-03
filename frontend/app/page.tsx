@@ -16,6 +16,10 @@ const JoinTeamModal = dynamic(
   () => import("@/components/modals/join-team-modal").then((m) => m.JoinTeamModal),
   { ssr: false }
 );
+const ClickMomentum = dynamic(
+  () => import("@/components/fx/click-momentum").then((m) => m.ClickMomentum),
+  { ssr: true }
+);
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -50,7 +54,8 @@ const itemVariants = {
 
 export default function HomePage() {
   const router = useRouter();
-  const { session, loginDemo, joinTeam } = useAuth();
+  const { session, hydrated, loginDemo, joinTeam } = useAuth();
+  const hasTeam = Boolean(hydrated && session?.team);
   const { region, setRegion, setActiveTeamId, t } = useAppStore();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -177,26 +182,43 @@ export default function HomePage() {
             {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
           </p>
 
-          {/* Primary Actions: Launch Demo XI, Create Team */}
+          {/* Primary Actions: Continue to squad (if team exists), Launch Demo XI, Create Team */}
           <div className="w-full pt-1 space-y-3.5">
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleLaunchDemoXI}
-                className="h-[52px] px-7 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] border border-emerald-300/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.35)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.5)] active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
-              >
-                <Sparkles className="w-4 h-4 fill-slate-950" />
-                <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
-              </button>
+              {hasTeam && (
+                <ClickMomentum className="inline-flex">
+                  <Link
+                    href="/squad"
+                    data-testid="continue-to-squad-btn"
+                    className="h-[52px] px-7 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-[16px] border border-cyan-200/80 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.35)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  >
+                    <span>Continue to squad</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </ClickMomentum>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setCreateModalOpen(true)}
-                className="h-[52px] px-7 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[16px] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
-              >
-                <Users className="w-4 h-4 text-emerald-400" />
-                <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
-              </button>
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  onClick={handleLaunchDemoXI}
+                  className="h-[52px] px-7 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] border border-emerald-300/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.35)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.5)] active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <Sparkles className="w-4 h-4 fill-slate-950" />
+                  <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
+                </button>
+              </ClickMomentum>
+
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(true)}
+                  className="h-[52px] px-7 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[16px] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <Users className="w-4 h-4 text-emerald-400" />
+                  <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
+                </button>
+              </ClickMomentum>
             </div>
 
             {/* Join with Code: one row with 52px-tall uppercase monospace input and 52px Join button */}
@@ -361,47 +383,53 @@ export default function HomePage() {
       {/* 3-STEP STRIP AT THE BOTTOM OF THE HERO */}
       <section className="w-full border-t border-white/10 bg-[#0F141B]/95 backdrop-blur-md px-6 sm:px-10 lg:px-16 py-2.5 relative z-20 shrink-0">
         <div className="max-w-7xl mx-auto grid grid-cols-3 gap-4 items-center">
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
-              1
+          <ClickMomentum className="min-w-0">
+            <div className="flex items-center gap-3 cursor-pointer">
+              <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
+                1
+              </div>
+              <div className="min-w-0">
+                <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
+                  {t["home.stepRoles"] || "Assign Roles"}
+                </span>
+                <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                  {t["home.stepRolesDesc"] || "Field starting XI"}
+                </span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
-                {t["home.stepRoles"] || "Assign Roles"}
-              </span>
-              <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
-                {t["home.stepRolesDesc"] || "Field starting XI"}
-              </span>
-            </div>
-          </div>
+          </ClickMomentum>
 
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
-              2
+          <ClickMomentum className="min-w-0">
+            <div className="flex items-center gap-3 cursor-pointer">
+              <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
+                2
+              </div>
+              <div className="min-w-0">
+                <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
+                  {t["home.stepManager"] || "Pick Manager"}
+                </span>
+                <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                  {t["home.stepManagerDesc"] || "Match philosophy"}
+                </span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
-                {t["home.stepManager"] || "Pick Manager"}
-              </span>
-              <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
-                {t["home.stepManagerDesc"] || "Match philosophy"}
-              </span>
-            </div>
-          </div>
+          </ClickMomentum>
 
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
-              3
+          <ClickMomentum className="min-w-0">
+            <div className="flex items-center gap-3 cursor-pointer">
+              <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
+                3
+              </div>
+              <div className="min-w-0">
+                <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
+                  {t["home.stepSimulate"] || "Simulate Tactics"}
+                </span>
+                <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                  {t["home.stepSimulateDesc"] || "Test passing sequences"}
+                </span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
-                {t["home.stepSimulate"] || "Simulate Tactics"}
-              </span>
-              <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
-                {t["home.stepSimulateDesc"] || "Test passing sequences"}
-              </span>
-            </div>
-          </div>
+          </ClickMomentum>
         </div>
       </section>
 

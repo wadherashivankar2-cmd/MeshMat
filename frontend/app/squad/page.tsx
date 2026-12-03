@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2 } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import {
@@ -39,6 +39,21 @@ import {
   capturePitchTokenClones,
   type GravityCloneItem,
 } from "@/components/fx/gravity-overlay";
+import type { AutoBuildCursorTarget } from "@/components/fx/auto-build-cursors";
+import { prefersReducedMotion } from "@/components/fx/reduced-motion";
+
+const AutoBuildCursors = dynamic(
+  () => import("@/components/fx/auto-build-cursors").then((m) => m.AutoBuildCursors),
+  { ssr: false }
+);
+const ClickMomentum = dynamic(
+  () => import("@/components/fx/click-momentum").then((m) => m.ClickMomentum),
+  { ssr: true }
+);
+const BenchClickMomentum = dynamic(
+  () => import("@/components/fx/click-momentum").then((m) => m.BenchClickMomentum),
+  { ssr: false }
+);
 
 const SQUAD_STORAGE_KEY_PREFIX = "meshmat:squad-layout:";
 
@@ -207,10 +222,14 @@ export default function SquadPage() {
   const undoTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [printToast, setPrintToast] = useState<string | null>(null);
   const printToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [autoBuildTargets, setAutoBuildTargets] = useState<AutoBuildCursorTarget[]>([]);
+  const [autoBuildMessage, setAutoBuildMessage] = useState<string | null>(null);
+  const autoBuildMsgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
+      if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
     };
   }, []);
 
@@ -623,6 +642,29 @@ export default function SquadPage() {
     setRoster(nextRoster);
     setPitchAssignments(nextAssignments);
     persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
+    return {
+      filledSlotIds: Object.keys(addedMap),
+      addedBenchCount: addedRosterEntries.length,
+    };
+  };
+
+  const handleAutoBuild = () => {
+    const { filledSlotIds, addedBenchCount } = handleSeedXI();
+    if (filledSlotIds.length === 0 && addedBenchCount === 0) {
+      setAutoBuildMessage("Squad is already full.");
+      if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
+      autoBuildMsgTimerRef.current = setTimeout(() => setAutoBuildMessage(null), 3200);
+      return;
+    }
+    setAutoBuildMessage(null);
+    if (!prefersReducedMotion()) {
+      void import("@/components/fx/auto-build-cursors").then(({ captureAutoBuildTargets }) => {
+        const targets = captureAutoBuildTargets(filledSlotIds);
+        if (targets.length > 0) {
+          setAutoBuildTargets(targets);
+        }
+      });
+    }
   };
 
   useEffect(() => {
@@ -1244,16 +1286,42 @@ export default function SquadPage() {
               </select>
             </div>
 
-            {/* Action Buttons: Seed XI, Bench All & Clear */}
+            {/* Action Buttons: Auto-build, Seed XI, Bench All & Clear */}
             <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={handleSeedXI}
-                className="w-full h-11 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-xs border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <Sparkles className="w-4 h-4 fill-slate-950" />
-                <span>Seed XI</span>
-              </button>
+              <ClickMomentum className="w-full">
+                <button
+                  type="button"
+                  data-testid="auto-build-btn"
+                  onClick={handleAutoBuild}
+                  className="w-full min-h-[44px] h-11 px-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-400 text-slate-950 font-black text-xs border border-cyan-200/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(34,211,238,0.28)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Wand2 className="w-4 h-4" />
+                  <span>Auto-build</span>
+                </button>
+              </ClickMomentum>
+
+              {autoBuildMessage && (
+                <p
+                  role="status"
+                  data-testid="auto-build-message"
+                  className="text-xs font-medium text-amber-300 px-1"
+                >
+                  {autoBuildMessage}
+                </p>
+              )}
+
+              <ClickMomentum className="w-full">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSeedXI();
+                  }}
+                  className="w-full min-h-[44px] h-11 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-xs border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Sparkles className="w-4 h-4 fill-slate-950" />
+                  <span>Seed XI</span>
+                </button>
+              </ClickMomentum>
 
               <button
                 type="button"
@@ -1403,6 +1471,8 @@ export default function SquadPage() {
         </div>
       )}
       <GravityOverlay items={gravityItems} onDone={() => setGravityItems([])} />
+      <AutoBuildCursors targets={autoBuildTargets} onDone={() => setAutoBuildTargets([])} />
+      <BenchClickMomentum />
     </div>
   );
 }
