@@ -45,6 +45,8 @@ import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { overallRating, toEnginePlayer } from "@/lib/engine";
 import { useBlueprintReveal } from "@/components/fx/blueprint-reveal";
 import { FlipCard } from "@/components/fx/flip-card";
+import { useAppStore } from "@/lib/app-store";
+import { computeManagerFit, formatManagerFit, MANAGER_FIT_LABEL } from "@/lib/manager-fit";
 
 export interface TacticalPitchProps {
   roster: PlayerRosterItem[];
@@ -176,6 +178,7 @@ export function TacticalPitch({
   onAssignArmband,
   activeArmbandAssignRole,
 }: TacticalPitchProps) {
+  const { selectedManager } = useAppStore();
   const [activeFormationId, setActiveFormationId] = useState<string>(
     externalFormationId || DEFAULT_FORMATION_ID
   );
@@ -1018,6 +1021,26 @@ export function TacticalPitch({
                                           >
                                             {overallRating(toEnginePlayer(player).value, player.position).value}
                                           </span>
+                                          {(() => {
+                                            const fit = computeManagerFit(player as unknown as Record<string, unknown>, selectedManager);
+                                            return (
+                                              <span
+                                                data-testid={`bench-fit-${player.id}`}
+                                                title={MANAGER_FIT_LABEL}
+                                                aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(fit)}`}
+                                                className={cn(
+                                                  "px-1 py-0.2 rounded text-[9px] font-mono font-bold border",
+                                                  fit > 0
+                                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                                                    : fit < 0
+                                                      ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                                                      : "bg-white/10 text-muted border-white/15"
+                                                )}
+                                              >
+                                                {formatManagerFit(fit)}
+                                              </span>
+                                            );
+                                          })()}
                                           <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
                                             {player.position}
                                           </span>

@@ -18,6 +18,8 @@ import { Plus, RotateCw } from "lucide-react";
 import { FX_STRINGS } from "@/components/fx/strings";
 import { usePrefersReducedMotion } from "@/components/fx/reduced-motion";
 import "@/components/fx/fx.css";
+import { useAppStore } from "@/lib/app-store";
+import { computeManagerFit, formatManagerFit, MANAGER_FIT_LABEL } from "@/lib/manager-fit";
 
 interface PitchSlotProps {
   slot: FormationSlot;
@@ -48,7 +50,11 @@ export const PitchSlot = memo(function PitchSlot({
   onClick,
   onPointerStart,
 }: PitchSlotProps) {
+  const { selectedManager } = useAppStore();
   const [flipped, setFlipped] = useState(false);
+  const managerFitDelta = assignedPlayer
+    ? computeManagerFit(assignedPlayer as unknown as Record<string, unknown>, selectedManager)
+    : 0;
   const reducedMotion = usePrefersReducedMotion();
   const isOver = isDropTarget;
   const posGroup = getPosGroup(slot.label);
@@ -278,12 +284,29 @@ export const PitchSlot = memo(function PitchSlot({
                   <span className="text-[11px] font-bold text-white truncate">
                     {assignedPlayer.name}
                   </span>
-                  <span
-                    data-testid={`token-ovr-${assignedPlayer.id}`}
-                    className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-500 text-slate-950 shrink-0 leading-none"
-                  >
-                    {overallRating(toEnginePlayer(assignedPlayer).value, slot.label).value}
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span
+                      data-testid={`token-ovr-${assignedPlayer.id}`}
+                      className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-500 text-slate-950 shrink-0 leading-none"
+                    >
+                      {overallRating(toEnginePlayer(assignedPlayer).value, slot.label).value}
+                    </span>
+                    <span
+                      data-testid={`token-fit-${assignedPlayer.id}`}
+                      title={MANAGER_FIT_LABEL}
+                      aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(managerFitDelta)}`}
+                      className={cn(
+                        "px-1 py-0.5 rounded text-[9px] font-mono font-bold border leading-none",
+                        managerFitDelta > 0
+                          ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                          : managerFitDelta < 0
+                            ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                            : "bg-white/10 text-muted border-white/15"
+                      )}
+                    >
+                      {formatManagerFit(managerFitDelta)}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-400/20 text-emerald-300 border border-emerald-400/40 uppercase leading-none">

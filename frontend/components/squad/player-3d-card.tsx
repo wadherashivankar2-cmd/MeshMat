@@ -31,6 +31,8 @@ import {
 } from "@/lib/engine";
 import { PlayerTraitsFields } from "./player-traits-fields";
 import { CURATED_STRENGTHS, CURATED_WEAKNESSES, SIGNIFICANT_FACTORS, compressImageToDataUrl } from "../modals/assign-slot-modal";
+import { useAppStore } from "@/lib/app-store";
+import { computeManagerFit, formatManagerFit, MANAGER_FIT_LABEL } from "@/lib/manager-fit";
 
 export interface Player3DCardProps {
   player: PlayerRosterItem;
@@ -74,6 +76,8 @@ export function Player3DCard({
   onDeletePlayer,
   teamId,
 }: Player3DCardProps) {
+  const { selectedManager } = useAppStore();
+  const managerFitDelta = computeManagerFit(player as unknown as Record<string, unknown>, selectedManager);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -323,6 +327,21 @@ export function Player3DCard({
                         className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-500/25 text-emerald-300 border border-emerald-400/60 shadow-md"
                       >
                         OVR {overallRating(toEnginePlayer(player).value, slotLabel || player.position).value}
+                      </span>
+                      <span
+                        data-testid="card-manager-fit"
+                        title={MANAGER_FIT_LABEL}
+                        aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(managerFitDelta)}`}
+                        className={cn(
+                          "px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold border",
+                          managerFitDelta > 0
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                            : managerFitDelta < 0
+                              ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                              : "bg-white/10 text-muted border-white/15"
+                        )}
+                      >
+                        Fit {formatManagerFit(managerFitDelta)} · {MANAGER_FIT_LABEL}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-400 text-slate-950 uppercase shadow-md">
                         {player.position}

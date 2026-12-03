@@ -68,6 +68,13 @@ import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
+import { ManagerGuide } from "@/components/simulate/manager-guide";
+import {
+  computeTeamManagerFit,
+  formatManagerFit,
+  getManagerDefaultFormation,
+  MANAGER_FIT_LABEL,
+} from "@/lib/manager-fit";
 import {
   Play,
   Pause,
@@ -437,6 +444,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   defenceLabel,
   own,
   opp,
+  ownManagerFit = 0,
   stacked = false,
 }: {
   ownLabel: string;
@@ -447,6 +455,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   defenceLabel: string;
   own: { passing: number; press: number; finishing: number; defence: number };
   opp: { passing: number; press: number; finishing: number; defence: number };
+  ownManagerFit?: number;
   stacked?: boolean;
 }) {
   const sides = [
@@ -498,6 +507,27 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
           ))}
         </div>
       ))}
+      <div
+        data-testid="sim-manager-fit"
+        className={cn(
+          "flex items-center gap-1.5 text-[10px] font-mono",
+          stacked ? "pt-1 border-t border-white/10 justify-between" : "shrink-0 pl-2 border-l border-white/10"
+        )}
+      >
+        <span className="text-muted">{MANAGER_FIT_LABEL}</span>
+        <span
+          className={cn(
+            "px-1.5 py-0.5 rounded font-bold border",
+            ownManagerFit > 0
+              ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+              : ownManagerFit < 0
+                ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                : "bg-white/10 text-muted border-white/15"
+          )}
+        >
+          {formatManagerFit(ownManagerFit)}
+        </span>
+      </div>
     </div>
   );
 });
@@ -509,6 +539,8 @@ export default function SimulatePage() {
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const demoInitDoneRef = useRef(false);
+  const [simFormationId, setSimFormationId] = useState<string | null>(null);
+  const [formationLocked, setFormationLocked] = useState<boolean>(false);
 
   // Scenario Mode Controls
   const [scenarioMode, setScenarioMode] = useState<SimScenarioMode>("open_play");
@@ -537,9 +569,18 @@ export default function SimulatePage() {
     t,
   } = useAppStore();
 
-  const persistSimulateSetting = useCallback((patch: Partial<SimulateStoreData>) => {
-    setStoredSimulateData(patch);
+  const persistSimulateSetting = useCallback((patch: Partial<SimulateStoreData> & { formationLocked?: boolean }) => {
+    setStoredSimulateData(patch as Partial<SimulateStoreData>);
   }, []);
+
+  const markFormationLocked = useCallback(() => {
+    setFormationLocked((prev) => {
+      if (!prev) {
+        persistSimulateSetting({ formationLocked: true });
+      }
+      return true;
+    });
+  }, [persistSimulateSetting]);
 
   const [coachQuery, setCoachQuery] = useState("");
   const [coachLoading, setCoachLoading] = useState(false);
@@ -603,6 +644,25 @@ export default function SimulatePage() {
         if (stored.lastRun) setSimData(stored.lastRun);
         if (Array.isArray(stored.recordedMoves)) setRecordedMoves(stored.recordedMoves);
         setRecordedPlay(parseRecordedPlayState((stored as Record<string, unknown>).recordedSequence));
+      }
+      const isDemoUrl =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("demo") === "1";
+      if (!isDemoUrl) {
+        const storedSquad = getStoredSquad();
+        const storedForm = storedSquad?.formationId;
+        const hasCustomSquadForm = Boolean(storedForm && storedForm !== "4-3-3");
+        const hasActed = Boolean(
+          (stored as Record<string, unknown> | null)?.formationLocked ||
+            (Array.isArray(stored?.recordedMoves) && stored.recordedMoves.length > 0)
+        );
+        if (hasCustomSquadForm || hasActed) {
+          setFormationLocked(true);
+          setSimFormationId(storedForm || DEFAULT_FORMATION_ID);
+        } else {
+          const mgrName = stored?.selectedManager || selectedManager;
+          setSimFormationId(getManagerDefaultFormation(mgrName));
+        }
       }
     } catch { }
   }, []);
@@ -1275,6 +1335,8 @@ export default function SimulatePage() {
     });
     handleReset();
     setIsDemoMode(true);
+    setFormationLocked(true);
+    setSimFormationId("4-3-3");
     setDemoConfirmOpen(false);
     void fetchSimulation(DEMO_SCENARIO_MODE, DEMO_PLAYSTYLE, DEMO_OPPONENT_SHAPE, "midfield", "direct");
   }, [
@@ -1395,6 +1457,7 @@ export default function SimulatePage() {
 
   // Quick switch handlers
   const handleModeSwitch = (mode: SimScenarioMode) => {
+    markFormationLocked();
     clearManualPass();
     setScenarioMode(mode);
     persistSimulateSetting({ scenarioMode: mode });
@@ -1402,6 +1465,7 @@ export default function SimulatePage() {
   };
 
   const handlePlaystyleSwitch = (style: SimPlaystyle) => {
+    markFormationLocked();
     clearManualPass();
     setPlaystyle(style);
     persistSimulateSetting({ playstyle: style });
@@ -1409,6 +1473,7 @@ export default function SimulatePage() {
   };
 
   const handleOpponentShapeSwitch = (opp: OpponentShape) => {
+    markFormationLocked();
     clearManualPass();
     setOpponentShape(opp);
     persistSimulateSetting({ opponentShape: opp });
@@ -1675,6 +1740,7 @@ export default function SimulatePage() {
 
   const handleTakeShot = useCallback(() => {
     if (isReplayMode || !ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
+    markFormationLocked();
     setIsPlaying(false);
     setIsShooting(true);
     setShotResult(null);
@@ -1952,8 +2018,16 @@ export default function SimulatePage() {
   ]);
 
   const squadFormationId = useMemo(() => {
+    if (simFormationId && !isDemoMode) return simFormationId;
     return (isHydrated ? getStoredSquad()?.formationId : null) || DEFAULT_FORMATION_ID;
-  }, [activeUserPlayers, isHydrated]);
+  }, [simFormationId, isDemoMode, activeUserPlayers, isHydrated]);
+
+  const ownManagerFit = useMemo(() => {
+    return computeTeamManagerFit(
+      activeUserPlayers as unknown as Array<Record<string, unknown>>,
+      selectedManager
+    );
+  }, [activeUserPlayers, selectedManager]);
 
   const ratingsStrip = useMemo(() => {
     return computeTeamRatingsStrip({
@@ -3005,6 +3079,7 @@ export default function SimulatePage() {
       };
 
       setSequenceHistory((prev) => [...prev, node]);
+      markFormationLocked();
 
       appendRecordedStep(
         {
@@ -3917,6 +3992,7 @@ export default function SimulatePage() {
                 defenceLabel={t["simulate.defence"] || "Defence"}
                 own={ratingsStrip.own}
                 opp={ratingsStrip.opp}
+                ownManagerFit={ownManagerFit}
               />
             </div>
 
@@ -5000,6 +5076,7 @@ export default function SimulatePage() {
                 </span>
               </div>
             </div>
+            <ManagerGuide selectedManager={selectedManager} />
           </div>
 
           {/* Mobile/Tablet (< 1024px) Bottom Sheet Backdrop for Controls */}
@@ -5087,6 +5164,7 @@ export default function SimulatePage() {
                     defenceLabel={t["simulate.defence"] || "Defence"}
                     own={ratingsStrip.own}
                     opp={ratingsStrip.opp}
+                    ownManagerFit={ownManagerFit}
                   />
                 </div>
                 {/* 1. Match Scenario */}
@@ -5276,6 +5354,9 @@ export default function SimulatePage() {
                       if (mgr) {
                         setSelectedManager(mgr.name);
                         setPlaystyle(mgr.defaultPlaystyle);
+                        if (!formationLocked && !isDemoMode) {
+                          setSimFormationId(getManagerDefaultFormation(mgr.name));
+                        }
                         const mgrPlay = {
                           manager: mgr.name,
                           instruction: mgr.shortDesc,
@@ -5296,6 +5377,40 @@ export default function SimulatePage() {
                     {TACTICAL_MANAGERS.map((mgr) => (
                       <option key={mgr.name} value={mgr.name}>
                         {mgr.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 9. Formation */}
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                    Formation
+                  </label>
+                  <select
+                    aria-label="Formation"
+                    data-testid="sim-formation-select"
+                    value={squadFormationId}
+                    onChange={(e) => {
+                      const nextForm = e.target.value;
+                      setFormationLocked(true);
+                      setSimFormationId(nextForm);
+                      const storedSq = getStoredSquad();
+                      if (storedSq) {
+                        setStoredSquad({
+                          ...storedSq,
+                          formationId: nextForm,
+                          formationName: FORMATIONS[nextForm]?.name || nextForm,
+                        });
+                      }
+                      persistSimulateSetting({ formationLocked: true });
+                      fetchSimulation(scenarioMode, playstyle, opponentShape, throwInZone, freeKickType);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    {Object.values(FORMATIONS).map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
                       </option>
                     ))}
                   </select>
