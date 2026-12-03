@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { AppStoreProvider } from "@/lib/app-store";
 import { AppShell } from "@/components/app-shell";
+import { HyperspaceTunnel } from "@/components/fx/hyperspace-tunnel";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://meshmat.vercel.app"),
@@ -106,6 +107,7 @@ export default function RootLayout({
         <AppStoreProvider>
           <AuthProvider>
             <AppShell>{children}</AppShell>
+            <HyperspaceTunnel />
           </AuthProvider>
         </AppStoreProvider>
       </body>

@@ -24,6 +24,7 @@ import { api } from "@/lib/api";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
+import { LiquidCursorReveal } from "@/components/fx/liquid-cursor-reveal";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -131,6 +132,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between">
+      <LiquidCursorReveal />
       {/* Faint radial emerald glow */}
       <div
         className="pointer-events-none absolute -top-32 left-0 sm:left-1/4 w-full max-w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
