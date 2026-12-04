@@ -34,14 +34,14 @@ import Link from "next/link";
 import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2 } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
-import {
-  GravityOverlay,
-  capturePitchTokenClones,
-  type GravityCloneItem,
-} from "@/components/fx/gravity-overlay";
+import type { GravityCloneItem } from "@/components/fx/gravity-overlay";
 import type { AutoBuildCursorTarget } from "@/components/fx/auto-build-cursors";
 import { prefersReducedMotion } from "@/components/fx/reduced-motion";
 
+const GravityOverlay = dynamic(
+  () => import("@/components/fx/gravity-overlay").then((m) => m.GravityOverlay),
+  { ssr: false }
+);
 const AutoBuildCursors = dynamic(
   () => import("@/components/fx/auto-build-cursors").then((m) => m.AutoBuildCursors),
   { ssr: false }
@@ -820,8 +820,13 @@ export default function SquadPage() {
       setUndoSnapshot(null);
     }, 5000);
 
-    const clones = capturePitchTokenClones(pitchAssignments);
-    if (clones.length > 0) setGravityItems(clones);
+    if (!prefersReducedMotion()) {
+      const snapshot = { ...pitchAssignments };
+      void import("@/components/fx/gravity-overlay").then(({ capturePitchTokenClones }) => {
+        const clones = capturePitchTokenClones(snapshot);
+        if (clones.length > 0) setGravityItems(clones);
+      });
+    }
 
     const benchedRoster = roster.map((p) => ({
       ...p,
@@ -858,8 +863,13 @@ export default function SquadPage() {
       setUndoSnapshot(null);
     }, 5000);
 
-    const clones = capturePitchTokenClones(pitchAssignments);
-    if (clones.length > 0) setGravityItems(clones);
+    if (!prefersReducedMotion()) {
+      const snapshot = { ...pitchAssignments };
+      void import("@/components/fx/gravity-overlay").then(({ capturePitchTokenClones }) => {
+        const clones = capturePitchTokenClones(snapshot);
+        if (clones.length > 0) setGravityItems(clones);
+      });
+    }
 
     setRoster([]);
     setPitchAssignments({});

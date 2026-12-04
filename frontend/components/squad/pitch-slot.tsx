@@ -28,6 +28,8 @@ interface PitchSlotProps {
   isSelected?: boolean;
   isDropTarget?: boolean;
   isPortrait?: boolean;
+  showFlipHint?: boolean;
+  onDismissFlipHint?: () => void;
   onClick: () => void;
   onPointerStart?: (e: React.PointerEvent, slotId: string) => void;
 }
@@ -47,6 +49,8 @@ export const PitchSlot = memo(function PitchSlot({
   isSelected,
   isDropTarget = false,
   isPortrait,
+  showFlipHint = false,
+  onDismissFlipHint,
   onClick,
   onPointerStart,
 }: PitchSlotProps) {
@@ -66,6 +70,7 @@ export const PitchSlot = memo(function PitchSlot({
 
   const toggleFlip = (e: React.SyntheticEvent) => {
     e.stopPropagation();
+    onDismissFlipHint?.();
     setFlipped((prev) => !prev);
   };
 
@@ -122,6 +127,15 @@ export const PitchSlot = memo(function PitchSlot({
       )}
       {assignedPlayer ? (
         <div className="relative flex flex-col items-center">
+          {showFlipHint && !reducedMotion && (
+            <div
+              data-testid="flip-hint-tooltip"
+              role="status"
+              className="absolute -top-9 left-1/2 -translate-x-1/2 z-40 px-2.5 py-1 rounded-lg bg-slate-950/95 text-emerald-200 border border-emerald-400/60 text-xs font-semibold whitespace-nowrap shadow-xl pointer-events-none"
+            >
+              {FX_STRINGS.flipCard.flipHint}
+            </div>
+          )}
           {/* 44px tap-target flip button at token corner, separate from drag/assign handlers */}
           <button
             type="button"
@@ -137,18 +151,18 @@ export const PitchSlot = memo(function PitchSlot({
                 toggleFlip(e);
               }
             }}
-            className="absolute -top-1.5 -left-1.5 z-30 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-full"
+            className="absolute -top-2 -left-2 z-30 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-full"
           >
             <span
               className={cn(
-                "w-5 h-5 sm:w-6 sm:h-6 rounded-full border flex items-center justify-center shadow-md transition-colors",
+                "w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 flex items-center justify-center shadow-lg transition-colors",
                 reducedMotion && "transition-none",
                 flipped
                   ? "bg-emerald-500 text-slate-950 border-emerald-200"
-                  : "bg-slate-950/90 text-slate-200 border-white/30 hover:border-amber-400 hover:text-amber-300"
+                  : "bg-slate-900/95 text-emerald-300 border-emerald-400/75 hover:bg-emerald-500 hover:text-slate-950 hover:border-emerald-200"
               )}
             >
-              <RotateCw className="w-3 h-3" />
+              <RotateCw className="w-3.5 h-3.5" />
             </span>
           </button>
 

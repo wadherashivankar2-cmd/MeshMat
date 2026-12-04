@@ -20,6 +20,14 @@ const ClickMomentum = dynamic(
   () => import("@/components/fx/click-momentum").then((m) => m.ClickMomentum),
   { ssr: true }
 );
+const LiquidCursorReveal = dynamic(
+  () => import("@/components/fx/liquid-cursor-reveal").then((m) => m.LiquidCursorReveal),
+  { ssr: false }
+);
+const ParticleFootball = dynamic(
+  () => import("@/components/fx/particle-football").then((m) => m.ParticleFootball),
+  { ssr: false }
+);
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -28,7 +36,6 @@ import { api } from "@/lib/api";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
-import { LiquidCursorReveal } from "@/components/fx/liquid-cursor-reveal";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -136,7 +143,10 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between">
+    <div
+      data-fx-hero="true"
+      className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between"
+    >
       <LiquidCursorReveal />
       {/* Faint radial emerald glow */}
       <div
@@ -239,8 +249,8 @@ export default function HomePage() {
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length < 4}
                 className={`h-[52px] px-7 rounded-2xl backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] border text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
-                    ? "bg-emerald-500/20 border-emerald-400/80 text-emerald-200 shadow-[0_6px_20px_rgba(16,185,129,0.28)] hover:bg-emerald-500/30 hover:-translate-y-0.5 active:scale-[0.98]"
-                    : "bg-surface-2/90 border-white/15 text-foreground hover:bg-white/[0.1] hover:border-emerald-400/70"
+                  ? "bg-emerald-500/20 border-emerald-400/80 text-emerald-200 shadow-[0_6px_20px_rgba(16,185,129,0.28)] hover:bg-emerald-500/30 hover:-translate-y-0.5 active:scale-[0.98]"
+                  : "bg-surface-2/90 border-white/15 text-foreground hover:bg-white/[0.1] hover:border-emerald-400/70"
                   }`}
               >
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
@@ -297,8 +307,8 @@ export default function HomePage() {
                         type="button"
                         onClick={() => setPreviewFormation(f)}
                         className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-all duration-150 cursor-pointer ${previewFormation === f
-                            ? "bg-emerald-500/20 text-white border border-emerald-400/70 ring-2 ring-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)]"
-                            : "bg-white/5 text-muted hover:text-foreground border border-white/10 hover:border-emerald-400/50"
+                          ? "bg-emerald-500/20 text-white border border-emerald-400/70 ring-2 ring-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)]"
+                          : "bg-white/5 text-muted hover:text-foreground border border-white/10 hover:border-emerald-400/50"
                           }`}
                       >
                         {f}
@@ -377,6 +387,13 @@ export default function HomePage() {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background/80 to-transparent"
             aria-hidden="true"
           />
+          {/* Interactive Particle Football (idle-mounted, max 320x320) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+          >
+            <ParticleFootball />
+          </div>
         </div>
       </motion.div>
 

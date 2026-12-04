@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import dynamic from "next/dynamic";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { AppStoreProvider } from "@/lib/app-store";
 import { AppShell } from "@/components/app-shell";
-import { HyperspaceTunnel } from "@/components/fx/hyperspace-tunnel";
+
+const HyperspaceTunnel = dynamic(
+  () => import("@/components/fx/hyperspace-tunnel").then((m) => m.HyperspaceTunnel)
+);
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://meshmat.vercel.app"),

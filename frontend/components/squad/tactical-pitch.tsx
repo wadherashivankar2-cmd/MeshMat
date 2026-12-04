@@ -44,8 +44,14 @@ import { useIsPortraitPitch, toLogicalCoords } from "@/components/pitch-utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
 import { overallRating, toEnginePlayer } from "@/lib/engine";
 import { useBlueprintReveal } from "@/components/fx/blueprint-reveal";
-import { FlipCard } from "@/components/fx/flip-card";
+import { prefersReducedMotion } from "@/components/fx/reduced-motion";
+import { FX_STRINGS } from "@/components/fx/strings";
 import { useAppStore } from "@/lib/app-store";
+
+const FlipCard = dynamic(
+  () => import("@/components/fx/flip-card").then((m) => m.FlipCard),
+  { ssr: false }
+);
 import { computeManagerFit, formatManagerFit, MANAGER_FIT_LABEL } from "@/lib/manager-fit";
 
 export interface TacticalPitchProps {
@@ -207,6 +213,24 @@ export function TacticalPitch({
   const suppressNextClickRef = useRef(false);
   const isPortrait = useIsPortraitPitch();
   const blueprintActive = useBlueprintReveal();
+  const [flipHintVisible, setFlipHintVisible] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || prefersReducedMotion()) return;
+    try {
+      if (window.localStorage.getItem(FX_STRINGS.flipCard.flipHintKey) === "1") {
+        return;
+      }
+      window.localStorage.setItem(FX_STRINGS.flipCard.flipHintKey, "1");
+    } catch {
+      return;
+    }
+    setFlipHintVisible(true);
+    const timer = window.setTimeout(() => setFlipHintVisible(false), 4500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const dismissFlipHint = () => setFlipHintVisible(false);
   const pitchBoxContainerRef = useRef<HTMLDivElement>(null);
   const [pitchBoxSize, setPitchBoxSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -624,126 +648,131 @@ export function TacticalPitch({
                   data-testid="pitch-blueprint-lines"
                   className={blueprintActive ? "fx-blueprint-active" : undefined}
                 >
-                <rect
-                  x="0"
-                  y="0"
-                  width="105"
-                  height="68"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.5"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
+                  <rect
+                    x="0"
+                    y="0"
+                    width="105"
+                    height="68"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.5"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
 
-                {/* Halfway Line */}
-                <line
-                  x1="52.5"
-                  y1="0"
-                  x2="52.5"
-                  y2="68"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.35"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
+                  {/* Halfway Line */}
+                  <line
+                    x1="52.5"
+                    y1="0"
+                    x2="52.5"
+                    y2="68"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.35"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
 
-                {/* Center Circle & Spot */}
-                <circle
-                  cx="52.5"
-                  cy="34"
-                  r="9.15"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.35"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
-                <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
+                  {/* Center Circle & Spot */}
+                  <circle
+                    cx="52.5"
+                    cy="34"
+                    r="9.15"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.35"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
+                  <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
 
-                {/* LEFT (GK / Defence) Goal & Penalty Area */}
-                <rect
-                  x="0"
-                  y="13.8"
-                  width="16.5"
-                  height="40.4"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.35"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
-                <rect
-                  x="0"
-                  y="24.8"
-                  width="5.5"
-                  height="18.4"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.3"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
-                <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
-                <path
-                  d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.3"
-                  fill="none"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
+                  {/* LEFT (GK / Defence) Goal & Penalty Area */}
+                  <rect
+                    x="0"
+                    y="13.8"
+                    width="16.5"
+                    height="40.4"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.35"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
+                  <rect
+                    x="0"
+                    y="24.8"
+                    width="5.5"
+                    height="18.4"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.3"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
+                  <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
+                  <path
+                    d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.3"
+                    fill="none"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
 
-                {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
-                <rect
-                  x="88.5"
-                  y="13.8"
-                  width="16.5"
-                  height="40.4"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.35"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
-                <rect
-                  x="99.5"
-                  y="24.8"
-                  width="5.5"
-                  height="18.4"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.3"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
-                <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
-                <path
-                  d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5"
-                  stroke="var(--pitch-line)"
-                  strokeWidth="0.3"
-                  fill="none"
-                  pathLength={blueprintActive ? 1 : undefined}
-                />
+                  {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
+                  <rect
+                    x="88.5"
+                    y="13.8"
+                    width="16.5"
+                    height="40.4"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.35"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
+                  <rect
+                    x="99.5"
+                    y="24.8"
+                    width="5.5"
+                    height="18.4"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.3"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
+                  <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
+                  <path
+                    d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5"
+                    stroke="var(--pitch-line)"
+                    strokeWidth="0.3"
+                    fill="none"
+                    pathLength={blueprintActive ? 1 : undefined}
+                  />
 
-                {/* Corner Arcs */}
-                <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
-                <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
-                <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
-                <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                  {/* Corner Arcs */}
+                  <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                  <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                  <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                  <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
                 </g>
               </g>
             </svg>
 
             {/* 11 FORMATION SLOTS (Free-form repositionable) */}
-            {placedSlots.map((slot) => {
-              const assigned = pitchAssignments[slot.id];
-              const isSelected = selectedSlotId === slot.id;
+            {(() => {
+              const firstAssignedSlotId = placedSlots.find((s) => Boolean(pitchAssignments[s.id]))?.id;
+              return placedSlots.map((slot) => {
+                const assigned = pitchAssignments[slot.id];
+                const isSelected = selectedSlotId === slot.id;
 
-              return (
-                <PitchSlot
-                  key={slot.id}
-                  slot={slot}
-                  assignedPlayer={assigned}
-                  draggedPlayer={draggedPlayer}
-                  isSelected={isSelected}
-                  isDropTarget={hoveredDropSlotId === slot.id}
-                  isPortrait={isPortrait}
-                  onClick={() => handleSlotClick(slot)}
-                  onPointerStart={(e, sId) => {
-                    if (assigned) {
-                      startPointerDrag(e, { kind: "pitch_slot", sourceSlotId: sId, player: assigned });
-                    }
-                  }}
-                />
-              );
-            })}
+                return (
+                  <PitchSlot
+                    key={slot.id}
+                    slot={slot}
+                    assignedPlayer={assigned}
+                    draggedPlayer={draggedPlayer}
+                    isSelected={isSelected}
+                    isDropTarget={hoveredDropSlotId === slot.id}
+                    isPortrait={isPortrait}
+                    showFlipHint={flipHintVisible && slot.id === firstAssignedSlotId}
+                    onDismissFlipHint={dismissFlipHint}
+                    onClick={() => handleSlotClick(slot)}
+                    onPointerStart={(e, sId) => {
+                      if (assigned) {
+                        startPointerDrag(e, { kind: "pitch_slot", sourceSlotId: sId, player: assigned });
+                      }
+                    }}
+                  />
+                );
+              });
+            })()}
           </div>
         </div>
 
@@ -909,233 +938,238 @@ export function TacticalPitch({
                         </p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
-                        {benchGroups.map((group) => {
-                          const GroupIcon = group.icon;
-                          return (
-                            <div
-                              key={group.key}
-                              className={cn(
-                                "rounded-[16px] border bg-slate-900/75 backdrop-blur-xl p-2.5 flex flex-col gap-2",
-                                group.border
-                              )}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5">
-                                  <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
-                                  <span className="text-xs font-bold text-foreground">{group.title}</span>
-                                </div>
-                                <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
-                                  {group.players.length}
-                                </span>
-                              </div>
-
-                            {group.players.length > 0 ? (
-                              <div className="grid grid-cols-1 gap-1.5">
-                                {group.players.map((player) => (
-                                  <div
-                                    key={player.id}
-                                    role="button"
-                                    tabIndex={0}
-                                    onPointerDown={(e) => startPointerDrag(e, { kind: "roster_player", player })}
-                                    onClick={() => {
-                                      if (suppressNextClickRef.current) return;
-                                      if (activeArmbandAssignRole) {
-                                        onAssignArmband?.(player.id, activeArmbandAssignRole);
-                                        return;
-                                      }
-                                      if (selectedSlotId && !pitchAssignments[selectedSlotId]) {
-                                        onAssignPlayerToSlot(selectedSlotId, player);
-                                        onSelectSlot(null);
-                                        setSelectedBenchPlayer(null);
-                                        return;
-                                      }
-                                      setSelectedBenchPlayer((prev) => (prev?.id === player.id ? null : player));
-                                    }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter" || e.key === " ") {
-                                        e.preventDefault();
-                                        handleOneClickAssign(player);
-                                      }
-                                    }}
-                                    className={cn(
-                                      "group min-h-[44px] touch-none flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
-                                      selectedBenchPlayer?.id === player.id
-                                        ? "border-emerald-400 bg-emerald-500/20 ring-2 ring-emerald-400"
-                                        : "border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70"
-                                    )}
-                                    title={`Tap to select ${player.name}, or drag onto slot`}
-                                  >
-                                    <FlipCard player={player}>
-                                      <div className="relative shrink-0">
-                                        <div
-                                          className={cn(
-                                            "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
-                                            player.leadershipRole === "captain"
-                                              ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
-                                              : player.leadershipRole === "vice_captain"
-                                                ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
-                                                : "border-white/25",
-                                            getAvatarColorClass(player.name || player.id)
-                                          )}
-                                        >
-                                          {player.avatarUrl ? (
-                                            <img
-                                              src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
-                                              alt={player.name}
-                                              width={40}
-                                              height={40}
-                                              loading="lazy"
-                                              decoding="async"
-                                              className="w-full h-full object-cover object-top"
-                                            />
-                                          ) : (
-                                            <span>{getPlayerInitials(player.name)}</span>
-                                          )}
-                                        </div>
-                                        {player.leadershipRole === "captain" && (
-                                          <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
-                                            C
-                                          </span>
-                                        )}
-                                        {player.leadershipRole === "vice_captain" && (
-                                          <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
-                                            VC
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      <div className="flex-1 min-w-0">
-                                        <div className="flex items-center justify-between gap-1">
-                                          <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
-                                            {player.name}
-                                          </span>
-                                          <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
-                                            #{player.number}
-                                          </span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 mt-0.5">
-                                          <span
-                                            data-testid={`bench-ovr-${player.id}`}
-                                            className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                                          >
-                                            {overallRating(toEnginePlayer(player).value, player.position).value}
-                                          </span>
-                                          {(() => {
-                                            const fit = computeManagerFit(player as unknown as Record<string, unknown>, selectedManager);
-                                            return (
-                                              <span
-                                                data-testid={`bench-fit-${player.id}`}
-                                                title={MANAGER_FIT_LABEL}
-                                                aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(fit)}`}
-                                                className={cn(
-                                                  "px-1 py-0.2 rounded text-[9px] font-mono font-bold border",
-                                                  fit > 0
-                                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
-                                                    : fit < 0
-                                                      ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
-                                                      : "bg-white/10 text-muted border-white/15"
-                                                )}
-                                              >
-                                                {formatManagerFit(fit)}
-                                              </span>
-                                            );
-                                          })()}
-                                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
-                                            {player.position}
-                                          </span>
-                                          {player.leadershipRole === "captain" && (
-                                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
-                                              C
-                                            </span>
-                                          )}
-                                          {player.leadershipRole === "vice_captain" && (
-                                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
-                                              VC
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </FlipCard>
+                      <>
+                        <div
+                          data-testid="squad-bench-scroll"
+                          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar"
+                        >
+                          {benchGroups.map((group) => {
+                            const GroupIcon = group.icon;
+                            return (
+                              <div
+                                key={group.key}
+                                className={cn(
+                                  "rounded-[16px] border bg-slate-900/75 backdrop-blur-xl p-2.5 flex flex-col gap-2",
+                                  group.border
+                                )}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-1.5">
+                                    <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
+                                    <span className="text-xs font-bold text-foreground">{group.title}</span>
                                   </div>
-                                ))}
+                                  <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
+                                    {group.players.length}
+                                  </span>
                                 </div>
-                              ) : (
-                                <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+
+                                {group.players.length > 0 ? (
+                                  <div className="grid grid-cols-1 gap-1.5">
+                                    {group.players.map((player) => (
+                                      <div
+                                        key={player.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        onPointerDown={(e) => startPointerDrag(e, { kind: "roster_player", player })}
+                                        onClick={() => {
+                                          if (suppressNextClickRef.current) return;
+                                          if (activeArmbandAssignRole) {
+                                            onAssignArmband?.(player.id, activeArmbandAssignRole);
+                                            return;
+                                          }
+                                          if (selectedSlotId && !pitchAssignments[selectedSlotId]) {
+                                            onAssignPlayerToSlot(selectedSlotId, player);
+                                            onSelectSlot(null);
+                                            setSelectedBenchPlayer(null);
+                                            return;
+                                          }
+                                          setSelectedBenchPlayer((prev) => (prev?.id === player.id ? null : player));
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter" || e.key === " ") {
+                                            e.preventDefault();
+                                            handleOneClickAssign(player);
+                                          }
+                                        }}
+                                        className={cn(
+                                          "group min-h-[44px] touch-none flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
+                                          selectedBenchPlayer?.id === player.id
+                                            ? "border-emerald-400 bg-emerald-500/20 ring-2 ring-emerald-400"
+                                            : "border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70"
+                                        )}
+                                        title={`Tap to select ${player.name}, or drag onto slot`}
+                                      >
+                                        <FlipCard player={player}>
+                                          <div className="relative shrink-0">
+                                            <div
+                                              className={cn(
+                                                "w-10 h-10 rounded-full relative flex items-center justify-center font-mono font-black text-xs overflow-hidden border-2",
+                                                player.leadershipRole === "captain"
+                                                  ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
+                                                  : player.leadershipRole === "vice_captain"
+                                                    ? "border-white ring-2 ring-slate-200/90 shadow-[0_0_12px_rgba(226,232,240,0.6)]"
+                                                    : "border-white/25",
+                                                getAvatarColorClass(player.name || player.id)
+                                              )}
+                                            >
+                                              {player.avatarUrl ? (
+                                                <img
+                                                  src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
+                                                  alt={player.name}
+                                                  width={40}
+                                                  height={40}
+                                                  loading="lazy"
+                                                  decoding="async"
+                                                  className="w-full h-full object-cover object-top"
+                                                />
+                                              ) : (
+                                                <span>{getPlayerInitials(player.name)}</span>
+                                              )}
+                                            </div>
+                                            {player.leadershipRole === "captain" && (
+                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
+                                                C
+                                              </span>
+                                            )}
+                                            {player.leadershipRole === "vice_captain" && (
+                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
+                                                VC
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          <div className="flex-1 min-w-0">
+                                            <div className="flex items-center justify-between gap-1">
+                                              <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                                                {player.name}
+                                              </span>
+                                              <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
+                                                #{player.number}
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5 mt-0.5">
+                                              <span
+                                                data-testid={`bench-ovr-${player.id}`}
+                                                className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                                              >
+                                                {overallRating(toEnginePlayer(player).value, player.position).value}
+                                              </span>
+                                              {(() => {
+                                                const fit = computeManagerFit(player as unknown as Record<string, unknown>, selectedManager);
+                                                return (
+                                                  <span
+                                                    data-testid={`bench-fit-${player.id}`}
+                                                    title={MANAGER_FIT_LABEL}
+                                                    aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(fit)}`}
+                                                    className={cn(
+                                                      "px-1 py-0.2 rounded text-[9px] font-mono font-bold border",
+                                                      fit > 0
+                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                                                        : fit < 0
+                                                          ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                                                          : "bg-white/10 text-muted border-white/15"
+                                                    )}
+                                                  >
+                                                    {formatManagerFit(fit)}
+                                                  </span>
+                                                );
+                                              })()}
+                                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
+                                                {player.position}
+                                              </span>
+                                              {player.leadershipRole === "captain" && (
+                                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
+                                                  C
+                                                </span>
+                                              )}
+                                              {player.leadershipRole === "vice_captain" && (
+                                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
+                                                  VC
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </FlipCard>
+                                      </div>
+                                    ))}
+                                      </div>
+                                    ) : (
+                                    <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
+                                )}
+                                  </div>
+                                );
+                          })}
+                              </div>
+                      </>
                     )}
-                  </div>
+                      </div>
                 )}
-              </>
-            );
+                  </>
+                );
           })()}
         </div>
       </div>
 
-      {/* 3D Flip Card Modal with Golden Hover Glow & Inline Edit */}
-      {cardPlayer && (
-        <Player3DCard
-          player={cardPlayer.player}
-          slotLabel={cardPlayer.slotLabel}
-          isOpen={true}
-          onClose={() => setCardPlayer(null)}
-          onUpdatePlayer={(updated) => {
-            if (onUpdatePlayer) {
-              onUpdatePlayer(updated);
-            }
-            setCardPlayer({ player: updated, slotLabel: cardPlayer.slotLabel });
-          }}
-          onRemoveFromPitch={() => {
-            const slotEntry = Object.entries(pitchAssignments).find(
-              ([_, p]) => p.id === cardPlayer.player.id
-            );
-            if (slotEntry) {
-              onRemovePlayerFromSlot(slotEntry[0]);
-            }
-          }}
-          onDeletePlayer={(id) => {
-            if (onDeletePlayer) {
-              onDeletePlayer(id);
-            }
-            setCardPlayer(null);
-          }}
-        />
-      )}
+        {/* 3D Flip Card Modal with Golden Hover Glow & Inline Edit */}
+        {cardPlayer && (
+          <Player3DCard
+            player={cardPlayer.player}
+            slotLabel={cardPlayer.slotLabel}
+            isOpen={true}
+            onClose={() => setCardPlayer(null)}
+            onUpdatePlayer={(updated) => {
+              if (onUpdatePlayer) {
+                onUpdatePlayer(updated);
+              }
+              setCardPlayer({ player: updated, slotLabel: cardPlayer.slotLabel });
+            }}
+            onRemoveFromPitch={() => {
+              const slotEntry = Object.entries(pitchAssignments).find(
+                ([_, p]) => p.id === cardPlayer.player.id
+              );
+              if (slotEntry) {
+                onRemovePlayerFromSlot(slotEntry[0]);
+              }
+            }}
+            onDeletePlayer={(id) => {
+              if (onDeletePlayer) {
+                onDeletePlayer(id);
+              }
+              setCardPlayer(null);
+            }}
+          />
+        )}
 
-      {/* Direct Click-to-Add Modal for Empty Slots */}
-      {assigningSlot && (
-        <AssignSlotModal
-          isOpen={true}
-          slot={assigningSlot}
-          unassignedPlayers={unassignedPlayers}
-          onAssignExisting={(player) => {
-            if (assigningSlot) {
-              onAssignPlayerToSlot(assigningSlot.id, player);
-            }
-          }}
-          onCreateAndAssign={async (data) => {
-            if (assigningSlot) {
-              await onCreateAndAssignPlayer(assigningSlot.id, data);
-            }
-          }}
-          onClose={() => setAssigningSlot(null)}
-        />
-      )}
+        {/* Direct Click-to-Add Modal for Empty Slots */}
+        {assigningSlot && (
+          <AssignSlotModal
+            isOpen={true}
+            slot={assigningSlot}
+            unassignedPlayers={unassignedPlayers}
+            onAssignExisting={(player) => {
+              if (assigningSlot) {
+                onAssignPlayerToSlot(assigningSlot.id, player);
+              }
+            }}
+            onCreateAndAssign={async (data) => {
+              if (assigningSlot) {
+                await onCreateAndAssignPlayer(assigningSlot.id, data);
+              }
+            }}
+            onClose={() => setAssigningSlot(null)}
+          />
+        )}
 
-      {/* Pointer Drag Floating Ghost */}
-      {activeDrag && dragCursor && (
-        <div
-          className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
-          style={{ left: dragCursor.x, top: dragCursor.y }}
-        >
-          <span className="font-mono text-emerald-300">#{activeDrag.player.number}</span>
-          <span>{activeDrag.player.name.split(" ").pop()}</span>
-        </div>
-      )}
-    </div>
-  );
+        {/* Pointer Drag Floating Ghost */}
+        {activeDrag && dragCursor && (
+          <div
+            className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
+            style={{ left: dragCursor.x, top: dragCursor.y }}
+          >
+            <span className="font-mono text-emerald-300">#{activeDrag.player.number}</span>
+            <span>{activeDrag.player.name.split(" ").pop()}</span>
+          </div>
+        )}
+      </div>
+      );
 }

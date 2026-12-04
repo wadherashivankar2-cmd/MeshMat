@@ -5,13 +5,22 @@ import { usePathname } from "next/navigation";
 import { prefersReducedMotion } from "./reduced-motion";
 import "./fx.css";
 
-const TUNNEL_DURATION_MS = 420;
+const TUNNEL_DURATION_MS = 600;
 
-const STREAKS = Array.from({ length: 16 }, (_, i) => ({
-  angle: i * 22.5,
-  delayMs: (i % 4) * 18,
+const STREAKS = Array.from({ length: 18 }, (_, i) => ({
+  angle: i * 20,
+  delayMs: (i % 4) * 20,
   accent: i % 3 === 0,
 }));
+
+function hasFxOverride(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return new URLSearchParams(window.location.search).get("fx") === "1";
+  } catch {
+    return false;
+  }
+}
 
 function isDemoQueryActive(): boolean {
   if (typeof window === "undefined") return false;
@@ -34,10 +43,15 @@ function isAutomationActive(): boolean {
 export function HyperspaceTunnel() {
   const pathname = usePathname();
   const prevPathnameRef = useRef<string | null>(null);
+  const fxSessionRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const [active, setActive] = useState(false);
 
   useEffect(() => {
+    if (hasFxOverride()) {
+      fxSessionRef.current = true;
+    }
+
     // Skip first load
     if (prevPathnameRef.current === null) {
       prevPathnameRef.current = pathname;
@@ -49,7 +63,13 @@ export function HyperspaceTunnel() {
     }
     prevPathnameRef.current = pathname;
 
-    if (prefersReducedMotion() || isDemoQueryActive() || isAutomationActive()) {
+    const currentFx = hasFxOverride();
+    const demoActive = isDemoQueryActive();
+    if (
+      prefersReducedMotion() ||
+      (demoActive && !currentFx) ||
+      (isAutomationActive() && !currentFx && !fxSessionRef.current)
+    ) {
       setActive(false);
       return;
     }

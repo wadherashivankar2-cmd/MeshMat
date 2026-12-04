@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   buildGraphModel,
   type EvidenceReport,
@@ -11,11 +12,14 @@ import {
 import { GRAPH_STRINGS, type GraphNodeType } from "@/lib/graph/strings";
 import { cn } from "@/lib/utils";
 import { Layers } from "lucide-react";
-import {
-  computeExplodedLayout,
-  ExplodedLayerBackdrops,
-} from "@/components/fx/exploded-graph-view";
+import { computeExplodedLayout } from "@/components/fx/exploded-graph-view";
 import { FX_STRINGS } from "@/components/fx/strings";
+import { prefersReducedMotion } from "@/components/fx/reduced-motion";
+
+const ExplodedLayerBackdrops = dynamic(
+  () => import("@/components/fx/exploded-graph-view").then((m) => m.ExplodedLayerBackdrops),
+  { ssr: false }
+);
 
 const NODE_COLORS: Record<
   GraphNodeType,
@@ -139,6 +143,28 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
     defaultSelectedKey
   );
   const [exploded, setExploded] = useState(false);
+  const demoTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || prefersReducedMotion()) return;
+    try {
+      if (window.sessionStorage.getItem(FX_STRINGS.explodedView.demoSessionKey) === "1") {
+        return;
+      }
+      window.sessionStorage.setItem(FX_STRINGS.explodedView.demoSessionKey, "1");
+    } catch {
+      return;
+    }
+
+    const t1 = window.setTimeout(() => setExploded(true), 150);
+    const t2 = window.setTimeout(() => setExploded(false), 1500);
+    demoTimersRef.current = [t1, t2];
+
+    return () => {
+      demoTimersRef.current.forEach((id) => window.clearTimeout(id));
+      demoTimersRef.current = [];
+    };
+  }, []);
 
   const activeKey =
     selectedKey && model.nodesByKey[selectedKey]
@@ -244,7 +270,11 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             data-testid="exploded-view-toggle"
             aria-pressed={exploded}
             aria-label={FX_STRINGS.explodedView.toggleAriaLabel}
-            onClick={() => setExploded((prev) => !prev)}
+            onClick={() => {
+              demoTimersRef.current.forEach((id) => window.clearTimeout(id));
+              demoTimersRef.current = [];
+              setExploded((prev) => !prev);
+            }}
             className={cn(
               "min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
               exploded
@@ -421,7 +451,8 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                 aria-label={`${GRAPH_STRINGS.nodeTypeLabels[node.type]}: ${node.label}`}
                 aria-pressed={isSelected}
                 opacity={dimmed ? 0.4 : 1}
-                className="cursor-pointer focus:outline-none transition-opacity duration-150 motion-reduce:transition-none"
+                style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
+                className="cursor-pointer focus:outline-none transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none"
                 onClick={() => setSelectedKey(node.key)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -431,8 +462,8 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                 }}
               >
                 <rect
-                  x={pos.x}
-                  y={pos.y}
+                  x={0}
+                  y={0}
                   width={NODE_W}
                   height={NODE_H}
                   rx={10}
@@ -441,8 +472,8 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                   strokeWidth={isSelected ? 2.5 : 1.5}
                 />
                 <text
-                  x={pos.x + 10}
-                  y={pos.y + 18}
+                  x={10}
+                  y={18}
                   fill={c.text}
                   fontSize={10}
                   fontWeight={700}
@@ -451,8 +482,8 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                   {GRAPH_STRINGS.nodeTypeLabels[node.type].toUpperCase()}
                 </text>
                 <text
-                  x={pos.x + 10}
-                  y={pos.y + 36}
+                  x={10}
+                  y={36}
                   fill="#f8fafc"
                   fontSize={12}
                   fontWeight={700}
