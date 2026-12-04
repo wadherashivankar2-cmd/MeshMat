@@ -7,6 +7,7 @@ export default defineConfig({
     include: [
       "lib/engine/**/*.test.ts",
       "lib/graph/**/*.test.ts",
+      "lib/simulate/**/*.test.ts",
       "lib/locales-batch1.test.ts",
       "lib/languages.test.ts",
     ],

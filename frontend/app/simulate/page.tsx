@@ -41,6 +41,11 @@ import { getOpponent11 } from "@/lib/opponent-shapes";
 import { computeSynchronizedStep, placePillWithoutOverlap } from "@/lib/sync-movement";
 import { useIsPortraitPitch, toDisplayCoords, toLogicalCoords } from "@/components/pitch-utils";
 import {
+  evaluateAllTeammatePassOptions,
+  resolvePairPassOption,
+  type ResolvedPassOption,
+} from "@/lib/simulate/passMode";
+import {
   createEmptyRecordedPlay,
   parseRecordedPlayState,
   type RecordedActionStep,
@@ -653,7 +658,7 @@ export default function SimulatePage() {
         const hasCustomSquadForm = Boolean(storedForm && storedForm !== "4-3-3");
         const hasActed = Boolean(
           (stored as Record<string, unknown> | null)?.formationLocked ||
-            (Array.isArray(stored?.recordedMoves) && stored.recordedMoves.length > 0)
+          (Array.isArray(stored?.recordedMoves) && stored.recordedMoves.length > 0)
         );
         if (hasCustomSquadForm || hasActed) {
           setFormationLocked(true);
@@ -834,6 +839,7 @@ export default function SimulatePage() {
     from: { x: number; y: number };
     to: { x: number; y: number };
   } | null>(null);
+  const [lastPassChancePct, setLastPassChancePct] = useState<number | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
   const passAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1262,6 +1268,7 @@ export default function SimulatePage() {
     setIsPlaying(false);
     setIsPlayEnded(false);
     setInterceptionBanner(null);
+    setLastPassChancePct(null);
     setIsShooting(false);
     setShotBallTarget(null);
     setGkSaveTarget(null);
@@ -2233,6 +2240,59 @@ export default function SimulatePage() {
   const activePathways: TacticalPathway[] = laneEvalMemo.pathways;
   const laneDetailsMap = laneEvalMemo.details;
 
+  const dragOptionsMap = useMemo(() => {
+    const empty = new Map<string, ResolvedPassOption>();
+    if (!isDraggingBall || isReplayMode || isPlayEnded) return empty;
+    const fromId = selectedPasserId || activeHolderId;
+    if (!fromId || effectiveUserPlayers.length < 2) return empty;
+
+    const evaluated = evaluateAllTeammatePassOptions({
+      userPlayers: effectiveUserPlayers,
+      opponentPlayers: effectiveOpponentPlayers,
+      fromId,
+      squadFormation: squadFormationId,
+      opponentStrength,
+      selectedManager,
+      playstyle,
+      passRisk,
+      tempo,
+      passDelivery: passTypeMode,
+      scenarioMode,
+      slotAnchors: userSlotAnchorsPct,
+    });
+
+    for (const pw of activePathways) {
+      if (pw.from_player_id !== fromId) continue;
+      const existing = evaluated.get(pw.to_player_id);
+      if (existing) {
+        evaluated.set(pw.to_player_id, {
+          ...existing,
+          passMode: pw.pass_mode,
+          chancePct: pw.success_prob,
+        });
+      }
+    }
+    return evaluated;
+  }, [
+    isDraggingBall,
+    isReplayMode,
+    isPlayEnded,
+    selectedPasserId,
+    activeHolderId,
+    effectiveUserPlayers,
+    effectiveOpponentPlayers,
+    squadFormationId,
+    opponentStrength,
+    selectedManager,
+    playstyle,
+    passRisk,
+    tempo,
+    passTypeMode,
+    scenarioMode,
+    userSlotAnchorsPct,
+    activePathways,
+  ]);
+
   const activeTooltipLaneId = pinnedLaneId ?? hoveredLaneId;
   const activeTooltipInfo = useMemo(() => {
     if (!activeTooltipLaneId || isDraggingBall || isAnimatingPass) return null;
@@ -2893,6 +2953,7 @@ export default function SimulatePage() {
 
       const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
       const pToPre = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
+      setLastPassChancePct(Math.round(resolved.value.evaluation.successProbability * 100));
 
       if (!resolved.value.success) {
         const ic = resolved.value.interceptor;
@@ -3206,67 +3267,33 @@ export default function SimulatePage() {
     (fromId: string, toId: string): "pass" | "through_ball" => {
       if (passTypeMode === "feet") return "pass";
       if (scenarioMode === "throw_in") return "pass";
-      if (passTypeMode === "through") {
-        const matched = activePathways.find(
-          (p) => p.from_player_id === fromId && p.to_player_id === toId
-        );
-        if (matched) return matched.pass_mode;
-        const fromP = effectiveUserPlayers.find((p) => p.id === fromId);
-        const toP = effectiveUserPlayers.find((p) => p.id === toId);
-        return fromP && toP && toP.x > fromP.x + 2 ? "through_ball" : "pass";
-      }
 
-      const engineUsers = toEngineTeam(effectiveUserPlayers, { isOpponent: false }).value;
-      const engineOpps = toEngineTeam(effectiveOpponentPlayers, {
-        isOpponent: true,
+      const matched = activePathways.find(
+        (p) => p.from_player_id === fromId && p.to_player_id === toId
+      );
+      if (matched) return matched.pass_mode;
+
+      const resolved = resolvePairPassOption({
+        userPlayers: effectiveUserPlayers,
+        opponentPlayers: effectiveOpponentPlayers,
+        fromId,
+        toId,
+        squadFormation: squadFormationId,
         opponentStrength,
-      }).value;
-      const holder = engineUsers.find((p) => p.player.id === fromId);
-      const recv = engineUsers.find((p) => p.player.id === toId);
-      if (!holder || !recv) return "pass";
-
-      const ctx = {
-        formation: mapSquadFormation(squadFormationId).value,
-        playstyle: mapManagerToPlaystyle(selectedManager).value,
-        secondaryPlaystyle: mapTacticalStyleToPlaystyle(playstyle).value,
-        secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
-        riskAppetite: mapPassRisk(passRisk).value,
-        tempo: mapTempo(tempo).value,
-        noOffside: false,
-        markingScale: 1,
-      };
-      const passEval = evaluatePass(holder, recv, engineOpps, {
-        ...ctx,
-        passType: "pass",
-      }).value;
-      const throughEval = evaluatePass(holder, recv, engineOpps, {
-        ...ctx,
-        passType: "throughBall",
-      }).value;
-
-      const { progressionValue, w } = computeProgressionValueAndW(
-        holder,
-        recv,
-        passEval.distanceM,
-        engineOpps,
         selectedManager,
         playstyle,
-        passRisk
-      );
-      const passEv = passEval.successProbability * Math.pow(progressionValue, w);
-      const throughEv = throughEval.successProbability * Math.pow(progressionValue, w);
-
-      if (throughEval.unlocked && !passEval.unlocked) return "through_ball";
-      if (passEval.unlocked && !throughEval.unlocked) return "pass";
-      if (throughEval.unlocked && passEval.unlocked) {
-        return throughEv > passEv ? "through_ball" : "pass";
-      }
-      if (throughEval.offside) return "pass";
-      return throughEv > passEv ? "through_ball" : "pass";
+        passRisk,
+        tempo,
+        passDelivery: passTypeMode,
+        scenarioMode,
+        slotAnchors: userSlotAnchorsPct,
+      });
+      return resolved?.passMode ?? "pass";
     },
     [
       passTypeMode,
       scenarioMode,
+      activePathways,
       effectiveUserPlayers,
       effectiveOpponentPlayers,
       opponentStrength,
@@ -3275,6 +3302,7 @@ export default function SimulatePage() {
       playstyle,
       passRisk,
       tempo,
+      userSlotAnchorsPct,
     ]
   );
 
@@ -4038,6 +4066,7 @@ export default function SimulatePage() {
                 data-testid="sim-pitch"
                 data-last-pass-mode={sequenceHistory[sequenceHistory.length - 1]?.passMode ?? ""}
                 data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
+                data-last-pass-chance={lastPassChancePct ?? ""}
                 data-replay-mode={isReplayMode ? "true" : "false"}
                 data-replay-step={isReplayMode ? String(replayCursor) : undefined}
                 data-replay-outcome={isReplayMode ? (activeReplayStep?.outcome ?? "initial") : undefined}
@@ -4440,30 +4469,72 @@ export default function SimulatePage() {
                     )}
 
                     {/* Aiming Line while dragging ball */}
-                    {isDraggingBall && ballHolder && dragPos && (
-                      <g>
-                        <line
-                          x1={ballHolder.x}
-                          y1={ballHolder.y}
-                          x2={dragPos.x}
-                          y2={dragPos.y}
-                          stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
-                          strokeWidth={1.75}
-                          vectorEffect="non-scaling-stroke"
-                          strokeDasharray={hoveredTargetId || hoveredGoal ? undefined : "4 3"}
-                          markerEnd="url(#arrow-gold)"
-                        />
-                        <circle
-                          cx={dragPos.x}
-                          cy={dragPos.y}
-                          r="3.2"
-                          fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
-                          stroke={hoveredGoal ? "#ffffff" : "#fbbf24"}
-                          strokeWidth="0.8"
-                          className="animate-pulse"
-                        />
-                      </g>
-                    )}
+                    {isDraggingBall && ballHolder && dragPos && (() => {
+                      const hoveredOpt = hoveredTargetId ? dragOptionsMap.get(hoveredTargetId) : undefined;
+                      const previewTier = hoveredOpt
+                        ? PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[hoveredOpt.evaluation.riskTier]]
+                        : null;
+                      const previewStroke = hoveredGoal
+                        ? "#ffffff"
+                        : previewTier
+                          ? previewTier.stroke
+                          : "#fbbf24";
+                      const midX = (ballHolder.x + dragPos.x) / 2;
+                      const midY = (ballHolder.y + dragPos.y) / 2;
+                      return (
+                        <g>
+                          <line
+                            data-testid={hoveredOpt ? "drag-option-preview-lane" : undefined}
+                            x1={ballHolder.x}
+                            y1={ballHolder.y}
+                            x2={dragPos.x}
+                            y2={dragPos.y}
+                            stroke={previewStroke}
+                            strokeWidth={1.75}
+                            vectorEffect="non-scaling-stroke"
+                            strokeDasharray={
+                              hoveredOpt?.passMode === "through_ball" || (!hoveredTargetId && !hoveredGoal)
+                                ? "4 3"
+                                : undefined
+                            }
+                            markerEnd={previewTier ? previewTier.marker : "url(#arrow-gold)"}
+                          />
+                          <circle
+                            cx={dragPos.x}
+                            cy={dragPos.y}
+                            r="3.2"
+                            fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
+                            stroke={previewStroke}
+                            strokeWidth="0.8"
+                            className="animate-pulse"
+                          />
+                          {hoveredOpt && previewTier && (
+                            <g data-testid="drag-option-preview-odds" pointerEvents="none">
+                              <rect
+                                x={midX - 5.2}
+                                y={midY - 2.6}
+                                width={10.4}
+                                height={5.2}
+                                rx={2.2}
+                                fill={previewTier.bg}
+                                stroke={previewTier.stroke}
+                                strokeWidth={0.4}
+                              />
+                              <text
+                                x={midX}
+                                y={midY + 0.9}
+                                textAnchor="middle"
+                                fill={previewTier.text}
+                                fontSize="2.8"
+                                fontWeight="800"
+                              >
+                                {hoveredOpt.chancePct}%
+                              </text>
+                            </g>
+                          )}
+                        </g>
+                      );
+                    })()}
 
                     {/* Free-kick 4-man wall indicator */}
                     {scenarioMode === "free_kick" && !isAnimatingPass && (() => {
@@ -4945,6 +5016,25 @@ export default function SimulatePage() {
                         >
                           {p.name ? p.name.split(" ").pop() : "?"}
                         </div>
+                        {isDraggingBall && !isReplayMode && !isPlayEnded && (() => {
+                          const dragOpt = dragOptionsMap.get(p.id);
+                          if (!dragOpt) return null;
+                          const tierColor =
+                            PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[dragOpt.evaluation.riskTier]];
+                          return (
+                            <span
+                              data-testid={`drag-option-badge-${p.id}`}
+                              style={{
+                                backgroundColor: tierColor.bg,
+                                borderColor: tierColor.stroke,
+                                color: tierColor.text,
+                              }}
+                              className="mt-0.5 px-1.5 py-0.2 rounded-full border text-[10px] font-black leading-tight whitespace-nowrap shadow pointer-events-none select-none z-40"
+                            >
+                              {dragOpt.chancePct}%
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -5333,9 +5423,8 @@ export default function SimulatePage() {
                     data-testid="opponent-strength-hint"
                     className="text-[10px] text-muted/80 leading-tight"
                   >
-                    {`Opponent strength ${
-                      ENGINE_CONFIG.adapter.opponentStrengthPresets[opponentStrength] ?? 74
-                    } (rates fitted to StatsBomb data)`}
+                    {`Opponent strength ${ENGINE_CONFIG.adapter.opponentStrengthPresets[opponentStrength] ?? 74
+                      } (rates fitted to StatsBomb data)`}
                   </p>
                 </div>
 
