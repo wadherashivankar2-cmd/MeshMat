@@ -48,10 +48,7 @@ import { prefersReducedMotion } from "@/components/fx/reduced-motion";
 import { FX_STRINGS } from "@/components/fx/strings";
 import { useAppStore } from "@/lib/app-store";
 
-const FlipCard = dynamic(
-  () => import("@/components/fx/flip-card").then((m) => m.FlipCard),
-  { ssr: false }
-);
+import { FlipCard } from "@/components/fx/flip-card";
 import { computeManagerFit, formatManagerFit, MANAGER_FIT_LABEL } from "@/lib/manager-fit";
 
 export interface TacticalPitchProps {
@@ -1092,84 +1089,84 @@ export function TacticalPitch({
                                         </FlipCard>
                                       </div>
                                     ))}
-                                      </div>
-                                    ) : (
-                                    <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
-                                )}
                                   </div>
-                                );
-                          })}
+                                ) : (
+                                  <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
+                                )}
                               </div>
+                            );
+                          })}
+                        </div>
                       </>
                     )}
-                      </div>
+                  </div>
                 )}
-                  </>
-                );
+              </>
+            );
           })()}
         </div>
       </div>
 
-        {/* 3D Flip Card Modal with Golden Hover Glow & Inline Edit */}
-        {cardPlayer && (
-          <Player3DCard
-            player={cardPlayer.player}
-            slotLabel={cardPlayer.slotLabel}
-            isOpen={true}
-            onClose={() => setCardPlayer(null)}
-            onUpdatePlayer={(updated) => {
-              if (onUpdatePlayer) {
-                onUpdatePlayer(updated);
-              }
-              setCardPlayer({ player: updated, slotLabel: cardPlayer.slotLabel });
-            }}
-            onRemoveFromPitch={() => {
-              const slotEntry = Object.entries(pitchAssignments).find(
-                ([_, p]) => p.id === cardPlayer.player.id
-              );
-              if (slotEntry) {
-                onRemovePlayerFromSlot(slotEntry[0]);
-              }
-            }}
-            onDeletePlayer={(id) => {
-              if (onDeletePlayer) {
-                onDeletePlayer(id);
-              }
-              setCardPlayer(null);
-            }}
-          />
-        )}
+      {/* 3D Flip Card Modal with Golden Hover Glow & Inline Edit */}
+      {cardPlayer && (
+        <Player3DCard
+          player={cardPlayer.player}
+          slotLabel={cardPlayer.slotLabel}
+          isOpen={true}
+          onClose={() => setCardPlayer(null)}
+          onUpdatePlayer={(updated) => {
+            if (onUpdatePlayer) {
+              onUpdatePlayer(updated);
+            }
+            setCardPlayer({ player: updated, slotLabel: cardPlayer.slotLabel });
+          }}
+          onRemoveFromPitch={() => {
+            const slotEntry = Object.entries(pitchAssignments).find(
+              ([_, p]) => p.id === cardPlayer.player.id
+            );
+            if (slotEntry) {
+              onRemovePlayerFromSlot(slotEntry[0]);
+            }
+          }}
+          onDeletePlayer={(id) => {
+            if (onDeletePlayer) {
+              onDeletePlayer(id);
+            }
+            setCardPlayer(null);
+          }}
+        />
+      )}
 
-        {/* Direct Click-to-Add Modal for Empty Slots */}
-        {assigningSlot && (
-          <AssignSlotModal
-            isOpen={true}
-            slot={assigningSlot}
-            unassignedPlayers={unassignedPlayers}
-            onAssignExisting={(player) => {
-              if (assigningSlot) {
-                onAssignPlayerToSlot(assigningSlot.id, player);
-              }
-            }}
-            onCreateAndAssign={async (data) => {
-              if (assigningSlot) {
-                await onCreateAndAssignPlayer(assigningSlot.id, data);
-              }
-            }}
-            onClose={() => setAssigningSlot(null)}
-          />
-        )}
+      {/* Direct Click-to-Add Modal for Empty Slots */}
+      {assigningSlot && (
+        <AssignSlotModal
+          isOpen={true}
+          slot={assigningSlot}
+          unassignedPlayers={unassignedPlayers}
+          onAssignExisting={(player) => {
+            if (assigningSlot) {
+              onAssignPlayerToSlot(assigningSlot.id, player);
+            }
+          }}
+          onCreateAndAssign={async (data) => {
+            if (assigningSlot) {
+              await onCreateAndAssignPlayer(assigningSlot.id, data);
+            }
+          }}
+          onClose={() => setAssigningSlot(null)}
+        />
+      )}
 
-        {/* Pointer Drag Floating Ghost */}
-        {activeDrag && dragCursor && (
-          <div
-            className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
-            style={{ left: dragCursor.x, top: dragCursor.y }}
-          >
-            <span className="font-mono text-emerald-300">#{activeDrag.player.number}</span>
-            <span>{activeDrag.player.name.split(" ").pop()}</span>
-          </div>
-        )}
-      </div>
-      );
+      {/* Pointer Drag Floating Ghost */}
+      {activeDrag && dragCursor && (
+        <div
+          className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
+          style={{ left: dragCursor.x, top: dragCursor.y }}
+        >
+          <span className="font-mono text-emerald-300">#{activeDrag.player.number}</span>
+          <span>{activeDrag.player.name.split(" ").pop()}</span>
+        </div>
+      )}
+    </div>
+  );
 }
