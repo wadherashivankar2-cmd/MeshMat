@@ -46,6 +46,13 @@ import {
   type ResolvedPassOption,
 } from "@/lib/simulate/passMode";
 import {
+  createUndoStack,
+  pushUndoSnapshot,
+  popUndoSnapshot,
+  clearUndoStack,
+  type SimUndoSnapshot,
+} from "@/lib/simulate/undoStack";
+import {
   createEmptyRecordedPlay,
   parseRecordedPlayState,
   type RecordedActionStep,
@@ -74,6 +81,7 @@ import { TacticalLoader } from "@/components/tactical-loader";
 import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
 import { ManagerGuide } from "@/components/simulate/manager-guide";
+import { PossessionLostPopup } from "@/components/simulate/PossessionLostPopup";
 import {
   computeTeamManagerFit,
   formatManagerFit,
@@ -840,9 +848,19 @@ export default function SimulatePage() {
     to: { x: number; y: number };
   } | null>(null);
   const [lastPassChancePct, setLastPassChancePct] = useState<number | null>(null);
+  const [undoStack, setUndoStack] = useState<SimUndoSnapshot[]>(() => createUndoStack());
+  const undoStackRef = useRef<SimUndoSnapshot[]>(undoStack);
+  undoStackRef.current = undoStack;
+  const [lostPossessionPopup, setLostPossessionPopup] = useState<{
+    interceptorName: string;
+    fromName: string;
+    toName: string;
+    chancePct: number;
+  } | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
   const passAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shotAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interceptionRafRef = useRef<number | null>(null);
   const lastDragClientPosRef = useRef<{ x: number; y: number } | null>(null);
   const suppressNextClickRef = useRef<boolean>(false);
@@ -1245,6 +1263,7 @@ export default function SimulatePage() {
     setSelectedPasserId(null);
     setSelectedPathwayId(null);
     setSequenceHistory([]);
+    setLostPossessionPopup(null);
   }, []);
 
   const handleNextStep = useCallback(() => {
@@ -1262,8 +1281,16 @@ export default function SimulatePage() {
   }, [currentStepIdx, clearManualPass]);
 
   const handleReset = useCallback(() => {
+    if (shotAnimTimerRef.current) {
+      clearTimeout(shotAnimTimerRef.current);
+      shotAnimTimerRef.current = null;
+    }
     clearManualPass();
     clearRecordedPlay();
+    const emptyUndo = clearUndoStack();
+    undoStackRef.current = emptyUndo;
+    setUndoStack(emptyUndo);
+    setLostPossessionPopup(null);
     setCurrentStepIdx(0);
     setIsPlaying(false);
     setIsPlayEnded(false);
@@ -1284,6 +1311,7 @@ export default function SimulatePage() {
       setReplayEmptyMsg("No actions recorded yet. Make a pass or shot first, then click Run This on Play.");
       return;
     }
+    setLostPossessionPopup(null);
     setReplayEmptyMsg(null);
     setIsPlaying(false);
     setActiveTab("pitch");
@@ -1304,6 +1332,112 @@ export default function SimulatePage() {
     persistSimulateSetting({ playSeed: nextSeed });
     handleReset();
   }, [persistSimulateSetting, handleReset]);
+
+  const captureUndoSnapshot = useCallback((): SimUndoSnapshot => {
+    return {
+      interactiveStep,
+      manualHolderId,
+      manualBallPos,
+      manualInsight,
+      selectedPasserId,
+      selectedPathwayId,
+      sequenceHistory,
+      lastPassChancePct,
+      isPlayEnded,
+      interceptionBanner,
+      ownScore,
+      oppScore,
+      shotCount,
+      shotResult,
+      shotBallTarget,
+      gkSaveTarget,
+      blockedDefenderId,
+      recordedPlay: recordedPlayRef.current,
+      recordedMoves,
+      currentStepIdx,
+    };
+  }, [
+    interactiveStep,
+    manualHolderId,
+    manualBallPos,
+    manualInsight,
+    selectedPasserId,
+    selectedPathwayId,
+    sequenceHistory,
+    lastPassChancePct,
+    isPlayEnded,
+    interceptionBanner,
+    ownScore,
+    oppScore,
+    shotCount,
+    shotResult,
+    shotBallTarget,
+    gkSaveTarget,
+    blockedDefenderId,
+    recordedMoves,
+    currentStepIdx,
+  ]);
+
+  const handleUndoPass = useCallback(() => {
+    if (isReplayMode || isPlaying) return;
+    const { snapshot, stack: nextStack } = popUndoSnapshot(undoStackRef.current);
+    if (!snapshot) return;
+
+    if (passAnimTimerRef.current) {
+      clearTimeout(passAnimTimerRef.current);
+      passAnimTimerRef.current = null;
+    }
+    if (returnTimerRef.current) {
+      clearTimeout(returnTimerRef.current);
+      returnTimerRef.current = null;
+    }
+    if (shotAnimTimerRef.current) {
+      clearTimeout(shotAnimTimerRef.current);
+      shotAnimTimerRef.current = null;
+    }
+    if (interceptionRafRef.current !== null) {
+      cancelAnimationFrame(interceptionRafRef.current);
+      interceptionRafRef.current = null;
+    }
+
+    undoStackRef.current = nextStack;
+    setUndoStack(nextStack);
+    setLostPossessionPopup(null);
+    setIsAnimatingPass(false);
+    setNoBallTransition(prefersReducedMotion);
+    setIsReturning(false);
+    setIsDraggingBall(false);
+    setDragPos(null);
+    setHoveredTargetId(null);
+    setThroughTargetId(null);
+    setHoveredGoal(false);
+    setIsShooting(false);
+    setShotTooltipOpen(false);
+
+    setInteractiveStep(snapshot.interactiveStep);
+    setManualHolderId(snapshot.manualHolderId);
+    setManualBallPos(snapshot.manualBallPos);
+    setManualInsight(snapshot.manualInsight);
+    setSelectedPasserId(snapshot.selectedPasserId);
+    setSelectedPathwayId(snapshot.selectedPathwayId);
+    setSequenceHistory(snapshot.sequenceHistory);
+    setLastPassChancePct(snapshot.lastPassChancePct);
+    setIsPlayEnded(snapshot.isPlayEnded);
+    setInterceptionBanner(snapshot.interceptionBanner);
+    setOwnScore(snapshot.ownScore);
+    setOppScore(snapshot.oppScore);
+    setShotCount(snapshot.shotCount);
+    setShotResult(snapshot.shotResult);
+    setShotBallTarget(snapshot.shotBallTarget);
+    setGkSaveTarget(snapshot.gkSaveTarget);
+    setBlockedDefenderId(snapshot.blockedDefenderId);
+    setRecordedMoves(snapshot.recordedMoves);
+    setCurrentStepIdx(snapshot.currentStepIdx);
+    persistRecordedPlay(snapshot.recordedPlay);
+    if (!snapshot.recordedPlay?.steps?.length) {
+      recordingStartMsRef.current = null;
+    }
+  }, [isReplayMode, isPlaying, prefersReducedMotion, persistRecordedPlay]);
 
   const applyDemoPreset = useCallback(async () => {
     const DEMO_SEED = 16;
@@ -1393,6 +1527,25 @@ export default function SimulatePage() {
   // Keyboard shortcuts: Space = Play/Pause, R = Replay, N = New seed, Z = Toggle zones, ? = Help, Arrows = Step
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
+        const target = e.target as HTMLElement | null;
+        if (
+          (target instanceof HTMLInputElement && target.type !== "range") ||
+          target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLSelectElement ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        if (isReplayMode || shortcutsOpen || document.querySelector('[role="dialog"]')) {
+          return;
+        }
+        if (undoStackRef.current.length > 0 && !isPlaying) {
+          e.preventDefault();
+          handleUndoPass();
+        }
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (isReplayMode && e.key === "Escape" && !shortcutsOpen && !document.querySelector('[role="dialog"]')) {
@@ -1481,6 +1634,8 @@ export default function SimulatePage() {
     handleNewSeed,
     handleNextStep,
     handlePrevStep,
+    handleUndoPass,
+    isPlaying,
   ]);
 
   // Quick switch handlers
@@ -1779,6 +1934,11 @@ export default function SimulatePage() {
 
   const handleTakeShot = useCallback(() => {
     if (isReplayMode || !ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
+    setLostPossessionPopup(null);
+    const preShotSnapshot = captureUndoSnapshot();
+    const nextUndoStack = pushUndoSnapshot(undoStackRef.current, preShotSnapshot);
+    undoStackRef.current = nextUndoStack;
+    setUndoStack(nextUndoStack);
     markFormationLocked();
     setIsPlaying(false);
     setIsShooting(true);
@@ -1859,7 +2019,11 @@ export default function SimulatePage() {
       }
     );
 
-    setTimeout(() => {
+    if (shotAnimTimerRef.current) {
+      clearTimeout(shotAnimTimerRef.current);
+    }
+    shotAnimTimerRef.current = setTimeout(() => {
+      shotAnimTimerRef.current = null;
       setIsShooting(false);
       setShotResult({ outcome, chance: chancePct });
       if (outcome === "goal") {
@@ -1872,6 +2036,7 @@ export default function SimulatePage() {
     shotMetrics,
     isShooting,
     isPlayEnded,
+    captureUndoSnapshot,
     effectiveUserPlayers,
     effectiveOpponentPlayers,
     opponentStrength,
@@ -2933,6 +3098,12 @@ export default function SimulatePage() {
     ) => {
       if (isReplayMode || !toId || fromId === toId || isPlayEnded) return;
 
+      setLostPossessionPopup(null);
+      const prePassSnapshot = captureUndoSnapshot();
+      const nextUndoStack = pushUndoSnapshot(undoStackRef.current, prePassSnapshot);
+      undoStackRef.current = nextUndoStack;
+      setUndoStack(nextUndoStack);
+
       const resolved = resolvePassAttempt({
         userPlayers: activeUserPlayers,
         opponentPlayers,
@@ -3020,6 +3191,12 @@ export default function SimulatePage() {
           point: interceptPoint,
           from: { x: pFrom.x, y: pFrom.y },
           to: { x: pToPre.x, y: pToPre.y },
+        });
+        setLostPossessionPopup({
+          interceptorName: bannerName,
+          fromName: pFrom.name,
+          toName: pToPre.name,
+          chancePct,
         });
         setManualInsight(insightText);
 
@@ -3251,6 +3428,7 @@ export default function SimulatePage() {
       isRecordingPlay,
       prefersReducedMotion,
       appendRecordedStep,
+      captureUndoSnapshot,
       t,
     ]
   );
@@ -3551,6 +3729,7 @@ export default function SimulatePage() {
 
   const handleBallPointerUp = (e: React.PointerEvent) => {
     if (!isDraggingBall) return;
+    e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch { }
@@ -3559,6 +3738,7 @@ export default function SimulatePage() {
 
   const handleBallPointerCancel = (e: React.PointerEvent) => {
     if (!isDraggingBall) return;
+    e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch { }
@@ -3889,15 +4069,15 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Floating Glassmorphic Controls Dock */}
-            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 mb-1 px-2 py-1 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1">
+            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 px-2 lg:px-1.5 py-1 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)] overflow-hidden">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 min-w-0">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
                   size="sm"
                   disabled={isReplayMode}
                   onClick={() => setIsPlaying(!isPlaying)}
                   className={cn(
-                    "min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-black min-w-[68px] sm:px-2 gap-1 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
+                    "min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-black min-w-[68px] lg:min-w-0 sm:px-2 lg:px-1.5 gap-1 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
                     isPlaying && "ring-2 ring-emerald-400/50 bg-emerald-500/20 text-white border-emerald-400/70"
                   )}
                 >
@@ -3916,17 +4096,29 @@ export default function SimulatePage() {
                   size="sm"
                   onClick={handleReset}
                   disabled={isPlaying || isReplayMode}
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 text-muted hover:text-foreground"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Replay</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="undo-pass"
+                  onClick={handleUndoPass}
+                  disabled={undoStack.length === 0 || isPlaying || isReplayMode}
+                  title="Undo pass (Ctrl+Z)"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-1.5 text-xs font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
+                >
+                  <Undo className="w-3 h-3" />
+                  <span>Undo pass</span>
                 </Button>
                 <Button
                   variant="primary"
                   size="sm"
                   data-testid="run-this-on-play-btn"
                   onClick={handleStartReplay}
-                  className="text-[11px] font-black px-2.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
+                  className="text-[11px] font-black px-2.5 lg:px-1.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
                 >
                   <Play className="w-3 h-3 fill-current" />
                   <span>Run This on Play</span>
@@ -3938,7 +4130,7 @@ export default function SimulatePage() {
                   disabled={isPlaying || isReplayMode}
                   data-testid="new-seed-btn"
                   title={`Seed: ${playSeed}`}
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 text-xs font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
                 >
                   <span>{t["simulate.newSeed"] || "New seed"}</span>
                 </Button>
@@ -3978,7 +4170,7 @@ export default function SimulatePage() {
                       data-testid="reset-demo-btn"
                       onClick={() => void applyDemoPreset()}
                       disabled={isPlaying || isReplayMode}
-                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 text-xs font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10 whitespace-nowrap"
+                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10 whitespace-nowrap"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Reset demo</span>
@@ -3987,11 +4179,11 @@ export default function SimulatePage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 shrink-0">
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
-                  className="px-2 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[11px] font-mono font-black flex items-center gap-1 whitespace-nowrap"
+                  className="px-2 lg:px-1.5 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[11px] font-mono font-black flex items-center gap-1 whitespace-nowrap"
                 >
                   <span className="text-[#22D3EE]">{t["simulate.own"] || "Own"}</span>
                   <span className="text-foreground">{displayOwnScore}</span>
@@ -4006,12 +4198,15 @@ export default function SimulatePage() {
                   onClick={() => {
                     setOwnScore(0);
                     setOppScore(0);
+                    const emptyUndo = clearUndoStack();
+                    undoStackRef.current = emptyUndo;
+                    setUndoStack(emptyUndo);
                   }}
-                  className="min-h-[44px] sm:min-h-0 px-2 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 px-2 lg:px-1.5 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors whitespace-nowrap"
                 >
                   {t["simulate.resetScore"] || "Reset score"}
                 </button>
-                <span className="text-[11px] font-mono text-muted whitespace-nowrap">
+                <span className="text-[10px] font-mono text-muted whitespace-nowrap">
                   Step {isReplayMode ? replayCursor : currentStepIdx + 1} of {isReplayMode ? recordedPlay.steps.length : steps.length || 1}
                 </span>
                 <div className="flex items-center gap-1">
@@ -4819,6 +5014,19 @@ export default function SimulatePage() {
                         : `Pass lost, ${displayInterceptionBanner.chance}% chance`}
                     </span>
                   </div>
+                )}
+
+                {!isReplayMode && lostPossessionPopup && (
+                  <PossessionLostPopup
+                    interceptorName={lostPossessionPopup.interceptorName}
+                    fromName={lostPossessionPopup.fromName}
+                    toName={lostPossessionPopup.toName}
+                    chancePct={lostPossessionPopup.chancePct}
+                    canUndo={undoStack.length > 0 && !isPlaying}
+                    prefersReducedMotion={prefersReducedMotion}
+                    onClose={() => setLostPossessionPopup(null)}
+                    onUndo={handleUndoPass}
+                  />
                 )}
 
                 {/* Short Shot Result Banner (Part 6) */}
