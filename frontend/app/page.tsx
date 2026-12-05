@@ -24,10 +24,7 @@ const LiquidCursorReveal = dynamic(
   () => import("@/components/fx/liquid-cursor-reveal").then((m) => m.LiquidCursorReveal),
   { ssr: false }
 );
-const ParticleFootball = dynamic(
-  () => import("@/components/fx/particle-football").then((m) => m.ParticleFootball),
-  { ssr: false }
-);
+import { HeroFootball } from "@/components/home/HeroFootball";
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -74,7 +71,6 @@ export default function HomePage() {
   const [joinCode, setJoinCode] = useState("");
   const [joinLoading, setJoinLoading] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [previewFormation, setPreviewFormation] = useState<"4-3-3" | "4-2-3-1" | "3-5-2">("4-3-3");
 
   // Non-blocking wakeup ping for cold-start backends
   useEffect(() => {
@@ -161,10 +157,10 @@ export default function HomePage() {
         animate="show"
         className="flex-1 min-h-0 w-full grid grid-cols-1 lg:grid-cols-2 items-stretch relative z-10"
       >
-        {/* Left Column: Vertically centered, larger type */}
+        {/* Left Column: Top-aligned with even spacing */}
         <motion.section
           variants={itemVariants}
-          className="order-2 lg:order-1 flex flex-col justify-center items-start space-y-3 lg:space-y-3.5 text-left px-5 sm:px-10 lg:px-14 py-5 lg:py-4 relative z-10 min-h-0"
+          className="order-2 lg:order-1 flex flex-col justify-start items-start space-y-4 lg:space-y-5 text-left px-5 sm:px-10 lg:px-14 pt-6 pb-5 lg:pt-10 lg:pb-6 relative z-10 min-h-0"
         >
           <div className="space-y-1">
             <h1 className="text-left font-black tracking-tight leading-[1.03] text-[clamp(2.15rem,4.3vw,4.25rem)] text-foreground">
@@ -193,8 +189,8 @@ export default function HomePage() {
           </p>
 
           {/* Primary Actions: Continue to squad (if team exists), Launch Demo XI, Create Team */}
-          <div className="w-full pt-1 space-y-3.5">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="w-full pt-1 space-y-4">
+            <div className="flex flex-wrap items-center gap-3.5">
               {hasTeam && (
                 <ClickMomentum className="inline-flex">
                   <Link
@@ -263,104 +259,10 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Sleek Minimal Interactive Formation & Pass-Lane Preview Card */}
-          {(() => {
-            const formations = {
-              "4-3-3": {
-                nodes: [
-                  [8, 34], [26, 12], [24, 26], [24, 42], [26, 56],
-                  [45, 34], [58, 22], [58, 46], [78, 13], [78, 55], [86, 34],
-                ],
-                lanes: [[5, 6, "#22c55e"], [5, 7, "#38bdf8"], [6, 8, "#22c55e"], [7, 10, "#ef4444"]],
-              },
-              "4-2-3-1": {
-                nodes: [
-                  [8, 34], [25, 12], [23, 26], [23, 42], [25, 56],
-                  [42, 25], [42, 43], [64, 15], [64, 34], [64, 53], [86, 34],
-                ],
-                lanes: [[5, 8, "#22c55e"], [6, 9, "#38bdf8"], [8, 10, "#22c55e"], [7, 10, "#ef4444"]],
-              },
-              "3-5-2": {
-                nodes: [
-                  [8, 34], [25, 18], [23, 34], [25, 50],
-                  [48, 10], [44, 26], [44, 42], [48, 58], [62, 34], [83, 25], [83, 43],
-                ],
-                lanes: [[5, 8, "#22c55e"], [6, 7, "#38bdf8"], [8, 9, "#22c55e"], [8, 10, "#ef4444"]],
-              },
-            } as const;
-            const activeF = formations[previewFormation];
-            return (
-              <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F141B]/85 backdrop-blur-md p-3 shadow-[0_8px_28px_rgba(0,0,0,0.45)] space-y-2">
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10 text-[10px] font-mono text-muted">
-                  <span className="text-emerald-400 font-bold uppercase tracking-wider">11v11</span>
-                  <span>105×68m</span>
-                  <span className="text-cyan-400 font-bold">Live Vectors</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
-                    Formation &amp; Pass Preview
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {(["4-3-3", "4-2-3-1", "3-5-2"] as const).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setPreviewFormation(f)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold transition-all duration-150 cursor-pointer ${previewFormation === f
-                          ? "bg-emerald-500/20 text-white border border-emerald-400/70 ring-2 ring-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)]"
-                          : "bg-white/5 text-muted hover:text-foreground border border-white/10 hover:border-emerald-400/50"
-                          }`}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <svg
-                  viewBox="0 0 105 68"
-                  className="w-full h-24 rounded-xl border border-emerald-500/25 bg-[#12301d]"
-                >
-                  <rect x="2" y="2" width="101" height="64" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.6" />
-                  <line x1="52.5" y1="2" x2="52.5" y2="66" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
-                  <circle cx="52.5" cy="34" r="9.15" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
-                  <rect x="2" y="16" width="15" height="36" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
-                  <rect x="88" y="16" width="15" height="36" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
-                  {activeF.lanes.map(([fromIdx, toIdx, color], idx) => {
-                    const [x1, y1] = activeF.nodes[fromIdx];
-                    const [x2, y2] = activeF.nodes[toIdx];
-                    return (
-                      <line
-                        key={idx}
-                        x1={x1}
-                        y1={y1}
-                        x2={x2}
-                        y2={y2}
-                        stroke={color}
-                        strokeWidth="1.2"
-                        strokeDasharray="3 2"
-                        className="animate-pulse"
-                      />
-                    );
-                  })}
-                  {activeF.nodes.map(([nx, ny], idx) => (
-                    <circle
-                      key={idx}
-                      cx={nx}
-                      cy={ny}
-                      r="2.4"
-                      fill="#10b981"
-                      stroke="#22d3ee"
-                      strokeWidth="0.7"
-                    />
-                  ))}
-                </svg>
-              </div>
-            );
-          })()}
         </motion.section>
 
         {/* Right Column: 40vh mobile banner above text; full-height ~50% width panel on desktop */}
-        <div className="order-1 lg:order-2 relative h-[40vh] min-h-[200px] lg:h-auto lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
+        <div className="order-1 lg:order-2 relative h-[40vh] min-h-[260px] lg:h-auto lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
           {!imgError ? (
             <Image
               src="/images/cover.webp"
@@ -368,7 +270,7 @@ export default function HomePage() {
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
+              className="object-cover opacity-25"
               onError={() => setImgError(true)}
             />
           ) : (
@@ -387,12 +289,12 @@ export default function HomePage() {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background/80 to-transparent"
             aria-hidden="true"
           />
-          {/* Interactive Particle Football (idle-mounted, max 320x320) */}
+          {/* Large GPU-composited Hero Football */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
           >
-            <ParticleFootball />
+            <HeroFootball />
           </div>
         </div>
       </motion.div>

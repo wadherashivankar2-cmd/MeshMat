@@ -12,7 +12,7 @@ test.describe("D23 Effects Visible and Proven", () => {
       errors.push(`pageerror: ${err.message}`);
     });
 
-    // 1. Home (/): Particle football mounts after idle, has non-zero size & non-blank pixels
+    // 1. Home (/): Hero football is visible, has non-zero size & painted SVG content
     await page.goto("/?fx=1");
     await page.evaluate(() => {
       localStorage.clear();
@@ -20,29 +20,27 @@ test.describe("D23 Effects Visible and Proven", () => {
     });
     await page.reload({ waitUntil: "networkidle" });
 
-    const canvas = page.getByTestId("particle-football-canvas");
-    await expect(canvas).toBeVisible({ timeout: 10_000 });
-    const canvasBox = await canvas.boundingBox();
-    expect(canvasBox).not.toBeNull();
-    expect(canvasBox!.width).toBeGreaterThan(0);
-    expect(canvasBox!.width).toBeLessThanOrEqual(320);
-    expect(canvasBox!.height).toBeGreaterThan(0);
-    expect(canvasBox!.height).toBeLessThanOrEqual(320);
+    const heroFootball = page.getByTestId("hero-football");
+    await expect(heroFootball).toBeVisible({ timeout: 10_000 });
+    const heroBox = await heroFootball.boundingBox();
+    expect(heroBox).not.toBeNull();
+    expect(heroBox!.width).toBeGreaterThan(0);
+    expect(heroBox!.height).toBeGreaterThan(0);
 
-    const hasNonBlankPixels = await canvas.evaluate((el) => {
-      const c = el as HTMLCanvasElement;
-      const ctx = c.getContext("2d");
-      if (!ctx) return false;
-      const data = ctx.getImageData(0, 0, c.width, c.height).data;
-      for (let i = 3; i < data.length; i += 4) {
-        if (data[i] > 0) return true;
+    const hasPaintedSvg = await heroFootball.evaluate((el) => {
+      const shapes = Array.from(el.querySelectorAll("svg path, svg circle"));
+      for (const s of shapes) {
+        const fill = window.getComputedStyle(s).fill;
+        if (fill && fill !== "none" && fill !== "transparent" && fill !== "rgba(0, 0, 0, 0)") {
+          return true;
+        }
       }
       return false;
     });
-    expect(hasNonBlankPixels).toBe(true);
+    expect(hasPaintedSvg).toBe(true);
 
-    // Scatter particles on pointer move over hero
-    await page.mouse.move(canvasBox!.x + canvasBox!.width / 2, canvasBox!.y + canvasBox!.height / 2);
+    // Move pointer over hero football
+    await page.mouse.move(heroBox!.x + heroBox!.width / 2, heroBox!.y + heroBox!.height / 2);
 
     const homeOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
@@ -172,9 +170,14 @@ test.describe("D23 Effects Visible and Proven", () => {
     });
     await page.reload({ waitUntil: "networkidle" });
 
-    // Wait past idle timeout to be sure particle football doesn't mount
+    // Hero football stays visible under reducedMotion with animation-name: none
     await page.waitForTimeout(350);
-    await expect(page.getByTestId("particle-football-canvas")).toHaveCount(0);
+    const reducedHeroFootball = page.getByTestId("hero-football");
+    await expect(reducedHeroFootball).toHaveCount(1);
+    const reducedAnimName = await reducedHeroFootball.evaluate(
+      (el) => window.getComputedStyle(el).animationName
+    );
+    expect(reducedAnimName).toBe("none");
     await expect(page.getByTestId("liquid-cursor-reveal")).toHaveCount(0);
 
     // Route change with ?fx=1 under reducedMotion must NOT mount hyperspace tunnel
