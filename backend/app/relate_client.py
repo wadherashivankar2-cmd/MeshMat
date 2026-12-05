@@ -155,8 +155,13 @@ class RelateClient:
         if not self.is_connected:
             self.connect()
 
+        from app import queries
+        exec_params = params or {}
+        if query == queries.MERGE_PLAYER:
+            exec_params = queries.build_player_params(exec_params)
+
         try:
-            return self._executor.submit(self._do_execute, query, params or {}).result()
+            return self._executor.submit(self._do_execute, query, exec_params).result()
         except RelateQueryError:
             raise
         except Exception as e:

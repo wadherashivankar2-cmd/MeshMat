@@ -714,6 +714,17 @@ class AccessService:
         status: str = "starter",
         playing: bool = True,
         member_id: Optional[str] = None,
+        preferred_foot: Optional[str] = None,
+        can_also_play: Optional[List[str]] = None,
+        avatar_url: Optional[str] = None,
+        strengths: Optional[List[str]] = None,
+        weaknesses: Optional[List[str]] = None,
+        leadership_role: Optional[str] = None,
+        significant_factor: Optional[str] = None,
+        pitch_x: Optional[float] = None,
+        pitch_y: Optional[float] = None,
+        slot_id: Optional[str] = None,
+        slot_label: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Adds a new player to the team roster (up to 40 players).
@@ -729,7 +740,7 @@ class AccessService:
             raise RosterLimitExceededError("Roster has reached the maximum capacity of 40 players.")
 
         player_id = f"ply_{secrets.token_hex(4)}"
-        self.relate_client.execute(queries.MERGE_PLAYER, {
+        player_params = queries.build_player_params({
             "id": player_id,
             "teamId": team_id,
             "memberId": member_id,
@@ -738,22 +749,25 @@ class AccessService:
             "position": position,
             "status": status,
             "playing": playing,
+            "preferredFoot": preferred_foot,
+            "canAlsoPlay": can_also_play,
+            "avatarUrl": avatar_url,
+            "strengths": strengths,
+            "weaknesses": weaknesses,
+            "leadershipRole": leadership_role,
+            "significantFactor": significant_factor,
+            "pitchX": pitch_x,
+            "pitchY": pitch_y,
+            "slotId": slot_id,
+            "slotLabel": slot_label,
         })
+        self.relate_client.execute(queries.MERGE_PLAYER, player_params)
         self.relate_client.execute(queries.MERGE_TEAM_PLAYER_EDGE, {
             "teamId": team_id,
             "playerId": player_id,
         })
 
-        return {
-            "id": player_id,
-            "teamId": team_id,
-            "memberId": member_id,
-            "name": name,
-            "number": number,
-            "position": position,
-            "status": status,
-            "playing": playing,
-        }
+        return player_params
 
     def remove_player_from_roster(self, actor_session: SessionData, player_id: str) -> None:
         """

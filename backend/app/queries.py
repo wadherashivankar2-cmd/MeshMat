@@ -38,6 +38,33 @@ ON MATCH SET p.teamId = $teamId, p.memberId = $memberId, p.name = $name,
 RETURN p.id AS id
 """
 
+
+def build_player_params(params: dict) -> dict:
+    """Return a complete parameter dict for MERGE_PLAYER with safe defaults."""
+    pitch_x = params.get("pitchX")
+    pitch_y = params.get("pitchY")
+    return {
+        "id": params["id"],
+        "teamId": params["teamId"],
+        "memberId": params.get("memberId"),
+        "name": params["name"],
+        "number": 99 if params.get("number") is None else params["number"],
+        "position": params["position"],
+        "status": params.get("status") or "starter",
+        "playing": True if params.get("playing") is None else bool(params.get("playing")),
+        "preferredFoot": params.get("preferredFoot") or "Right",
+        "canAlsoPlay": list(params.get("canAlsoPlay") or []),
+        "avatarUrl": params.get("avatarUrl"),
+        "strengths": list(params.get("strengths") or []),
+        "weaknesses": list(params.get("weaknesses") or []),
+        "leadershipRole": params.get("leadershipRole") or "none",
+        "significantFactor": params.get("significantFactor"),
+        "pitchX": float(pitch_x) if pitch_x is not None else None,
+        "pitchY": float(pitch_y) if pitch_y is not None else None,
+        "slotId": params.get("slotId"),
+        "slotLabel": params.get("slotLabel"),
+    }
+
 MERGE_TEAM_PLAYER_EDGE = """
 MATCH (t:Team {id: $teamId})
 MATCH (p:Player {id: $playerId})

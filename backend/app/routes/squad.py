@@ -43,7 +43,7 @@ class SaveSquadLayoutRequest(BaseModel):
 
 class AddPlayerRequest(BaseModel):
     name: str = Field(min_length=1, max_length=50)
-    number: int = Field(ge=1, le=99)
+    number: int = Field(default=99, ge=1, le=99)
     position: str = Field(min_length=1, max_length=10)
     status: PlayerStatus = Field(default=PlayerStatus.STARTER)
     playing: bool = Field(default=True)
@@ -54,6 +54,10 @@ class AddPlayerRequest(BaseModel):
     weaknesses: Optional[List[str]] = Field(default_factory=list)
     leadershipRole: Optional[str] = Field(default="none")
     significantFactor: Optional[str] = None
+    pitchX: Optional[float] = None
+    pitchY: Optional[float] = None
+    slotId: Optional[str] = None
+    slotLabel: Optional[str] = None
 
 
 class UpdatePlayerRequest(BaseModel):
@@ -340,6 +344,17 @@ def add_player(
             position=payload.position,
             status=payload.status.value,
             playing=payload.playing,
+            preferred_foot=payload.preferredFoot,
+            can_also_play=payload.canAlsoPlay,
+            avatar_url=payload.avatarUrl,
+            strengths=payload.strengths,
+            weaknesses=payload.weaknesses,
+            leadership_role=payload.leadershipRole,
+            significant_factor=payload.significantFactor,
+            pitch_x=payload.pitchX,
+            pitch_y=payload.pitchY,
+            slot_id=payload.slotId,
+            slot_label=payload.slotLabel,
         )
         if "reportCount" not in new_player:
             new_player["reportCount"] = 0
