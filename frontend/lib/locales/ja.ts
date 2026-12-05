@@ -222,4 +222,7 @@ export const ja = {
   "faq.coachRemaining": "本日の残り質問数: {remaining}",
   "faq.coachBusy": "コーチは対応中です。後ほどお試しください。",
   "faq.coachLimit": "1日の上限に達しました。明日またお試しください。",
+  "simulate.allOptions": "すべての選択肢",
+  "simulate.secondaryLanesLegend": "その他の選択肢",
+  "simulate.passAstray": "パスが逸れた — {name}がルーズボールを拾った — {from} → {to} ({chance}%)",
 } as const;

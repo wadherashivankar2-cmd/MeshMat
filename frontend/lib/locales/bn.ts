@@ -271,4 +271,7 @@ export const bn = {
   "faq.coachRemaining": "আজ {remaining}টি প্রশ্ন বাকি আছে",
   "faq.coachBusy": "কোচ ব্যস্ত আছেন। পরে আবার চেষ্টা করুন।",
   "faq.coachLimit": "দৈনিক সীমা শেষ হয়েছে। আগামীকাল ফিরে আসুন।",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

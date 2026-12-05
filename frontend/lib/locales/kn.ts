@@ -271,4 +271,7 @@ export const kn = {
   "faq.coachRemaining": "ಇಂದು {remaining} ಪ್ರಶ್ನೆಗಳು ಉಳಿದಿವೆ",
   "faq.coachBusy": "ಕೋಚ್ ಕಾರ್ಯನಿರತರಾಗಿದ್ದಾರೆ. ದಯವಿಟ್ಟು ನಂತರ ಪ್ರಯತ್ನಿಸಿ.",
   "faq.coachLimit": "ದೈನಂದಿನ ಮಿತಿ ತಲುಪಿದೆ. ನಾಳೆ ಮತ್ತೆ ಬನ್ನಿ.",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

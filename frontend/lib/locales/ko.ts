@@ -222,4 +222,7 @@ export const ko = {
   "faq.coachRemaining": "오늘 남은 질문: {remaining}회",
   "faq.coachBusy": "코치가 바쁩니다. 나중에 다시 시도하세요.",
   "faq.coachLimit": "일일 한도에 도달했습니다. 내일 다시 오세요.",
+  "simulate.allOptions": "모든 옵션",
+  "simulate.secondaryLanesLegend": "추가 옵션",
+  "simulate.passAstray": "패스가 빗나갔습니다 — {name}이(가) 루즈볼을 잡았습니다 — {from} → {to} ({chance}%)",
 } as const;

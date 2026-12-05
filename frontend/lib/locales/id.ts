@@ -222,4 +222,7 @@ export const id = {
   "faq.coachRemaining": "Sisa {remaining} pertanyaan hari ini",
   "faq.coachBusy": "Pelatih sedang sibuk. Silakan coba lagi nanti.",
   "faq.coachLimit": "Batas harian tercapai. Kembali lagi besok.",
+  "simulate.allOptions": "Semua opsi",
+  "simulate.secondaryLanesLegend": "Opsi lainnya",
+  "simulate.passAstray": "Umpan melenceng — {name} mengambil bola liar — {from} → {to} ({chance}%)",
 } as const;

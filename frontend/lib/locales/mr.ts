@@ -271,4 +271,7 @@ export const mr = {
   "faq.coachRemaining": "आज {remaining} प्रश्न शिल्लक आहेत",
   "faq.coachBusy": "प्रशिक्षक व्यस्त आहेत. कृपया नंतर पुन्हा प्रयत्न करा.",
   "faq.coachLimit": "दैनिक मर्यादा संपली. उद्या पुन्हा या.",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

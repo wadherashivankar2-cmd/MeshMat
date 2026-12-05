@@ -222,6 +222,9 @@ export const hi = {
   "faq.coachRemaining": "आज {remaining} सवाल बाकी हैं",
   "faq.coachBusy": "कोच व्यस्त हैं। कृपया बाद में प्रयास करें।",
   "faq.coachLimit": "दैनिक सीमा पूरी हो गई। कल वापस आएं।",
+  "simulate.allOptions": "सभी विकल्प",
+  "simulate.secondaryLanesLegend": "अन्य विकल्प",
+  "simulate.passAstray": "पास भटक गया — {name} ने खुली गेंद उठा ली — {from} → {to} ({chance}%)",
 } as const;
 
 export type TranslationKey = keyof typeof hi;

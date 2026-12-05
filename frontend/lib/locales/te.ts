@@ -271,4 +271,7 @@ export const te = {
   "faq.coachRemaining": "ఈ రోజు {remaining} ప్రశ్నలు మిగిలి ఉన్నాయి",
   "faq.coachBusy": "కోచ్ బిజీగా ఉన్నారు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.",
   "faq.coachLimit": "రోజువారీ పరిమితి ముగిసింది. రేపు మళ్లీ రండి.",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

@@ -4,12 +4,15 @@ import React, { useEffect } from "react";
 import { AlertTriangle, Undo, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { formatPossessionLostBody } from "@/lib/simulate/secondaryLanes";
 
 export interface PossessionLostPopupProps {
   interceptorName: string;
   fromName: string;
   toName: string;
   chancePct: number;
+  onLane?: boolean;
+  astrayTemplate?: string;
   canUndo: boolean;
   prefersReducedMotion?: boolean;
   onClose: () => void;
@@ -21,6 +24,8 @@ export function PossessionLostPopup({
   fromName,
   toName,
   chancePct,
+  onLane = true,
+  astrayTemplate,
   canUndo,
   prefersReducedMotion = false,
   onClose,
@@ -69,10 +74,23 @@ export function PossessionLostPopup({
             <h3 className="text-sm font-black tracking-tight text-white">
               You lost possession
             </h3>
-            <p className="mt-1 text-xs text-slate-200 leading-snug">
-              <span className="font-bold text-rose-300">{interceptorName}</span> won the ball —{" "}
-              <span className="font-semibold text-white">{fromName}</span> →{" "}
-              <span className="font-semibold text-white">{toName}</span> ({chancePct}%)
+            <p className="mt-1 text-xs text-slate-200 leading-snug" data-testid="possession-lost-body">
+              {onLane === false ? (
+                formatPossessionLostBody({
+                  interceptorName,
+                  fromName,
+                  toName,
+                  chancePct,
+                  onLane: false,
+                  astrayTemplate,
+                })
+              ) : (
+                <>
+                  <span className="font-bold text-rose-300">{interceptorName}</span> won the ball —{" "}
+                  <span className="font-semibold text-white">{fromName}</span> →{" "}
+                  <span className="font-semibold text-white">{toName}</span> ({chancePct}%)
+                </>
+              )}
             </p>
           </div>
         </div>

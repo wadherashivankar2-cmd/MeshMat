@@ -222,4 +222,7 @@ export const pt = {
   "faq.coachRemaining": "{remaining} perguntas restantes hoje",
   "faq.coachBusy": "O treinador está ocupado. Tente novamente mais tarde.",
   "faq.coachLimit": "Limite diário atingido. Volte amanhã.",
+  "simulate.allOptions": "Todas as opções",
+  "simulate.secondaryLanesLegend": "Mais opções",
+  "simulate.passAstray": "O passe desviou — {name} pegou a bola solta — {from} → {to} ({chance}%)",
 } as const;

@@ -271,4 +271,7 @@ export const ta = {
   "faq.coachRemaining": "இன்று {remaining} கேள்விகள் மீதமுள்ளன",
   "faq.coachBusy": "பயிற்சியாளர் பிஸியாக உள்ளார். பிறகு முயற்சிக்கவும்.",
   "faq.coachLimit": "தினசரி வரம்பு முடிந்தது. நாளை வாருங்கள்.",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

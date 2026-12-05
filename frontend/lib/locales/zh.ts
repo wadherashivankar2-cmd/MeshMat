@@ -222,4 +222,7 @@ export const zh = {
   "faq.coachRemaining": "今日剩余 {remaining} 次提问",
   "faq.coachBusy": "教练正忙，请稍后再试。",
   "faq.coachLimit": "已达每日上限，请明天再来。",
+  "simulate.allOptions": "全部选项",
+  "simulate.secondaryLanesLegend": "更多选项",
+  "simulate.passAstray": "传球偏离 — {name}捡到了自由球 — {from} → {to} ({chance}%)",
 } as const;

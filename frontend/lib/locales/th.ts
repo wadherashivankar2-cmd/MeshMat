@@ -271,4 +271,7 @@ export const th = {
   "faq.coachRemaining": "เหลือคำถามวันนี้ {remaining} ครั้ง",
   "faq.coachBusy": "โค้ชไม่ว่าง โปรดลองอีกครั้งในภายหลัง",
   "faq.coachLimit": "ถึงขีดจำกัดรายวันแล้ว กลับมาใหม่พรุ่งนี้",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

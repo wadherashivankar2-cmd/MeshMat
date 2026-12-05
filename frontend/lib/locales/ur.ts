@@ -271,4 +271,7 @@ export const ur = {
   "faq.coachRemaining": "آج {remaining} سوالات باقی ہیں",
   "faq.coachBusy": "کوچ مصروف ہیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔",
   "faq.coachLimit": "روزانہ کی حد پوری ہو گئی۔ کل واپس آئیں۔",
+  "simulate.allOptions": "تمام آپشنز",
+  "simulate.secondaryLanesLegend": "مزید آپشنز",
+  "simulate.passAstray": "پاس بھٹک گیا — {name} نے کھلی گیند اٹھا لی — {from} ← {to} ({chance}%)",
 } as const;

@@ -222,4 +222,7 @@ export const tr = {
   "faq.coachRemaining": "Bugün {remaining} soru hakkı kaldı",
   "faq.coachBusy": "Hoca meşgul. Lütfen daha sonra tekrar dene.",
   "faq.coachLimit": "Günlük limite ulaşıldı. Yarın tekrar gel.",
+  "simulate.allOptions": "Tüm seçenekler",
+  "simulate.secondaryLanesLegend": "Diğer seçenekler",
+  "simulate.passAstray": "Pas boşa gitti — {name} sahipsiz topu aldı — {from} → {to} ({chance}%)",
 } as const;

@@ -271,4 +271,7 @@ export const gu = {
   "faq.coachRemaining": "આજે {remaining} પ્રશ્નો બાકી છે",
   "faq.coachBusy": "કોચ વ્યસ્ત છે. કૃપા કરીને પછી ફરી પ્રયાસ કરો.",
   "faq.coachLimit": "દૈનિક મર્યાદા પૂરી થઈ. કાલે પાછા આવો.",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

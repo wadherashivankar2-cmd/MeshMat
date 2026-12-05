@@ -271,4 +271,7 @@ export const ml = {
   "faq.coachRemaining": "ഇന്ന് {remaining} ചോദ്യങ്ങൾ ബാക്കിയുണ്ട്",
   "faq.coachBusy": "കോച്ച് തിരക്കിലാണ്. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക.",
   "faq.coachLimit": "പ്രതിദിന പരിധി എത്തി. നാളെ വീണ്ടും വരൂ.",
+  "simulate.allOptions": "All options",
+  "simulate.secondaryLanesLegend": "More options",
+  "simulate.passAstray": "Pass went astray — {name} picked up the loose ball — {from} → {to} ({chance}%)",
 } as const;

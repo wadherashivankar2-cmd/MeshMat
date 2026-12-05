@@ -222,4 +222,7 @@ export const ar = {
   "faq.coachRemaining": "تبقى {remaining} أسئلة اليوم",
   "faq.coachBusy": "المدرب مشغول. يرجى المحاولة لاحقاً.",
   "faq.coachLimit": "تم الوصول للحد اليومي. عد غداً.",
+  "simulate.allOptions": "كل الخيارات",
+  "simulate.secondaryLanesLegend": "خيارات إضافية",
+  "simulate.passAstray": "انحرفت التمريرة — التقط {name} الكرة السائبة — {from} ← {to} ({chance}%)",
 } as const;

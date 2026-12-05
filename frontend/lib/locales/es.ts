@@ -222,6 +222,9 @@ export const es = {
   "faq.coachRemaining": "Quedan {remaining} preguntas hoy",
   "faq.coachBusy": "El entrenador está ocupado. Inténtalo más tarde.",
   "faq.coachLimit": "Límite diario alcanzado. Vuelve mañana.",
+  "simulate.allOptions": "Todas las opciones",
+  "simulate.secondaryLanesLegend": "Más opciones",
+  "simulate.passAstray": "El pase se desvió — {name} recogió el balón suelto — {from} → {to} ({chance}%)",
 } as const;
 
 export type TranslationKey = keyof typeof es;

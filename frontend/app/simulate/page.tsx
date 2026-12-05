@@ -83,6 +83,8 @@ import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
 import { ManagerGuide } from "@/components/simulate/manager-guide";
 import { PossessionLostPopup } from "@/components/simulate/PossessionLostPopup";
+import { SecondaryLanes } from "@/components/simulate/SecondaryLanes";
+import { computeSecondaryLanesFromContext, type SecondaryLaneOption } from "@/lib/simulate/secondaryLanes";
 import {
   computeTeamManagerFit,
   formatManagerFit,
@@ -857,7 +859,9 @@ export default function SimulatePage() {
     fromName: string;
     toName: string;
     chancePct: number;
+    onLane?: boolean;
   } | null>(null);
+  const [showAllSecondaryLanes, setShowAllSecondaryLanes] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
   const passAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2406,6 +2410,50 @@ export default function SimulatePage() {
   const activePathways: TacticalPathway[] = laneEvalMemo.pathways;
   const laneDetailsMap = laneEvalMemo.details;
 
+  const secondaryLanesMemo: SecondaryLaneOption[] = useMemo(() => {
+    if (
+      settledSnapshot.userPlayers.length < 2 ||
+      !settledSnapshot.ballHolderId
+    ) {
+      return [];
+    }
+    const primaryTargetIds = new Set(laneEvalMemo.pathways.map((p) => p.to_player_id));
+    return computeSecondaryLanesFromContext({
+      userPlayers: settledSnapshot.userPlayers,
+      opponentPlayers: settledSnapshot.opponentPlayers,
+      fromId: settledSnapshot.ballHolderId,
+      squadFormation: squadFormationId,
+      opponentStrength,
+      selectedManager,
+      playstyle,
+      passRisk,
+      tempo,
+      passDelivery: passTypeMode,
+      scenarioMode,
+      slotAnchors: userSlotAnchorsPct,
+      primaryTargetIds,
+      isMobile: false,
+      showAll: true,
+    });
+  }, [
+    settledSnapshot,
+    squadFormationId,
+    opponentStrength,
+    selectedManager,
+    playstyle,
+    passRisk,
+    tempo,
+    passTypeMode,
+    scenarioMode,
+    playSeed,
+    laneEvalMemo,
+  ]);
+
+  const visibleSecondaryLanes: SecondaryLaneOption[] = useMemo(() => {
+    if (showAllSecondaryLanes) return secondaryLanesMemo;
+    return secondaryLanesMemo.slice(0, isPortrait ? 2 : 3);
+  }, [secondaryLanesMemo, showAllSecondaryLanes, isPortrait]);
+
   const dragOptionsMap = useMemo(() => {
     const empty = new Map<string, ResolvedPassOption>();
     if (!isDraggingBall || isReplayMode || isPlayEnded) return empty;
@@ -3198,6 +3246,7 @@ export default function SimulatePage() {
           fromName: pFrom.name,
           toName: pToPre.name,
           chancePct,
+          onLane: ic ? ic.onLane : false,
         });
         setManualInsight(insightText);
 
@@ -4304,7 +4353,7 @@ export default function SimulatePage() {
                   className="absolute inset-0 w-full h-full"
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
-                  style={{ pointerEvents: !isReplayMode && (activePathways.length > 0 || showZones) && !isDraggingBall ? "auto" : "none" }}
+                  style={{ pointerEvents: !isReplayMode && (activePathways.length > 0 || (!isDemoMode && visibleSecondaryLanes.length > 0) || showZones) && !isDraggingBall ? "auto" : "none" }}
                 >
                   <defs>
                     <marker id="arrow-gold" viewBox="0 0 5 5" refX="4.2" refY="2.5" markerWidth="5" markerHeight="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -4415,7 +4464,7 @@ export default function SimulatePage() {
                     )}
 
                     {/* 4-Tier Tactical Pathway Arrows (Defensive, Fair, Risky, Super Risky) */}
-                    {!isReplayMode && activePathways.length > 0 && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
+                    {!isReplayMode && (activePathways.length > 0 || (!isDemoMode && visibleSecondaryLanes.length > 0)) && !isDraggingBall && !isAnimatingPass && !isPlayEnded &&
                       (() => {
                         const allTokens = [
                           ...userPlayers.map((p) => ({ x: p.x, y: p.y })),
@@ -4423,7 +4472,7 @@ export default function SimulatePage() {
                         ];
                         const placedPills: Array<{ x: number; y: number }> = [];
 
-                        return activePathways.map((pathway, pIdx) => {
+                        const primaryNodes = activePathways.map((pathway, pIdx) => {
                           const target = pathway.target_player ?? activeUserPlayers.find((p) => p.id === pathway.to_player_id);
                           const from = activeUserPlayers.find((p) => p.id === pathway.from_player_id) || ballHolder;
                           if (!from || !target) return null;
@@ -4545,6 +4594,38 @@ export default function SimulatePage() {
                             </g>
                           );
                         });
+
+                        const showSecondary =
+                          !isDemoMode &&
+                          !isPlaying &&
+                          !isShooting &&
+                          !shotBallTarget &&
+                          !lostPossessionPopup &&
+                          Boolean(ballHolder) &&
+                          visibleSecondaryLanes.length > 0;
+
+                        return (
+                          <>
+                            {primaryNodes}
+                            {showSecondary && ballHolder && (
+                              <SecondaryLanes
+                                lanes={visibleSecondaryLanes}
+                                fromPlayer={ballHolder}
+                                userPlayers={activeUserPlayers}
+                                allTokens={allTokens}
+                                initialPlacedPills={placedPills}
+                                isPortrait={isPortrait}
+                                prefersReducedMotion={prefersReducedMotion}
+                                tierColors={PASS_TIER_COLORS}
+                                riskTierToLevel={RISK_TIER_TO_LEVEL}
+                                onSelectLane={(fromId, toId) => {
+                                  const mode = resolveUiPassMode(fromId, toId);
+                                  executePassStep(fromId, toId, mode);
+                                }}
+                              />
+                            )}
+                          </>
+                        );
                       })()
                     }
 
@@ -5021,6 +5102,8 @@ export default function SimulatePage() {
                     fromName={lostPossessionPopup.fromName}
                     toName={lostPossessionPopup.toName}
                     chancePct={lostPossessionPopup.chancePct}
+                    onLane={lostPossessionPopup.onLane}
+                    astrayTemplate={t["simulate.passAstray"]}
                     canUndo={undoStack.length > 0 && !isPlaying}
                     prefersReducedMotion={prefersReducedMotion}
                     onClose={() => setLostPossessionPopup(null)}
@@ -5337,6 +5420,28 @@ export default function SimulatePage() {
                   {currentStep?.phase || "Buildup"}
                 </span>
               </div>
+              {!isDemoMode && (
+                <div className="flex items-center gap-1.5">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-white/15 bg-slate-900/70 text-slate-300 opacity-75">
+                    <span className="w-3 h-0.5 rounded-full bg-slate-300 inline-block" />
+                    <span>{t["simulate.secondaryLanesLegend"] || "More options"}</span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="all-options-toggle"
+                    aria-pressed={showAllSecondaryLanes}
+                    onClick={() => setShowAllSecondaryLanes((prev) => !prev)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[44px] rounded-full border text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950",
+                      showAllSecondaryLanes
+                        ? "bg-emerald-950/90 border-emerald-400/70 text-emerald-200"
+                        : "bg-slate-900 border-white/20 text-slate-100 hover:bg-slate-800"
+                    )}
+                  >
+                    <span>{t["simulate.allOptions"] || "All options"}</span>
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 data-testid="show-zones-toggle"

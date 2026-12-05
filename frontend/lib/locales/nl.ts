@@ -222,4 +222,7 @@ export const nl = {
   "faq.coachRemaining": "Nog {remaining} vragen vandaag",
   "faq.coachBusy": "De coach is bezig. Probeer het later opnieuw.",
   "faq.coachLimit": "Daglimiet bereikt. Kom morgen terug.",
+  "simulate.allOptions": "Alle opties",
+  "simulate.secondaryLanesLegend": "Meer opties",
+  "simulate.passAstray": "Pass ging mis — {name} pikte de losse bal op — {from} → {to} ({chance}%)",
 } as const;

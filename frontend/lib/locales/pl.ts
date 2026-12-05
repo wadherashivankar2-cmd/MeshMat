@@ -222,4 +222,7 @@ export const pl = {
   "faq.coachRemaining": "Pozostało pytań dzisiaj: {remaining}",
   "faq.coachBusy": "Trener jest zajęty. Spróbuj ponownie później.",
   "faq.coachLimit": "Osiągnięto dzienny limit. Wróć jutro.",
+  "simulate.allOptions": "Wszystkie opcje",
+  "simulate.secondaryLanesLegend": "Więcej opcji",
+  "simulate.passAstray": "Podanie było niecelne — {name} przejął bezpańską piłkę — {from} → {to} ({chance}%)",
 } as const;

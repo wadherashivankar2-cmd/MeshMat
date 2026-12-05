@@ -222,4 +222,7 @@ export const ru = {
   "faq.coachRemaining": "Осталось вопросов сегодня: {remaining}",
   "faq.coachBusy": "Тренер занят. Попробуйте позже.",
   "faq.coachLimit": "Дневной лимит исчерпан. Возвращайтесь завтра.",
+  "simulate.allOptions": "Все варианты",
+  "simulate.secondaryLanesLegend": "Другие варианты",
+  "simulate.passAstray": "Пас ушёл в сторону — {name} подобрал свободный мяч — {from} → {to} ({chance}%)",
 } as const;
