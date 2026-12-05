@@ -226,7 +226,7 @@ export function Player3DCard({
     setDeleting(true);
     try {
       await api.removePlayer(player.id, teamId);
-    } catch (err) {}
+    } catch (err) { }
     if (onDeletePlayer) {
       onDeletePlayer(player.id);
     }
@@ -619,7 +619,7 @@ export function Player3DCard({
                     )}
                     title="Change player photo"
                   >
-                    {editAvatarUrl ? (
+                    {!isGeneratedAvatarUrl(editAvatarUrl) ? (
                       <>
                         <img src={editAvatarUrl} alt="Preview" className="w-full h-full object-cover" />
                         <button

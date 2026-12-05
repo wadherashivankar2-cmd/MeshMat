@@ -861,16 +861,14 @@ export function InteractivePitch({
                 <div
                   className="absolute z-30 pointer-events-none transform -translate-x-1/2 -translate-y-1/2"
                   style={{
-                    left: `${
-                      ((playerPositions[activeLaneHighlight.from]?.x || 50) +
+                    left: `${((playerPositions[activeLaneHighlight.from]?.x || 50) +
                         (playerPositions[activeLaneHighlight.to]?.x || 50)) /
                       2
-                    }%`,
-                    top: `${
-                      ((playerPositions[activeLaneHighlight.from]?.y || 50) +
+                      }%`,
+                    top: `${((playerPositions[activeLaneHighlight.from]?.y || 50) +
                         (playerPositions[activeLaneHighlight.to]?.y || 50)) /
                       2
-                    }%`,
+                      }%`,
                   }}
                 >
                   <div className="px-2.5 py-1 rounded-full bg-slate-950/95 border border-white/60 text-white text-[10px] font-bold shadow-2xl backdrop-blur-md flex items-center gap-1.5 animate-in zoom-in-90 duration-200">

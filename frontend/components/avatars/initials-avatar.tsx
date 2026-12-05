@@ -28,8 +28,13 @@ export function getAvatarHex(name?: string): string {
   return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
 }
 
-export function isGeneratedAvatarUrl(url?: string): boolean {
-  return !url || url.startsWith("/images/");
+export function isGeneratedAvatarUrl(url?: string | null): boolean {
+  if (!url) return true;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  const pathOnly = trimmed.toLowerCase().split(/[?#]/)[0];
+  if (pathOnly === "/images/statsbomb-logo.png") return false;
+  return pathOnly.startsWith("/images/");
 }
 
 export interface InitialsAvatarProps {
