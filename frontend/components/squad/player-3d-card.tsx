@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
+import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initials-avatar";
 import {
   ATTRIBUTE_CATALOG,
   ATTRIBUTE_KEYS,
@@ -300,16 +301,14 @@ export function Player3DCard({
                 {/* Main Hero Row: Big Avatar Photo or Jersey Number */}
                 <div className="flex items-center gap-4">
                   <div className={cn("relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] flex items-center justify-center font-mono font-black text-2xl sm:text-3xl shrink-0 overflow-hidden", getAvatarColorClass(player.name || player.id))}>
-                    {player.avatarUrl ? (
+                    {!isGeneratedAvatarUrl(player.avatarUrl) ? (
                       <img
                         src={player.avatarUrl}
                         alt={player.name}
                         className="w-full h-full object-cover object-top"
                       />
                     ) : (
-                      <span className="drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                        {getPlayerInitials(player.name)}
-                      </span>
+                      <InitialsAvatar name={player.name} size={80} className="w-full h-full" />
                     )}
                     <span className="absolute bottom-0 left-0 px-2 py-0.5 rounded-tr-lg text-xs font-mono font-black bg-slate-950/95 text-amber-300 border-t border-r border-amber-400/60 shadow-md">
                       #{player.number}

@@ -8,6 +8,8 @@ import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formation
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
+import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initials-avatar";
+import { PitchPatternSvg } from "@/components/avatars/pitch-pattern";
 import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer, setStoredArmbands } from "@/lib/v2-store";
 import dynamic from "next/dynamic";
 import { computeSquadOverview } from "@/lib/engine";
@@ -946,16 +948,7 @@ export default function SquadPage() {
           aria-hidden="true"
         >
           {backdropReady && (
-            <img
-              src="/images/football_sta.webp"
-              alt="Stadium backdrop"
-              decoding="async"
-              onLoad={() => setBackdropLoaded(true)}
-              className={cn(
-                "absolute inset-0 w-full h-full object-cover object-center -z-20 transition-opacity duration-500",
-                backdropLoaded ? "opacity-100" : "opacity-0"
-              )}
-            />
+            <PitchPatternSvg className="absolute inset-0 w-full h-full -z-20 opacity-45 pointer-events-none" />
           )}
           <div className="absolute inset-0 bg-slate-950/45" />
           <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
@@ -981,13 +974,9 @@ export default function SquadPage() {
         className="fixed inset-0 -z-10 pointer-events-none bg-gradient-to-b from-slate-950 via-emerald-950/60 to-slate-950"
         aria-hidden="true"
       >
-        <div
-          className={cn(
-            "absolute inset-0 bg-cover bg-center -z-20 transition-opacity duration-500",
-            backdropReady ? "opacity-100" : "opacity-0"
-          )}
-          style={backdropReady ? { backgroundImage: "url('/images/football_sta.webp')" } : undefined}
-        />
+        {backdropReady && (
+          <PitchPatternSvg className="absolute inset-0 w-full h-full -z-20 opacity-45 pointer-events-none" />
+        )}
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are clearly visible */}
         <div className="absolute inset-0 bg-slate-950/45" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
@@ -1099,14 +1088,22 @@ export default function SquadPage() {
             title="Tap to select, then tap a fielded player"
           >
             <div className="relative shrink-0">
-              {currentCaptain?.avatarUrl ? (
-                <img
-                  src={currentCaptain.avatarUrl.replace(/\.jpg$/i, ".webp")}
-                  alt={currentCaptain.name}
-                  width={32}
-                  height={32}
-                  className="w-8 h-8 rounded-full object-cover object-top border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
-                />
+              {currentCaptain ? (
+                !isGeneratedAvatarUrl(currentCaptain.avatarUrl) ? (
+                  <img
+                    src={currentCaptain.avatarUrl}
+                    alt={currentCaptain.name}
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 rounded-full object-cover object-top border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                  />
+                ) : (
+                  <InitialsAvatar
+                    name={currentCaptain.name}
+                    size={32}
+                    className="w-8 h-8 rounded-full border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                  />
+                )
               ) : (
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-600 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.8)] border border-amber-200">
                   C
@@ -1138,14 +1135,22 @@ export default function SquadPage() {
             title="Tap to select, then tap a fielded player"
           >
             <div className="relative shrink-0">
-              {currentViceCaptain?.avatarUrl ? (
-                <img
-                  src={currentViceCaptain.avatarUrl.replace(/\.jpg$/i, ".webp")}
-                  alt={currentViceCaptain.name}
-                  width={32}
-                  height={32}
-                  className="w-8 h-8 rounded-full object-cover object-top border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
-                />
+              {currentViceCaptain ? (
+                !isGeneratedAvatarUrl(currentViceCaptain.avatarUrl) ? (
+                  <img
+                    src={currentViceCaptain.avatarUrl}
+                    alt={currentViceCaptain.name}
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 rounded-full object-cover object-top border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
+                  />
+                ) : (
+                  <InitialsAvatar
+                    name={currentViceCaptain.name}
+                    size={32}
+                    className="w-8 h-8 rounded-full border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
+                  />
+                )
               ) : (
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-[10px] flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
                   VC

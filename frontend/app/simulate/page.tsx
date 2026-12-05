@@ -4,6 +4,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useR
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
+import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initials-avatar";
 import {
   getStoredSimulateData,
   setStoredSimulateData,
@@ -176,7 +177,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Balanced Mode & Pragmatic Simplicity",
     shortDesc: "Direct, no-nonsense simplicity & decisive purposeful transitions",
     defaultPlaystyle: "counter_attack",
-    avatar: "/images/brian-clough.jpg",
+    avatar: "",
     tag: "Balanced & Direct",
   },
   {
@@ -184,7 +185,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Possession Control & Tiki-Taka",
     shortDesc: "Positional play, third-man triangles & half-space overloads",
     defaultPlaystyle: "tiki_taka",
-    avatar: "/images/pep-guardiola.jpg",
+    avatar: "",
     tag: "Tiki-Taka Triangles",
   },
   {
@@ -192,7 +193,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Counter-Attack & Low Block",
     shortDesc: "Compact mid/low block, vertical transition traps & ruthless space exploitation",
     defaultPlaystyle: "low_block",
-    avatar: "/images/jose-mourinho.jpg",
+    avatar: "",
     tag: "Low Block & Break",
   },
   {
@@ -200,7 +201,7 @@ const TACTICAL_MANAGERS: TacticalManagerOption[] = [
     role: "Gegenpressing Architect",
     shortDesc: "6-second counter-press rule, vertical ball-hunting & high defensive line",
     defaultPlaystyle: "gegenpressing",
-    avatar: "/images/ralf-rangnick.jpg",
+    avatar: "",
     tag: "6s Gegenpress",
   },
 ];
@@ -3895,12 +3896,10 @@ export default function SimulatePage() {
             {currentActiveManager && (
               <div className="lg:hidden w-full mb-1 px-2.5 py-1 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <img
-                    src={(TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg").replace(/\.jpg$/i, ".webp")}
-                    alt={currentActiveManager.manager}
-                    width={28}
-                    height={28}
-                    className="w-7 h-7 rounded-lg object-cover object-top border border-amber-400/50 shadow-sm shrink-0"
+                  <InitialsAvatar
+                    name={currentActiveManager.manager}
+                    size={28}
+                    className="w-7 h-7 rounded-lg border border-amber-400/50 shadow-sm shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -5199,10 +5198,10 @@ export default function SimulatePage() {
                                   : "bg-emerald-400"
                             )}
                           >
-                            {p.avatarUrl ? (
-                              <img src={p.avatarUrl.replace(/\.jpg$/i, ".webp")} alt={p.name} width={44} height={44} className="w-full h-full object-cover object-top" />
+                            {!isGeneratedAvatarUrl(p.avatarUrl) ? (
+                              <img src={p.avatarUrl} alt={p.name} width={44} height={44} className="w-full h-full object-cover object-top" />
                             ) : (
-                              <span>{p.number}</span>
+                              <InitialsAvatar name={p.name} size={44} className="w-full h-full" />
                             )}
                           </div>
                           {p.leadershipRole === "captain" && (
@@ -5494,12 +5493,10 @@ export default function SimulatePage() {
               <div className="space-y-3 w-full">
                 {currentActiveManager && (
                   <div className="hidden lg:flex items-center gap-2 px-2 py-1.5 rounded-xl bg-surface-2 border border-amber-400/25">
-                    <img
-                      src={(TACTICAL_MANAGERS.find((m) => m.name === currentActiveManager.manager)?.avatar || "/images/brian-clough.jpg").replace(/\.jpg$/i, ".webp")}
-                      alt={currentActiveManager.manager}
-                      width={24}
-                      height={24}
-                      className="w-6 h-6 rounded-md object-cover object-top border border-amber-400/50 shrink-0"
+                    <InitialsAvatar
+                      name={currentActiveManager.manager}
+                      size={24}
+                      className="w-6 h-6 rounded-md border border-amber-400/50 shrink-0"
                     />
                     <div className="min-w-0">
                       <p className="text-[10px] font-black text-amber-400 uppercase truncate">{currentActiveManager.manager}</p>

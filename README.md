@@ -47,3 +47,4 @@ npm run dev
 - `/intelligence` falls back to an `Offline snapshot` when the backend is unavailable.
 - Backend has 6 known old test failures (health key, seed name, player-insert parameters).
 - Seed XI uses real player names (for hackathon demonstration only).
+- **Assets:** All avatars, covers, and pitch visuals are generated in code except the StatsBomb logo; see [docs/ASSETS.md](docs/ASSETS.md).

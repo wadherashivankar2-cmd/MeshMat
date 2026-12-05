@@ -5,6 +5,8 @@ import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/li
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import dynamic from "next/dynamic";
 import { PitchSlot } from "./pitch-slot";
+import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initials-avatar";
+import { PitchPatternSvg } from "@/components/avatars/pitch-pattern";
 const ModalSpinner = () => (
   <div
     role="status"
@@ -505,18 +507,13 @@ export function TacticalPitch({
 
   return (
     <div className="relative w-full h-full flex flex-col justify-between overflow-hidden">
-      {/* 85% STADIUM PITCH CONTAINER FRAMED BY /images/football_sta.webp */}
+      {/* 85% STADIUM PITCH CONTAINER FRAMED BY GENERATED PITCH PATTERN */}
       <div
         className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-gradient-to-b from-[#06130b] via-emerald-950/50 to-[#06130b]"
       >
-        <div
-          aria-hidden="true"
-          className={cn(
-            "absolute inset-0 bg-cover bg-center -z-10 pointer-events-none transition-opacity duration-500",
-            backdropReady ? "opacity-100" : "opacity-0"
-          )}
-          style={backdropReady ? { backgroundImage: "url('/images/football_sta.webp')" } : undefined}
-        />
+        {backdropReady && (
+          <PitchPatternSvg className="absolute inset-0 w-full h-full -z-10 pointer-events-none opacity-45" />
+        )}
         {/* Tuned overlay vignette: bg-slate-950/45 with soft edge gradient so stadium arch, crowd & sky are unmistakably visible */}
         <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
@@ -1009,9 +1006,9 @@ export function TacticalPitch({
                                                 getAvatarColorClass(player.name || player.id)
                                               )}
                                             >
-                                              {player.avatarUrl ? (
+                                              {!isGeneratedAvatarUrl(player.avatarUrl) ? (
                                                 <img
-                                                  src={player.avatarUrl.replace(/\.jpg$/i, ".webp")}
+                                                  src={player.avatarUrl}
                                                   alt={player.name}
                                                   width={40}
                                                   height={40}
@@ -1020,7 +1017,7 @@ export function TacticalPitch({
                                                   className="w-full h-full object-cover object-top"
                                                 />
                                               ) : (
-                                                <span>{getPlayerInitials(player.name)}</span>
+                                                <InitialsAvatar name={player.name} size={40} className="w-full h-full" />
                                               )}
                                             </div>
                                             {player.leadershipRole === "captain" && (

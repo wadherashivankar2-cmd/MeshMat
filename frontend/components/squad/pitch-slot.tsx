@@ -6,6 +6,7 @@ import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { TOKEN_SIZE_STYLE, toDisplayCoords } from "@/components/pitch-utils";
 import { getPlayerInitials, getAvatarColorClass } from "@/lib/neutral-squad";
+import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initials-avatar";
 import {
   ATTRIBUTE_CATALOG,
   ATTRIBUTE_KEYS,
@@ -217,20 +218,16 @@ export const PitchSlot = memo(function PitchSlot({
                             : "group-hover:ring-2 group-hover:ring-white/50"
                       )}
                     >
-                      {assignedPlayer.avatarUrl ? (
+                      {!isGeneratedAvatarUrl(assignedPlayer.avatarUrl) ? (
                         <img
-                          src={assignedPlayer.avatarUrl.replace(/\.jpg$/i, ".webp")}
+                          src={assignedPlayer.avatarUrl}
                           alt={assignedPlayer.name}
                           width={64}
                           height={64}
                           className="w-full h-full object-cover object-top"
                         />
                       ) : (
-                        <div className="flex flex-col items-center justify-center select-none pointer-events-none">
-                          <span className="font-mono text-white font-black text-sm sm:text-base tracking-tight drop-shadow-md">
-                            {getPlayerInitials(assignedPlayer.name)}
-                          </span>
-                        </div>
+                        <InitialsAvatar name={assignedPlayer.name} size={64} className="w-full h-full" />
                       )}
                     </div>
 

@@ -37,7 +37,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "first-touch",
     title: "First Touch & Close Control",
     category: "Technical",
-    image: "/images/drills/first-touch.jpg",
+    image: "",
     benefitBadge: "+18% Press Escape Rate",
     microCues: [
       "Cushion with soft ankle angle",
@@ -84,7 +84,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "scanning-vision",
     title: "Scanning & Vision (Half-Turn)",
     category: "Vision",
-    image: "/images/drills/scanning-vision.jpg",
+    image: "",
     benefitBadge: "+24% Scanning Frequency",
     microCues: [
       "Pre-scan opposite shoulder early",
@@ -131,7 +131,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "line-breaking-pass",
     title: "Line-Breaking Passing",
     category: "Technical",
-    image: "/images/drills/line-breaking-pass.jpg",
+    image: "",
     benefitBadge: "+22% Progressive Pass Rate",
     microCues: [
       "Disguise pass with body angle",
@@ -178,7 +178,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "weak-foot",
     title: "Weak-Foot Mastery",
     category: "Technical",
-    image: "/images/drills/weak-foot.jpg",
+    image: "",
     benefitBadge: "+30% Weak-Foot Accuracy",
     microCues: [
       "Plant standing foot pointed firmly",
@@ -222,7 +222,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "press-resistance",
     title: "Press Resistance & Shielding",
     category: "Tactical",
-    image: "/images/drills/press-resistance.jpg",
+    image: "",
     benefitBadge: "+27% Shielding Retention",
     microCues: [
       "Lower hips to absorb contact",
@@ -269,7 +269,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "acceleration",
     title: "Explosive Acceleration & Sprint",
     category: "Physical",
-    image: "/images/drills/acceleration.jpg",
+    image: "",
     benefitBadge: "+19% First-Step Burst",
     microCues: [
       "Drive knees forward with power",
@@ -313,7 +313,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "dribbling-1v1",
     title: "1v1 Dribbling & Feints",
     category: "Technical",
-    image: "/images/drills/dribbling-1v1.jpg",
+    image: "",
     benefitBadge: "+35% Take-On Success",
     microCues: [
       "Shift weight to drop shoulder",
@@ -357,7 +357,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "finishing",
     title: "Clinical Finishing & Composure",
     category: "Finishing",
-    image: "/images/drills/finishing.jpg",
+    image: "",
     benefitBadge: "+28% Box Conversion Rate",
     microCues: [
       "Lock eyes on keeper positioning",
@@ -401,7 +401,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "crossing",
     title: "Crossing & Final-Third Delivery",
     category: "Technical",
-    image: "/images/drills/crossing.jpg",
+    image: "",
     benefitBadge: "+25% Crossing Precision",
     microCues: [
       "Shape body before delivery strike",
@@ -445,7 +445,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "defending-1v1",
     title: "1v1 Defending & Jockeying",
     category: "Defending",
-    image: "/images/drills/defending-1v1.jpg",
+    image: "",
     benefitBadge: "+31% Defensive Duel Win Rate",
     microCues: [
       "Side-on stance on forefoot balls",
@@ -486,7 +486,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "counter-pressing",
     title: "6-Second Counter-Pressing",
     category: "Tactical",
-    image: "/images/drills/counter-pressing.jpg",
+    image: "",
     benefitBadge: "+33% Counter-Press Turnovers",
     microCues: [
       "Sprint first step on turnover",
@@ -530,7 +530,7 @@ export const DRILLS_CATALOG: DrillDefinition[] = [
     slug: "stamina-recovery",
     title: "Stamina & High-Intensity Recovery",
     category: "Physical",
-    image: "/images/drills/stamina-recovery.jpg",
+    image: "",
     benefitBadge: "+26% High-Speed Distance",
     microCues: [
       "Controlled diaphragmatic deep nasal breathing",

@@ -10,6 +10,7 @@ import {
 } from "@/lib/tactical-adjustments";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PitchPatternSvg } from "@/components/avatars/pitch-pattern";
 import {
   Play,
   Pause,
@@ -542,16 +543,14 @@ export function InteractivePitch({
 
         {/* CENTER PITCH (Desktop: 6 cols, Mobile: full width) */}
         <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center">
-          {/* Coastal Scenic Outer Frame with Fallback Horizon Gradient */}
+          {/* Generated Outer Frame with Fallback Horizon Gradient */}
           <div
             className="w-full relative rounded-2xl p-2.5 sm:p-4 shadow-2xl overflow-hidden border border-border"
             style={{
-              backgroundImage: "url('/images/seashore.webp')",
-              backgroundSize: "cover",
-              backgroundPosition: "center",
               backgroundColor: "var(--pitch-a)",
             }}
           >
+            <PitchPatternSvg className="absolute inset-0 w-full h-full opacity-40 pointer-events-none" />
             {/* Soft scenic overlay tint for contrast */}
             <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] pointer-events-none" />
 

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -25,6 +24,7 @@ const LiquidCursorReveal = dynamic(
   { ssr: false }
 );
 import { HeroFootball } from "@/components/home/HeroFootball";
+import { PitchPatternSvg } from "@/components/avatars/pitch-pattern";
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -65,7 +65,6 @@ export default function HomePage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
-  const [imgError, setImgError] = useState(false);
 
   // Inline Join with Code state
   const [joinCode, setJoinCode] = useState("");
@@ -263,23 +262,7 @@ export default function HomePage() {
 
         {/* Right Column: 40vh mobile banner above text; full-height ~50% width panel on desktop */}
         <div className="order-1 lg:order-2 relative h-[40vh] min-h-[260px] lg:h-auto lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
-          {!imgError ? (
-            <Image
-              src="/images/cover.webp"
-              alt="Tactical pitch cover"
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover opacity-25"
-              onError={() => setImgError(true)}
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-emerald-950 via-slate-900 to-[#0F141B] flex items-center justify-center">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg">
-                M
-              </div>
-            </div>
-          )}
+          <PitchPatternSvg className="absolute inset-0 w-full h-full opacity-25 pointer-events-none" />
           {/* Soft gradient edge blending left into background and bottom into strip */}
           <div
             className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/35 to-transparent hidden lg:block"
