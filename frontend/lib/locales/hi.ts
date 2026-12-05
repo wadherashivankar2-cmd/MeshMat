@@ -207,7 +207,21 @@ export const hi = {
   "btn.save": "सहेजें",
   "btn.delete": "हटाएं",
   "btn.retry": "पुनः प्रयास करें",
-  "btn.loading": "लोड हो रहा है..."
+  "btn.loading": "लोड हो रहा है...",
+  "faq.heading": "अक्सर पूछे जाने वाले सवाल",
+  "faq.group.position": "आपकी पोजीशन",
+  "faq.group.improve": "सुधार करें",
+  "faq.group.roles": "अन्य भूमिकाएँ",
+  "faq.othersButton": "अन्य: कोच से पूछें",
+  "faq.comingSoon": "जल्द आ रहा है।",
+  "faq.coachTitle": "AI कोच से पूछें",
+  "faq.coachNote": "AI द्वारा निर्मित, गलत हो सकता है",
+  "faq.coachPlaceholder": "अपनी पोजीशन के बारे में फ़ुटबॉल सवाल पूछें...",
+  "faq.coachSend": "भेजें",
+  "faq.coachCounter": "{count}/{max} अक्षर",
+  "faq.coachRemaining": "आज {remaining} सवाल बाकी हैं",
+  "faq.coachBusy": "कोच व्यस्त हैं। कृपया बाद में प्रयास करें।",
+  "faq.coachLimit": "दैनिक सीमा पूरी हो गई। कल वापस आएं।",
 } as const;
 
 export type TranslationKey = keyof typeof hi;

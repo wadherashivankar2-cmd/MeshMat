@@ -11,6 +11,7 @@ export default defineConfig({
       "lib/avatars/**/*.test.ts",
       "lib/locales-batch1.test.ts",
       "lib/languages.test.ts",
+      "lib/faq/**/*.test.ts",
     ],
     testTimeout: 30000,
   },

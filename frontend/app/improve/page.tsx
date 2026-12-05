@@ -7,6 +7,7 @@ import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
 import { DRILLS_CATALOG, findBestDrill, DrillDefinition } from "@/lib/drills-catalog";
 import { DrillAnimator } from "@/components/improve/drill-animator";
+import { PositionFaq } from "@/components/faq/PositionFaq";
 import { Button } from "@/components/ui/button";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { motion } from "framer-motion";
@@ -246,6 +247,11 @@ export default function ImprovePage() {
         selectedPlayerName={selectedPlayer?.name}
         selectedPlayerNumber={selectedPlayer?.number}
       />
+
+      {/* Position FAQ Accordion & Coach Entry */}
+      {selectedPlayer?.position && (
+        <PositionFaq position={selectedPlayer.position} teamId={currentTeamId} />
+      )}
 
       {/* 12 Selectable Player Weaknesses & Attributes Section */}
       <div className="space-y-4 pt-2">

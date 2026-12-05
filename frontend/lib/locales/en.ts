@@ -256,7 +256,21 @@ export const en = {
   "improve.resetFilter": "Reset filter",
   "simulate.firstVisitHint": "Tap or drag a lane to pass. Tiers show odds: Defensive (78%+), Fair (58%+), Risky (35%+), Super Risky (<35%).",
   "simulate.dismissHint": "Got it",
-  "simulate.tierLabel": "Tier"
+  "simulate.tierLabel": "Tier",
+  "faq.heading": "Frequently asked questions",
+  "faq.group.position": "Your position",
+  "faq.group.improve": "Improve",
+  "faq.group.roles": "Other roles",
+  "faq.othersButton": "Others: ask the coach",
+  "faq.comingSoon": "Coming soon.",
+  "faq.coachTitle": "Ask the AI coach",
+  "faq.coachNote": "AI-generated, may be wrong",
+  "faq.coachPlaceholder": "Ask a football question about your position...",
+  "faq.coachSend": "Send",
+  "faq.coachCounter": "{count}/{max} characters",
+  "faq.coachRemaining": "{remaining} questions left today",
+  "faq.coachBusy": "The coach is busy. Please try again later.",
+  "faq.coachLimit": "Daily limit reached. Come back tomorrow.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

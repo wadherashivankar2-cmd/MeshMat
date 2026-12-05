@@ -207,7 +207,21 @@ export const de = {
   "btn.save": "Speichern",
   "btn.delete": "Löschen",
   "btn.retry": "Wiederholen",
-  "btn.loading": "Laden..."
+  "btn.loading": "Laden...",
+  "faq.heading": "Häufig gestellte Fragen",
+  "faq.group.position": "Deine Position",
+  "faq.group.improve": "Verbessern",
+  "faq.group.roles": "Andere Rollen",
+  "faq.othersButton": "Andere: Trainer fragen",
+  "faq.comingSoon": "Bald verfügbar.",
+  "faq.coachTitle": "KI-Trainer fragen",
+  "faq.coachNote": "KI-generiert, kann falsch sein",
+  "faq.coachPlaceholder": "Stelle eine Fußballfrage zu deiner Position...",
+  "faq.coachSend": "Senden",
+  "faq.coachCounter": "{count}/{max} Zeichen",
+  "faq.coachRemaining": "Noch {remaining} Fragen heute",
+  "faq.coachBusy": "Der Trainer ist beschäftigt. Bitte versuche es später erneut.",
+  "faq.coachLimit": "Tageslimit erreicht. Komm morgen wieder.",
 } as const;
 
 export type TranslationKey = keyof typeof de;

@@ -207,7 +207,21 @@ export const es = {
   "btn.save": "Guardar",
   "btn.delete": "Eliminar",
   "btn.retry": "Reintentar",
-  "btn.loading": "Cargando..."
+  "btn.loading": "Cargando...",
+  "faq.heading": "Preguntas frecuentes",
+  "faq.group.position": "Tu posición",
+  "faq.group.improve": "Mejorar",
+  "faq.group.roles": "Otros roles",
+  "faq.othersButton": "Otros: preguntar al entrenador",
+  "faq.comingSoon": "Próximamente.",
+  "faq.coachTitle": "Pregunta al entrenador IA",
+  "faq.coachNote": "Generado por IA, puede equivocarse",
+  "faq.coachPlaceholder": "Haz una pregunta de fútbol sobre tu posición...",
+  "faq.coachSend": "Enviar",
+  "faq.coachCounter": "{count}/{max} caracteres",
+  "faq.coachRemaining": "Quedan {remaining} preguntas hoy",
+  "faq.coachBusy": "El entrenador está ocupado. Inténtalo más tarde.",
+  "faq.coachLimit": "Límite diario alcanzado. Vuelve mañana.",
 } as const;
 
 export type TranslationKey = keyof typeof es;
