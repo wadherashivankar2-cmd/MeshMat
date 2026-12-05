@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import httpx
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.relate_client import RelateClient, get_relate_client
@@ -27,6 +28,11 @@ from app.routes.deps import get_access_service
 from app.routes.squad import _get_enriched_roster, _get_squad_response
 from app.schema import SessionData
 from app.services.access import AccessService, AccessStore
+from app.services.coach_quota import (
+    CoachQuotaExceeded,
+    CoachQuotaUnavailable,
+    consume_coach_quota,
+)
 from app.utils import get_client_ip
 from app.tactical_ml import (
     XT_GRID_12X8,
@@ -356,7 +362,7 @@ def run_simulation_step(
 
 class CoachAdvisorRequest(BaseModel):
     query: Optional[str] = Field(default="", description="Question or prompt for the coach")
-    coach: Optional[str] = Field(default="Brian Clough", description="Brian Clough, Pep Guardiola, José Mourinho, or Ralf Rangnick")
+    coach: Optional[str] = Field(default="AI Coach", description="AI Coach, Brian Clough, Pep Guardiola, José Mourinho, or Ralf Rangnick")
     country: Optional[str] = Field(default="England")
     language: Optional[str] = Field(default="English", description="User preferred response language")
     playstyle: Optional[str] = Field(default="possession")
@@ -370,6 +376,11 @@ RangnickAdvisorRequest = CoachAdvisorRequest
 
 
 MANAGER_PERSONAS = {
+    "AI Coach": {
+        "title": "Tactical AI Assistant",
+        "philosophy": "Clear, structured tactical guidance tailored to your squad, formation, and match-up.",
+        "avatar": "/images/ai-coach.jpg",
+    },
     "Brian Clough": {
         "title": "Legendary Master of Simplicity & Direct Decisive Football",
         "philosophy": "Pragmatic, direct, no nonsense. Pass the ball to the green shirts, dominate personal duels, and hit transitions with crisp decisive purpose.",
@@ -394,40 +405,19 @@ MANAGER_PERSONAS = {
 
 
 def _check_daily_coach_quota(ip_address: str, access_service: AccessService) -> tuple[int, int]:
-    """Tracks and enforces a 5-query daily quota per client IP in SQLite."""
-    DAILY_LIMIT = 5
-    now = datetime.now(timezone.utc)
-    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
-    client_key = ip_address or "127.0.0.1"
+    """Tracks and enforces a 5-query daily quota per client IP in SQLite (fail-closed)."""
+    return consume_coach_quota(ip_address, access_service)
 
+
+def _has_coach_llm_key(access_service: AccessService) -> bool:
+    """Return True if a Groq API key is configured and the Extractor client can be built."""
     try:
+        from app.services.extractor import LLMExtractorService
         store = getattr(access_service, "store", None)
-        if not store:
-            store = AccessStore()
-        with store.get_connection() as conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS coach_query_log (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    client_ip TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-            """)
-            count = conn.execute(
-                "SELECT COUNT(*) FROM coach_query_log WHERE client_ip = ? AND created_at >= ?",
-                (client_key, start_of_day)
-            ).fetchone()[0]
-
-            if count < DAILY_LIMIT:
-                conn.execute(
-                    "INSERT INTO coach_query_log (client_ip, created_at) VALUES (?, ?)",
-                    (client_key, now.isoformat())
-                )
-                remaining = DAILY_LIMIT - (count + 1)
-                return remaining, DAILY_LIMIT
-            else:
-                return 0, DAILY_LIMIT
+        ext = LLMExtractorService(access_store=store)
+        return bool(ext.get_available_groq_key())
     except Exception:
-        return 4, DAILY_LIMIT
+        return False
 
 
 def _call_groq_coach_llm(
@@ -444,13 +434,13 @@ def _call_groq_coach_llm(
 ) -> Optional[tuple[str, list[str]]]:
     """Attempts to generate manager directives using live Groq LLM."""
     try:
-        from app.services.extractor import Extractor
-        ext = Extractor()
-        groq_key = ext.get_next_groq_key()
+        from app.services.extractor import LLMExtractorService
+        ext = LLMExtractorService()
+        groq_key = ext.get_available_groq_key()
         if not groq_key:
             return None
 
-        manager_info = MANAGER_PERSONAS.get(manager_name, MANAGER_PERSONAS["Brian Clough"])
+        manager_info = MANAGER_PERSONAS.get(manager_name, MANAGER_PERSONAS["AI Coach"])
         system_prompt = (
             f"You are legendary football manager {manager_name} ({manager_info['title']}). "
             f"Style: {manager_info['philosophy']}. "
@@ -853,12 +843,19 @@ def ask_tactical_coach(
     x_session_token: Optional[str] = Header(None),
     meshmat_session: Optional[str] = Cookie(None),
 ) -> Dict[str, Any]:
-    """Tactical Coach AI Advisor (Brian Clough, Pep Guardiola, José Mourinho, Ralf Rangnick).
+    """Tactical Coach AI Advisor (AI Coach, Brian Clough, Pep Guardiola, José Mourinho, Ralf Rangnick).
 
-    - Calls live Groq LLM first with manager-authentic persona + user parameters.
-    - Gracefully falls back to deterministic multilingual directives if offline or rate-limited.
-    - Enforces & tracks 5 queries/day per client IP.
+    - Validates query length (1..300 trimmed chars) before quota or LLM.
+    - Fails closed (503) when LLM key is missing or quota DB is unavailable.
+    - Enforces per-IP (5/day) and global daily quota transactionally before calling LLM.
     """
+    trimmed_query = (payload.query or "").strip()
+    if not trimmed_query or len(trimmed_query) > 300:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Query must be between 1 and 300 characters.",
+        )
+
     client_ip = get_client_ip(request)
 
     if not hasattr(access_service, "store"):
@@ -866,12 +863,25 @@ def ask_tactical_coach(
     if not hasattr(relate_client, "execute"):
         relate_client = get_relate_client()
 
+    if not _has_coach_llm_key(access_service):
+        return JSONResponse(status_code=503, content={"detail": "coach_unavailable"})
+
+    # 1. Enforce Daily Quota transactionally before any LLM call
+    try:
+        remaining_queries, daily_limit = _check_daily_coach_quota(client_ip, access_service)
+    except CoachQuotaExceeded as exc:
+        if exc.detail == "coach_busy":
+            return JSONResponse(status_code=429, content={"detail": "coach_busy"})
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "daily_limit_reached", "remaining": 0, "limit": exc.limit},
+        )
+    except CoachQuotaUnavailable:
+        return JSONResponse(status_code=503, content={"detail": "coach_unavailable"})
+
     scoped_team_id = _resolve_team_id(
         team_id, access_service, authorization, x_session_token, meshmat_session
     )
-
-    # 1. Enforce Daily 5-Query Quota
-    remaining_queries, daily_limit = _check_daily_coach_quota(client_ip, access_service)
 
     try:
         squad_data = _get_squad_response(scoped_team_id, access_service, relate_client)
@@ -892,16 +902,15 @@ def ask_tactical_coach(
     pm_num = playmaker.get("number", 7) if playmaker else 7
     st_name = striker.get("name", "Edinson Cavani") if striker else "Edinson Cavani"
 
-    coach_name = payload.coach or "Brian Clough"
-    if coach_name not in MANAGER_PERSONAS:
-        coach_name = "Brian Clough"
+    requested_coach = (payload.coach or "").strip()
+    coach_name = requested_coach if requested_coach in MANAGER_PERSONAS else "AI Coach"
     manager_meta = MANAGER_PERSONAS[coach_name]
 
     country = (payload.country or "England").strip()
     language = (payload.language or "English").strip()
     opp_shape = (payload.opponentShape or "5_4_1").replace("-", "_")
     playstyle = payload.playstyle or "possession"
-    query_lower = (payload.query or "").lower()
+    query_lower = trimmed_query.lower()
 
     # Determine optimal tactical scenario
     if "low block" in query_lower or "park" in query_lower or opp_shape == "5_4_1":
@@ -925,24 +934,20 @@ def ask_tactical_coach(
         target_playstyle = playstyle
         recommended_holder = pm_name
 
-    # Try Live Groq LLM first if quota permits
-    llm_result = None
-    extraction_mode = "deterministic"
-    if remaining_queries >= 0:
-        llm_result = _call_groq_coach_llm(
-            manager_name=coach_name,
-            query=payload.query or "",
-            language=language,
-            country=country,
-            formation=formation,
-            opponent_shape=target_shape,
-            cap_name=cap_name,
-            vc_name=vc_name,
-            pm_name=pm_name,
-            st_name=st_name,
-        )
-        if llm_result:
-            extraction_mode = "llm_groq"
+    # Call LLM now that quota has been verified and consumed
+    llm_result = _call_groq_coach_llm(
+        manager_name=coach_name,
+        query=trimmed_query,
+        language=language,
+        country=country,
+        formation=formation,
+        opponent_shape=target_shape,
+        cap_name=cap_name,
+        vc_name=vc_name,
+        pm_name=pm_name,
+        st_name=st_name,
+    )
+    extraction_mode = "llm_groq" if llm_result else "deterministic"
 
     if llm_result:
         headline, directives = llm_result
@@ -985,6 +990,7 @@ def ask_tactical_coach(
 
     return {
         "status": "ok",
+        "ai_generated": True,
         "coach": coach_name,
         "title": manager_meta["title"],
         "avatarUrl": manager_meta["avatar"],
