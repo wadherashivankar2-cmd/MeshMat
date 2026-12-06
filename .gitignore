@@ -67,3 +67,4 @@ tools/calibration/raw/
 
 test-results/
 playwright-report/
+.graphify/

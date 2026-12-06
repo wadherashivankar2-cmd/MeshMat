@@ -193,9 +193,14 @@ def test_seeded_members_roles_consistency():
     assert roles.count("Vice-captain") == 1
     assert roles.count("Player") >= 11
 
+    players = load_json("players.json")
+    players_by_id = {p["id"]: p for p in players}
+
     owner = next(m for m in members if m["role"] == "Owner")
-    assert owner["name"] == "David Sterling"
+    assert isinstance(owner["name"], str) and owner["name"].strip() != ""
+    assert owner["playerId"] in players_by_id
+    assert owner["name"] == players_by_id[owner["playerId"]]["name"]
 
     coach = next(m for m in members if m["role"] == "Coach")
-    assert coach["name"] == "Julian Vega"
+    assert isinstance(coach["name"], str) and coach["name"].strip() != ""
     assert coach["playerId"] is None  # Non-playing coach

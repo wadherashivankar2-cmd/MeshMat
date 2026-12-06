@@ -222,9 +222,16 @@ def test_evidence_retrieval_and_inspectability(seeded_db):
     assert len(evidence.reports) >= 3
 
     # Check report fields
+    from seed.seed_graph import load_json
+    players_by_id = {p["id"]: p["name"] for p in load_json("players.json")}
+    expected_player_names = {
+        players_by_id[r["playerId"]]
+        for r in load_json("reports.json")
+        if not r.get("isSpare", False)
+    }
     first_report = evidence.reports[0]
     assert first_report.report_id.startswith("rep_")
-    assert first_report.player_name in ["Julian Brandt", "Mateo Kovac", "Kai Lindner"]
+    assert first_report.player_name in expected_player_names
     assert first_report.visibility in ["Leaders", "Team"]
     assert first_report.symptom_name in evidence.symptoms
     assert first_report.symptom_category in ["Tactical", "Positioning", "Defensive", "Attacking", "Physical"]

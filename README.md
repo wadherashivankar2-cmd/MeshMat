@@ -45,6 +45,6 @@ npm run dev
 - Newer tactical effects and **Manager Fit** are design assumptions, not empirically fitted.
 - Locales include 16 translated languages plus 10 machine-translated drafts.
 - `/intelligence` falls back to an `Offline snapshot` when the backend is unavailable.
-- Backend has 6 known old test failures (health key, seed name, player-insert parameters).
+- **Tests:** Backend `python -m pytest` (from `backend/`), frontend unit tests `npx vitest run` (from `frontend/`, 29 files / 130 tests), and E2E `npx playwright test` (from `frontend/`, 116 tests).
 - Seed XI uses real player names (for hackathon demonstration only).
 - **Assets:** All avatars, covers, and pitch visuals are generated in code except the StatsBomb logo; see [docs/ASSETS.md](docs/ASSETS.md).

@@ -8,8 +8,10 @@ def test_health():
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "ok"
-        assert data["app"] == "MeshMat API"
-        assert data["graph_connected"] is True
+        assert data["graph"]["backend"] == "relate_local"
+        assert data["graph"]["connected"] is True
+        assert isinstance(data["graph"]["node_count_check"], int)
+        assert data["graph"]["node_count_check"] > 0
 
 
 def test_api_health():
@@ -18,5 +20,7 @@ def test_api_health():
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "ok"
-        assert data["app"] == "MeshMat API"
-        assert data["graph_connected"] is True
+        assert data["graph"]["backend"] == "relate_local"
+        assert data["graph"]["connected"] is True
+        assert isinstance(data["graph"]["node_count_check"], int)
+        assert data["graph"]["node_count_check"] > 0

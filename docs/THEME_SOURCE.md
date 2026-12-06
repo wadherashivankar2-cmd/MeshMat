@@ -11,7 +11,7 @@
 ## 2. Phase 6 Scope vs. Phase 7 Squad Pitch Scope
 - **Phase 6 (Current Phase):** Implement `theme.css`, theme switcher (`dark` / `light` / `vibrant`), shared UI primitives (`Card`, `Badge`, `Button`, `Drawer`), the 3-button entry screen (`Start free`, `Join with code`, `Try demo`), and the landing screen with `"See the demo team's problem"`. Keep Phase 6 clean and focused on entry + landing.
 - **Phase 7 (Squad Page — Tactical Formation Pitch + 3D Flip Badges):**
-  - **Coastal Outer Backdrop:** Wrap the pitch container in an outer scenic frame displaying `/images/seashore.jpg` (user-supplied seashore/coastal stadium image, with a graceful CSS coastal-horizon gradient fallback when the file is absent) so the outer seashore scenery frames the edges around the pitch perimeter.
+  - **Coastal Outer Backdrop:** Wrap the pitch container in an outer scenic frame using generated SVG/CSS pitch-pattern and coastal-horizon gradient backdrops (originally prototyped for a backdrop image, now generated in code per `docs/ASSETS.md`) so the outer scenery frames the edges around the pitch perimeter.
   - **Formation Layout (Default `4-4-2`):** Position the Starting XI by `(x%, y%)` coordinates on the SVG pitch matching their positions (`1 GK`, `4 DEF`, `4 MID`, `2 FWD`), with a formation selector (`4-4-2`, `4-3-3`, `3-5-2`) and a **Bench / Reserves** strip below so squads from 15 to 40 players scale cleanly without cluttering the field.
   - **Idle vs. Hover & Click 3D Flip Interaction (Adapted from 21st.dev Reference Below):**
     - *Idle:* Compact tactical pill at each `(x%, y%)` position showing Jersey #, Name, and Position badge so the pitch and formation remain unobstructed.
