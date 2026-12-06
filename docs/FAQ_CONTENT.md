@@ -21,7 +21,7 @@
   - Maximum sentence length: **22 words**.
   - Address the reader as "you", keep one idea per sentence, explain any football term in the same sentence, and include a short concrete example from play.
   - No medical, injury, diet, supplement, or medication advice, and no `%` signs.
-- **Unfilled groups:** Ship all 10 entries with final questions and the exact answer `"Coming soon."` for `position` and `roles` entries.
+- **Unfilled groups:** Ship all 10 entries with final questions and the exact answer `"Coming soon."` for `position` and `roles` entries. (All 8 position groups are now filled; the `"Coming soon."` fallback remains supported in `loader.ts` and `validator.ts`.)
 
 ## Adding a Group or Language
 

@@ -11,7 +11,16 @@ export const FAQ_GROUPS = [
 
 export type FaqGroup = (typeof FAQ_GROUPS)[number];
 
-export const FILLED_GROUPS: readonly FaqGroup[] = ["CB", "ST"] as const;
+export const FILLED_GROUPS: readonly FaqGroup[] = [
+  "GK",
+  "CB",
+  "FB",
+  "DM",
+  "CM",
+  "AM",
+  "WIDE",
+  "ST",
+] as const;
 
 export type FaqKind = "position" | "improve" | "roles" | "others";
 

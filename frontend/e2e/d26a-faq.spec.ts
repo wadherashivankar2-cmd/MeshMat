@@ -159,13 +159,23 @@ test.describe("D26a Position FAQ Accordion & Coach Panel", () => {
     const firstStText = await openers.first().innerText();
     expect(firstStText).not.toBe(firstCbText);
 
-    // 5. Select GK (unfilled): "Coming soon." and intact 9 + 1 structure
+    // 5. Select GK and AM (filled): real answers (> 25 words) and intact 9 + 1 structure
     await selectPlayerByPosition(page, "GK");
     await expect(faq).toHaveAttribute("data-faq-group", "GK");
     await expect(openers).toHaveCount(9);
     await expect(othersBtn).toBeVisible();
     await openers.first().click();
-    await expect(faq.locator("[role='region']").first()).toContainText("Coming soon.");
+    const gkText = await faq.locator("[role='region']").first().innerText();
+    expect(gkText).not.toContain("Coming soon.");
+    expect(gkText.trim().split(/\s+/).length).toBeGreaterThan(25);
+
+    await selectPlayerByPosition(page, "AM");
+    await expect(faq).toHaveAttribute("data-faq-group", "AM");
+    await expect(openers).toHaveCount(9);
+    await openers.first().click();
+    const amText = await faq.locator("[role='region']").first().innerText();
+    expect(amText).not.toContain("Coming soon.");
+    expect(amText.trim().split(/\s+/).length).toBeGreaterThan(25);
 
     // Zero coach requests so far
     expect(coachRequestCount).toBe(0);

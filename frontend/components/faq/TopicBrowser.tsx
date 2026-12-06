@@ -29,7 +29,6 @@ import {
   searchTopicIndex,
 } from "@/lib/faq/topics/search";
 import {
-  isFilledTopic,
   POSITION_STARTING_TOPICS,
   SOMETHING_ELSE_ID,
   TOPIC_IDS,
@@ -37,6 +36,10 @@ import {
   type TopicEntry,
   type TopicId,
 } from "@/lib/faq/topics/schema";
+import {
+  getVisibleStartingTopics,
+  getVisibleTopicIds,
+} from "@/lib/faq/topics/filter";
 import { cn } from "@/lib/utils";
 import { CoachPanel, MAX_COACH_CHARS } from "./CoachPanel";
 
@@ -337,7 +340,8 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
   }
 
   const hasActiveSearch = debouncedQuery.trim().length > 0;
-  const startingTopics = POSITION_STARTING_TOPICS[group];
+  const startingTopics = getVisibleStartingTopics(group, POSITION_STARTING_TOPICS);
+  const visibleTopics = getVisibleTopicIds(TOPIC_IDS);
   const resultsCountLabel = (t["faq.topics.resultsCount"] || "Results: {count}").replace(
     "{count}",
     String(searchResults.length)
@@ -463,45 +467,32 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
         )
       ) : (
         <>
-          <div data-testid="faq-topics-starting-points" className="space-y-1.5">
-            <p className="text-xs font-mono font-bold text-muted">
-              {t["faq.topics.startingPoints"] || "Good starting points"}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {startingTopics.map((topicId) => {
-                const filled = isFilledTopic(topicId);
-                return (
+          {startingTopics.length > 0 && (
+            <div data-testid="faq-topics-starting-points" className="space-y-1.5">
+              <p className="text-xs font-mono font-bold text-muted">
+                {t["faq.topics.startingPoints"] || "Good starting points"}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {startingTopics.map((topicId) => (
                   <button
                     key={topicId}
                     type="button"
-                    disabled={!filled}
                     onClick={() => openTopic(topicId)}
-                    className={cn(
-                      "min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                      filled
-                        ? "bg-primary/15 text-primary border-primary/30 hover:bg-primary/25"
-                        : "bg-surface text-muted border-white/10 opacity-60 cursor-not-allowed"
-                    )}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary bg-primary/15 text-primary border-primary/30 hover:bg-primary/25"
                   >
                     <span>{getTopicName(topicId)}</span>
-                    {!filled && (
-                      <span className="text-[10px] font-mono">
-                        ({t["faq.comingSoon"] || "Coming soon."})
-                      </span>
-                    )}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <div
             data-testid="faq-topics-grid"
             className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"
           >
-            {TOPIC_IDS.map((topicId) => {
+            {visibleTopics.map((topicId) => {
               const Icon = TOPIC_ICONS[topicId];
-              const filled = isFilledTopic(topicId);
               return (
                 <button
                   key={topicId}
@@ -510,25 +501,11 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
                   }}
                   type="button"
                   data-testid={`faq-topic-card-${topicId}`}
-                  disabled={!filled}
                   onClick={() => openTopic(topicId)}
-                  className={cn(
-                    "min-h-[44px] p-3 rounded-xl border text-start flex flex-col justify-between gap-2 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-0",
-                    filled
-                      ? "bg-surface border-white/15 hover:border-primary/40 hover:bg-white/[0.04] text-foreground cursor-pointer"
-                      : "bg-surface/60 border-white/10 text-muted opacity-65 cursor-not-allowed"
-                  )}
+                  className="min-h-[44px] p-3 rounded-xl border text-start flex flex-col justify-between gap-2 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-0 bg-surface border-white/15 hover:border-primary/40 hover:bg-white/[0.04] text-foreground cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
                     <Icon className="w-4 h-4 text-primary shrink-0" aria-hidden={true} />
-                    {!filled && (
-                      <span
-                        data-testid={`faq-topic-badge-${topicId}`}
-                        className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/5 text-muted border border-white/10 truncate"
-                      >
-                        {t["faq.comingSoon"] || "Coming soon."}
-                      </span>
-                    )}
                   </div>
                   <div className="space-y-0.5 min-w-0 w-full">
                     <div className="text-xs sm:text-sm font-bold break-words">
