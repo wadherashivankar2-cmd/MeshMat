@@ -48,3 +48,9 @@ npm run dev
 - **Tests:** Backend `python -m pytest` (from `backend/`), frontend unit tests `npx vitest run` (from `frontend/`, 29 files / 130 tests), and E2E `npx playwright test` (from `frontend/`, 116 tests).
 - Seed XI uses real player names (for hackathon demonstration only).
 - **Assets:** All avatars, covers, and pitch visuals are generated in code except the StatsBomb logo; see [docs/ASSETS.md](docs/ASSETS.md).
+
+## License
+
+- Code is under the MIT License (see [LICENSE](LICENSE)).
+- Match data comes from StatsBomb Open Data and remains under StatsBomb's own terms (see the in-app credits).
+- Generated avatars and backgrounds are part of the project code.

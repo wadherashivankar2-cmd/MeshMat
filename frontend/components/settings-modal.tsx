@@ -19,9 +19,6 @@ import {
   Palette,
   Sliders,
   Info,
-  Github,
-  Linkedin,
-  Twitter,
   Moon,
   Sun,
   Sparkles,
@@ -271,38 +268,6 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <p>
               <strong className="text-foreground">MeshMat</strong> Tactical intelligence engine.
             </p>
-
-            <div className="pt-2 flex items-center gap-3">
-              <a
-                href="https://github.com/owner"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="GitHub Profile"
-                className="group relative flex items-center justify-center w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/10 text-muted hover:text-amber-400 hover:border-amber-400 hover:ring-2 hover:ring-amber-400/30 hover:shadow-[0_0_20px_rgba(251,191,36,0.45)] hover:-translate-y-1 hover:scale-105 transition-all duration-200"
-              >
-                <Github className="w-4 h-4 transition-transform group-hover:scale-110" />
-              </a>
-
-              <a
-                href="https://www.linkedin.com/in/MeshMat Author-564480321/"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="LinkedIn Profile"
-                className="group relative flex items-center justify-center w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/10 text-muted hover:text-amber-400 hover:border-amber-400 hover:ring-2 hover:ring-amber-400/30 hover:shadow-[0_0_20px_rgba(251,191,36,0.45)] hover:-translate-y-1 hover:scale-105 transition-all duration-200"
-              >
-                <Linkedin className="w-4 h-4 transition-transform group-hover:scale-110" />
-              </a>
-
-              <a
-                href="https://x.com/profile"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="X Profile"
-                className="group relative flex items-center justify-center w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/10 text-muted hover:text-amber-400 hover:border-amber-400 hover:ring-2 hover:ring-amber-400/30 hover:shadow-[0_0_20px_rgba(251,191,36,0.45)] hover:-translate-y-1 hover:scale-105 transition-all duration-200"
-              >
-                <span className="font-mono font-bold text-sm transition-transform group-hover:scale-110">𝕏</span>
-              </a>
-            </div>
           </div>
         </div>
 
