@@ -23,6 +23,7 @@ export const ur = {
   "title.settings": "ترتیبات اور معلومات",
   "home.heroTitle": "فٹ بال حکمت عملی, سادہ انداز میں۔",
   "home.heroSubtitle": "فٹ بال ٹیموں کے لیے حکمت عملی کی ذہانت۔",
+  "home.heroFootballLabel": "نقطوں سے بنی فٹ بال جو کرسر سے دور ہٹتی ہے",
   "home.launchDemo": "ڈیمو الیون شروع کریں",
   "home.createTeam": "ٹیم بنائیں",
   "home.joinWithCode": "کوڈ سے شامل ہوں",

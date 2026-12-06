@@ -23,6 +23,7 @@ export const de = {
   "title.settings": "Einstellungen & Info",
   "home.heroTitle": "Fußballtaktik, vereinfacht.",
   "home.heroSubtitle": "Taktische Spielintelligenz für Fußballteams.",
+  "home.heroFootballLabel": "Fußball aus Punkten, der sich von Ihrem Cursor wegbewegt",
   "home.launchDemo": "Demo-Elf starten",
   "home.createTeam": "Team erstellen",
   "home.joinWithCode": "Mit Code beitreten",

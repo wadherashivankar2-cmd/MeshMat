@@ -1,36 +1,69 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useAppStore } from "@/lib/app-store";
+
+const HeroFootballDots = dynamic(
+  () => import("./HeroFootballDots").then((m) => m.HeroFootballDots),
+  { ssr: false }
+);
 
 /**
- * HeroFootball — Lightweight, GPU-composited inline SVG football.
- * - Single inline SVG (< 12 KB), no filters, no canvas, no external images.
- * - Truncated-icosahedron pentagon/hexagon pattern with radial shading & ground shadow.
- * - Animates via transform only (6s float + 40s spin), pauses on hidden tab & reduced motion.
+ * HeroFootball — Square container reserving aspect ratio for the dots canvas
+ * with the inline SVG football kept in the DOM as an opacity-0 / failure fallback.
  */
 export function HeroFootball() {
-  const [hidden, setHidden] = useState(false);
+  const { t } = useAppStore();
+  const [idleReady, setIdleReady] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
+  const [loopState, setLoopState] = useState<"running" | "stopped">("stopped");
 
   useEffect(() => {
-    const onVisibilityChange = () => {
-      setHidden(document.hidden);
+    if (typeof window === "undefined") return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
     };
-    onVisibilityChange();
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+
+    if (typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(() => setIdleReady(true), { timeout: 300 });
+      return () => {
+        if (typeof win.cancelIdleCallback === "function") {
+          win.cancelIdleCallback(id);
+        }
+      };
+    }
+
+    const timer = window.setTimeout(() => setIdleReady(true), 0);
+    return () => window.clearTimeout(timer);
   }, []);
+
+  const handleLoopChange = useCallback((next: "running" | "stopped") => {
+    setLoopState((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const handleCanvasReady = useCallback((ready: boolean) => {
+    setCanvasReady(ready);
+  }, []);
+
+  const label =
+    t["home.heroFootballLabel"] || "Football made of dots that moves away from your cursor";
 
   return (
     <div
       data-testid="hero-football"
-      aria-hidden="true"
-      className={`hero-football-float pointer-events-none select-none w-[84vw] lg:w-[46vw] max-w-none shrink-0 ${
-        hidden ? "hero-football-paused" : ""
-      }`}
+      data-loop={loopState}
+      role="img"
+      aria-label={label}
+      className="hero-football-wrap relative pointer-events-none select-none w-[84vw] max-w-[420px] lg:w-[min(90%,520px)] lg:max-w-[640px] aspect-square shrink-0"
     >
       <svg
         viewBox="0 0 400 420"
-        className="w-full h-auto block"
+        aria-hidden="true"
+        className={`w-full h-full block transition-opacity duration-200 ${
+          canvasReady ? "opacity-0" : "opacity-100"
+        }`}
         role="presentation"
       >
         <defs>
@@ -65,15 +98,12 @@ export function HeroFootball() {
           </clipPath>
         </defs>
 
-        {/* Flattened ground shadow underneath */}
         <ellipse cx="200" cy="396" rx="134" ry="16" fill="url(#hf-shadow)" />
 
-        {/* Clipped 3D football sphere */}
         <g clipPath="url(#hf-clip)">
           <circle cx="200" cy="195" r="175" fill="url(#hf-sphere)" />
 
-          {/* Slowly rotating truncated-icosahedron panels & seams */}
-          <g className="hero-football-spin" style={{ transformOrigin: "200px 195px" }}>
+          <g style={{ transformOrigin: "200px 195px" }}>
             <g
               fill="none"
               stroke="#1e293b"
@@ -96,7 +126,6 @@ export function HeroFootball() {
             </g>
           </g>
 
-          {/* Fixed spherical shading & soft specular highlight */}
           <circle cx="200" cy="195" r="175" fill="url(#hf-vignette)" />
           <ellipse
             cx="144"
@@ -116,6 +145,13 @@ export function HeroFootball() {
           />
         </g>
       </svg>
+
+      {idleReady && (
+        <HeroFootballDots
+          onLoopChange={handleLoopChange}
+          onCanvasReady={handleCanvasReady}
+        />
+      )}
     </div>
   );
 }

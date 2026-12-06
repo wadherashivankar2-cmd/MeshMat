@@ -23,6 +23,7 @@ export const en = {
   "title.settings": "Settings & About",
   "home.heroTitle": "Football tactics, simplified.",
   "home.heroSubtitle": "Tactical intelligence for football squads.",
+  "home.heroFootballLabel": "Football made of dots that moves away from your cursor",
   "home.launchDemo": "Launch Demo XI",
   "home.createTeam": "Create Team",
   "home.joinWithCode": "Join with Code",

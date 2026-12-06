@@ -23,6 +23,7 @@ export const kn = {
   "title.settings": "ಸೆಟ್ಟಿಂಗ್ಸ್ ಮತ್ತು ಮಾಹಿತಿ",
   "home.heroTitle": "ಫುಟ್‌ಬಾಲ್ ತಂತ್ರಗಳು, ಸರಳವಾಗಿ.",
   "home.heroSubtitle": "ಫುಟ್‌ಬಾಲ್ ತಂಡಗಳಿಗಾಗಿ ತಾಂತ್ರಿಕ ಮತ್ತು ತಂತ್ರಗಾರಿಕೆ ಬುದ್ಧಿಮತ್ತೆ.",
+  "home.heroFootballLabel": "ನಿಮ್ಮ ಕರ್ಸರ್‌ನಿಂದ ದೂರ ಸರಿಯುವ ಚುಕ್ಕೆಗಳಿಂದ ಮಾಡಿದ ಫುಟ್‌ಬಾಲ್",
   "home.launchDemo": "ಡೆಮೊ XI ಪ್ರಾರಂಭಿಸಿ",
   "home.createTeam": "ತಂಡ ರಚಿಸಿ",
   "home.joinWithCode": "ಕೋಡ್‌ನಿಂದ ಸೇರಿ",

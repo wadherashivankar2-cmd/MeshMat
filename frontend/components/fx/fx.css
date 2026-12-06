@@ -261,44 +261,8 @@
   }
 }
 
-/* D24d Hero Football: transform-only float (6s) + rotate (40s), paused on hidden tab & reduced motion */
-@keyframes hero-football-float-kf {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -10px, 0);
-  }
-}
-
-@keyframes hero-football-spin-kf {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.hero-football-float {
+/* D34 Hero Football: static contain wrapper (no float or spin animation) */
+.hero-football-wrap {
   contain: paint;
-  will-change: transform;
-  animation: hero-football-float-kf 6s ease-in-out infinite;
-}
-
-.hero-football-spin {
-  animation: hero-football-spin-kf 40s linear infinite;
-}
-
-.hero-football-paused,
-.hero-football-paused .hero-football-spin {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-football-float,
-  .hero-football-spin {
-    animation-name: none !important;
-    animation-play-state: paused !important;
-  }
+  animation-name: none;
 }

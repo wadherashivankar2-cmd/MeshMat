@@ -23,6 +23,7 @@ export const ta = {
   "title.settings": "அமைப்புகள் & விவரம்",
   "home.heroTitle": "கால்பந்து தந்திரம், எளிமையாக.",
   "home.heroSubtitle": "கால்பந்து அணிகளுக்கான தந்திரோபாய நுண்ணறிவு.",
+  "home.heroFootballLabel": "உங்கள் கர்சரிலிருந்து விலகிச் செல்லும் புள்ளிகளால் ஆன கால்பந்து",
   "home.launchDemo": "டெமோ XI தொடங்கு",
   "home.createTeam": "அணி உருவாக்கு",
   "home.joinWithCode": "குறியீட்டுடன் இணை",

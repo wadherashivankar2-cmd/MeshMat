@@ -23,6 +23,7 @@ export const it = {
   "title.settings": "Impostazioni e Info",
   "home.heroTitle": "Tattica calcistica, semplificata.",
   "home.heroSubtitle": "Intelligenza tattica per squadre di calcio.",
+  "home.heroFootballLabel": "Pallone da calcio fatto di punti che si allontana dal cursore",
   "home.launchDemo": "Avvia XI Demo",
   "home.createTeam": "Crea Squadra",
   "home.joinWithCode": "Unisciti con Codice",

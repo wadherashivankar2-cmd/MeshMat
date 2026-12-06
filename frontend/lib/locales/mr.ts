@@ -23,6 +23,7 @@ export const mr = {
   "title.settings": "सेटिंग्ज व माहिती",
   "home.heroTitle": "फुटबॉल रणनीती, सोप्या रूपात.",
   "home.heroSubtitle": "फुटबॉल संघांसाठी रणनीतिक बुद्धिमत्ता.",
+  "home.heroFootballLabel": "तुमच्या कर्सरपासून दूर जाणारा ठिपक्यांचा फुटबॉल",
   "home.launchDemo": "डेमो XI सुरू करा",
   "home.createTeam": "संघ तयार करा",
   "home.joinWithCode": "कोडने सामील व्हा",

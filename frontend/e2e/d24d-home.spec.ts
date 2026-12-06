@@ -38,14 +38,14 @@ test.describe("D24d Home Redesign & Hero Football", () => {
     expect(footballMeta.pointerEvents).toBe("none");
     expect(footballMeta.contain).toContain("paint");
 
-    // 3. Size check: >= 80% viewport width on mobile, >= 45% on desktop
+    // 3. Size check: >= 80% viewport width on mobile, >= 35% on desktop
     const viewport = page.viewportSize()!;
     const box = await heroFootball.boundingBox();
     expect(box).not.toBeNull();
     if (isMobile) {
       expect(box!.width).toBeGreaterThanOrEqual(viewport.width * 0.8);
     } else {
-      expect(box!.width).toBeGreaterThanOrEqual(viewport.width * 0.45);
+      expect(box!.width).toBeGreaterThanOrEqual(viewport.width * 0.35);
     }
 
     // 4. Dimmed boots cover photo (~0.25 opacity)

@@ -23,6 +23,7 @@ export const pl = {
   "title.settings": "Ustawienia i Informacje",
   "home.heroTitle": "Taktyka piłkarska w prosty sposób.",
   "home.heroSubtitle": "Inteligencja taktyczna dla drużyn piłkarskich.",
+  "home.heroFootballLabel": "Piłka nożna z kropek, która odsuwa się od kursora",
   "home.launchDemo": "Uruchom Demo XI",
   "home.createTeam": "Utwórz Drużynę",
   "home.joinWithCode": "Dołącz z Kodem",

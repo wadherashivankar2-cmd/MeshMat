@@ -23,6 +23,7 @@ export const bn = {
   "title.settings": "সেটিংস ও তথ্য",
   "home.heroTitle": "ফুটবল কৌশল, সহজভাবে।",
   "home.heroSubtitle": "ফুটবল দলের জন্য কৌশলগত বিশ্লেষণ ও বুদ্ধিমত্তা।",
+  "home.heroFootballLabel": "বিন্দু দিয়ে তৈরি ফুটবল যা আপনার কার্সার থেকে দূরে সরে যায়",
   "home.launchDemo": "ডেমো একাদশ চালু করুন",
   "home.createTeam": "দল তৈরি করুন",
   "home.joinWithCode": "কোড দিয়ে যোগ দিন",

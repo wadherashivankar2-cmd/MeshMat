@@ -24,7 +24,7 @@ const LiquidCursorReveal = dynamic(
   { ssr: false }
 );
 import { HeroFootball } from "@/components/home/HeroFootball";
-import { PitchPatternSvg } from "@/components/avatars/pitch-pattern";
+import { HeroSidePanel } from "@/components/home/HeroSidePanel";
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -140,7 +140,7 @@ export default function HomePage() {
   return (
     <div
       data-fx-hero="true"
-      className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between"
+      className="min-h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between"
     >
       <LiquidCursorReveal />
       {/* Faint radial emerald glow */}
@@ -149,47 +149,45 @@ export default function HomePage() {
         aria-hidden="true"
       />
 
-      {/* Main Split Hero: Left vertically centered text, Right full-height ~50% photo panel */}
+      {/* Home v2: Top centered actions; Bottom symmetric two-column football + side panel */}
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 min-h-0 w-full grid grid-cols-1 lg:grid-cols-2 items-stretch relative z-10"
+        className="flex-1 w-full max-w-7xl mx-auto px-5 sm:px-10 lg:px-12 pt-8 pb-8 lg:pt-10 lg:pb-10 flex flex-col gap-8 lg:gap-10 relative z-10"
       >
-        {/* Left Column: Top-aligned with even spacing */}
+        {/* Top Half: Centered heading, subtitle, and action rows */}
         <motion.section
           variants={itemVariants}
-          className="order-2 lg:order-1 flex flex-col justify-start items-start space-y-4 lg:space-y-5 text-left px-5 sm:px-10 lg:px-14 pt-6 pb-5 lg:pt-10 lg:pb-6 relative z-10 min-h-0"
+          className="w-full max-w-2xl mx-auto flex flex-col items-center text-center gap-4 relative z-10"
         >
-          <div className="space-y-1">
-            <h1 className="text-left font-black tracking-tight leading-[1.03] text-[clamp(2.15rem,4.3vw,4.25rem)] text-foreground">
-              {t["home.heroTitle"] ? (
-                <>
-                  {t["home.heroTitle"].split(",")[0]},
-                  <br />
-                  <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                    {t["home.heroTitle"].split(",")[1]?.trim() || "simplified."}
-                  </span>
-                </>
-              ) : (
-                <>
-                  Football tactics,
-                  <br />
-                  <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                    simplified.
-                  </span>
-                </>
-              )}
-            </h1>
-          </div>
+          <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(2.15rem,4.3vw,4.0rem)] text-foreground">
+            {t["home.heroTitle"] ? (
+              <>
+                {t["home.heroTitle"].split(",")[0]},
+                <br />
+                <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                  {t["home.heroTitle"].split(",")[1]?.trim() || "simplified."}
+                </span>
+              </>
+            ) : (
+              <>
+                Football tactics,
+                <br />
+                <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                  simplified.
+                </span>
+              </>
+            )}
+          </h1>
 
-          <p className="text-base sm:text-lg text-[#8B98A5] font-normal leading-relaxed max-w-lg">
+          <p className="text-base sm:text-lg text-[#8B98A5] font-normal leading-relaxed max-w-lg text-center">
             {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
           </p>
 
           {/* Primary Actions: Continue to squad (if team exists), Launch Demo XI, Create Team */}
-          <div className="w-full pt-1 space-y-4">
-            <div className="flex flex-wrap items-center gap-3.5">
+          <div className="w-full flex flex-col items-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-3.5">
               {hasTeam && (
                 <ClickMomentum className="inline-flex">
                   <Link
@@ -226,8 +224,8 @@ export default function HomePage() {
               </ClickMomentum>
             </div>
 
-            {/* Join with Code: one row with 52px-tall uppercase monospace input and 52px Join button */}
-            <form onSubmit={handleInlineJoin} className="w-full flex items-center gap-2.5">
+            {/* Join with Code: centered row with 52px-tall uppercase monospace input and 52px Join button */}
+            <form onSubmit={handleInlineJoin} className="w-full max-w-md flex items-center justify-center gap-2.5">
               <input
                 type="text"
                 aria-label="Team join code"
@@ -252,32 +250,29 @@ export default function HomePage() {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-            <p className="text-[11px] text-muted pl-1">Codes work on this device.</p>
+            <p className="text-[11px] text-muted">Codes work on this device.</p>
             {joinError && (
-              <p className="text-[11px] text-red-400 font-medium pl-1">{joinError}</p>
+              <p className="text-[11px] text-red-400 font-medium">{joinError}</p>
             )}
           </div>
-
         </motion.section>
 
-        {/* Right Column: 40vh mobile banner above text; full-height ~50% width panel on desktop */}
-        <div className="order-1 lg:order-2 relative h-[40vh] min-h-[260px] lg:h-auto lg:min-h-full w-full overflow-hidden bg-[#0F141B]">
-          <PitchPatternSvg className="absolute inset-0 w-full h-full opacity-25 pointer-events-none" />
-          {/* Soft gradient edge blending left into background and bottom into strip */}
+        {/* Bottom Half: Two equal, symmetric columns (Left: dots football, Right: generated-art side panel) */}
+        <div
+          data-testid="hero-bottom-grid"
+          className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch relative z-10"
+        >
           <div
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/35 to-transparent hidden lg:block"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background/80 to-transparent"
-            aria-hidden="true"
-          />
-          {/* Large GPU-composited Hero Football */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+            data-testid="hero-left-col"
+            className="w-full flex items-center justify-center min-w-0"
           >
             <HeroFootball />
+          </div>
+          <div
+            data-testid="hero-right-col"
+            className="w-full flex items-stretch min-w-0"
+          >
+            <HeroSidePanel />
           </div>
         </div>
       </motion.div>

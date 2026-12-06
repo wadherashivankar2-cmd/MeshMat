@@ -6,6 +6,7 @@ export default defineConfig({
     environment: "node",
     include: [
       "lib/engine/**/*.test.ts",
+      "lib/home/**/*.test.ts",
       "lib/graph/**/*.test.ts",
       "lib/simulate/**/*.test.ts",
       "lib/avatars/**/*.test.ts",

@@ -23,6 +23,7 @@ export const pt = {
   "title.settings": "Definições e Sobre",
   "home.heroTitle": "Tática de futebol, simplificada.",
   "home.heroSubtitle": "Inteligência tática para equipas de futebol.",
+  "home.heroFootballLabel": "Bola de futebol feita de pontos que se afasta do seu cursor",
   "home.launchDemo": "Lançar XI Demo",
   "home.createTeam": "Criar Equipa",
   "home.joinWithCode": "Entrar com Código",

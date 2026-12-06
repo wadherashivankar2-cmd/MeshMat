@@ -23,6 +23,7 @@ export const ru = {
   "title.settings": "Настройки и о нас",
   "home.heroTitle": "Футбольная тактика, просто и наглядно.",
   "home.heroSubtitle": "Тактический интеллект для футбольных клубов.",
+  "home.heroFootballLabel": "Футбольный мяч из точек, который уходит от вашего курсора",
   "home.launchDemo": "Запустить демо-состав",
   "home.createTeam": "Создать команду",
   "home.joinWithCode": "Войти по коду",

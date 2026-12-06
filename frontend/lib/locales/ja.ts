@@ -23,6 +23,7 @@ export const ja = {
   "title.settings": "設定と概要",
   "home.heroTitle": "フットボール戦術を、よりシンプルに。",
   "home.heroSubtitle": "フットボールチームのための戦術インテリジェンス。",
+  "home.heroFootballLabel": "カーソルから離れるドットで描かれたサッカーボール",
   "home.launchDemo": "デモXIを起動",
   "home.createTeam": "チーム作成",
   "home.joinWithCode": "コードで参加",

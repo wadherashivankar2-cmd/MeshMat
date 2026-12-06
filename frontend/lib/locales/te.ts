@@ -23,6 +23,7 @@ export const te = {
   "title.settings": "సెట్టింగ్స్ & వివరాలు",
   "home.heroTitle": "ఫుట్‌బాల్ వ్యూహాలు, సులభంగా.",
   "home.heroSubtitle": "ఫుట్‌బాల్ జట్ల కోసం వ్యూహాత్మక మేధస్సు.",
+  "home.heroFootballLabel": "మీ కర్సర్ నుండి దూరంగా కదిలే చుక్కలతో చేసిన ఫుట్‌బాల్",
   "home.launchDemo": "డెమో XI ప్రారంభించు",
   "home.createTeam": "జట్టును సృష్టించు",
   "home.joinWithCode": "కోడ్‌తో చేరు",
