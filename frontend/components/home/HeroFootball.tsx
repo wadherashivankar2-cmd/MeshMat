@@ -56,7 +56,7 @@ export function HeroFootball() {
       data-loop={loopState}
       role="img"
       aria-label={label}
-      className="hero-football-wrap relative pointer-events-none select-none w-[84vw] max-w-[420px] lg:w-[min(90%,520px)] lg:max-w-[640px] aspect-square shrink-0"
+      className="hero-football-wrap relative pointer-events-none select-none w-[min(92vw,480px)] max-w-full lg:w-[min(98%,920px)] aspect-square shrink-0"
     >
       <svg
         viewBox="0 0 400 420"

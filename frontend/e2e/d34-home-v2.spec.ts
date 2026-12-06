@@ -63,6 +63,7 @@ test.describe("D34 Home Layout v2", () => {
     expect(launchBox).not.toBeNull();
     expect(footballBox).not.toBeNull();
     expect(launchBox!.y + launchBox!.height).toBeLessThanOrEqual(footballBox!.y);
+    expect(footballBox!.width).toBeGreaterThanOrEqual(1366 * 0.4);
 
     // Bottom columns equal in width and top within 2 px; symmetric gaps within 4 px
     const leftBox = await leftCol.boundingBox();

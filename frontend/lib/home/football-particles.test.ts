@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeFootballSide,
   createParticles,
+  getFootballDotHalfSize,
+  getFootballParticleCount,
   isSettled,
   sampleFootballTargets,
   step,
@@ -63,6 +66,42 @@ describe("football-particles", () => {
 
     for (const p of particles) {
       expect(Math.hypot(p.x - p.tx, p.y - p.ty)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("computeFootballSide handles desktop, mobile, clamps, and 920 px cap", () => {
+    expect(computeFootballSide(736, 768, "desktop")).toBeCloseTo(721.28, 2);
+    expect(computeFootballSide(619, 651, "desktop")).toBeCloseTo(606.62, 2);
+    expect(computeFootballSide(1000, 1032, "desktop")).toBe(920);
+    expect(computeFootballSide(700, 500, "desktop")).toBe(468);
+    expect(computeFootballSide(0, 500, "desktop")).toBe(0);
+    expect(computeFootballSide(500, 20, "desktop")).toBe(0);
+
+    expect(computeFootballSide(393, 400, "mobile")).toBeCloseTo(361.56, 2);
+    expect(computeFootballSide(600, 600, "mobile")).toBe(480);
+    expect(computeFootballSide(0, 400, "mobile")).toBe(0);
+  });
+
+  it("getFootballParticleCount respects 600 px desktop threshold and 1600 mobile count", () => {
+    expect(getFootballParticleCount(599, "desktop")).toBe(2600);
+    expect(getFootballParticleCount(600, "desktop")).toBe(3200);
+    expect(getFootballParticleCount(721, "desktop")).toBe(3200);
+    expect(getFootballParticleCount(361, "mobile")).toBe(1600);
+    expect(getFootballParticleCount(700, "mobile")).toBe(1600);
+  });
+
+  it("getFootballDotHalfSize scales linearly from 1.2 at 400 to 2.2 at 900, clamped and monotonic", () => {
+    expect(getFootballDotHalfSize(200)).toBe(1.2);
+    expect(getFootballDotHalfSize(400)).toBe(1.2);
+    expect(getFootballDotHalfSize(650)).toBeCloseTo(1.7, 5);
+    expect(getFootballDotHalfSize(900)).toBe(2.2);
+    expect(getFootballDotHalfSize(1200)).toBe(2.2);
+
+    const sizes = [300, 400, 500, 600, 720, 850, 900, 1000];
+    for (let i = 1; i < sizes.length; i++) {
+      expect(getFootballDotHalfSize(sizes[i])).toBeGreaterThanOrEqual(
+        getFootballDotHalfSize(sizes[i - 1])
+      );
     }
   });
 });

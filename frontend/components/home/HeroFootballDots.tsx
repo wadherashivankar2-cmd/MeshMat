@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef } from "react";
 import {
+  computeFootballSide,
   createParticles,
+  getFootballParticleCount,
   isSettled,
   sampleFootballTargets,
   step,
@@ -112,6 +114,28 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       rafId = requestAnimationFrame(tick);
     };
 
+    const measureSize = (fallbackRect?: { width: number; height: number }): number => {
+      const isDesktop = window.innerWidth >= 1024;
+      const leftCol = canvas.closest('[data-testid="hero-left-col"]');
+      const grid = canvas.closest('[data-testid="hero-bottom-grid"]');
+      if (isDesktop && leftCol && grid) {
+        const colW = leftCol.getBoundingClientRect().width;
+        const blockH = grid.getBoundingClientRect().height;
+        const computed = Math.round(computeFootballSide(colW, blockH, "desktop"));
+        if (computed > 0) return computed;
+      }
+      if (!isDesktop) {
+        const computed = Math.round(
+          computeFootballSide(window.innerWidth, window.innerHeight, "mobile")
+        );
+        const rectW = fallbackRect?.width ?? canvas.getBoundingClientRect().width;
+        if (rectW > 0) return Math.min(computed, Math.round(rectW));
+        if (computed > 0) return computed;
+      }
+      const rect = fallbackRect ?? canvas.getBoundingClientRect();
+      return Math.round(Math.min(rect.width, rect.height)) || 360;
+    };
+
     const rebuild = (nextSize: number) => {
       if (nextSize <= 0) return;
       size = nextSize;
@@ -119,20 +143,19 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       canvas.width = Math.round(size * dpr);
       canvas.height = Math.round(size * dpr);
 
-      const isDesktop = window.innerWidth >= 1024;
-      const count = isDesktop ? 2600 : 1400;
+      const viewportKind = window.innerWidth >= 1024 ? "desktop" : "mobile";
+      const count = getFootballParticleCount(size, viewportKind);
       const targets = sampleFootballTargets(count, size, 1337);
       particles = createParticles(targets);
       draw();
     };
 
-    const rect = canvas.getBoundingClientRect();
-    rebuild(Math.round(Math.min(rect.width, rect.height)) || 360);
+    rebuild(measureSize());
     setLoop("stopped");
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const next = Math.round(Math.min(entry.contentRect.width, entry.contentRect.height));
+        const next = measureSize(entry.contentRect);
         if (next <= 0) continue;
         if (size === 0 || Math.abs(next - size) / size > 0.08) {
           rebuild(next);

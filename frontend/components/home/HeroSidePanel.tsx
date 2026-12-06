@@ -10,7 +10,7 @@ export function HeroSidePanel() {
   return (
     <div
       data-testid="hero-side-panel"
-      className="relative w-full h-full min-h-[240px] lg:min-h-[500px] rounded-2xl border border-white/15 bg-gradient-to-br from-[#101822] via-[#0B1118] to-[#070B10] overflow-hidden flex items-center justify-center p-8"
+      className="relative w-full h-full min-h-[240px] lg:min-h-0 rounded-2xl border border-white/15 bg-gradient-to-br from-[#101822] via-[#0B1118] to-[#070B10] overflow-hidden flex items-center justify-center p-8"
     >
       {/* Fine hexagon lattice */}
       <svg
@@ -45,10 +45,6 @@ export function HeroSidePanel() {
         </div>
       </div>
 
-      {/* Centered tagline */}
-      <p className="relative z-10 max-w-xs text-center text-sm sm:text-base font-medium tracking-tight text-slate-200/90 px-4 py-2 rounded-xl bg-[#0B1118]/75 border border-white/10">
-        Tactical intelligence for football squads.
-      </p>
     </div>
   );
 }

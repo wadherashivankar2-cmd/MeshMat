@@ -28,6 +28,42 @@ export interface StepOptions {
   footballSize?: number;
 }
 
+export type ViewportKind = "desktop" | "mobile";
+
+/**
+ * Computes the football canvas side in px:
+ * - desktop: min(0.98 * columnWidth, blockHeight - 32, 920)
+ * - mobile: min(0.92 * columnWidth, 480)
+ */
+export function computeFootballSide(
+  columnWidth: number,
+  blockHeight: number,
+  viewportKind: ViewportKind
+): number {
+  if (columnWidth <= 0) return 0;
+  if (viewportKind === "mobile") {
+    return Math.max(0, Math.min(0.92 * columnWidth, 480));
+  }
+  if (blockHeight <= 32) return 0;
+  return Math.max(0, Math.min(0.98 * columnWidth, blockHeight - 32, 920));
+}
+
+export function getFootballParticleCount(
+  footballSide: number,
+  viewportKind: ViewportKind
+): number {
+  if (viewportKind === "mobile") return 1600;
+  return footballSide >= 600 ? 3200 : 2600;
+}
+
+/**
+ * Dot half-size in px: scales linearly from 1.2 px at 400 px football to 2.2 px at 900 px (clamped).
+ */
+export function getFootballDotHalfSize(footballSide: number): number {
+  const t = Math.max(0, Math.min(1, (footballSide - 400) / 500));
+  return 1.2 + t * 1.0;
+}
+
 export function createRng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -223,7 +259,7 @@ export function sampleFootballTargets(
   const scale = size / grid;
   const denseCount = sparse.length > 0 ? Math.round(count * 0.8) : count;
   const sparseCount = Math.max(0, count - denseCount);
-  const dotBase = size >= 360 ? 2.1 : 1.75;
+  const dotBase = getFootballDotHalfSize(size) * 2;
   const targets: ParticleTarget[] = [];
 
   for (let i = 0; i < denseCount && targets.length < count; i++) {

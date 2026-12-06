@@ -154,12 +154,12 @@ export default function HomePage() {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 w-full max-w-7xl mx-auto px-5 sm:px-10 lg:px-12 pt-8 pb-8 lg:pt-10 lg:pb-10 flex flex-col gap-8 lg:gap-10 relative z-10"
+        className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-10 lg:px-12 pt-5 pb-6 lg:pt-6 lg:pb-8 flex flex-col gap-5 lg:gap-6 relative z-10"
       >
         {/* Top Half: Centered heading, subtitle, and action rows */}
         <motion.section
           variants={itemVariants}
-          className="w-full max-w-2xl mx-auto flex flex-col items-center text-center gap-4 relative z-10"
+          className="w-full max-w-2xl mx-auto flex flex-col items-center text-center gap-3 relative z-10"
         >
           <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(2.15rem,4.3vw,4.0rem)] text-foreground">
             {t["home.heroTitle"] ? (
@@ -264,9 +264,11 @@ export default function HomePage() {
         >
           <div
             data-testid="hero-left-col"
-            className="w-full flex items-center justify-center min-w-0"
+            className="w-full flex items-center justify-center min-w-0 lg:py-4"
           >
-            <HeroFootball />
+            <div className="w-full flex items-center justify-center lg:aspect-square">
+              <HeroFootball />
+            </div>
           </div>
           <div
             data-testid="hero-right-col"
