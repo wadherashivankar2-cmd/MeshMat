@@ -51,3 +51,35 @@ All 26 locale files in `frontend/lib/locales/*.ts` include:
 - `faq.coachRemaining`
 - `faq.coachBusy`
 - `faq.coachLimit`
+
+### Topic Browser UI Keys (`faq.topics.*`)
+
+- `faq.topics.intro`
+- `faq.topics.searchLabel`
+- `faq.topics.searchPlaceholder`
+- `faq.topics.resultsCount` (uses `{count}` in a neutral format)
+- `faq.topics.emptyTitle`
+- `faq.topics.emptyAction`
+- `faq.topics.back`
+- `faq.topics.backToQuestions`
+- `faq.topics.startingPoints`
+- `faq.topics.questionCount` (uses `{count}` in a neutral format)
+- `faq.topics.notHereLink`
+- `faq.topics.loadError`
+- `faq.topics.retry`
+- `faq.topics.browserError`
+- `faq.topics.somethingElse`
+- `faq.topics.somethingElseSub`
+- `faq.topics.privacyNote`
+- `faq.topics.minCharsHint` (uses `{min}`)
+- `faq.topics.continue`
+- `faq.topics.suggestionsTitle`
+- `faq.topics.noAskCoach`
+- `faq.topics.localLimitReached`
+- `faq.topics.name.aerial`, `faq.topics.name.passing`, `faq.topics.name.defending`, `faq.topics.name.attacking`, `faq.topics.name.ball-winning`, `faq.topics.name.positioning`, `faq.topics.name.first-touch`, `faq.topics.name.dribbling`, `faq.topics.name.shooting`, `faq.topics.name.pressing`, `faq.topics.name.communication`, `faq.topics.name.decision-making`
+
+## Content Governance (Topic Browser)
+
+- Every entry in `frontend/lib/faq/topics/content/en/<topic>.ts` currently ships with `reviewStatus: "unreviewed"` (enforced by `validateTopicEntries`).
+- To mark an entry as reviewed in the future, update `TOPIC_REVIEW_STATUS` or the entry schema in `frontend/lib/faq/topics/schema.ts` only after a qualified coaching/editorial review.
+- All entries must remain generic, original plain-language coaching principles, free of copied text, statistics/percentages, and any injury, diet, supplement, or medication advice.

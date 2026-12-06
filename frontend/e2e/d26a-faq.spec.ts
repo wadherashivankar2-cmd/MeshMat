@@ -170,17 +170,21 @@ test.describe("D26a Position FAQ Accordion & Coach Panel", () => {
     // Zero coach requests so far
     expect(coachRequestCount).toBe(0);
 
-    // 6. Click Others -> panel opens with zero requests sent
+    // 6. Click Others -> topic browser opens with zero requests sent; choose Something else -> Continue -> No, ask the coach
     await othersBtn.click();
     await expect(othersBtn).toHaveAttribute("aria-expanded", "true");
+    await page.getByTestId("faq-topic-card-something-else").click();
     const coachPanel = page.getByTestId("faq-coach-panel");
     await expect(coachPanel).toBeVisible();
     expect(coachRequestCount).toBe(0);
 
-    // Type question, verify live counter, press Send -> 1 request, plain text response, cooldown
+    // Type question, verify live counter, press Continue then No, ask the coach -> 1 request, plain text response, cooldown
     const textarea = page.getByTestId("faq-coach-textarea");
     await textarea.fill("How should I angle my body?");
     await expect(page.getByTestId("faq-coach-counter")).toContainText("27/300");
+    expect(coachRequestCount).toBe(0);
+
+    await page.getByTestId("faq-topics-continue").click();
     expect(coachRequestCount).toBe(0);
 
     const sendBtn = page.getByTestId("faq-coach-send");
@@ -218,6 +222,7 @@ test.describe("D26a Position FAQ Accordion & Coach Panel", () => {
 
     // Open Others in Urdu RTL and verify zero horizontal overflow
     await othersBtn.click();
+    await page.getByTestId("faq-topic-card-something-else").click();
     await expect(coachPanel).toBeVisible();
 
     const overflow = await page.evaluate(
@@ -243,10 +248,12 @@ test.describe("D26a Position FAQ Accordion & Coach Panel", () => {
     await seedDemoSession(page);
     await page.goto("/improve", { waitUntil: "networkidle" });
     await page.getByTestId("faq-others-button").click();
+    await page.getByTestId("faq-topic-card-something-else").click();
 
     const textarea = page.getByTestId("faq-coach-textarea");
+    await textarea.fill("Test daily limit message");
+    await page.getByTestId("faq-topics-continue").click();
     const sendBtn = page.getByTestId("faq-coach-send");
-    await textarea.fill("Test limit");
     await sendBtn.click();
 
     await expect(page.getByTestId("faq-coach-error")).toHaveText(
@@ -257,7 +264,9 @@ test.describe("D26a Position FAQ Accordion & Coach Panel", () => {
     statusToReturn = 503;
     await page.reload({ waitUntil: "networkidle" });
     await page.getByTestId("faq-others-button").click();
-    await page.getByTestId("faq-coach-textarea").fill("Test busy");
+    await page.getByTestId("faq-topic-card-something-else").click();
+    await page.getByTestId("faq-coach-textarea").fill("Test coach busy message");
+    await page.getByTestId("faq-topics-continue").click();
     await page.getByTestId("faq-coach-send").click();
 
     await expect(page.getByTestId("faq-coach-error")).toHaveText(

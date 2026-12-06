@@ -20,6 +20,6 @@ export const SHARED_IMPROVE_ENTRIES: readonly [FaqEntry, FaqEntry] = [
 export const OTHERS_ENTRY: FaqEntry = {
   id: "others-ask-coach",
   kind: "others",
-  question: "Others: ask the coach",
+  question: "Others: browse more topics",
   answer: "",
 };

@@ -1,16 +1,21 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, HelpCircle, MessageSquare, Send } from "lucide-react";
-import { api, hasApiBaseUrl, resolveApiUrl, type RangnickAdvisorResponse } from "@/lib/api";
+import React, { useEffect, useId, useState } from "react";
+import dynamic from "next/dynamic";
+import { ChevronDown, HelpCircle, MessageSquare } from "lucide-react";
 import { useAppStore } from "@/lib/app-store";
 import { loadFaqGroup } from "@/lib/faq/loader";
 import { mapPositionToFaqGroup } from "@/lib/faq/positions";
+import { chooseOthersMode } from "@/lib/faq/topics/flags";
 import type { FaqEntry, FaqGroup, FaqKind } from "@/lib/faq/types";
 import { cn } from "@/lib/utils";
+import { CoachPanel } from "./CoachPanel";
+import { TopicBrowserErrorBoundary } from "./TopicBrowserErrorBoundary";
 
-const MAX_COACH_CHARS = 300;
-const COOLDOWN_MS = 5000;
+const TopicBrowser = dynamic(
+  () => import("./TopicBrowser").then((m) => m.TopicBrowser),
+  { ssr: false }
+);
 
 export interface PositionFaqProps {
   position: string;
@@ -26,15 +31,6 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
 
   const [entries, setEntries] = useState<FaqEntry[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
-
-  // Inline coach panel state
-  const [coachQuery, setCoachQuery] = useState("");
-  const [coachSending, setCoachSending] = useState(false);
-  const [cooldownActive, setCooldownActive] = useState(false);
-  const [coachReply, setCoachReply] = useState<string | null>(null);
-  const [coachRemaining, setCoachRemaining] = useState<number | null>(null);
-  const [coachError, setCoachError] = useState<string | null>(null);
-  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reset open panel whenever position changes
   useEffect(() => {
@@ -54,15 +50,6 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
     };
   }, [group, language]);
 
-  // Clean up cooldown timer on unmount
-  useEffect(() => {
-    return () => {
-      if (cooldownTimerRef.current) {
-        clearTimeout(cooldownTimerRef.current);
-      }
-    };
-  }, []);
-
   const toggleItem = (id: string) => {
     setOpenId((prev) => (prev === id ? null : id));
   };
@@ -71,76 +58,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
     if (kind === "position") return t["faq.group.position"] || "Your position";
     if (kind === "improve") return t["faq.group.improve"] || "Improve";
     if (kind === "roles") return t["faq.group.roles"] || "Other roles";
-    return t["faq.othersButton"] || "Others: ask the coach";
-  };
-
-  const handleSendCoach = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = coachQuery.trim();
-    if (!trimmed || coachSending || cooldownActive) return;
-
-    setCoachSending(true);
-    setCoachError(null);
-
-    try {
-      let res: RangnickAdvisorResponse;
-      if (hasApiBaseUrl) {
-        res = await api.askCoachRangnick(teamId, {
-          query: trimmed,
-          language,
-        });
-      } else {
-        const endpoint = teamId ? `/api/teams/${teamId}/simulate/coach` : "/api/simulate/coach";
-        const resp = await fetch(resolveApiUrl(endpoint), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: trimmed, language }),
-        });
-        if (!resp.ok) {
-          throw { status: resp.status };
-        }
-        res = (await resp.json()) as RangnickAdvisorResponse;
-      }
-
-      const parts: string[] = [];
-      if (res.headline) parts.push(res.headline);
-      if (res.fullResponse) {
-        parts.push(res.fullResponse);
-      } else if (Array.isArray(res.directives) && res.directives.length > 0) {
-        parts.push(res.directives.join("\n"));
-      }
-      if (parts.length === 0) {
-        setCoachReply(null);
-        setCoachRemaining(null);
-        setCoachError(t["faq.coachBusy"] || "The coach is busy. Please try again later.");
-      } else {
-        setCoachReply(parts.join("\n\n"));
-        if (res.quota && typeof res.quota.remaining === "number") {
-          setCoachRemaining(res.quota.remaining);
-        } else {
-          setCoachRemaining(null);
-        }
-      }
-    } catch (err: unknown) {
-      setCoachReply(null);
-      setCoachRemaining(null);
-      const status =
-        typeof err === "object" && err !== null && "status" in err
-          ? (err as { status?: unknown }).status
-          : undefined;
-      if (status === 429) {
-        setCoachError(t["faq.coachLimit"] || "Daily limit reached. Come back tomorrow.");
-      } else {
-        setCoachError(t["faq.coachBusy"] || "The coach is busy. Please try again later.");
-      }
-    } finally {
-      setCoachSending(false);
-      setCooldownActive(true);
-      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
-      cooldownTimerRef.current = setTimeout(() => {
-        setCooldownActive(false);
-      }, COOLDOWN_MS);
-    }
+    return t["faq.othersButton"] || "Others: browse more topics";
   };
 
   const othersEntry = entries.find((e) => e.kind === "others");
@@ -148,18 +66,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
   const isOthersOpen = openId === othersId;
   const othersBtnId = `${baseId}-btn-${othersId}`;
   const othersPanelId = `${baseId}-panel-${othersId}`;
-
-  const counterText = (t["faq.coachCounter"] || "{count}/{max} characters")
-    .replace("{count}", String(coachQuery.length))
-    .replace("{max}", String(MAX_COACH_CHARS));
-
-  const remainingText =
-    coachRemaining !== null
-      ? (t["faq.coachRemaining"] || "{remaining} questions left today").replace(
-          "{remaining}",
-          String(coachRemaining)
-        )
-      : null;
+  const othersMode = chooseOthersMode();
 
   return (
     <section
@@ -261,7 +168,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
           );
         })}
 
-        {/* Last item: Others: ask the coach */}
+        {/* Last item: Others: browse more topics */}
         {othersEntry && (
           <div className="pt-1 border-t border-white/10">
             <div className="rounded-xl bg-surface-2 border border-primary/25 overflow-hidden">
@@ -277,7 +184,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
                 <span className="flex items-center gap-2 min-w-0">
                   <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="break-words">
-                    {t["faq.othersButton"] || "Others: ask the coach"}
+                    {t["faq.othersButton"] || "Others: browse more topics"}
                   </span>
                 </span>
                 <ChevronDown
@@ -294,86 +201,23 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
                   id={othersPanelId}
                   role="region"
                   aria-labelledby={othersBtnId}
-                  data-testid="faq-coach-panel"
-                  className="p-3.5 space-y-3 border-t border-white/10 transition-[opacity,transform] duration-150 opacity-100 translate-y-0 motion-reduce:transition-none"
+                  data-testid="faq-others-panel"
+                  className="p-3.5 border-t border-white/10 transition-[opacity,transform] duration-150 opacity-100 translate-y-0 motion-reduce:transition-none"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor={`${baseId}-coach-input`}
-                      className="text-sm font-bold text-foreground"
-                    >
-                      {t["faq.coachTitle"] || "Ask the AI coach"}
-                    </label>
-                    <span className="text-[11px] font-mono text-muted">
-                      {t["faq.coachNote"] || "AI-generated, may be wrong"}
-                    </span>
-                  </div>
-
-                  <form onSubmit={handleSendCoach} className="space-y-2">
-                    <textarea
-                      id={`${baseId}-coach-input`}
-                      data-testid="faq-coach-textarea"
-                      value={coachQuery}
-                      onChange={(e) => setCoachQuery(e.target.value.slice(0, MAX_COACH_CHARS))}
-                      maxLength={MAX_COACH_CHARS}
-                      rows={3}
-                      placeholder={
-                        t["faq.coachPlaceholder"] ||
-                        "Ask a football question about your position..."
+                  {othersMode === "browser" ? (
+                    <TopicBrowserErrorBoundary
+                      errorText={
+                        t["faq.topics.browserError"] ||
+                        "Something went wrong loading topics."
                       }
-                      className="w-full p-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary resize-y"
-                    />
-
-                    <div className="flex items-center justify-between gap-3">
-                      <span
-                        data-testid="faq-coach-counter"
-                        className="text-xs font-mono text-muted"
-                      >
-                        {counterText}
-                      </span>
-
-                      <button
-                        type="submit"
-                        data-testid="faq-coach-send"
-                        disabled={coachSending || cooldownActive || coachQuery.trim().length === 0}
-                        className={cn(
-                          "min-h-[44px] px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                          "bg-primary text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
-                        )}
-                      >
-                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{t["faq.coachSend"] || "Send"}</span>
-                      </button>
-                    </div>
-                  </form>
-
-                  <div aria-live="polite" className="space-y-2">
-                    {coachError && (
-                      <p
-                        data-testid="faq-coach-error"
-                        className="p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-xs font-bold text-red-200"
-                      >
-                        {coachError}
-                      </p>
-                    )}
-
-                    {coachReply && (
-                      <div
-                        data-testid="faq-coach-response"
-                        className="p-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground whitespace-pre-wrap break-words space-y-2"
-                      >
-                        <p>{coachReply}</p>
-                        {remainingText && (
-                          <p
-                            data-testid="faq-coach-remaining"
-                            className="text-xs font-mono text-muted pt-1 border-t border-white/10"
-                          >
-                            {remainingText}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                      backLabel={t["faq.topics.backToQuestions"] || "Back to questions"}
+                      onBack={() => setOpenId(null)}
+                    >
+                      <TopicBrowser group={group} teamId={teamId} />
+                    </TopicBrowserErrorBoundary>
+                  ) : (
+                    <CoachPanel teamId={teamId} mode="direct" />
+                  )}
                 </div>
               )}
             </div>
