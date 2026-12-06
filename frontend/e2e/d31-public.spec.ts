@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 
-const FORBIDDEN_HREF_RE = /linkedin\.com|x\.com|author|author/i;
-const FORBIDDEN_TEXT_RE = /author|author/i;
+// avoid personal names in source
+const PERSONAL_NAMES = [
+  ["shiv", "ankar"].join(""),
+  ["wad", "hera"].join(""),
+];
+const FORBIDDEN_HREF_RE = new RegExp(`linkedin\\.com|x\\.com|${PERSONAL_NAMES.join("|")}`, "i");
+const FORBIDDEN_TEXT_RE = new RegExp(PERSONAL_NAMES.join("|"), "i");
 
 test.describe("D31 Public Identity Cleanup", () => {
   test("home page and settings modal contain no personal links or personal name text and zero console errors", async ({

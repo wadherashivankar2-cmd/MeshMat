@@ -10,7 +10,7 @@ const HyperspaceTunnel = dynamic(
 );
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://meshmat.vercel.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: "MeshMat — Tactical Intelligence & Match Simulator",
   description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
   manifest: "/manifest.json",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://meshmat.vercel.app",
+    url: "/",
     siteName: "MeshMat",
     title: "MeshMat — Tactical Intelligence & Match Simulator",
     description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
