@@ -24,6 +24,7 @@ export const pa = {
   "home.heroTitle": "ਫੁੱਟਬਾਲ ਰਣਨੀਤੀ, ਸਰਲ ਰੂਪ ਵਿੱਚ।",
   "home.heroSubtitle": "ਫੁੱਟਬਾਲ ਟੀਮਾਂ ਲਈ ਰਣਨੀਤਕ ਸੂਝ-ਬੂਝ।",
   "home.heroFootballLabel": "ਬਿੰਦੀਆਂ ਤੋਂ ਬਣੀ ਫੁੱਟਬਾਲ ਜੋ ਤੁਹਾਡੇ ਕਰਸਰ ਤੋਂ ਦੂਰ ਹਟਦੀ ਹੈ",
+  "home.heroPhotoAlt": "ਘਾਹ ਉੱਤੇ ਗੇਂਦ ਦੇ ਆਲੇ-ਦੁਆਲੇ ਸਜਾਏ ਫੁੱਟਬਾਲ ਬੂਟ",
   "home.launchDemo": "ਡੈਮੋ XI ਸ਼ੁਰੂ ਕਰੋ",
   "home.createTeam": "ਟੀਮ ਬਣਾਓ",
   "home.joinWithCode": "ਕੋਡ ਨਾਲ ਜੁੜੋ",

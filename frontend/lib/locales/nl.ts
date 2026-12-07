@@ -24,6 +24,7 @@ export const nl = {
   "home.heroTitle": "Voetbaltactiek, vereenvoudigd.",
   "home.heroSubtitle": "Tactische intelligentie voor voetbalteams.",
   "home.heroFootballLabel": "Voetbal van stippen die wegbeweegt van je cursor",
+  "home.heroPhotoAlt": "Voetbalschoenen rond een bal op gras",
   "home.launchDemo": "Start Demo XI",
   "home.createTeam": "Team Aanmaken",
   "home.joinWithCode": "Deelnemen met Code",

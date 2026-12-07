@@ -24,6 +24,7 @@ export const ja = {
   "home.heroTitle": "フットボール戦術を、よりシンプルに。",
   "home.heroSubtitle": "フットボールチームのための戦術インテリジェンス。",
   "home.heroFootballLabel": "カーソルから離れるドットで描かれたサッカーボール",
+  "home.heroPhotoAlt": "芝生の上でボールを囲むように並べられたサッカースパイク",
   "home.launchDemo": "デモXIを起動",
   "home.createTeam": "チーム作成",
   "home.joinWithCode": "コードで参加",

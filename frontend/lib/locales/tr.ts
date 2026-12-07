@@ -24,6 +24,7 @@ export const tr = {
   "home.heroTitle": "Futbol taktiği, basitleştirildi.",
   "home.heroSubtitle": "Futbol takımları için taktik zeka.",
   "home.heroFootballLabel": "İmlecinizden uzaklaşan noktalardan oluşan futbol topu",
+  "home.heroPhotoAlt": "Çim üzerinde topun etrafına dizilmiş kramponlar",
   "home.launchDemo": "Demo XI Başlat",
   "home.createTeam": "Takım Oluştur",
   "home.joinWithCode": "Kodla Katıl",

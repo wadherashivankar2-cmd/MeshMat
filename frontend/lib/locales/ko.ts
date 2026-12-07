@@ -24,6 +24,7 @@ export const ko = {
   "home.heroTitle": "축구 전술, 더 간단하게.",
   "home.heroSubtitle": "축구팀을 위한 지능형 전술 플랫폼.",
   "home.heroFootballLabel": "커서에서 멀어지는 점들로 이루어진 축구공",
+  "home.heroPhotoAlt": "잔디 위 공 주위에 배치된 축구화",
   "home.launchDemo": "데모 XI 실행",
   "home.createTeam": "팀 생성",
   "home.joinWithCode": "코드로 참여",

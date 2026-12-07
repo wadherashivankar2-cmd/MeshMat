@@ -1,4 +1,4 @@
-export type ParticleColor = 0 | 1; // 0 = teal, 1 = white
+export type ParticleColor = 0 | 1;
 
 export interface ParticleTarget {
   tx: number;
@@ -29,6 +29,11 @@ export interface StepOptions {
 }
 
 export type ViewportKind = "desktop" | "mobile";
+export type LineSegment = [number, number, number, number];
+
+const DEG = Math.PI / 180;
+const WEDGE_RAD = Math.PI / 5; // 36 deg
+const ROT_STEP = (2 * Math.PI) / 5; // 72 deg
 
 /**
  * Computes the football canvas side in px:
@@ -48,12 +53,11 @@ export function computeFootballSide(
   return Math.max(0, Math.min(0.98 * columnWidth, blockHeight - 32, 920));
 }
 
-export function getFootballParticleCount(
-  footballSide: number,
-  viewportKind: ViewportKind
-): number {
-  if (viewportKind === "mobile") return 1600;
-  return footballSide >= 600 ? 3200 : 2600;
+/**
+ * Neutral grey dot color for the live theme.
+ */
+export function themeGrey(theme: string | null | undefined): "#a3a3a3" | "#525252" {
+  return theme === "light" ? "#525252" : "#a3a3a3";
 }
 
 /**
@@ -64,224 +68,228 @@ export function getFootballDotHalfSize(footballSide: number): number {
   return 1.2 + t * 1.0;
 }
 
-export function createRng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/**
+ * Target arc-length spacing between dots, derived from canvas side.
+ * Tuned for ~2000-3200 dots at size 800.
+ */
+export function spacingForSize(size: number): number {
+  if (size <= 0) return 4;
+  return Math.max(2.8, size * 0.0052);
 }
 
-function pointInPolygon(px: number, py: number, poly: Array<[number, number]>): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i];
-    const [xj, yj] = poly[j];
-    const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
+function polar(r: number, angleRad: number): [number, number] {
+  return [r * Math.sin(angleRad), -r * Math.cos(angleRad)];
 }
 
-function distToSegment(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number
-): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) return Math.hypot(px - ax, py - ay);
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+function buildWedgeSegments(r: number): LineSegment[] {
+  const segs: LineSegment[] = [];
+
+  // 1. Central pentagon concentric rings (8 rings)
+  const rPent = 0.31 * r;
+  const cos36 = Math.cos(WEDGE_RAD);
+  const rings = 8;
+  for (let m = 1; m <= rings; m++) {
+    const rm = rPent * (m / rings);
+    const [ax, ay] = polar(rm, 0);
+    const [bx, by] = polar(rm * cos36, WEDGE_RAD);
+    segs.push([ax, ay, bx, by]);
+  }
+
+  // 2. Radial seam from central pentagon vertex to junction
+  const rJoin = 0.64 * r;
+  const [sx0, sy0] = polar(rPent, 0);
+  const [sx1, sy1] = polar(rJoin, 0);
+  segs.push([sx0, sy0, sx1, sy1]);
+
+  // 3. Hexagon seam from junction to rim pentagon corner
+  const cornerAngle = 22 * DEG;
+  const rCorner = 0.80 * r;
+  const [cx0, cy0] = polar(rCorner, cornerAngle);
+  segs.push([sx1, sy1, cx0, cy0]);
+
+  // 4. Rim partial pentagon boundary + concentric fill rings
+  const innerRimR = 0.72 * r;
+  const outerRimAngle = 25 * DEG;
+  const [ix, iy] = polar(innerRimR, WEDGE_RAD);
+  const [ox, oy] = polar(0.988 * r, outerRimAngle);
+  segs.push([cx0, cy0, ix, iy]);
+  segs.push([cx0, cy0, ox, oy]);
+
+  const [centerRimX, centerRimY] = polar(0.91 * r, WEDGE_RAD);
+  const rimFactors = [0.33, 0.66];
+  for (const f of rimFactors) {
+    const fcx = centerRimX + (cx0 - centerRimX) * f;
+    const fcy = centerRimY + (cy0 - centerRimY) * f;
+    const fix = centerRimX + (ix - centerRimX) * f;
+    const fiy = centerRimY + (iy - centerRimY) * f;
+    const fox = centerRimX + (ox - centerRimX) * f;
+    const foy = centerRimY + (oy - centerRimY) * f;
+    segs.push([fcx, fcy, fix, fiy]);
+    segs.push([fcx, fcy, fox, foy]);
+  }
+
+  // 5. Outer ring arc (approximated as 12 chord segments for line inspection)
+  const arcSteps = 12;
+  for (let i = 0; i < arcSteps; i++) {
+    const a0 = (i / arcSteps) * WEDGE_RAD;
+    const a1 = ((i + 1) / arcSteps) * WEDGE_RAD;
+    const [p0x, p0y] = polar(r, a0);
+    const [p1x, p1y] = polar(r, a1);
+    segs.push([p0x, p0y, p1x, p1y]);
+  }
+
+  return segs;
 }
 
-function rasterizeCanvas(grid: number): {
-  dense: Array<[number, number]>;
-  sparse: Array<[number, number]>;
-} {
-  const canvas = document.createElement("canvas");
-  canvas.width = grid;
-  canvas.height = grid;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return rasterizeSoftware(grid);
+function reflect36(x: number, y: number): [number, number] {
+  // Reflection across theta = 36 deg (direction u = (sin 36, -cos 36))
+  const ux = Math.sin(WEDGE_RAD);
+  const uy = -Math.cos(WEDGE_RAD);
+  const dot = x * ux + y * uy;
+  return [2 * dot * ux - x, 2 * dot * uy - y];
+}
 
-  const cx = grid / 2;
-  const cy = grid / 2;
-  const r = grid * 0.44;
+function rotatePoint(x: number, y: number, angle: number): [number, number] {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [x * c - y * s, x * s + y * c];
+}
 
-  // Interior panel mask in green channel
-  ctx.fillStyle = "rgb(0, 255, 0)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2);
-  ctx.fill();
+/**
+ * Builds the full D5-symmetric line set for the classic football projection.
+ * Line segments are constructed in one 36-degree wedge and replicated by reflection + 5-fold rotation.
+ */
+export function buildFootballLines(size: number): LineSegment[] {
+  if (size <= 0) return [];
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = 0.47 * size;
+  const wedge = buildWedgeSegments(r);
+  const lines: LineSegment[] = [];
 
-  // Dense features in red channel: outer circle, central pentagon, five seams + outer V-branches
-  ctx.strokeStyle = "rgb(255, 0, 0)";
-  ctx.fillStyle = "rgb(255, 0, 0)";
-  ctx.lineWidth = Math.max(2, grid * 0.018);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+  for (let k = 0; k < 5; k++) {
+    const angle = k * ROT_STEP;
+    for (let i = 0; i < wedge.length; i++) {
+      const [ax, ay, bx, by] = wedge[i];
+      const [rax, ray] = rotatePoint(ax, ay, angle);
+      const [rbx, rby] = rotatePoint(bx, by, angle);
+      lines.push([cx + rax, cy + ray, cx + rbx, cy + rby]);
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const pentR = r * 0.31;
-  const pentVerts: Array<[number, number]> = [];
-  for (let i = 0; i < 5; i++) {
-    const angle = -Math.PI / 2 + (i * Math.PI * 2) / 5;
-    pentVerts.push([cx + Math.cos(angle) * pentR, cy + Math.sin(angle) * pentR]);
-  }
-
-  ctx.beginPath();
-  pentVerts.forEach(([vx, vy], idx) => {
-    if (idx === 0) ctx.moveTo(vx, vy);
-    else ctx.lineTo(vx, vy);
-  });
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.lineWidth = Math.max(1.8, grid * 0.015);
-  for (let i = 0; i < 5; i++) {
-    const angle = -Math.PI / 2 + (i * Math.PI * 2) / 5;
-    const [px, py] = pentVerts[i];
-    const jx = cx + Math.cos(angle) * (r * 0.72);
-    const jy = cy + Math.sin(angle) * (r * 0.72);
-    const ox = cx + Math.cos(angle) * r;
-    const oy = cy + Math.sin(angle) * r;
-
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(ox, oy);
-    ctx.stroke();
-
-    // Subtle outer pentagon-branch seams near perimeter for football silhouette
-    const leftAngle = angle - 0.36;
-    const rightAngle = angle + 0.36;
-    ctx.beginPath();
-    ctx.moveTo(jx, jy);
-    ctx.lineTo(cx + Math.cos(leftAngle) * (r * 0.96), cy + Math.sin(leftAngle) * (r * 0.96));
-    ctx.moveTo(jx, jy);
-    ctx.lineTo(cx + Math.cos(rightAngle) * (r * 0.96), cy + Math.sin(rightAngle) * (r * 0.96));
-    ctx.stroke();
-  }
-
-  const data = ctx.getImageData(0, 0, grid, grid).data;
-  const dense: Array<[number, number]> = [];
-  const sparse: Array<[number, number]> = [];
-
-  for (let y = 0; y < grid; y++) {
-    for (let x = 0; x < grid; x++) {
-      const idx = (y * grid + x) * 4;
-      if (data[idx] > 128) {
-        dense.push([x, y]);
-      } else if (data[idx + 1] > 128) {
-        sparse.push([x, y]);
-      }
+      const [max, may] = rotatePoint(-ax, ay, angle);
+      const [mbx, mby] = rotatePoint(-bx, by, angle);
+      lines.push([cx + max, cy + may, cx + mbx, cy + mby]);
     }
   }
 
-  return { dense, sparse };
+  return lines;
 }
 
-function rasterizeSoftware(grid: number): {
-  dense: Array<[number, number]>;
-  sparse: Array<[number, number]>;
-} {
-  const cx = grid / 2;
-  const cy = grid / 2;
-  const r = grid * 0.44;
-  const pentR = r * 0.31;
-  const outlineHalfW = Math.max(1.2, grid * 0.011);
-  const seamHalfW = Math.max(1.0, grid * 0.009);
-
-  const pentVerts: Array<[number, number]> = [];
-  const seams: Array<[number, number, number, number]> = [];
-  for (let i = 0; i < 5; i++) {
-    const angle = -Math.PI / 2 + (i * Math.PI * 2) / 5;
-    const px = cx + Math.cos(angle) * pentR;
-    const py = cy + Math.sin(angle) * pentR;
-    pentVerts.push([px, py]);
-    seams.push([px, py, cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]);
-  }
-
-  const dense: Array<[number, number]> = [];
-  const sparse: Array<[number, number]> = [];
-
-  for (let y = 0; y < grid; y++) {
-    for (let x = 0; x < grid; x++) {
-      const d = Math.hypot(x - cx, y - cy);
-      if (d > r + outlineHalfW) continue;
-
-      let isDense = Math.abs(d - r) <= outlineHalfW || pointInPolygon(x, y, pentVerts);
-      if (!isDense) {
-        for (let i = 0; i < seams.length; i++) {
-          const [ax, ay, bx, by] = seams[i];
-          if (distToSegment(x, y, ax, ay, bx, by) <= seamHalfW) {
-            isDense = true;
-            break;
-          }
-        }
-      }
-
-      if (isDense) {
-        dense.push([x, y]);
-      } else if (d < r * 0.96) {
-        sparse.push([x, y]);
-      }
-    }
-  }
-
-  return { dense, sparse };
-}
-
+/**
+ * Samples deterministic, D5-symmetric dot targets at equal arc-length spacing with dedupe.
+ */
 export function sampleFootballTargets(
-  count: number,
   size: number,
-  seed = 1337,
-  rng?: () => number
+  spacing: number = spacingForSize(size)
 ): ParticleTarget[] {
-  if (count <= 0 || size <= 0) return [];
+  if (size <= 0 || spacing <= 0) return [];
 
-  const rand = rng ?? createRng(seed);
-  const grid = Math.max(120, Math.min(220, Math.round(size)));
-  const { dense, sparse } =
-    typeof document !== "undefined" ? rasterizeCanvas(grid) : rasterizeSoftware(grid);
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = 0.47 * size;
+  const dotSize = getFootballDotHalfSize(size) * 2;
+  const minDist = 0.4 * spacing;
+  const minDistSq = minDist * minDist;
 
-  if (dense.length === 0 && sparse.length === 0) return [];
+  // Build candidate points in the fundamental 36-deg wedge [0, WEDGE_RAD]
+  const candidates: Array<[number, number]> = [[0, 0]];
 
-  const scale = size / grid;
-  const denseCount = sparse.length > 0 ? Math.round(count * 0.8) : count;
-  const sparseCount = Math.max(0, count - denseCount);
-  const dotBase = getFootballDotHalfSize(size) * 2;
-  const targets: ParticleTarget[] = [];
-
-  for (let i = 0; i < denseCount && targets.length < count; i++) {
-    const src = dense.length > 0 ? dense : sparse;
-    const [gx, gy] = src[Math.floor(rand() * src.length)];
-    targets.push({
-      tx: (gx + (rand() - 0.5) * 0.9) * scale,
-      ty: (gy + (rand() - 0.5) * 0.9) * scale,
-      color: rand() < 0.68 ? 0 : 1,
-      size: dotBase + (rand() - 0.5) * 0.5,
-    });
+  // Sample the outer ring arc first at exact equal arc-length
+  const arcLen = r * WEDGE_RAD;
+  const nArc = Math.max(1, Math.round(arcLen / spacing));
+  for (let s = 0; s <= nArc; s++) {
+    const angle = (s / nArc) * WEDGE_RAD;
+    candidates.push(polar(r, angle));
   }
 
-  for (let i = 0; i < sparseCount && targets.length < count; i++) {
-    const src = sparse.length > 0 ? sparse : dense;
-    const [gx, gy] = src[Math.floor(rand() * src.length)];
-    targets.push({
-      tx: (gx + (rand() - 0.5) * 0.9) * scale,
-      ty: (gy + (rand() - 0.5) * 0.9) * scale,
-      color: rand() < 0.2 ? 0 : 1,
-      size: dotBase * 0.85,
-    });
+  // Sample straight wedge segments (excluding the 12-chord outer arc at the end)
+  const wedgeSegs = buildWedgeSegments(r);
+  const straightCount = wedgeSegs.length - 12;
+  for (let i = 0; i < straightCount; i++) {
+    const [ax, ay, bx, by] = wedgeSegs[i];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 1e-6) continue;
+    const n = Math.max(1, Math.round(len / spacing));
+    for (let s = 0; s <= n; s++) {
+      const t = s / n;
+      candidates.push([ax + (bx - ax) * t, ay + (by - ay) * t]);
+    }
+  }
+
+  // Dedupe within the fundamental wedge while respecting mirror boundaries (0 deg & 36 deg)
+  const keptWedge: Array<[number, number]> = [];
+  const ux36 = Math.sin(WEDGE_RAD);
+  const uy36 = -Math.cos(WEDGE_RAD);
+
+  for (let i = 0; i < candidates.length; i++) {
+    const [px, py] = candidates[i];
+    const onAxis0 = Math.abs(px) < 1e-4;
+    const dist36Perp = Math.abs(px * -uy36 + py * ux36);
+    const onAxis36 = dist36Perp < 1e-4;
+
+    // Avoid interior points whose own mirror image across 0 or 36 deg would be < minDist away
+    if (!onAxis0 && 2 * Math.abs(px) < minDist) continue;
+    if (!onAxis36 && 2 * dist36Perp < minDist) continue;
+
+    let tooClose = false;
+    for (let j = 0; j < keptWedge.length; j++) {
+      const [qx, qy] = keptWedge[j];
+      const dx = px - qx;
+      const dy = py - qy;
+      if (dx * dx + dy * dy < minDistSq) {
+        tooClose = true;
+        break;
+      }
+      // Check against reflected copies across 0 deg and 36 deg
+      const dx0 = px + qx;
+      if (dx0 * dx0 + dy * dy < minDistSq) {
+        tooClose = true;
+        break;
+      }
+      const [rqx, rqy] = reflect36(qx, qy);
+      const dx36 = px - rqx;
+      const dy36 = py - rqy;
+      if (dx36 * dx36 + dy36 * dy36 < minDistSq) {
+        tooClose = true;
+        break;
+      }
+    }
+    if (!tooClose) {
+      keptWedge.push([px, py]);
+    }
+  }
+
+  // Replicate kept wedge points by reflection + 5 rotations, merging exact axis overlaps
+  const targets: ParticleTarget[] = [];
+  const axisEpsSq = 1e-4;
+
+  const pushUnique = (tx: number, ty: number) => {
+    for (let i = 0; i < targets.length; i++) {
+      const dx = targets[i].tx - tx;
+      const dy = targets[i].ty - ty;
+      if (dx * dx + dy * dy < axisEpsSq) return;
+    }
+    targets.push({ tx, ty, color: 0, size: dotSize });
+  };
+
+  for (let i = 0; i < keptWedge.length; i++) {
+    const [wx, wy] = keptWedge[i];
+    for (let k = 0; k < 5; k++) {
+      const angle = k * ROT_STEP;
+      const [rx, ry] = rotatePoint(wx, wy, angle);
+      pushUnique(cx + rx, cy + ry);
+      const [mx, my] = rotatePoint(-wx, wy, angle);
+      pushUnique(cx + mx, cy + my);
+    }
   }
 
   return targets;

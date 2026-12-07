@@ -24,6 +24,7 @@ export const hi = {
   "home.heroTitle": "फुटबॉल रणनीति, सरल रूप में।",
   "home.heroSubtitle": "फुटबॉल दस्तों के लिए सामरिक खेल बुद्धिमत्ता।",
   "home.heroFootballLabel": "बिंदुओं से बनी फुटबॉल जो आपके कर्सर से दूर हटती है",
+  "home.heroPhotoAlt": "घास पर गेंद के चारों ओर रखे फुटबॉल बूट",
   "home.launchDemo": "डेमो एकादश शुरू करें",
   "home.createTeam": "नई टीम बनाएं",
   "home.joinWithCode": "कोड से जुड़ें",

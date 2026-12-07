@@ -24,6 +24,7 @@ export const fr = {
   "home.heroTitle": "La tactique du football, simplifiée.",
   "home.heroSubtitle": "Intelligence tactique pour équipes de football.",
   "home.heroFootballLabel": "Ballon de football en points qui s'éloigne de votre curseur",
+  "home.heroPhotoAlt": "Chaussures de football disposées autour d’un ballon sur l’herbe",
   "home.launchDemo": "Lancer le Onze Démo",
   "home.createTeam": "Créer une Équipe",
   "home.joinWithCode": "Rejoindre avec un Code",

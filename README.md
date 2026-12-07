@@ -47,7 +47,8 @@ npm run dev
 - `/intelligence` falls back to an `Offline snapshot` when the backend is unavailable.
 - **Tests:** Backend `python -m pytest` (from `backend/`), frontend unit tests `npx vitest run` (from `frontend/`, 29 files / 130 tests), and E2E `npx playwright test` (from `frontend/`, 116 tests).
 - Seed XI uses real player names (for hackathon demonstration only).
-- **Assets:** All avatars, covers, and pitch visuals are generated in code except the StatsBomb logo; see [docs/ASSETS.md](docs/ASSETS.md).
+- **Assets:** All avatars, covers, and pitch visuals are generated in code except the StatsBomb logo and the home hero photo; see [docs/ASSETS.md](docs/ASSETS.md).
+- **Home hero photo (`frontend/public/media/home-hero.webp`):** Provided by the project owner, who states it is free of copyright restrictions; the source and licence are not recorded in this repository and are not independently verified; not covered by the MIT licence of the code.
 
 ## License
 

@@ -24,6 +24,7 @@ export const gu = {
   "home.heroTitle": "ફૂટબોલ રણનીતિ, સરળ રીતે.",
   "home.heroSubtitle": "ફૂટબોલ ટીમો માટે વ્યૂહાત્મક બુદ્ધિમત્તા.",
   "home.heroFootballLabel": "ટપકાંથી બનેલો ફૂટબોલ જે તમારા કર્સરથી દૂર ખસે છે",
+  "home.heroPhotoAlt": "ઘાસ પર બોલની આસપાસ ગોઠવેલા ફૂટબોલ બૂટ",
   "home.launchDemo": "ડેમો XI શરૂ કરો",
   "home.createTeam": "ટીમ બનાવો",
   "home.joinWithCode": "કોડથી જોડાઓ",

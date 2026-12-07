@@ -24,6 +24,7 @@ export const th = {
   "home.heroTitle": "แท็กติกฟุตบอล, เข้าใจง่ายขึ้น",
   "home.heroSubtitle": "ระบบวิเคราะห์แท็กติกอัจฉริยะสำหรับทีมฟุตบอล",
   "home.heroFootballLabel": "ลูกฟุตบอลจากจุดที่เคลื่อนหนีเคอร์เซอร์ของคุณ",
+  "home.heroPhotoAlt": "รองเท้าสตั๊ดจัดเรียงรอบลูกบอลบนพื้นหญ้า",
   "home.launchDemo": "เริ่มทีมตัวอย่าง XI",
   "home.createTeam": "สร้างทีม",
   "home.joinWithCode": "เข้าร่วมด้วยรหัส",

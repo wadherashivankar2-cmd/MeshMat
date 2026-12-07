@@ -24,6 +24,7 @@ export const id = {
   "home.heroTitle": "Taktik sepak bola, disederhanakan.",
   "home.heroSubtitle": "Kecerdasan taktik untuk tim sepak bola.",
   "home.heroFootballLabel": "Bola sepak dari titik-titik yang menjauh dari kursor Anda",
+  "home.heroPhotoAlt": "Sepatu sepak bola tertata mengelilingi bola di atas rumput",
   "home.launchDemo": "Mulai Demo XI",
   "home.createTeam": "Buat Tim",
   "home.joinWithCode": "Gabung dengan Kode",

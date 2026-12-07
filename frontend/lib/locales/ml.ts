@@ -24,6 +24,7 @@ export const ml = {
   "home.heroTitle": "ഫുട്ബോൾ തന്ത്രങ്ങൾ, ലളിതമായി.",
   "home.heroSubtitle": "ഫുട്ബോൾ ടീമുകൾക്കായുള്ള തന്ത്രപരമായ ബുദ്ധിശക്തി.",
   "home.heroFootballLabel": "നിങ്ങളുടെ കഴ്സറിൽ നിന്ന് അകന്നുപോകുന്ന ഡോട്ടുകൾ കൊണ്ടുള്ള ഫുട്ബോൾ",
+  "home.heroPhotoAlt": "പുല്ലിൽ പന്തിന് ചുറ്റും ക്രമീകരിച്ച ഫുട്ബോൾ ബൂട്ടുകൾ",
   "home.launchDemo": "ഡെമോ XI തുടങ്ങുക",
   "home.createTeam": "ടീം ഉണ്ടാക്കുക",
   "home.joinWithCode": "കോഡ് വഴി ചേരുക",

@@ -68,29 +68,24 @@ export function HeroFootball() {
       >
         <defs>
           <radialGradient id="hf-sphere" cx="34%" cy="28%" r="68%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="48%" stopColor="#eef2f6" />
-            <stop offset="80%" stopColor="#cbd5e1" />
-            <stop offset="100%" stopColor="#64748b" />
+            <stop offset="0%" stopColor="#a3a3a3" stopOpacity="0.28" />
+            <stop offset="65%" stopColor="#737373" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#525252" stopOpacity="0.32" />
           </radialGradient>
           <radialGradient id="hf-pent" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stopColor="#334155" />
-            <stop offset="65%" stopColor="#111827" />
-            <stop offset="100%" stopColor="#030712" />
+            <stop offset="0%" stopColor="#a3a3a3" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#525252" stopOpacity="0.95" />
           </radialGradient>
           <radialGradient id="hf-vignette" cx="34%" cy="28%" r="70%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="72%" stopColor="rgba(15,23,42,0.14)" />
-            <stop offset="100%" stopColor="rgba(2,6,23,0.52)" />
+            <stop offset="0%" stopColor="rgba(163,163,163,0)" />
+            <stop offset="100%" stopColor="rgba(82,82,82,0.28)" />
           </radialGradient>
           <radialGradient id="hf-highlight" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.68)" />
-            <stop offset="55%" stopColor="rgba(255,255,255,0.18)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+            <stop offset="0%" stopColor="rgba(163,163,163,0.35)" />
+            <stop offset="100%" stopColor="rgba(163,163,163,0)" />
           </radialGradient>
           <radialGradient id="hf-shadow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(0,0,0,0.52)" />
-            <stop offset="55%" stopColor="rgba(0,0,0,0.2)" />
+            <stop offset="0%" stopColor="rgba(0,0,0,0.36)" />
             <stop offset="100%" stopColor="rgba(0,0,0,0)" />
           </radialGradient>
           <clipPath id="hf-clip">
@@ -106,7 +101,7 @@ export function HeroFootball() {
           <g style={{ transformOrigin: "200px 195px" }}>
             <g
               fill="none"
-              stroke="#1e293b"
+              stroke="#a3a3a3"
               strokeWidth="2.4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -114,7 +109,7 @@ export function HeroFootball() {
             >
               <path d="M178.1,290.7Q181.3,317.3 185.2,339.2 M210.1,182.3Q229.3,154.8 247.4,128.9 M138.8,182.3Q122.4,154.8 108.9,128.9 M234.4,249.3Q265.7,255.2 294.5,258.9 M119,249.3Q92.7,255.2 70.5,258.9 M237,366Q258.9,357.4 278.6,342.7 M165.6,366Q152,357.4 140.1,342.7 M249.1,349.5Q277,332.6 302.1,310.5 M133.6,349.5Q104,332.6 78,310.5 M234.4,24Q248,32.6 259.9,47.3 M163,24Q141.1,32.6 121.4,47.3 M215.6,72.2Q181.7,69.8 148.5,72.2 M311.3,139.1Q325.1,170.2 334.1,202.2 M319,88.7Q336.6,94.6 349.1,104.3 M57.4,139.1Q45.1,170.2 38.7,202.2 M65.1,88.7Q56.7,94.6 53.7,104.3 M334.9,301.3Q343.3,295.4 346.3,285.7 M81,301.3Q63.4,295.4 50.9,285.7 M366.1,218.7Q373,195 373.4,171.3 M26.6,218.7Q27,195 33.9,171.3" />
             </g>
-            <g fill="url(#hf-pent)" stroke="#0f172a" strokeWidth="1.8" strokeLinejoin="round">
+            <g fill="url(#hf-pent)" stroke="#737373" strokeWidth="1.8" strokeLinejoin="round">
               <path d="M119,249.3L178.1,290.7L234.4,249.3L210.1,182.3L138.8,182.3Z" />
               <path d="M249.1,349.5L185.2,339.2L133.6,349.5L165.6,366L237,366Z" />
               <path d="M266.4,40.5L214.8,50.8L150.9,40.5L163,24L234.4,24Z" />

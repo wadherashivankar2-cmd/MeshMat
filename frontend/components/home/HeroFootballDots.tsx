@@ -4,16 +4,14 @@ import React, { useEffect, useRef } from "react";
 import {
   computeFootballSide,
   createParticles,
-  getFootballParticleCount,
   isSettled,
   sampleFootballTargets,
+  spacingForSize,
   step,
+  themeGrey,
   type Particle,
   type PointerState,
 } from "@/lib/home/football-particles";
-
-const COLOR_TEAL = "#2dd4bf";
-const COLOR_WHITE = "#f1f5f9";
 
 export interface HeroFootballDotsProps {
   onLoopChange: (state: "running" | "stopped") => void;
@@ -48,6 +46,7 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
     let rafId: number | null = null;
     let lastTime = 0;
     let inView = true;
+    let dotColor = themeGrey(document.documentElement.getAttribute("data-theme"));
     const pointer: PointerState = { x: 0, y: 0, active: false };
 
     const setLoop = (next: "running" | "stopped") => {
@@ -59,18 +58,9 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
 
-      ctx.fillStyle = COLOR_TEAL;
+      ctx.fillStyle = dotColor;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        if (p.color !== 0) continue;
-        const half = p.size * 0.5;
-        ctx.fillRect(p.x - half, p.y - half, p.size, p.size);
-      }
-
-      ctx.fillStyle = COLOR_WHITE;
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        if (p.color !== 1) continue;
         const half = p.size * 0.5;
         ctx.fillRect(p.x - half, p.y - half, p.size, p.size);
       }
@@ -143,15 +133,25 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       canvas.width = Math.round(size * dpr);
       canvas.height = Math.round(size * dpr);
 
-      const viewportKind = window.innerWidth >= 1024 ? "desktop" : "mobile";
-      const count = getFootballParticleCount(size, viewportKind);
-      const targets = sampleFootballTargets(count, size, 1337);
+      const targets = sampleFootballTargets(size, spacingForSize(size));
       particles = createParticles(targets);
       draw();
     };
 
     rebuild(measureSize());
     setLoop("stopped");
+
+    const themeObserver = new MutationObserver(() => {
+      const nextColor = themeGrey(document.documentElement.getAttribute("data-theme"));
+      if (nextColor !== dotColor) {
+        dotColor = nextColor;
+        draw();
+      }
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -209,6 +209,7 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
 
     return () => {
       stopLoop();
+      themeObserver.disconnect();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);

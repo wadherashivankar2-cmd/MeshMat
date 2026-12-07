@@ -24,6 +24,7 @@ export const zh = {
   "home.heroTitle": "足球战术，化繁为简。",
   "home.heroSubtitle": "为足球团队打造的智能战术推演平台。",
   "home.heroFootballLabel": "由点组成的足球，会随光标移开",
+  "home.heroPhotoAlt": "草地上围绕足球摆放的足球鞋",
   "home.launchDemo": "启动演示首发",
   "home.createTeam": "创建球队",
   "home.joinWithCode": "输入代码加入",

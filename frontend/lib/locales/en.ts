@@ -24,6 +24,7 @@ export const en = {
   "home.heroTitle": "Football tactics, simplified.",
   "home.heroSubtitle": "Tactical intelligence for football squads.",
   "home.heroFootballLabel": "Football made of dots that moves away from your cursor",
+  "home.heroPhotoAlt": "Football boots arranged around a ball on grass",
   "home.launchDemo": "Launch Demo XI",
   "home.createTeam": "Create Team",
   "home.joinWithCode": "Join with Code",

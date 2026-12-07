@@ -24,6 +24,7 @@ export const pl = {
   "home.heroTitle": "Taktyka piłkarska w prosty sposób.",
   "home.heroSubtitle": "Inteligencja taktyczna dla drużyn piłkarskich.",
   "home.heroFootballLabel": "Piłka nożna z kropek, która odsuwa się od kursora",
+  "home.heroPhotoAlt": "Korki piłkarskie ułożone wokół piłki na trawie",
   "home.launchDemo": "Uruchom Demo XI",
   "home.createTeam": "Utwórz Drużynę",
   "home.joinWithCode": "Dołącz z Kodem",

@@ -24,6 +24,7 @@ export const ar = {
   "home.heroTitle": "تكتيكات كرة القدم، ببساطة.",
   "home.heroSubtitle": "الذكاء التكتيكي لفرق كرة القدم.",
   "home.heroFootballLabel": "كرة قدم من نقاط تبتعد عن مؤشر الفأرة",
+  "home.heroPhotoAlt": "أحذية كرة قدم مرتبة حول كرة على العشب",
   "home.launchDemo": "تشغيل التشكيلة التجريبية",
   "home.createTeam": "إنشاء فريق",
   "home.joinWithCode": "الانضمام برمز",

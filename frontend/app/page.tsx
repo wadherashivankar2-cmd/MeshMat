@@ -24,7 +24,7 @@ const LiquidCursorReveal = dynamic(
   { ssr: false }
 );
 import { HeroFootball } from "@/components/home/HeroFootball";
-import { HeroSidePanel } from "@/components/home/HeroSidePanel";
+import { HeroPhotoPanel } from "@/components/home/HeroPhotoPanel";
 import { Sparkles, Users, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -154,7 +154,7 @@ export default function HomePage() {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-10 lg:px-12 pt-5 pb-6 lg:pt-6 lg:pb-8 flex flex-col gap-5 lg:gap-6 relative z-10"
+        className="flex-1 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-4 pt-5 pb-6 lg:pt-6 lg:pb-8 flex flex-col gap-5 lg:gap-6 relative z-10"
       >
         {/* Top Half: Centered heading, subtitle, and action rows */}
         <motion.section
@@ -260,7 +260,7 @@ export default function HomePage() {
         {/* Bottom Half: Two equal, symmetric columns (Left: dots football, Right: generated-art side panel) */}
         <div
           data-testid="hero-bottom-grid"
-          className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch relative z-10"
+          className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch relative z-10"
         >
           <div
             data-testid="hero-left-col"
@@ -274,7 +274,7 @@ export default function HomePage() {
             data-testid="hero-right-col"
             className="w-full flex items-stretch min-w-0"
           >
-            <HeroSidePanel />
+            <HeroPhotoPanel />
           </div>
         </div>
       </motion.div>

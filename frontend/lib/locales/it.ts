@@ -24,6 +24,7 @@ export const it = {
   "home.heroTitle": "Tattica calcistica, semplificata.",
   "home.heroSubtitle": "Intelligenza tattica per squadre di calcio.",
   "home.heroFootballLabel": "Pallone da calcio fatto di punti che si allontana dal cursore",
+  "home.heroPhotoAlt": "Scarpini da calcio disposti attorno a un pallone sull’erba",
   "home.launchDemo": "Avvia XI Demo",
   "home.createTeam": "Crea Squadra",
   "home.joinWithCode": "Unisciti con Codice",

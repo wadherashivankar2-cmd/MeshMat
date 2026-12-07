@@ -24,6 +24,7 @@ export const ru = {
   "home.heroTitle": "Футбольная тактика, просто и наглядно.",
   "home.heroSubtitle": "Тактический интеллект для футбольных клубов.",
   "home.heroFootballLabel": "Футбольный мяч из точек, который уходит от вашего курсора",
+  "home.heroPhotoAlt": "Футбольные бутсы, расставленные вокруг мяча на газоне",
   "home.launchDemo": "Запустить демо-состав",
   "home.createTeam": "Создать команду",
   "home.joinWithCode": "Войти по коду",
