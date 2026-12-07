@@ -71,46 +71,32 @@ test.describe("D20a Manager Default Formation, Manager Fit & Guide", () => {
     await expect(fitLabel).toBeVisible();
     await expect(fitLabel).toContainText("Manager fit (design assumption)");
 
-    // 3. Default formation per manager before any action
+    // 3. Manager Mindset selector stays active and Formation selector is removed from /simulate
     if (isMobile) {
       await page.getByTestId("mobile-controls-btn").click();
     }
     const managerSelect = page.getByLabel("Manager Mindset");
-    const formationSelect = page.getByTestId("sim-formation-select");
+    await expect(page.getByTestId("sim-formation-select")).toHaveCount(0);
 
     await expect(managerSelect).toHaveValue("Brian Clough");
-    await expect(formationSelect).toHaveValue("4-4-2");
-
     await managerSelect.selectOption("Pep Guardiola");
-    await expect(formationSelect).toHaveValue("4-3-3");
-
+    await expect(managerSelect).toHaveValue("Pep Guardiola");
     await managerSelect.selectOption("José Mourinho");
-    await expect(formationSelect).toHaveValue("4-2-3-1");
-
+    await expect(managerSelect).toHaveValue("José Mourinho");
     await managerSelect.selectOption("Ralf Rangnick");
-    await expect(formationSelect).toHaveValue("4-4-2");
-
-    // 4. Once the user picks a formation, changing manager never overrides it
-    await formationSelect.selectOption("3-5-2");
-    await expect(formationSelect).toHaveValue("3-5-2");
-
-    await managerSelect.selectOption("Pep Guardiola");
-    await expect(formationSelect).toHaveValue("3-5-2");
-
-    await managerSelect.selectOption("José Mourinho");
-    await expect(formationSelect).toHaveValue("3-5-2");
+    await expect(managerSelect).toHaveValue("Ralf Rangnick");
 
     if (isMobile) {
       await page.getByLabel("Close controls").click();
     }
 
-    // 5. ?demo=1 never applies manager default override (stays 4-3-3)
+    // 4. ?demo=1 loads cleanly with no Formation selector
     await page.goto("/simulate?demo=1", { waitUntil: "networkidle" });
     await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15_000 });
     if (isMobile) {
       await page.getByTestId("mobile-controls-btn").click();
     }
-    await expect(page.getByTestId("sim-formation-select")).toHaveValue("4-3-3");
+    await expect(page.getByTestId("sim-formation-select")).toHaveCount(0);
     if (isMobile) {
       await page.getByLabel("Close controls").click();
     }

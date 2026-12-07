@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { SecondaryLaneOption } from "@/lib/simulate/secondaryLanes";
+import { computeSvgLaneArrow } from "@/lib/simulate/arrowGeometry";
 import { placePillWithoutOverlap } from "@/lib/sync-movement";
 
 export interface SecondaryLaneTierColor {
@@ -18,6 +19,8 @@ export interface SecondaryLanesProps {
   allTokens: Array<{ x: number; y: number }>;
   initialPlacedPills: Array<{ x: number; y: number }>;
   isPortrait: boolean;
+  pitchWidthPx?: number;
+  pitchHeightPx?: number;
   prefersReducedMotion?: boolean;
   tierColors: Record<"defensive" | "fair" | "risky" | "super_risky", SecondaryLaneTierColor>;
   riskTierToLevel: Record<string, "defensive" | "fair" | "risky" | "super_risky">;
@@ -31,6 +34,8 @@ export function SecondaryLanes({
   allTokens,
   initialPlacedPills,
   isPortrait,
+  pitchWidthPx = 821,
+  pitchHeightPx = 531,
   prefersReducedMotion = false,
   tierColors,
   riskTierToLevel,
@@ -51,14 +56,19 @@ export function SecondaryLanes({
         const dist = Math.hypot(dx, dy);
         if (dist < 2.0) return null;
 
-        const minLength = 4.0;
-        const trim = Math.min(3.4, Math.max(0, (dist - minLength) / 2));
+        const arrow = computeSvgLaneArrow({
+          fromPct: fromPlayer,
+          targetPct: target,
+          pitchWidthPx,
+          pitchHeightPx,
+          isPortrait,
+          kind: "secondary",
+        });
+        if (!arrow.visible) return null;
+
+        const { x1, y1, x2, y2, shaftEndX, shaftEndY, strokeWidth, polygonPoints } = arrow;
         const ux = dx / dist;
         const uy = dy / dist;
-        const x1 = fromPlayer.x + ux * trim;
-        const y1 = fromPlayer.y + uy * trim;
-        const x2 = target.x - ux * trim;
-        const y2 = target.y - uy * trim;
 
         const level = riskTierToLevel[lane.evaluation.riskTier] ?? "fair";
         const c = tierColors[level] ?? tierColors.fair;
@@ -132,13 +142,12 @@ export function SecondaryLanes({
             <line
               x1={x1}
               y1={y1}
-              x2={x2}
-              y2={y2}
+              x2={shaftEndX}
+              y2={shaftEndY}
               stroke={c.stroke}
-              strokeWidth={0.75}
+              strokeWidth={strokeWidth}
               vectorEffect="non-scaling-stroke"
               strokeDasharray={lane.passMode === "through_ball" ? "3 2.5" : undefined}
-              markerEnd={c.marker}
               opacity={0.55}
               aria-hidden="true"
               className={
@@ -147,6 +156,16 @@ export function SecondaryLanes({
                   : "transition-opacity duration-150 group-hover/sec-lane:opacity-90 group-focus-visible/sec-lane:opacity-95"
               }
             />
+            {polygonPoints && (
+              <polygon
+                data-testid={`secondary-lane-head-${lane.targetId}`}
+                points={polygonPoints}
+                fill={c.stroke}
+                stroke="none"
+                opacity={0.55}
+                aria-hidden="true"
+              />
+            )}
             <g
               data-testid={`secondary-lane-pill-${lane.targetId}`}
               transform={isPortrait ? `rotate(90 ${pillPos.x} ${pillPos.y})` : undefined}

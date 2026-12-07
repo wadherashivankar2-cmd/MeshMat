@@ -85,10 +85,12 @@ import { ManagerGuide } from "@/components/simulate/manager-guide";
 import { PossessionLostPopup } from "@/components/simulate/PossessionLostPopup";
 import { SecondaryLanes } from "@/components/simulate/SecondaryLanes";
 import { computeSecondaryLanesFromContext, type SecondaryLaneOption } from "@/lib/simulate/secondaryLanes";
+import { chooseSimulateFormationId } from "@/lib/simulate/formation";
+import { normalizeSimulateScenario } from "@/lib/simulate/scenario";
+import { computeSvgLaneArrow } from "@/lib/simulate/arrowGeometry";
 import {
   computeTeamManagerFit,
   formatManagerFit,
-  getManagerDefaultFormation,
   MANAGER_FIT_LABEL,
 } from "@/lib/manager-fit";
 import {
@@ -646,7 +648,7 @@ export default function SimulatePage() {
         if (stored.playstyle) setPlaystyle(stored.playstyle as SimPlaystyle);
         if (stored.passRisk) setPassRisk(stored.passRisk);
         if (stored.tempo) setTempo(stored.tempo);
-        if (stored.scenarioMode) setScenarioMode(stored.scenarioMode as SimScenarioMode);
+        if (stored.scenarioMode) setScenarioMode(normalizeSimulateScenario(stored.scenarioMode) as SimScenarioMode);
         if (stored.opponentShape) setOpponentShape(stored.opponentShape as OpponentShape);
         if (stored.opponentStrength) setOpponentStrength(stored.opponentStrength);
         if (typeof stored.playSeed === "number") setPlaySeed(stored.playSeed);
@@ -660,24 +662,23 @@ export default function SimulatePage() {
         if (Array.isArray(stored.recordedMoves)) setRecordedMoves(stored.recordedMoves);
         setRecordedPlay(parseRecordedPlayState((stored as Record<string, unknown>).recordedSequence));
       }
-      const isDemoUrl =
-        typeof window !== "undefined" &&
-        new URLSearchParams(window.location.search).get("demo") === "1";
+      const urlParams =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const queryScenario = urlParams?.get("scenario") || urlParams?.get("scenarioMode");
+      if (queryScenario) {
+        setScenarioMode(normalizeSimulateScenario(queryScenario) as SimScenarioMode);
+      }
+      const isDemoUrl = urlParams?.get("demo") === "1";
       if (!isDemoUrl) {
         const storedSquad = getStoredSquad();
-        const storedForm = storedSquad?.formationId;
-        const hasCustomSquadForm = Boolean(storedForm && storedForm !== "4-3-3");
-        const hasActed = Boolean(
-          (stored as Record<string, unknown> | null)?.formationLocked ||
-          (Array.isArray(stored?.recordedMoves) && stored.recordedMoves.length > 0)
+        setSimFormationId(
+          chooseSimulateFormationId({
+            storedSquadFormationId: storedSquad?.formationId,
+            isDemoMode: false,
+          })
         );
-        if (hasCustomSquadForm || hasActed) {
-          setFormationLocked(true);
-          setSimFormationId(storedForm || DEFAULT_FORMATION_ID);
-        } else {
-          const mgrName = stored?.selectedManager || selectedManager;
-          setSimFormationId(getManagerDefaultFormation(mgrName));
-        }
       }
     } catch { }
   }, []);
@@ -1645,11 +1646,12 @@ export default function SimulatePage() {
 
   // Quick switch handlers
   const handleModeSwitch = (mode: SimScenarioMode) => {
+    const nextMode = normalizeSimulateScenario(mode) as SimScenarioMode;
     markFormationLocked();
     clearManualPass();
-    setScenarioMode(mode);
-    persistSimulateSetting({ scenarioMode: mode });
-    fetchSimulation(mode, playstyle, opponentShape, throwInZone, freeKickType);
+    setScenarioMode(nextMode);
+    persistSimulateSetting({ scenarioMode: nextMode });
+    fetchSimulation(nextMode, playstyle, opponentShape, throwInZone, freeKickType);
   };
 
   const handlePlaystyleSwitch = (style: SimPlaystyle) => {
@@ -2227,8 +2229,11 @@ export default function SimulatePage() {
   ]);
 
   const squadFormationId = useMemo(() => {
-    if (simFormationId && !isDemoMode) return simFormationId;
-    return (isHydrated ? getStoredSquad()?.formationId : null) || DEFAULT_FORMATION_ID;
+    return chooseSimulateFormationId({
+      storedSquadFormationId: isHydrated ? getStoredSquad()?.formationId : null,
+      isDemoMode,
+      demoFormationId: simFormationId || DEFAULT_FORMATION_ID,
+    });
   }, [simFormationId, isDemoMode, activeUserPlayers, isHydrated]);
 
   const ownManagerFit = useMemo(() => {
@@ -4482,15 +4487,18 @@ export default function SimulatePage() {
                           const dist = Math.hypot(dx, dy);
                           if (dist < 2.0) return null;
 
-                          // Shorten line at token edges while guaranteeing a minimum visible length
-                          const minLength = 4.0;
-                          const trim = Math.min(3.4, Math.max(0, (dist - minLength) / 2));
-                          const ux = dx / dist;
-                          const uy = dy / dist;
-                          const x1 = from.x + ux * trim;
-                          const y1 = from.y + uy * trim;
-                          const x2 = target.x - ux * trim;
-                          const y2 = target.y - uy * trim;
+                          const pitchW = simPitchSize?.width ?? (isPortrait ? 361 : 821);
+                          const pitchH = simPitchSize?.height ?? (isPortrait ? 557 : 531);
+                          const arrow = computeSvgLaneArrow({
+                            fromPct: from,
+                            targetPct: target,
+                            pitchWidthPx: pitchW,
+                            pitchHeightPx: pitchH,
+                            isPortrait,
+                            kind: "primary",
+                          });
+                          if (!arrow.visible) return null;
+                          const { x1, y1, x2, y2, shaftEndX, shaftEndY, strokeWidth: arrowStrokeWidth, polygonPoints } = arrow;
 
                           const c = PASS_TIER_COLORS[pathway.risk_level] || PASS_TIER_COLORS.fair;
                           const isSelected = selectedPathwayId === pathway.id;
@@ -4546,15 +4554,23 @@ export default function SimulatePage() {
                               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="5" />
                               <line
                                 x1={x1} y1={y1}
-                                x2={x2} y2={y2}
+                                x2={shaftEndX} y2={shaftEndY}
                                 stroke={c.stroke}
-                                strokeWidth={isSelected ? 1.5 : 1.1}
+                                strokeWidth={arrowStrokeWidth}
                                 vectorEffect="non-scaling-stroke"
                                 strokeDasharray={pathway.pass_mode === "through_ball" ? "4 3" : undefined}
-                                markerEnd={c.marker}
                                 opacity={isSelected ? 1 : 0.92}
                                 className="transition-all duration-150 ease-out group-hover/lane:opacity-100 group-focus-visible/lane:opacity-100 group-active/lane:opacity-75 group-hover/lane:[filter:drop-shadow(0_0_4px_currentColor)] group-focus-visible/lane:[filter:drop-shadow(0_0_5px_#10b981)]"
                               />
+                              {polygonPoints && (
+                                <polygon
+                                  data-testid={`lane-head-${pathway.to_player_id}`}
+                                  points={polygonPoints}
+                                  fill={c.stroke}
+                                  stroke="none"
+                                  opacity={isSelected ? 1 : 0.92}
+                                />
+                              )}
                               {/* Percentage only pill (tap to toggle tooltip, >=44px hit target) */}
                               <g
                                 data-testid={`lane-pill-${pathway.to_player_id}`}
@@ -4615,6 +4631,8 @@ export default function SimulatePage() {
                                 allTokens={allTokens}
                                 initialPlacedPills={placedPills}
                                 isPortrait={isPortrait}
+                                pitchWidthPx={simPitchSize?.width}
+                                pitchHeightPx={simPitchSize?.height}
                                 prefersReducedMotion={prefersReducedMotion}
                                 tierColors={PASS_TIER_COLORS}
                                 riskTierToLevel={RISK_TIER_TO_LEVEL}
@@ -4639,14 +4657,20 @@ export default function SimulatePage() {
                         const dist = Math.hypot(dx, dy);
                         if (dist < 2.0) return null;
 
-                        const minLength = 4.0;
-                        const trim = Math.min(3.4, Math.max(0, (dist - minLength) / 2));
+                        const pitchW = simPitchSize?.width ?? (isPortrait ? 361 : 821);
+                        const pitchH = simPitchSize?.height ?? (isPortrait ? 557 : 531);
+                        const legacyArrow = computeSvgLaneArrow({
+                          fromPct: ballHolder,
+                          targetPct: target,
+                          pitchWidthPx: pitchW,
+                          pitchHeightPx: pitchH,
+                          isPortrait,
+                          kind: "primary",
+                        });
+                        if (!legacyArrow.visible) return null;
+                        const { x1, y1, x2, y2, shaftEndX, shaftEndY, strokeWidth: legacyStrokeWidth, polygonPoints } = legacyArrow;
                         const ux = dx / dist;
                         const uy = dy / dist;
-                        const x1 = ballHolder.x + ux * trim;
-                        const y1 = ballHolder.y + uy * trim;
-                        const x2 = target.x - ux * trim;
-                        const y2 = target.y - uy * trim;
 
                         const isGold = opt.arrowType === "solid_gold";
                         const strokeColor = isGold ? "#22c55e" : "#38bdf8";
@@ -4661,14 +4685,21 @@ export default function SimulatePage() {
                           <g key={`arrow_${opt.targetPlayerId || opt.rank}`}>
                             <line
                               x1={x1} y1={y1}
-                              x2={x2} y2={y2}
+                              x2={shaftEndX} y2={shaftEndY}
                               stroke={strokeColor}
-                              strokeWidth={isGold ? 1.5 : 1.1}
+                              strokeWidth={legacyStrokeWidth}
                               vectorEffect="non-scaling-stroke"
                               strokeDasharray={isGold ? undefined : "4 3"}
-                              markerEnd={isGold ? "url(#arrow-fair)" : "url(#arrow-defensive)"}
                               opacity={isGold ? 0.95 : 0.85}
                             />
+                            {polygonPoints && (
+                              <polygon
+                                points={polygonPoints}
+                                fill={strokeColor}
+                                stroke="none"
+                                opacity={isGold ? 0.95 : 0.85}
+                              />
+                            )}
                             <g transform={isPortrait ? `rotate(90 ${midX} ${midY})` : undefined}>
                               <rect
                                 x={midX - 3.2} y={midY - 1.4}
@@ -4754,26 +4785,46 @@ export default function SimulatePage() {
                         : previewTier
                           ? previewTier.stroke
                           : "#fbbf24";
+                      const pitchW = simPitchSize?.width ?? (isPortrait ? 361 : 821);
+                      const pitchH = simPitchSize?.height ?? (isPortrait ? 557 : 531);
+                      const dragArrow = computeSvgLaneArrow({
+                        fromPct: ballHolder,
+                        targetPct: dragPos,
+                        pitchWidthPx: pitchW,
+                        pitchHeightPx: pitchH,
+                        isPortrait,
+                        kind: "drag_preview",
+                      });
                       const midX = (ballHolder.x + dragPos.x) / 2;
                       const midY = (ballHolder.y + dragPos.y) / 2;
                       return (
                         <g>
-                          <line
-                            data-testid={hoveredOpt ? "drag-option-preview-lane" : undefined}
-                            x1={ballHolder.x}
-                            y1={ballHolder.y}
-                            x2={dragPos.x}
-                            y2={dragPos.y}
-                            stroke={previewStroke}
-                            strokeWidth={1.75}
-                            vectorEffect="non-scaling-stroke"
-                            strokeDasharray={
-                              hoveredOpt?.passMode === "through_ball" || (!hoveredTargetId && !hoveredGoal)
-                                ? "4 3"
-                                : undefined
-                            }
-                            markerEnd={previewTier ? previewTier.marker : "url(#arrow-gold)"}
-                          />
+                          {dragArrow.visible && (
+                            <>
+                              <line
+                                data-testid={hoveredOpt ? "drag-option-preview-lane" : undefined}
+                                x1={dragArrow.x1}
+                                y1={dragArrow.y1}
+                                x2={dragArrow.shaftEndX}
+                                y2={dragArrow.shaftEndY}
+                                stroke={previewStroke}
+                                strokeWidth={dragArrow.strokeWidth}
+                                vectorEffect="non-scaling-stroke"
+                                strokeDasharray={
+                                  hoveredOpt?.passMode === "through_ball" || (!hoveredTargetId && !hoveredGoal)
+                                    ? "4 3"
+                                    : undefined
+                                }
+                              />
+                              {dragArrow.polygonPoints && (
+                                <polygon
+                                  points={dragArrow.polygonPoints}
+                                  fill={previewStroke}
+                                  stroke="none"
+                                />
+                              )}
+                            </>
+                          )}
                           <circle
                             cx={dragPos.x}
                             cy={dragPos.y}
@@ -5638,8 +5689,6 @@ export default function SimulatePage() {
                     className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="open_play">Open Play (11v11)</option>
-                    <option value="throw_in">Throw-Ins</option>
-                    <option value="free_kick">Free-Kicks</option>
                   </select>
                 </div>
 
@@ -5836,9 +5885,6 @@ export default function SimulatePage() {
                       if (mgr) {
                         setSelectedManager(mgr.name);
                         setPlaystyle(mgr.defaultPlaystyle);
-                        if (!formationLocked && !isDemoMode) {
-                          setSimFormationId(getManagerDefaultFormation(mgr.name));
-                        }
                         const mgrPlay = {
                           manager: mgr.name,
                           instruction: mgr.shortDesc,
@@ -5859,40 +5905,6 @@ export default function SimulatePage() {
                     {TACTICAL_MANAGERS.map((mgr) => (
                       <option key={mgr.name} value={mgr.name}>
                         {mgr.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* 9. Formation */}
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
-                    Formation
-                  </label>
-                  <select
-                    aria-label="Formation"
-                    data-testid="sim-formation-select"
-                    value={squadFormationId}
-                    onChange={(e) => {
-                      const nextForm = e.target.value;
-                      setFormationLocked(true);
-                      setSimFormationId(nextForm);
-                      const storedSq = getStoredSquad();
-                      if (storedSq) {
-                        setStoredSquad({
-                          ...storedSq,
-                          formationId: nextForm,
-                          formationName: FORMATIONS[nextForm]?.name || nextForm,
-                        });
-                      }
-                      persistSimulateSetting({ formationLocked: true });
-                      fetchSimulation(scenarioMode, playstyle, opponentShape, throwInZone, freeKickType);
-                    }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
-                  >
-                    {Object.values(FORMATIONS).map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
                       </option>
                     ))}
                   </select>
