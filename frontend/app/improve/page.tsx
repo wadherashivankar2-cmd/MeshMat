@@ -139,7 +139,7 @@ export default function ImprovePage() {
       />
 
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-border shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
             <Sparkles className="w-5 h-5 text-slate-950" />
@@ -185,7 +185,7 @@ export default function ImprovePage() {
             className="w-full h-11 px-3.5 rounded-xl bg-surface-2 border border-white/10 text-foreground font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner"
           >
             {roster.map((p) => (
-              <option key={p.id} value={p.id} className="bg-slate-900 text-foreground">
+              <option key={p.id} value={p.id} className="bg-surface-2 text-foreground">
                 #{p.number} {p.name} ({p.position})
               </option>
             ))}
@@ -234,8 +234,8 @@ export default function ImprovePage() {
 
         {/* Live Notification Toast */}
         {loggedNotification && (
-          <div className="md:col-span-12 p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="md:col-span-12 p-2.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary text-xs font-bold flex items-center gap-2 animate-in fade-in">
+            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
             <span>{loggedNotification}</span>
           </div>
         )}
@@ -281,7 +281,7 @@ export default function ImprovePage() {
                 className={cn(
                   "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all duration-150 active:scale-[0.97] whitespace-nowrap border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   activeCategory === cat
-                    ? "bg-primary text-slate-950 border-primary shadow-sm font-black"
+                    ? "bg-primary text-on-primary border-primary shadow-sm font-black"
                     : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
                 )}
               >
@@ -328,12 +328,12 @@ export default function ImprovePage() {
                     "hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]",
                     isSelected
                       ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-0.5"
-                      : "bg-surface border-white/10 hover:bg-surface-2"
+                      : "bg-surface border-border hover:bg-surface-2"
                   )}
                 >
                   {/* Top Badge: Number & Category */}
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold text-muted px-2 py-0.5 rounded-md bg-white/5 border border-white/10">
+                    <span className="text-[10px] font-mono font-bold text-muted px-2 py-0.5 rounded-md bg-surface-2 border border-border">
                       #{index + 1} • {drill.category}
                     </span>
                     {isSelected && (
@@ -352,8 +352,8 @@ export default function ImprovePage() {
                   </div>
 
                   {/* Match Benefit Pill */}
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                    <span className="text-[11px] font-black font-mono text-emerald-400">
+                  <div className="pt-2 border-t border-border flex items-center justify-between">
+                    <span className="text-[11px] font-black font-mono text-primary">
                       {drill.benefitBadge}
                     </span>
                     <span className="text-[10px] font-mono text-muted">

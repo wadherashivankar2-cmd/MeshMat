@@ -217,7 +217,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* 1. PERSISTENT DESKTOP LEFT SIDEBAR: ONLY SHOWN ON WORKSPACE ROUTES WHEN A TEAM EXISTS */}
         {hasTeam && !isHome && (
           <aside
-            className="hidden md:flex flex-col h-screen sticky top-0 border-r border-white/10 bg-surface/95 backdrop-blur-xl z-40 shrink-0 overflow-hidden"
+            className="hidden md:flex flex-col h-screen sticky top-0 border-r border-border bg-surface z-40 shrink-0 overflow-hidden"
             style={{
               width: sidebarWidth,
               minWidth: sidebarWidth,
@@ -230,14 +230,14 @@ export function AppShell({ children }: AppShellProps) {
             {/* ZONE 1: TOP (Collapse Toggle only) */}
             <div
               className={cn(
-                "h-12 flex items-center border-b border-white/10 shrink-0",
+                "h-12 flex items-center border-b border-border shrink-0",
                 isCollapsed ? "justify-center px-2" : "justify-end px-3"
               )}
             >
               <button
                 type="button"
                 onClick={toggleSidebar}
-                className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors shrink-0"
+                className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-surface-hover transition-colors shrink-0"
                 title={isCollapsed ? "Expand sidebar (264px)" : "Collapse sidebar (76px)"}
                 aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
@@ -270,7 +270,7 @@ export function AppShell({ children }: AppShellProps) {
                           "bg-primary/15 text-primary font-bold border border-primary/30 shadow-xs",
                           "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r-md before:shadow-[0_0_8px_rgba(16,185,129,0.8)]"
                         )
-                        : "text-muted hover:text-foreground hover:bg-white/[0.06] border border-transparent"
+                        : "text-muted hover:text-foreground hover:bg-surface-hover border border-transparent"
                     )}
                   >
                     <Icon
@@ -313,16 +313,16 @@ export function AppShell({ children }: AppShellProps) {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
-                className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-white/15 rounded-t-3xl shadow-2xl flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden focus:outline-none"
+                className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-border rounded-t-3xl shadow-2xl flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden focus:outline-none"
               >
-                <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                <div className="flex items-center justify-between pb-2 border-b border-border">
                   <span className="text-sm font-black tracking-tight text-foreground">
                     {t["nav.menu"] || "Menu"}
                   </span>
                   <button
                     type="button"
                     onClick={() => setMobileOpen(false)}
-                    className="min-w-[44px] min-h-[44px] rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors flex items-center justify-center"
+                    className="min-w-[44px] min-h-[44px] rounded-xl text-muted hover:text-foreground hover:bg-surface-hover transition-colors flex items-center justify-center"
                     aria-label="Close menu"
                   >
                     <X className="w-5 h-5" />
@@ -385,7 +385,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* 3. MAIN CONTENT COLUMN: SLIM TOP BAR + FLUID MAIN CONTENT AREA */}
         <div className="flex-1 flex flex-col min-w-0 min-h-screen">
           {/* SLIM TOP BAR (h-14) */}
-          <header className="sticky top-0 z-30 h-14 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl flex items-center justify-between gap-2 px-3 md:px-4 shrink-0 shadow-xs">
+          <header className="sticky top-0 z-30 h-14 w-full border-b border-border bg-surface flex items-center justify-between gap-2 px-3 md:px-4 shrink-0 shadow-xs">
             {/* Left: MeshMat Logo + Current Page Title */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <Link
@@ -434,7 +434,7 @@ export function AppShell({ children }: AppShellProps) {
                   onClick={() => setSettingsOpen(true)}
                   title="Settings & Calibration"
                   aria-label="Open settings"
-                  className="w-9 h-9 rounded-xl border border-white/10 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
+                  className="w-9 h-9 rounded-xl border border-border bg-surface-2 hover:bg-surface-hover hover:border-amber-400/50 transition-colors flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
                 >
                   <Settings className="w-4 h-4 text-foreground/80 hover:rotate-45 transition-transform" />
                 </button>
@@ -444,7 +444,7 @@ export function AppShell({ children }: AppShellProps) {
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl border border-white/10 bg-surface-2 text-muted hover:text-foreground transition-colors flex items-center justify-center shrink-0"
+                className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl border border-border bg-surface-2 text-muted hover:text-foreground transition-colors flex items-center justify-center shrink-0"
                 aria-label="Open menu"
               >
                 <Menu className="w-5 h-5" />

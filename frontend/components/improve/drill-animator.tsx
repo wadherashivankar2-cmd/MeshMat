@@ -135,8 +135,8 @@ export function DrillAnimator({
             </h2>
 
             {/* Match Benefit Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-emerald-500/10 border border-emerald-400/40 text-emerald-300 font-black text-sm shadow-[0_0_15px_rgba(16,185,129,0.25)]">
-              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary font-black text-sm shadow-[0_0_15px_rgba(16,185,129,0.18)]">
+              <Sparkles className="w-4 h-4 text-primary shrink-0" />
               <span>{drill.benefitBadge}</span>
             </div>
 
@@ -155,7 +155,7 @@ export function DrillAnimator({
               </div>
 
               {/* Target Player Pin Badge */}
-              <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-slate-950/90 border border-white/20 backdrop-blur-md text-[11px] font-bold text-foreground flex items-center gap-1.5 shadow-lg">
+              <div className="dark-surface absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-slate-950/90 border border-white/20 backdrop-blur-md text-[11px] font-bold text-foreground flex items-center gap-1.5 shadow-lg">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                 <span>
                   {selectedPlayerNumber ? `#${selectedPlayerNumber} ` : ""}
@@ -214,7 +214,7 @@ export function DrillAnimator({
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold border border-white/10 bg-surface-2 hover:bg-white/10 text-foreground flex items-center justify-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold border border-border bg-surface-2 hover:bg-surface-hover text-foreground flex items-center justify-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 title={isPlaying ? "Pause drill loop" : "Play drill loop"}
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-primary" />}
@@ -228,7 +228,7 @@ export function DrillAnimator({
                   onClick={() => setSpeed(0.5)}
                   className={cn(
                     "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    speed === 0.5 ? "bg-primary text-slate-950 shadow-sm" : "text-muted hover:text-foreground"
+                    speed === 0.5 ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="0.5x Slow-Motion Analysis"
                 >
@@ -239,7 +239,7 @@ export function DrillAnimator({
                   onClick={() => setSpeed(1)}
                   className={cn(
                     "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    speed === 1 ? "bg-primary text-slate-950 shadow-sm" : "text-muted hover:text-foreground"
+                    speed === 1 ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="1x Match Speed"
                 >

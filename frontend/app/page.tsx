@@ -181,7 +181,7 @@ export default function HomePage() {
             )}
           </h1>
 
-          <p className="text-base sm:text-lg text-[#8B98A5] font-normal leading-relaxed max-w-lg text-center">
+          <p className="text-base sm:text-lg text-muted font-normal leading-relaxed max-w-lg text-center">
             {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
           </p>
 
@@ -216,9 +216,9 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="h-[52px] px-7 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[16px] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-[52px] px-7 rounded-2xl border border-border bg-surface-2 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[16px] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
-                  <Users className="w-4 h-4 text-emerald-400" />
+                  <Users className="w-4 h-4 text-primary" />
                   <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
                 </button>
               </ClickMomentum>
@@ -236,14 +236,14 @@ export default function HomePage() {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-[52px] flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-[#0F141B]/90 backdrop-blur-md border border-white/15 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/40 shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
+                className="h-[52px] flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
               />
               <button
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length < 4}
-                className={`h-[52px] px-7 rounded-2xl backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] border text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
-                  ? "bg-emerald-500/20 border-emerald-400/80 text-emerald-200 shadow-[0_6px_20px_rgba(16,185,129,0.28)] hover:bg-emerald-500/30 hover:-translate-y-0.5 active:scale-[0.98]"
-                  : "bg-surface-2/90 border-white/15 text-foreground hover:bg-white/[0.1] hover:border-emerald-400/70"
+                className={`h-[52px] px-7 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
+                  ? "bg-primary-subtle border-primary text-primary shadow-[0_6px_20px_rgba(16,185,129,0.22)] hover:bg-primary/20 hover:-translate-y-0.5 active:scale-[0.98]"
+                  : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
                   }`}
               >
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
@@ -280,7 +280,7 @@ export default function HomePage() {
       </motion.div>
 
       {/* 3-STEP STRIP AT THE BOTTOM OF THE HERO */}
-      <section className="w-full border-t border-white/10 bg-[#0F141B]/95 backdrop-blur-md px-6 sm:px-10 lg:px-16 py-2.5 relative z-20 shrink-0">
+      <section className="w-full border-t border-border bg-surface px-6 sm:px-10 lg:px-16 py-2.5 relative z-20 shrink-0">
         <div className="max-w-7xl mx-auto grid grid-cols-3 gap-4 items-center">
           <ClickMomentum className="min-w-0">
             <div className="flex items-center gap-3 cursor-pointer">
@@ -291,7 +291,7 @@ export default function HomePage() {
                 <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
                   {t["home.stepRoles"] || "Assign Roles"}
                 </span>
-                <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                <span className="hidden sm:block text-[11px] text-muted truncate">
                   {t["home.stepRolesDesc"] || "Field starting XI"}
                 </span>
               </div>
@@ -307,7 +307,7 @@ export default function HomePage() {
                 <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
                   {t["home.stepManager"] || "Pick Manager"}
                 </span>
-                <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                <span className="hidden sm:block text-[11px] text-muted truncate">
                   {t["home.stepManagerDesc"] || "Match philosophy"}
                 </span>
               </div>
@@ -323,7 +323,7 @@ export default function HomePage() {
                 <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
                   {t["home.stepSimulate"] || "Simulate Tactics"}
                 </span>
-                <span className="hidden sm:block text-[11px] text-[#8B98A5] truncate">
+                <span className="hidden sm:block text-[11px] text-muted truncate">
                   {t["home.stepSimulateDesc"] || "Test passing sequences"}
                 </span>
               </div>

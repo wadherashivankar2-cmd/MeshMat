@@ -15,6 +15,7 @@ const config: Config = {
         surface: {
           DEFAULT: "var(--surface)",
           2: "var(--surface-2)",
+          muted: "var(--surface-2)",
           hover: "var(--surface-hover)",
         },
         border: {
@@ -22,6 +23,7 @@ const config: Config = {
           subtle: "var(--border-subtle)",
         },
         foreground: "var(--text)",
+        "on-surface": "var(--text)",
         muted: {
           DEFAULT: "var(--text-muted)",
         },
@@ -30,6 +32,7 @@ const config: Config = {
           hover: "var(--primary-hover)",
           subtle: "var(--primary-subtle)",
         },
+        "on-primary": "var(--on-primary)",
         accent: {
           DEFAULT: "var(--accent)",
           subtle: "var(--accent-subtle)",

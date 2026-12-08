@@ -21,7 +21,7 @@ export function Credits({ variant = "section" }: CreditsProps) {
 
   if (variant === "footer") {
     return (
-      <footer className="w-full max-w-4xl mx-auto mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+      <footer className="w-full max-w-4xl mx-auto mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
         <a
           href={STATSBOMB_URL}
           target="_blank"
@@ -42,17 +42,17 @@ export function Credits({ variant = "section" }: CreditsProps) {
           )}
           <span>{statement}</span>
         </a>
-        <span className="font-mono text-[10px] opacity-80">{COMPETITIONS_SUMMARY}</span>
+        <span className="font-mono text-[10px]">{COMPETITIONS_SUMMARY}</span>
       </footer>
     );
   }
 
   return (
-    <div className="space-y-2.5 pt-3 border-t border-white/10" data-testid="data-credits-section">
+    <div className="space-y-2.5 pt-3 border-t border-border" data-testid="data-credits-section">
       <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted">
         {title}
       </h3>
-      <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-2 text-xs text-muted">
+      <div className="p-4 rounded-2xl bg-surface-2 border border-border space-y-2 text-xs text-muted">
         <a
           href={STATSBOMB_URL}
           target="_blank"
@@ -73,7 +73,7 @@ export function Credits({ variant = "section" }: CreditsProps) {
           )}
           <span>{statement}</span>
         </a>
-        <p className="text-[11px] font-mono text-muted/90">{COMPETITIONS_SUMMARY}</p>
+        <p className="text-[11px] font-mono text-muted">{COMPETITIONS_SUMMARY}</p>
       </div>
     </div>
   );

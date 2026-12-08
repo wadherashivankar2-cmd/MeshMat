@@ -983,13 +983,13 @@ export default function SquadPage() {
       </div>
 
       {/* COMPACT FLOATING TOP HUD STRIP */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-2xl border border-white/15 bg-slate-950/80 backdrop-blur-xl shadow-lg">
+      <div className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-2xl border border-border bg-surface shadow-lg">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-primary flex items-center justify-center text-slate-950 font-black text-xs shadow-md">
             M
           </div>
           <div className="flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-black tracking-tight text-white">
+            <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground">
               {t["title.squad"] || t["squad.title"] || t.squadTitle || "Tactical Squad Board"}
             </h1>
           </div>
@@ -1026,7 +1026,7 @@ export default function SquadPage() {
             size="sm"
             aria-label="Sync team roster"
             onClick={() => fetchSquadData(currentTeamId)}
-            className="gap-1 text-xs text-muted hover:text-white min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2"
+            className="gap-1 text-xs text-muted hover:text-foreground min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2"
             title="Sync team roster & layout"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -1064,10 +1064,10 @@ export default function SquadPage() {
       ) : null}
 
       {/* TACTILE DRAGGABLE ARMBAND DOCK (Captain C & Vice-Captain VC) */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/85 backdrop-blur-xl shadow-lg">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-2xl border border-border bg-surface shadow-lg">
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-          <span className="text-xs font-black uppercase tracking-wider text-white">
+          <span className="text-xs font-black uppercase tracking-wider text-foreground">
             Leadership Armband Dock
           </span>
           <span className="text-[11px] text-muted hidden md:inline font-medium">
@@ -1117,7 +1117,7 @@ export default function SquadPage() {
               <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 leading-tight">
                 {t["squad.captain"] || "Captain"}
               </span>
-              <span className="text-[11px] font-bold text-white max-w-[110px] truncate leading-tight">
+              <span className="text-[11px] font-bold text-foreground max-w-[110px] truncate leading-tight">
                 {currentCaptain ? currentCaptain.name : "Unassigned"}
               </span>
             </div>
@@ -1164,7 +1164,7 @@ export default function SquadPage() {
               <span className="text-[9px] font-black uppercase tracking-wider text-slate-300 leading-tight">
                 {t["squad.viceCaptain"] || "Vice-Captain"}
               </span>
-              <span className="text-[11px] font-bold text-white max-w-[110px] truncate leading-tight">
+              <span className="text-[11px] font-bold text-foreground max-w-[110px] truncate leading-tight">
                 {currentViceCaptain ? currentViceCaptain.name : "Unassigned"}
               </span>
             </div>
@@ -1182,7 +1182,7 @@ export default function SquadPage() {
           <button
             type="button"
             onClick={() => setActiveArmbandRole(null)}
-            className="text-[10px] uppercase font-black text-amber-300 hover:text-white min-h-[44px] sm:min-h-0 px-3 py-1 sm:px-2 sm:py-0.5 rounded bg-slate-950/80 border border-amber-400/40 hover:border-white transition-colors"
+            className="text-[10px] uppercase font-black text-warn hover:text-foreground min-h-[44px] sm:min-h-0 px-3 py-1 sm:px-2 sm:py-0.5 rounded bg-surface border border-warn/40 hover:border-foreground transition-colors"
           >
             Cancel
           </button>
@@ -1205,10 +1205,10 @@ export default function SquadPage() {
             </div>
             <div data-testid="squad-ovr-bar" className="flex items-center gap-3">
               {[
-                { label: "GK", val: ov.gk, cls: "text-amber-300", tid: "squad-ovr-gk" },
-                { label: "DEF", val: ov.def, cls: "text-sky-300", tid: "squad-ovr-def" },
-                { label: "MID", val: ov.mid, cls: "text-emerald-300", tid: "squad-ovr-mid" },
-                { label: "ATT", val: ov.att, cls: "text-rose-300", tid: "squad-ovr-att" },
+                { label: "GK", val: ov.gk, cls: "text-warn", tid: "squad-ovr-gk" },
+                { label: "DEF", val: ov.def, cls: "text-accent", tid: "squad-ovr-def" },
+                { label: "MID", val: ov.mid, cls: "text-primary", tid: "squad-ovr-mid" },
+                { label: "ATT", val: ov.att, cls: "text-bad", tid: "squad-ovr-att" },
               ].map((line) => (
                 <div key={line.label} className="flex items-center gap-1">
                   <span className="text-muted text-xs">{line.label}</span>
@@ -1222,8 +1222,8 @@ export default function SquadPage() {
                 className={cn(
                   "px-2 py-0.5 rounded-lg font-black text-xs",
                   ov.formationFitPct >= 90
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-amber-500/20 text-amber-300"
+                    ? "bg-surface-2 border border-primary/40 text-primary"
+                    : "bg-surface-2 border border-warn/40 text-warn"
                 )}
               >
                 {ov.formationFitPct}%
@@ -1236,7 +1236,7 @@ export default function SquadPage() {
       {/* PITCH & SIDE PANEL LAYOUT */}
       <div className="w-full flex flex-col lg:flex-row gap-3 items-stretch">
         {/* Pitch Container: zero margin inside stadium card, fills viewport height while allowing bench scroll below */}
-        <div className="flex-1 min-h-[650px] sm:min-h-[560px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
+        <div className="dark-surface flex-1 min-h-[650px] sm:min-h-[560px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
           <TacticalPitch
             roster={roster}
             pitchAssignments={pitchAssignments}
@@ -1263,18 +1263,18 @@ export default function SquadPage() {
         </div>
 
         {/* Side Panel: 240px wide on desktop */}
-        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-3 rounded-2xl bg-[#0F141B] border border-white/[0.07] shadow-xl overflow-y-auto space-y-3">
+        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-3 rounded-2xl bg-surface border border-border shadow-xl overflow-y-auto space-y-3">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
               <div>
                 <h2 className="text-sm font-bold text-foreground">Squad Controls</h2>
-                <p className="text-[11px] text-[#8B98A5]">Formation & Lineup</p>
+                <p className="text-[11px] text-muted">Formation & Lineup</p>
               </div>
               <span className={cn(
                 "text-xs font-mono font-bold px-2.5 py-1 rounded-full border",
                 Object.keys(pitchAssignments).length === 11
-                  ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                  : "bg-white/5 text-[#8B98A5] border-white/10"
+                  ? "bg-surface-2 text-primary border-primary/40"
+                  : "bg-surface-2 text-muted border-border"
               )}>
                 {Object.keys(pitchAssignments).length}/11 {t["squad.fielded"] || "Fielded"}
               </span>
@@ -1282,7 +1282,7 @@ export default function SquadPage() {
 
             {/* Formation Picker */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#8B98A5]">{t["squad.formation"] || "Formation"}</label>
+              <label className="text-xs font-semibold text-muted">{t["squad.formation"] || "Formation"}</label>
               <select
                 aria-label="Formation"
                 value={formationId}
@@ -1291,10 +1291,10 @@ export default function SquadPage() {
                   const f = FORMATIONS[fId];
                   if (f) handleFormationSelect(fId, f.slots.map((s) => ({ ...s })));
                 }}
-                className="w-full h-11 px-2.5 text-xs font-bold font-mono rounded-xl border border-white/[0.07] bg-[#161D27] text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer text-ellipsis whitespace-nowrap overflow-hidden"
+                className="w-full h-11 px-2.5 text-xs font-bold font-mono rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer text-ellipsis whitespace-nowrap overflow-hidden"
               >
                 {Object.values(FORMATIONS).map((f) => (
-                  <option key={f.id} value={f.id} className="bg-[#161D27] text-foreground py-1">
+                  <option key={f.id} value={f.id} className="bg-surface-2 text-foreground py-1">
                     {f.name}
                   </option>
                 ))}
@@ -1352,7 +1352,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleClearPitch}
                 disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-white/15 bg-surface/85 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.06] hover:border-red-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-[#8B98A5] hover:text-red-400 font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-border bg-surface-2 shadow-sm hover:bg-surface-hover hover:border-bad/70 hover:-translate-y-0.5 active:scale-[0.98] text-muted hover:text-bad font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -1369,7 +1369,7 @@ export default function SquadPage() {
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.07] text-[11px] text-[#8B98A5] leading-relaxed">
+            <div className="p-3 rounded-xl bg-surface-2 border border-border text-[11px] text-muted leading-relaxed">
               💡 Tap any empty slot on the pitch to add or assign a player.
             </div>
           </div>

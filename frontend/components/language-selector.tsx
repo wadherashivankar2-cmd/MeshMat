@@ -164,8 +164,8 @@ export function LanguageSelector({
           className={cn(
             "flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl border transition-all select-none text-xs font-semibold",
             isOpen
-              ? "bg-amber-400/20 border-amber-400/80 text-amber-300 ring-1 ring-amber-400/40"
-              : "bg-surface-2 hover:bg-white/[0.08] border-white/10 text-muted hover:text-foreground"
+              ? "bg-amber-400/20 border-amber-400/80 text-warn ring-1 ring-amber-400/40"
+              : "bg-surface-2 hover:bg-surface-hover border-border text-muted hover:text-foreground"
           )}
           title={`Language: ${activeOption.label}`}
           aria-label="Select preferred language"
@@ -181,7 +181,7 @@ export function LanguageSelector({
         </button>
 
         {isOpen && (
-          <div className="absolute end-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl z-[80] p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute end-0 mt-2 w-72 max-h-96 rounded-2xl bg-surface border border-border shadow-2xl backdrop-blur-2xl z-[80] p-2 flex flex-col space-y-2 animate-in fade-in zoom-in-95 duration-150">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute start-3 top-3 text-muted" />
               <input
@@ -190,7 +190,7 @@ export function LanguageSelector({
                 placeholder="Search 100+ languages..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full ps-9 pe-3 py-2 text-xs rounded-xl bg-surface-2 border border-white/10 text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
+                className="w-full ps-9 pe-3 py-2 text-xs rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted focus:outline-none focus:border-amber-400"
               />
             </div>
             {activeLocaleStatus === "machine" && (
@@ -212,7 +212,7 @@ export function LanguageSelector({
                     className={cn(
                       "w-full text-start px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors",
                       isSelected
-                        ? "bg-amber-400/15 text-amber-300 font-bold border border-amber-400/30"
+                        ? "bg-amber-400/15 text-warn font-bold border border-amber-400/30"
                         : "hover:bg-white/[0.06] text-foreground"
                     )}
                   >
@@ -244,7 +244,7 @@ export function LanguageSelector({
             <span>{label}</span>
           </label>
           {!hideSublines && (
-            <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
+            <span className="text-[10px] font-mono font-bold text-foreground uppercase tracking-wider">
               Languages
             </span>
           )}
@@ -259,7 +259,7 @@ export function LanguageSelector({
           "w-full h-14 px-4 rounded-2xl border text-start flex items-center justify-between transition-all duration-200 select-none",
           isOpen
             ? "border-amber-400 bg-surface-2 ring-2 ring-amber-400/20 shadow-lg"
-            : "border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
+            : "border-border bg-surface-2 hover:bg-surface-hover text-foreground"
         )}
       >
         <div className="flex items-center gap-3 truncate">

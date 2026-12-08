@@ -100,11 +100,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         aria-modal="true"
         aria-label={t["settings.title"] || "Settings & About"}
         tabIndex={-1}
-        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-white/15 shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default focus:outline-none"
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-border shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+        <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-primary-subtle text-primary border border-primary/40 flex items-center justify-center shadow-sm">
               <Settings className="w-5 h-5" />
@@ -230,10 +230,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         <div className="space-y-3 pt-2 border-t border-white/10">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-amber-400" />
+              <Sliders className="w-3.5 h-3.5 text-warn" />
               <span>{t["settings.sensitivity"] || "Tactical Sensitivity"}</span>
             </h3>
-            <span className="text-xs font-mono font-black text-amber-400">
+            <span className="text-xs font-mono font-black text-warn">
               {tacticalSensitivity}% • {getSensitivityLabel(tacticalSensitivity)}
             </span>
           </div>
@@ -303,7 +303,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 onClose();
                 router.push("/");
               }}
-              className="px-4 font-bold text-xs rounded-xl border-red-500/40 text-red-400 hover:bg-red-500/10 hover:border-red-400 gap-1.5"
+              className="px-4 font-bold text-xs rounded-xl border-bad/40 text-bad hover:bg-bad/10 hover:border-bad gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Leave team</span>

@@ -48,7 +48,7 @@
   position: relative;
   overflow: hidden;
   background-color: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
   border-radius: 1rem;
   backdrop-filter: blur(16px);
@@ -56,10 +56,18 @@
   transition: all 200ms ease-out;
 }
 
+[data-theme="light"] .card-metallic {
+  box-shadow: var(--card-shadow);
+}
+
 .card-metallic:hover {
   border-color: rgba(251, 191, 36, 0.75);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 28px -4px rgba(251, 191, 36, 0.22);
   background-color: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme="light"] .card-metallic:hover {
+  background-color: var(--surface-hover);
 }
 
 .card-metallic::after {
@@ -148,6 +156,19 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   transform: translateY(-2px);
   border-color: rgba(251, 191, 36, 0.75);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 28px -4px rgba(251, 191, 36, 0.22);
+}
+
+/* Shared wrapper for intentionally dark panels (pitch, hero art panel, photo overlay) */
+.dark-surface {
+  --surface: #0F141B;
+  --surface-2: #161D27;
+  --surface-hover: #1E2735;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text: #F8FAFC;
+  --text-muted: #94A3B8;
+  --primary: #10B981;
+  color: var(--text);
 }
 
 /* Position-Colored Glow Rings */

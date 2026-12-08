@@ -252,7 +252,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
 
         {/* Live Overall Rating Preview */}
         <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
-          <span className="text-xs font-bold text-emerald-300">Live Overall Preview ({position || "CM"})</span>
+          <span className="text-xs font-bold text-primary">Live Overall Preview ({position || "CM"})</span>
           <span
             data-testid="form-ovr-preview"
             className="px-2.5 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-sm tabular-nums"

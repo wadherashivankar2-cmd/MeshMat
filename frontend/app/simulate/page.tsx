@@ -477,8 +477,8 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   stacked?: boolean;
 }) {
   const sides = [
-    { label: ownLabel, color: "#22D3EE", data: own },
-    { label: oppLabel, color: "#FBBF24", data: opp },
+    { label: ownLabel, color: "var(--accent)", data: own },
+    { label: oppLabel, color: "var(--warn)", data: opp },
   ] as const;
 
   return (
@@ -535,9 +535,9 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
             className={cn(
               "px-1.5 py-0.5 rounded font-bold border",
               ownManagerFit > 0
-                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                ? "bg-surface-2 text-primary border-primary/40"
                 : ownManagerFit < 0
-                  ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                  ? "bg-surface-2 text-warn border-warn/40"
                   : "bg-white/10 text-muted border-white/15"
             )}
           >
@@ -4236,13 +4236,13 @@ export default function SimulatePage() {
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
-                  className="px-2 lg:px-1.5 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[11px] font-mono font-black flex items-center gap-1 whitespace-nowrap"
+                  className="px-2 lg:px-1.5 py-0.5 rounded-lg bg-surface-2 border border-border text-[11px] font-mono font-black flex items-center gap-1 whitespace-nowrap"
                 >
-                  <span className="text-[#22D3EE]">{t["simulate.own"] || "Own"}</span>
+                  <span className="text-accent">{t["simulate.own"] || "Own"}</span>
                   <span className="text-foreground">{displayOwnScore}</span>
                   <span className="text-muted">-</span>
                   <span className="text-foreground">{displayOppScore}</span>
-                  <span className="text-[#FBBF24]">{t["simulate.opp"] || "Opp"}</span>
+                  <span className="text-warn">{t["simulate.opp"] || "Opp"}</span>
                 </div>
                 <button
                   type="button"
@@ -4269,7 +4269,7 @@ export default function SimulatePage() {
                     onClick={() => setSpeed(1)}
                     className={cn(
                       "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded text-[10px] font-bold border",
-                      speed === 1 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
+                      speed === 1 ? "bg-primary text-on-primary border-primary" : "border-border text-muted"
                     )}
                   >
                     1x
@@ -4280,7 +4280,7 @@ export default function SimulatePage() {
                     onClick={() => setSpeed(2)}
                     className={cn(
                       "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded text-[10px] font-bold border",
-                      speed === 2 ? "bg-primary text-slate-950 border-primary" : "border-white/10 text-muted"
+                      speed === 2 ? "bg-primary text-on-primary border-primary" : "border-border text-muted"
                     )}
                   >
                     2x
@@ -5413,7 +5413,7 @@ export default function SimulatePage() {
                           <div
                             style={{ width: "clamp(20px, 3.8cqi, 38px)", height: "clamp(20px, 3.8cqi, 38px)" }}
                             className={cn(
-                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-500/90 flex items-center justify-center font-bold text-[clamp(9px,1.2cqi,11px)] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-700 flex items-center justify-center font-bold text-[clamp(9px,1.2cqi,11px)] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
                               displayBlockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
                               displayInterceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
@@ -5467,7 +5467,7 @@ export default function SimulatePage() {
                   <span className="w-2 h-2 rounded-full bg-[#FBBF24]" />
                   <span>Opp</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+                <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-primary/40 text-primary">
                   {currentStep?.phase || "Buildup"}
                 </span>
               </div>
@@ -5560,7 +5560,7 @@ export default function SimulatePage() {
                     <span>Opp</span>
                   </span>
                 </div>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-surface-2 border border-primary/40 text-primary shrink-0">
                   {currentStep?.phase || "Buildup"}
                 </span>
               </div>
@@ -5575,9 +5575,9 @@ export default function SimulatePage() {
                   className={cn(
                     "px-1.5 py-0.5 rounded font-bold border",
                     ownManagerFit > 0
-                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                      ? "bg-surface-2 text-primary border-primary/40"
                       : ownManagerFit < 0
-                        ? "bg-amber-500/15 text-amber-200/80 border-amber-400/30"
+                        ? "bg-surface-2 text-warn border-warn/40"
                         : "bg-white/10 text-muted border-white/15"
                   )}
                 >
@@ -5655,7 +5655,7 @@ export default function SimulatePage() {
                       className="w-6 h-6 rounded-md border border-amber-400/50 shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black text-amber-400 uppercase truncate">{currentActiveManager.manager}</p>
+                      <p className="text-[10px] font-black text-warn uppercase truncate">{currentActiveManager.manager}</p>
                       <p className="text-[9px] text-foreground/75 truncate">{currentActiveManager.instruction}</p>
                     </div>
                   </div>
@@ -5719,7 +5719,7 @@ export default function SimulatePage() {
                       <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
                         <span
                           data-testid="style-override-note"
-                          className="text-xs text-amber-300/90 leading-snug"
+                          className="text-xs text-warn leading-snug"
                         >
                           {`Style override (manager: ${mgr.name})`}
                         </span>

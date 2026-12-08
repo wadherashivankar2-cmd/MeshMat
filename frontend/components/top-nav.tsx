@@ -32,7 +32,7 @@ export function TopNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-surface/90 backdrop-blur-xl shadow-lg shadow-black/25">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-surface shadow-lg shadow-black/25">
         <div className="w-full max-w-none px-0 py-2.5 sm:py-3 h-16 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar">
           {/* Left: Brand Identity & Active Team Badge */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
@@ -48,7 +48,7 @@ export function TopNav() {
             </Link>
 
             {hasActiveSession && session?.team && (
-              <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-white/10 shrink-0">
+              <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-border shrink-0">
                 <span className="text-xs sm:text-sm font-bold text-foreground truncate max-w-[140px] md:max-w-[180px]">
                   {session.team.name}
                 </span>
@@ -73,7 +73,7 @@ export function TopNav() {
                       "flex items-center gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 select-none shrink-0 whitespace-nowrap",
                       active
                         ? "bg-surface-2 text-primary font-black border border-primary/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_16px_rgba(16,185,129,0.22)] -translate-y-0.5"
-                        : "text-muted hover:text-foreground hover:bg-white/[0.06] hover:border-amber-400/60 border border-white/10 hover:-translate-y-0.5"
+                        : "text-muted hover:text-foreground hover:bg-surface-hover hover:border-amber-400/60 border border-border hover:-translate-y-0.5"
                     )}
                   >
                     <Icon className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0", active ? "text-primary" : "text-muted")} />

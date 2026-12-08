@@ -123,7 +123,7 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
         tabIndex={-1}
         aria-labelledby={title ? "sheet-title" : undefined}
         className={cn(
-          "relative z-10 w-full max-w-lg bg-surface/95 border border-white/15 rounded-t-2xl sm:rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)] p-6",
+          "relative z-10 w-full max-w-lg bg-surface border border-border rounded-t-2xl sm:rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)] p-6",
           "max-h-[90vh] overflow-y-auto card-metallic focus:outline-none",
           "animate-in fade-in-0 zoom-in-95 duration-200",
           className
