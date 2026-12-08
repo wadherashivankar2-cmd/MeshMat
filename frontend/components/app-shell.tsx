@@ -261,10 +261,10 @@ export function AppShell({ children }: AppShellProps) {
                     href={item.href}
                     title={item.label}
                     className={cn(
-                      "relative flex items-center h-[44px] rounded-[12px] transition-all duration-150 group select-none",
+                      "relative flex items-center h-[44px] rounded-control transition-all duration-150 group select-none",
                       isCollapsed
                         ? "justify-center w-[48px] mx-auto"
-                        : "gap-3 px-3 w-full text-[14px] font-semibold",
+                        : "gap-3 px-3 w-full text-sm font-semibold",
                       active
                         ? cn(
                           "bg-primary/15 text-primary font-bold border border-primary/30 shadow-xs",
@@ -280,7 +280,7 @@ export function AppShell({ children }: AppShellProps) {
                       )}
                     />
                     {!isCollapsed && (
-                      <span className="truncate text-[14px]">{item.label}</span>
+                      <span className="truncate text-sm">{item.label}</span>
                     )}
                   </Link>
                 );
@@ -355,7 +355,7 @@ export function AppShell({ children }: AppShellProps) {
                         }}
                         title={rawTeamName}
                         aria-label={`Active team: ${rawTeamName}`}
-                        className="min-h-[44px] text-xs font-black justify-center"
+                        className="min-h-[44px] text-sm font-black justify-center"
                       >
                         <span className="truncate">{shortTeamName}</span>
                       </Button>
@@ -368,7 +368,7 @@ export function AppShell({ children }: AppShellProps) {
                         setSettingsOpen(true);
                       }}
                       className={cn(
-                        "min-h-[44px] text-xs font-bold justify-center gap-2",
+                        "min-h-[44px] text-sm font-bold justify-center gap-2",
                         !(hasTeam && !isHome) && "col-span-2"
                       )}
                     >
@@ -422,7 +422,7 @@ export function AppShell({ children }: AppShellProps) {
                     onClick={() => setJoinTeamModalOpen(true)}
                     title={rawTeamName}
                     aria-label={`Active team: ${rawTeamName}`}
-                    className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm min-h-[44px] max-w-[160px]"
+                    className="text-sm px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm min-h-[44px] max-w-[160px]"
                   >
                     <span className="truncate">{shortTeamName}</span>
                   </Button>
@@ -481,7 +481,7 @@ export function AppShell({ children }: AppShellProps) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 text-[10px] font-bold transition-colors",
+                    "flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 text-xs font-bold transition-colors",
                     active ? "text-primary" : "text-muted hover:text-foreground"
                   )}
                 >

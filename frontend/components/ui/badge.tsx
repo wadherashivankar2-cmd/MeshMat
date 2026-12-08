@@ -33,7 +33,7 @@ export function Badge({ className, variant = "default", size = "sm", children, .
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border tracking-wide uppercase font-mono select-none transition-all duration-200 backdrop-blur-md shadow-sm",
+        "inline-flex items-center gap-1.5 rounded-badge border tracking-wide uppercase font-mono select-none transition-all duration-200 backdrop-blur-md shadow-sm",
         "hover:-translate-y-0.5 hover:scale-105",
         variantStyles,
         sizeStyles,

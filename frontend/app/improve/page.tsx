@@ -101,7 +101,7 @@ export default function ImprovePage() {
           comment: `Individual improvement prescription: ${selectedDrill.title} (${selectedDrill.benefitBadge})`,
           visibility: "team",
         });
-      } catch (err) {}
+      } catch (err) { }
 
       setLoggedNotification(`✓ Logged: ${selectedPlayer.name} → ${selectedDrill.title}`);
       setTimeout(() => setLoggedNotification(null), 4000);
@@ -147,7 +147,7 @@ export default function ImprovePage() {
           <div>
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight flex items-center gap-2">
               {t["title.improve"] || t["improve.title"] || t.titleImprove || "Improve"}
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40">
+              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
                 Drills
               </span>
             </h1>
@@ -160,7 +160,7 @@ export default function ImprovePage() {
             <Button
               variant="ghost"
               size="sm"
-              className="min-h-[44px] sm:min-h-0 text-xs font-bold gap-1.5 border border-white/10 hover:border-primary/50 text-foreground"
+              className="min-h-[44px] sm:min-h-0 text-sm font-bold gap-1.5 border border-white/10 hover:border-primary/50 text-foreground"
             >
               <Target className="w-3.5 h-3.5 text-primary" />
               <span>{t["title.training"] || t["training.title"] || "Training Ground"}</span>
@@ -174,7 +174,7 @@ export default function ImprovePage() {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl">
         {/* Player Roster Dropdown */}
         <div className="md:col-span-4 space-y-1.5">
-          <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+          <label className="text-sm font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-primary" />
             Player
           </label>
@@ -194,7 +194,7 @@ export default function ImprovePage() {
 
         {/* Custom Weakness Natural Language Input */}
         <div className="md:col-span-8 space-y-1.5">
-          <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+          <label className="text-sm font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Search className="w-3.5 h-3.5 text-amber-400" />
             Weakness
           </label>
@@ -224,7 +224,7 @@ export default function ImprovePage() {
               variant="primary"
               size="md"
               disabled={isLogging}
-              className="text-xs font-black gap-1.5 shrink-0"
+              className="text-sm font-black gap-1.5 shrink-0"
             >
               <Zap className="w-3.5 h-3.5 text-slate-950" />
               <span>{isLogging ? (t["improve.saving"] || "Logging...") : (t["improve.logWeakness"] || t.btnLogWeakness || "Log Weakness")}</span>
@@ -279,7 +279,7 @@ export default function ImprovePage() {
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
                 className={cn(
-                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-xl text-xs font-bold transition-all duration-150 active:scale-[0.97] whitespace-nowrap border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control text-sm font-bold transition-all duration-150 active:scale-[0.97] whitespace-nowrap border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   activeCategory === cat
                     ? "bg-primary text-on-primary border-primary shadow-sm font-black"
                     : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
@@ -333,11 +333,11 @@ export default function ImprovePage() {
                 >
                   {/* Top Badge: Number & Category */}
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold text-muted px-2 py-0.5 rounded-md bg-surface-2 border border-border">
+                    <span className="text-xs font-mono font-bold text-muted px-2 py-0.5 rounded-badge bg-surface-2 border border-border">
                       #{index + 1} • {drill.category}
                     </span>
                     {isSelected && (
-                      <span className="text-[10px] font-mono font-bold text-primary px-2 py-0.5 rounded-full bg-primary/20 border border-primary/40 flex items-center gap-1">
+                      <span className="text-xs font-mono font-bold text-primary px-2 py-0.5 rounded-badge bg-primary/20 border border-primary/40 flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                         ACTIVE
                       </span>
@@ -353,10 +353,10 @@ export default function ImprovePage() {
 
                   {/* Match Benefit Pill */}
                   <div className="pt-2 border-t border-border flex items-center justify-between">
-                    <span className="text-[11px] font-black font-mono text-primary">
+                    <span className="text-xs font-black font-mono text-primary">
                       {drill.benefitBadge}
                     </span>
-                    <span className="text-[10px] font-mono text-muted">
+                    <span className="text-xs font-mono text-muted">
                       {drill.duration}m
                     </span>
                   </div>

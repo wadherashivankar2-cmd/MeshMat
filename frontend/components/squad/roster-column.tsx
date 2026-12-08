@@ -114,7 +114,7 @@ export function RosterColumn({
               key={f}
               onClick={() => setFilter(f)}
               className={cn(
-                "px-2.5 py-1 rounded-md text-[11px] font-mono font-medium transition-colors shrink-0",
+                "px-2.5 py-1 rounded-control text-sm font-mono font-medium transition-colors shrink-0",
                 filter === f
                   ? "bg-primary text-slate-950 font-bold shadow-xs"
                   : "bg-surface-2 text-muted hover:text-foreground hover:bg-surface-hover"
@@ -128,7 +128,7 @@ export function RosterColumn({
 
       {/* Selected Slot Notice on Mobile */}
       {selectedSlotId && (
-        <div className="px-3 py-1.5 bg-primary/10 border-b border-primary/20 text-[11px] text-primary flex items-center justify-between animate-in fade-in-0">
+        <div className="px-3 py-1.5 bg-primary/10 border-b border-primary/20 text-xs text-primary flex items-center justify-between animate-in fade-in-0">
           <span>Tap a player to assign to selected slot</span>
           <span className="font-mono font-bold uppercase">{selectedSlotId}</span>
         </div>
@@ -191,16 +191,16 @@ export function RosterColumn({
                         {player.name}
                       </span>
                       {player.role && (
-                        <span className="text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded bg-surface border border-white/10 text-muted">
+                        <span className="text-xs font-mono font-semibold px-1.5 py-0.2 rounded-badge bg-surface border border-white/10 text-muted">
                           {player.role}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 mt-1">
-                      <Badge variant="outline" size="sm" className={cn("text-[10px]", avatarRing)}>
+                      <Badge variant="outline" size="sm" className={cn("text-xs", avatarRing)}>
                         {player.position}
                       </Badge>
-                      <span className="text-[10px] font-mono text-muted uppercase font-semibold">
+                      <span className="text-xs font-mono text-muted uppercase font-semibold">
                         {player.status}
                       </span>
                     </div>
@@ -210,7 +210,7 @@ export function RosterColumn({
                 {/* Right: Fielded Status & Tap-to-Assign Action */}
                 <div className="flex items-center gap-1.5 shrink-0">
                   {isFielded ? (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-subtle text-primary border border-primary/20">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold bg-primary-subtle text-primary border border-primary/20">
                       <Check className="w-3 h-3" />
                       <span>XI</span>
                     </span>
@@ -219,7 +219,7 @@ export function RosterColumn({
                       variant="secondary"
                       size="sm"
                       onClick={() => onAssignPlayerToSelectedSlot(player)}
-                      className="text-[10px] h-7 px-2 font-mono"
+                      className="text-sm h-7 px-2 font-mono"
                     >
                       {selectedSlotId ? "Assign" : "Field"}
                     </Button>
@@ -232,7 +232,7 @@ export function RosterColumn({
       </div>
 
       {/* Roster Footer with 40-player limit status */}
-      <div className="p-3 border-t border-border/80 flex items-center justify-between text-[11px] font-mono text-muted">
+      <div className="p-3 border-t border-border/80 flex items-center justify-between text-xs font-mono text-muted">
         <span>Capacity: {roster.length}/40</span>
         <span>Drag or tap to assign</span>
       </div>

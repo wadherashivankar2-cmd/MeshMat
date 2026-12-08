@@ -250,9 +250,9 @@ export default function HomePage() {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-            <p className="text-[11px] text-muted">Codes work on this device.</p>
+            <p className="text-sm text-muted">Codes work on this device.</p>
             {joinError && (
-              <p className="text-[11px] text-red-400 font-medium">{joinError}</p>
+              <p className="text-sm text-red-400 font-medium">{joinError}</p>
             )}
           </div>
         </motion.section>
@@ -291,7 +291,7 @@ export default function HomePage() {
                 <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
                   {t["home.stepRoles"] || "Assign Roles"}
                 </span>
-                <span className="hidden sm:block text-[11px] text-muted truncate">
+                <span className="hidden sm:block text-xs text-muted truncate">
                   {t["home.stepRolesDesc"] || "Field starting XI"}
                 </span>
               </div>
@@ -307,7 +307,7 @@ export default function HomePage() {
                 <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
                   {t["home.stepManager"] || "Pick Manager"}
                 </span>
-                <span className="hidden sm:block text-[11px] text-muted truncate">
+                <span className="hidden sm:block text-xs text-muted truncate">
                   {t["home.stepManagerDesc"] || "Match philosophy"}
                 </span>
               </div>
@@ -323,7 +323,7 @@ export default function HomePage() {
                 <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
                   {t["home.stepSimulate"] || "Simulate Tactics"}
                 </span>
-                <span className="hidden sm:block text-[11px] text-muted truncate">
+                <span className="hidden sm:block text-xs text-muted truncate">
                   {t["home.stepSimulateDesc"] || "Test passing sequences"}
                 </span>
               </div>

@@ -52,7 +52,7 @@ export function TopNav() {
                 <span className="text-xs sm:text-sm font-bold text-foreground truncate max-w-[140px] md:max-w-[180px]">
                   {session.team.name}
                 </span>
-                <Badge variant="primary" size="sm" className="shrink-0 text-[10px] font-mono uppercase">
+                <Badge variant="primary" size="sm" className="shrink-0 text-xs font-mono uppercase">
                   {session.member?.role ?? "Player"}
                 </Badge>
               </div>
@@ -70,7 +70,7 @@ export function TopNav() {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "flex items-center gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 select-none shrink-0 whitespace-nowrap",
+                      "flex items-center gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-control text-sm font-bold transition-all duration-200 select-none shrink-0 whitespace-nowrap",
                       active
                         ? "bg-surface-2 text-primary font-black border border-primary/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_16px_rgba(16,185,129,0.22)] -translate-y-0.5"
                         : "text-muted hover:text-foreground hover:bg-surface-hover hover:border-amber-400/60 border border-border hover:-translate-y-0.5"
@@ -103,7 +103,7 @@ export function TopNav() {
                 variant="ghost"
                 size="sm"
                 onClick={() => logout()}
-                className="text-xs text-muted hover:text-bad px-2 sm:px-3 shrink-0 whitespace-nowrap"
+                className="text-sm text-muted hover:text-bad px-2 sm:px-3 shrink-0 whitespace-nowrap"
                 title="Leave current team session"
               >
                 <LogOut className="w-3.5 h-3.5 mr-1 shrink-0" />
@@ -111,7 +111,7 @@ export function TopNav() {
               </Button>
             ) : (
               <Link href="/" className="shrink-0">
-                <Button variant="primary" size="sm" className="text-xs px-2.5 sm:px-3.5 font-black whitespace-nowrap">
+                <Button variant="primary" size="sm" className="text-sm px-2.5 sm:px-3.5 font-black whitespace-nowrap">
                   <span>Enter Team</span>
                 </Button>
               </Link>

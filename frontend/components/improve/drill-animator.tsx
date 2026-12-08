@@ -120,10 +120,10 @@ export function DrillAnimator({
           <div className="space-y-3 relative z-10">
             {/* Header / Category Badge */}
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono font-bold tracking-wider uppercase px-2.5 py-1 rounded-lg bg-primary/20 text-primary border border-primary/40">
+              <span className="text-xs font-mono font-bold tracking-wider uppercase px-2.5 py-1 rounded-badge bg-primary/20 text-primary border border-primary/40">
                 {drill.category}
               </span>
-              <span className="text-[11px] font-mono text-muted flex items-center gap-1">
+              <span className="text-xs font-mono text-muted flex items-center gap-1">
                 <Activity className="w-3.5 h-3.5 text-amber-400" />
                 {drill.intensity}
               </span>
@@ -149,13 +149,13 @@ export function DrillAnimator({
                 <span className="text-sm font-extrabold text-foreground tracking-tight line-clamp-1">
                   {drill.title}
                 </span>
-                <span className="text-[10px] font-mono font-bold text-primary px-2.5 py-0.5 rounded-full bg-primary/20 border border-primary/40 mt-1">
+                <span className="text-xs font-mono font-bold text-primary px-2.5 py-0.5 rounded-badge bg-primary/20 border border-primary/40 mt-1">
                   {drill.duration}m
                 </span>
               </div>
 
               {/* Target Player Pin Badge */}
-              <div className="dark-surface absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-slate-950/90 border border-white/20 backdrop-blur-md text-[11px] font-bold text-foreground flex items-center gap-1.5 shadow-lg">
+              <div className="dark-surface absolute bottom-2 left-2 px-2.5 py-1 rounded-badge bg-slate-950/90 border border-white/20 backdrop-blur-md text-xs font-bold text-foreground flex items-center gap-1.5 shadow-lg">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                 <span>
                   {selectedPlayerNumber ? `#${selectedPlayerNumber} ` : ""}
@@ -173,7 +173,7 @@ export function DrillAnimator({
               onClick={handleAddDrillToPlan}
               disabled={isAdding}
               className={cn(
-                "w-full text-xs sm:text-sm font-black gap-2 transition-all shadow-lg",
+                "w-full text-sm font-black gap-2 transition-all shadow-lg",
                 addedSuccess
                   ? "bg-emerald-500 hover:bg-emerald-600 text-slate-950"
                   : "bg-gradient-to-r from-primary via-emerald-400 to-teal-300 text-slate-950 shadow-primary/20"
@@ -214,7 +214,7 @@ export function DrillAnimator({
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold border border-border bg-surface-2 hover:bg-surface-hover text-foreground flex items-center justify-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-control text-sm font-bold border border-border bg-surface-2 hover:bg-surface-hover text-foreground flex items-center justify-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 title={isPlaying ? "Pause drill loop" : "Play drill loop"}
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-primary" />}
@@ -227,7 +227,7 @@ export function DrillAnimator({
                   type="button"
                   onClick={() => setSpeed(0.5)}
                   className={cn(
-                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-control text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     speed === 0.5 ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="0.5x Slow-Motion Analysis"
@@ -238,7 +238,7 @@ export function DrillAnimator({
                   type="button"
                   onClick={() => setSpeed(1)}
                   className={cn(
-                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-control text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     speed === 1 ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:text-foreground"
                   )}
                   title="1x Match Speed"
@@ -259,7 +259,7 @@ export function DrillAnimator({
                       setIsPlaying(false);
                     }}
                     className={cn(
-                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-6 sm:h-6 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-7 sm:h-7 rounded-control text-sm font-mono font-bold transition-all flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                       currentStepIdx === idx
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black scale-105"
                         : "border-white/10 text-muted bg-surface-2 hover:text-foreground"
@@ -374,10 +374,10 @@ export function DrillAnimator({
               <div className="relative flex flex-col items-center">
                 {/* Glowing Ring */}
                 <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary animate-ping absolute -inset-0.5 pointer-events-none" />
-                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-400 to-teal-400 border-2 border-white flex items-center justify-center text-[10px] font-black text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.8)]">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-400 to-teal-400 border-2 border-white flex items-center justify-center text-xs font-black text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.8)]">
                   {selectedPlayerNumber || 10}
                 </div>
-                <span className="text-[9px] font-black font-mono text-white bg-slate-950/80 px-1 rounded border border-white/20 mt-0.5 whitespace-nowrap">
+                <span className="text-xs font-black font-mono text-white bg-slate-950/80 px-1 rounded-badge border border-white/20 mt-0.5 whitespace-nowrap">
                   {currentCoords.player1.label || selectedPlayerName}
                 </span>
               </div>
@@ -397,10 +397,10 @@ export function DrillAnimator({
                 }}
               >
                 <div className="flex flex-col items-center">
-                  <div className="w-6 h-6 rounded-full bg-cyan-400 border-2 border-white flex items-center justify-center text-[9px] font-black text-slate-950 shadow-md">
+                  <div className="w-6 h-6 rounded-full bg-cyan-400 border-2 border-white flex items-center justify-center text-xs font-black text-slate-950 shadow-md">
                     S
                   </div>
-                  <span className="text-[8px] font-bold text-cyan-200 bg-slate-950/80 px-1 rounded border border-cyan-400/30 mt-0.5 whitespace-nowrap">
+                  <span className="text-xs font-bold text-cyan-200 bg-slate-950/80 px-1 rounded-badge border border-cyan-400/30 mt-0.5 whitespace-nowrap">
                     {currentCoords.player2.label || "Support"}
                   </span>
                 </div>
@@ -421,10 +421,10 @@ export function DrillAnimator({
                 }}
               >
                 <div className="flex flex-col items-center">
-                  <div className="w-6 h-6 rounded-full bg-rose-600 border-2 border-rose-300 flex items-center justify-center text-[9px] font-black text-white shadow-[0_0_10px_rgba(244,63,94,0.6)]">
+                  <div className="w-6 h-6 rounded-full bg-rose-600 border-2 border-rose-300 flex items-center justify-center text-xs font-black text-white shadow-[0_0_10px_rgba(244,63,94,0.6)]">
                     D
                   </div>
-                  <span className="text-[8px] font-bold text-rose-300 bg-slate-950/80 px-1 rounded border border-rose-400/30 mt-0.5 whitespace-nowrap">
+                  <span className="text-xs font-bold text-rose-300 bg-slate-950/80 px-1 rounded-badge border border-rose-400/30 mt-0.5 whitespace-nowrap">
                     {currentCoords.defender.label || "Defender"}
                   </span>
                 </div>
@@ -445,7 +445,7 @@ export function DrillAnimator({
                 }}
               >
                 <div className="flex flex-col items-center">
-                  <div className="w-6 h-6 rounded-full bg-rose-600 border-2 border-rose-300 flex items-center justify-center text-[9px] font-black text-white shadow-md">
+                  <div className="w-6 h-6 rounded-full bg-rose-600 border-2 border-rose-300 flex items-center justify-center text-xs font-black text-white shadow-md">
                     D2
                   </div>
                 </div>
@@ -466,7 +466,7 @@ export function DrillAnimator({
             >
               <div className="relative">
                 <div className="w-4 h-4 rounded-full bg-amber-400/40 animate-ping absolute -inset-0.5" />
-                <div className="w-3.5 h-3.5 rounded-full bg-white border border-slate-900 shadow-[0_0_10px_rgba(255,255,255,0.9)] flex items-center justify-center text-[7px] font-black text-slate-950">
+                <div className="w-4 h-4 rounded-full bg-white border border-slate-900 shadow-[0_0_10px_rgba(255,255,255,0.9)] flex items-center justify-center text-xs font-black text-slate-950">
                   ⚽
                 </div>
               </div>
@@ -475,7 +475,7 @@ export function DrillAnimator({
 
           {/* Bottom Area: Minimal Text Cues */}
           <div className="space-y-2 pt-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-bold flex items-center gap-1.5">
+            <span className="text-xs font-mono uppercase tracking-wider text-muted font-bold flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-amber-400" />
               Key Cues
             </span>
@@ -485,7 +485,7 @@ export function DrillAnimator({
                   key={`cue_${idx}`}
                   className="flex items-center gap-2 p-3 rounded-2xl bg-surface-2 border border-white/10 text-xs font-semibold text-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]"
                 >
-                  <span className="w-5 h-5 rounded-lg bg-primary/20 text-primary border border-primary/40 flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
+                  <span className="w-5 h-5 rounded-badge bg-primary/20 text-primary border border-primary/40 flex items-center justify-center font-mono text-xs font-bold shrink-0">
                     {idx + 1}
                   </span>
                   <span className="leading-snug">{cue}</span>

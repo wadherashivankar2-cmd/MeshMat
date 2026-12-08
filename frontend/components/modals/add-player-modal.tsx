@@ -202,7 +202,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
 
           <div className="flex-1">
-            <label className="block text-xs font-bold text-foreground mb-1">
+            <label className="block text-sm font-bold text-foreground mb-1">
               {t["addPlayer.nameLabel"] || "Player Name"}
             </label>
             <input
@@ -218,7 +218,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1">
+            <label className="block text-sm font-bold text-foreground mb-1">
               {t["addPlayer.numberLabel"] || "Number"}
             </label>
             <input
@@ -233,7 +233,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1">
+            <label className="block text-sm font-bold text-foreground mb-1">
               {t["addPlayer.positionLabel"] || "Position"}
             </label>
             <select
@@ -261,7 +261,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </span>
         </div>
 
-        <p className="text-xs text-muted">Unset values use position defaults.</p>
+        <p className="text-sm text-muted">Unset values use position defaults.</p>
 
         {/* Collapsed More options section */}
         <div className="rounded-xl border border-white/10 bg-white/[0.02]">
@@ -270,7 +270,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
             aria-expanded={moreOpen}
             data-testid="add-player-more-options"
             onClick={() => setMoreOpen((prev) => !prev)}
-            className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between text-xs font-bold text-foreground hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between text-sm font-bold text-foreground hover:bg-white/[0.04] rounded-control transition-colors cursor-pointer"
           >
             <span>More options</span>
             {moreOpen ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
@@ -279,7 +279,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           {moreOpen && (
             <div className="px-3 pb-3 pt-1 space-y-3 border-t border-white/10">
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <label className="block text-sm font-bold text-foreground mb-1">
                   Preferred Foot
                 </label>
                 <select
@@ -311,7 +311,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
               />
 
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <label className="block text-sm font-bold text-foreground mb-1">
                   {t["addPlayer.statusLabel"] || "Squad Status"}
                 </label>
                 <select

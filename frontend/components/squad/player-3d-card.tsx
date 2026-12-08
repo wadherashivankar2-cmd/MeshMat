@@ -275,7 +275,7 @@ export function Player3DCard({
             {/* Top Bar Controls */}
             <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-widest text-amber-400 font-bold flex items-center gap-1.5">
+                <span className="text-xs font-mono uppercase tracking-widest text-amber-400 font-bold flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                   Tactical Badge
                 </span>
@@ -332,7 +332,7 @@ export function Player3DCard({
                         title={MANAGER_FIT_LABEL}
                         aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(managerFitDelta)}`}
                         className={cn(
-                          "px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold border",
+                          "px-2 py-0.5 rounded-badge text-sm font-mono font-bold border",
                           managerFitDelta > 0
                             ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
                             : managerFitDelta < 0
@@ -388,13 +388,13 @@ export function Player3DCard({
                       data-testid="card-attr-bars"
                       className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-2.5"
                     >
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                      <div className="text-xs font-mono uppercase tracking-wider text-emerald-400 font-bold">
                         Top 6 Attributes
                       </div>
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                         {top6.map((item) => (
                           <div key={item.key} className="space-y-0.5">
-                            <div className="flex justify-between text-[10px] font-mono">
+                            <div className="flex justify-between text-xs font-mono">
                               <span className="text-foreground/90 truncate">{item.label}</span>
                               <span className="font-bold text-emerald-300 tabular-nums">{item.val}</span>
                             </div>
@@ -407,13 +407,13 @@ export function Player3DCard({
                           </div>
                         ))}
                       </div>
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold pt-1">
+                      <div className="text-xs font-mono uppercase tracking-wider text-amber-400 font-bold pt-1">
                         Weakest 2
                       </div>
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                         {weakest2.map((item) => (
                           <div key={item.key} className="space-y-0.5">
-                            <div className="flex justify-between text-[10px] font-mono">
+                            <div className="flex justify-between text-xs font-mono">
                               <span className="text-foreground/90 truncate">{item.label}</span>
                               <span className="font-bold text-amber-300 tabular-nums">{item.val}</span>
                             </div>
@@ -432,7 +432,7 @@ export function Player3DCard({
 
                 {/* Versatility: Can Also Play */}
                 <div className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-1.5">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-muted font-bold">
+                  <div className="text-xs font-mono uppercase tracking-wider text-muted font-bold">
                     Can Also Play (Versatility)
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -456,7 +456,7 @@ export function Player3DCard({
                   <div className="space-y-2.5">
                     {player.strengths && player.strengths.length > 0 && (
                       <div className="p-3 rounded-2xl bg-emerald-950/20 border border-emerald-400/30 space-y-1.5">
-                        <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold block">
+                        <span className="text-xs font-mono uppercase text-emerald-400 font-bold block">
                           Strengths
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -474,7 +474,7 @@ export function Player3DCard({
 
                     {player.weaknesses && player.weaknesses.length > 0 && (
                       <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-400/30 space-y-1.5">
-                        <span className="text-[10px] font-mono uppercase text-amber-400 font-bold block">
+                        <span className="text-xs font-mono uppercase text-amber-400 font-bold block">
                           Focus Areas / Weaknesses
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -628,7 +628,7 @@ export function Player3DCard({
                             e.stopPropagation();
                             setEditAvatarUrl(undefined);
                           }}
-                          className="absolute top-0.5 right-0.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white hover:text-bad"
+                          className="absolute top-0.5 right-0.5 w-5 h-5 bg-black/80 rounded-control flex items-center justify-center text-white hover:text-bad"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -636,7 +636,7 @@ export function Player3DCard({
                     ) : (
                       <>
                         <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" />
-                        <span className="text-[9px] font-mono font-bold text-muted">Photo</span>
+                        <span className="text-xs font-mono font-bold text-muted">Photo</span>
                       </>
                     )}
                   </div>
@@ -786,7 +786,7 @@ export function Player3DCard({
                   {/* Strengths */}
                   {player.strengths && player.strengths.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="text-[11px] font-mono uppercase text-emerald-400 font-bold block">
+                      <span className="text-xs font-mono uppercase text-emerald-400 font-bold block">
                         Tactical Strengths
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -805,7 +805,7 @@ export function Player3DCard({
                   {/* Tactical Focus Areas */}
                   {player.weaknesses && player.weaknesses.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="text-[11px] font-mono uppercase text-amber-400 font-bold block">
+                      <span className="text-xs font-mono uppercase text-amber-400 font-bold block">
                         Focus Areas / Weaknesses
                       </span>
                       <div className="flex flex-wrap gap-1.5">

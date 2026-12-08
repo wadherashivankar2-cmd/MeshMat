@@ -1001,7 +1001,7 @@ export default function SquadPage() {
             <Button
               variant="primary"
               size="sm"
-              className="gap-1.5 text-xs font-black min-h-[44px] sm:min-h-0 sm:h-8 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
+              className="gap-1.5 text-sm font-black min-h-[44px] sm:min-h-0 sm:h-8 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
             >
               <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
               <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
@@ -1014,7 +1014,7 @@ export default function SquadPage() {
               size="sm"
               aria-label="Add Player"
               onClick={() => setAddModalOpen(true)}
-              className="gap-1.5 text-xs font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 border-white/20 hover:border-amber-400"
+              className="gap-1.5 text-sm font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 border-white/20 hover:border-amber-400"
             >
               <UserPlus className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">{t["squad.addPlayer"] || t.addPlayer || "Add Player"}</span>
@@ -1026,7 +1026,7 @@ export default function SquadPage() {
             size="sm"
             aria-label="Sync team roster"
             onClick={() => fetchSquadData(currentTeamId)}
-            className="gap-1 text-xs text-muted hover:text-foreground min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2"
+            className="gap-1 text-sm text-muted hover:text-foreground min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2"
             title="Sync team roster & layout"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -1070,7 +1070,7 @@ export default function SquadPage() {
           <span className="text-xs font-black uppercase tracking-wider text-foreground">
             Leadership Armband Dock
           </span>
-          <span className="text-[11px] text-muted hidden md:inline font-medium">
+          <span className="text-xs text-muted hidden md:inline font-medium">
             Drag C or VC to assign
           </span>
         </div>
@@ -1109,15 +1109,15 @@ export default function SquadPage() {
                   C
                 </div>
               )}
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] flex items-center justify-center border border-amber-200 ring-1 ring-slate-950">
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center border border-amber-200 ring-1 ring-slate-950">
                 C
               </span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 leading-tight">
+              <span className="text-xs font-black uppercase tracking-wider text-amber-300 leading-tight">
                 {t["squad.captain"] || "Captain"}
               </span>
-              <span className="text-[11px] font-bold text-foreground max-w-[110px] truncate leading-tight">
+              <span className="text-sm font-bold text-foreground max-w-[120px] truncate leading-tight">
                 {currentCaptain ? currentCaptain.name : "Unassigned"}
               </span>
             </div>
@@ -1152,19 +1152,19 @@ export default function SquadPage() {
                   />
                 )
               ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-[10px] flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
                   VC
                 </div>
               )}
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white text-slate-950 font-black text-[8px] flex items-center justify-center border border-white ring-1 ring-slate-950">
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white text-slate-950 font-black text-xs flex items-center justify-center border border-white ring-1 ring-slate-950">
                 VC
               </span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[9px] font-black uppercase tracking-wider text-slate-300 leading-tight">
+              <span className="text-xs font-black uppercase tracking-wider text-slate-300 leading-tight">
                 {t["squad.viceCaptain"] || "Vice-Captain"}
               </span>
-              <span className="text-[11px] font-bold text-foreground max-w-[110px] truncate leading-tight">
+              <span className="text-sm font-bold text-foreground max-w-[120px] truncate leading-tight">
                 {currentViceCaptain ? currentViceCaptain.name : "Unassigned"}
               </span>
             </div>
@@ -1182,7 +1182,7 @@ export default function SquadPage() {
           <button
             type="button"
             onClick={() => setActiveArmbandRole(null)}
-            className="text-[10px] uppercase font-black text-warn hover:text-foreground min-h-[44px] sm:min-h-0 px-3 py-1 sm:px-2 sm:py-0.5 rounded bg-surface border border-warn/40 hover:border-foreground transition-colors"
+            className="text-sm uppercase font-black text-warn hover:text-foreground min-h-[44px] sm:min-h-0 px-3 py-1 sm:px-2 sm:py-0.5 rounded-control bg-surface border border-warn/40 hover:border-foreground transition-colors"
           >
             Cancel
           </button>
@@ -1268,10 +1268,10 @@ export default function SquadPage() {
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
               <div>
                 <h2 className="text-sm font-bold text-foreground">Squad Controls</h2>
-                <p className="text-[11px] text-muted">Formation & Lineup</p>
+                <p className="text-sm text-muted">Formation & Lineup</p>
               </div>
               <span className={cn(
-                "text-xs font-mono font-bold px-2.5 py-1 rounded-full border",
+                "text-xs font-mono font-bold px-2.5 py-1 rounded-badge border",
                 Object.keys(pitchAssignments).length === 11
                   ? "bg-surface-2 text-primary border-primary/40"
                   : "bg-surface-2 text-muted border-border"
@@ -1282,7 +1282,7 @@ export default function SquadPage() {
 
             {/* Formation Picker */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted">{t["squad.formation"] || "Formation"}</label>
+              <label className="text-sm font-semibold text-muted">{t["squad.formation"] || "Formation"}</label>
               <select
                 aria-label="Formation"
                 value={formationId}
@@ -1291,7 +1291,7 @@ export default function SquadPage() {
                   const f = FORMATIONS[fId];
                   if (f) handleFormationSelect(fId, f.slots.map((s) => ({ ...s })));
                 }}
-                className="w-full h-11 px-2.5 text-xs font-bold font-mono rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer text-ellipsis whitespace-nowrap overflow-hidden"
+                className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer text-ellipsis whitespace-nowrap overflow-hidden"
               >
                 {Object.values(FORMATIONS).map((f) => (
                   <option key={f.id} value={f.id} className="bg-surface-2 text-foreground py-1">
@@ -1308,7 +1308,7 @@ export default function SquadPage() {
                   type="button"
                   data-testid="auto-build-btn"
                   onClick={handleAutoBuild}
-                  className="w-full min-h-[44px] h-11 px-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-400 text-slate-950 font-black text-xs border border-cyan-200/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(34,211,238,0.28)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm border border-cyan-200/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(34,211,238,0.28)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Wand2 className="w-4 h-4" />
                   <span>Auto-build</span>
@@ -1331,7 +1331,7 @@ export default function SquadPage() {
                   onClick={() => {
                     handleSeedXI();
                   }}
-                  className="w-full min-h-[44px] h-11 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-xs border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-sm border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
                   <span>Seed XI</span>
@@ -1342,7 +1342,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleBenchAll}
                 disabled={Object.keys(pitchAssignments).length === 0}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-amber-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-amber-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5 text-amber-400" />
                 <span>Bench All</span>
@@ -1352,7 +1352,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleClearPitch}
                 disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-border bg-surface-2 shadow-sm hover:bg-surface-hover hover:border-bad/70 hover:-translate-y-0.5 active:scale-[0.98] text-muted hover:text-bad font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-border bg-surface-2 shadow-sm hover:bg-surface-hover hover:border-bad/70 hover:-translate-y-0.5 active:scale-[0.98] text-muted hover:text-bad font-semibold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -1362,14 +1362,14 @@ export default function SquadPage() {
                 type="button"
                 data-testid="print-squad-btn"
                 onClick={() => void handlePrintSquad()}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-xs transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Printer className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Print squad</span>
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-surface-2 border border-border text-[11px] text-muted leading-relaxed">
+            <div className="p-3 rounded-xl bg-surface-2 border border-border text-sm text-muted leading-relaxed">
               💡 Tap any empty slot on the pitch to add or assign a player.
             </div>
           </div>
@@ -1379,7 +1379,7 @@ export default function SquadPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="w-full gap-2 text-xs font-bold min-h-[44px] sm:min-h-0 sm:h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
+                className="w-full gap-2 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
@@ -1402,7 +1402,7 @@ export default function SquadPage() {
             type="button"
             data-testid="dismiss-squad-hint"
             onClick={dismissSquadHint}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control bg-emerald-400 text-slate-950 font-black text-sm shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
           >
             {t["simulate.dismissHint"] || "Got it"}
           </button>

@@ -150,7 +150,7 @@ export function PlayerTraitsFields({
               type="button"
               onClick={() => toggle(canAlsoPlay, onCanAlsoPlayChange, pos)}
               className={cn(
-                "px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold border transition-all",
+                "px-2 py-0.5 rounded-badge text-sm font-mono font-bold border transition-all",
                 canAlsoPlay.includes(pos)
                   ? "bg-emerald-500/25 border-emerald-400 text-emerald-300"
                   : "bg-surface-2 border-white/10 text-muted hover:text-foreground"
@@ -170,7 +170,7 @@ export function PlayerTraitsFields({
         <div className="max-h-36 overflow-y-auto space-y-2 p-2 rounded-xl bg-surface-2/60 border border-white/10">
           {STRENGTH_CATALOG_GROUPS.map((grp) => (
             <div key={grp.label} className="space-y-1">
-              <div className="text-[10px] font-mono uppercase text-muted font-bold">
+              <div className="text-xs font-mono uppercase text-muted font-bold">
                 {grp.label}
               </div>
               <div className="flex flex-wrap gap-1">
@@ -180,7 +180,7 @@ export function PlayerTraitsFields({
                     type="button"
                     onClick={() => toggle(strengths, onStrengthsChange, s)}
                     className={cn(
-                      "px-2 py-0.5 rounded-lg text-[11px] border transition-all",
+                      "px-2 py-0.5 rounded-badge text-sm border transition-all",
                       strengths.includes(s)
                         ? "bg-emerald-500/25 border-emerald-400 text-emerald-300 font-bold"
                         : "bg-surface-2 border-white/10 text-muted hover:text-foreground"
@@ -203,7 +203,7 @@ export function PlayerTraitsFields({
         <div className="max-h-32 overflow-y-auto space-y-2 p-2 rounded-xl bg-surface-2/60 border border-white/10">
           {WEAKNESS_CATALOG_GROUPS.map((grp) => (
             <div key={grp.label} className="space-y-1">
-              <div className="text-[10px] font-mono uppercase text-muted font-bold">
+              <div className="text-xs font-mono uppercase text-muted font-bold">
                 {grp.label}
               </div>
               <div className="flex flex-wrap gap-1">
@@ -213,7 +213,7 @@ export function PlayerTraitsFields({
                     type="button"
                     onClick={() => toggle(weaknesses, onWeaknessesChange, w)}
                     className={cn(
-                      "px-2 py-0.5 rounded-lg text-[11px] border transition-all",
+                      "px-2 py-0.5 rounded-badge text-sm border transition-all",
                       weaknesses.includes(w)
                         ? "bg-amber-500/25 border-amber-400 text-amber-300 font-bold"
                         : "bg-surface-2 border-white/10 text-muted hover:text-foreground"
@@ -247,7 +247,7 @@ export function PlayerTraitsFields({
                 type="button"
                 data-testid="reset-derived-btn"
                 onClick={() => onExplicitAttributesChange({})}
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-amber-300"
+                className="flex items-center gap-1 px-2 py-1 rounded-control bg-white/10 hover:bg-white/20 text-sm font-bold text-amber-300"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset to derived</span>
@@ -272,7 +272,7 @@ export function PlayerTraitsFields({
                       key;
                 return (
                   <div key={key} className="space-y-0.5">
-                    <div className="flex justify-between text-[10px] font-mono">
+                    <div className="flex justify-between text-xs font-mono">
                       <span className={isOverridden ? "text-amber-300 font-bold" : "text-muted"}>
                         {label}
                       </span>

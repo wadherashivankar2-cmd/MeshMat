@@ -85,7 +85,7 @@ export function ManagerGuide({ selectedManager }: { selectedManager?: string }) 
         aria-expanded={open}
         aria-controls="manager-guide-panel"
         onClick={handleToggle}
-        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-surface/90 border border-white/15 hover:border-primary/50 text-xs font-bold text-foreground transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-control bg-surface/90 border border-white/15 hover:border-primary/50 text-sm font-bold text-foreground transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <HelpCircle className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
         <span>How managers change things</span>

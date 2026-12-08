@@ -109,15 +109,15 @@ export const PitchSlot = memo(function PitchSlot({
       data-testid={`pitch-slot-${slot.id}`}
       data-drop-slot-id={slot.id}
       className={cn(
-        "absolute -translate-x-1/2 -translate-y-1/2 select-none",
-        flipped ? "z-30" : "z-10"
+        "absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none",
+        flipped && "z-30"
       )}
     >
       {dragFit && (
         <div
           data-testid={`fit-feedback-${slot.id}`}
           className={cn(
-            "absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2 py-0.5 rounded-full text-[10px] font-mono font-black whitespace-nowrap shadow-xl border pointer-events-none",
+            "absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2 py-0.5 rounded-badge text-xs font-mono font-black whitespace-nowrap shadow-xl border pointer-events-none",
             dragFit.status === "out_of_position"
               ? "bg-amber-500 text-slate-950 border-amber-200"
               : "bg-emerald-500 text-slate-950 border-emerald-200"
@@ -152,11 +152,11 @@ export const PitchSlot = memo(function PitchSlot({
                 toggleFlip(e);
               }
             }}
-            className="absolute -top-2 -left-2 z-30 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-full"
+            className="absolute -top-2 -left-2 z-30 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-control"
           >
             <span
               className={cn(
-                "w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 flex items-center justify-center shadow-lg transition-colors",
+                "w-6 h-6 sm:w-7 sm:h-7 rounded-control border-2 flex items-center justify-center shadow-lg transition-colors",
                 reducedMotion && "transition-none",
                 flipped
                   ? "bg-emerald-500 text-slate-950 border-emerald-200"
@@ -167,9 +167,9 @@ export const PitchSlot = memo(function PitchSlot({
             </span>
           </button>
 
-          <div className={cn(!reducedMotion && "fx-flip-scene")}>
+          <div className={cn("relative z-10 pointer-events-none", !reducedMotion && "fx-flip-scene")}>
             <div
-              className={cn(!reducedMotion ? "fx-flip-inner" : "grid")}
+              className={cn("pointer-events-none", !reducedMotion ? "fx-flip-inner" : "grid")}
               data-flipped={flipped ? "true" : "false"}
             >
               {/* FRONT FACE: Draggable & clickable token */}
@@ -191,15 +191,15 @@ export const PitchSlot = memo(function PitchSlot({
                   }
                 }}
                 className={cn(
-                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ease-out touch-none",
-                  "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full",
+                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ease-out touch-none pointer-events-none",
+                  "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control",
                   !reducedMotion ? "fx-flip-face" : "col-start-1 row-start-1",
                   flipped ? "opacity-0 pointer-events-none" : "opacity-100"
                 )}
               >
                 <div className="flex flex-col items-center">
                   {/* Jersey Disc or Photo with Position Ring & Captain/VC Glow */}
-                  <div className="relative">
+                  <div className="relative pointer-events-auto">
                     <div
                       style={TOKEN_SIZE_STYLE}
                       data-testid={`token-photo-box-${assignedPlayer.id}`}
@@ -232,7 +232,7 @@ export const PitchSlot = memo(function PitchSlot({
                     </div>
 
                     {/* Small Jersey Number Badge */}
-                    <span className="absolute -bottom-1 -right-1 z-20 px-1 py-0.5 rounded text-[9px] sm:text-[10px] font-mono font-black bg-slate-950 text-amber-300 border border-amber-400/85 shadow-[0_2px_6px_rgba(0,0,0,0.95)] leading-none">
+                    <span className="absolute -bottom-1 -right-1 z-20 px-1 py-0.5 rounded-badge text-[11px] font-mono font-black bg-slate-950 text-amber-300 border border-amber-400/85 shadow-[0_2px_6px_rgba(0,0,0,0.95)] leading-none">
                       #{assignedPlayer.number}
                     </span>
 
@@ -240,7 +240,7 @@ export const PitchSlot = memo(function PitchSlot({
                     {assignedPlayer.leadershipRole === "captain" && (
                       <span
                         title="Team Captain (C)"
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-20"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-xs font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-20"
                       >
                         C
                       </span>
@@ -248,7 +248,7 @@ export const PitchSlot = memo(function PitchSlot({
                     {assignedPlayer.leadershipRole === "vice_captain" && (
                       <span
                         title="Vice-Captain (VC)"
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-20"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-20"
                       >
                         VC
                       </span>
@@ -258,17 +258,17 @@ export const PitchSlot = memo(function PitchSlot({
                     {assignedPlayer.reportCount > 0 && (
                       <span
                         title={`${assignedPlayer.reportCount} struggle reports`}
-                        className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-warn text-slate-950 text-[9px] font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse z-10"
+                        className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-warn text-slate-950 text-xs font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse z-10"
                       >
                         !
                       </span>
                     )}
                   </div>
 
-                  {/* Player Name Pill */}
+                  {/* Player Name Badge */}
                   <div
                     className={cn(
-                      "mt-1 px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold text-center truncate max-w-[66px] sm:max-w-[105px] shadow-xl backdrop-blur-md transition-all border",
+                      "mt-0.5 px-1.5 sm:px-2 py-0 sm:py-0.5 rounded-badge text-[12px] sm:text-xs leading-tight font-bold text-center truncate max-w-[64px] sm:max-w-[105px] shadow-xl backdrop-blur-md transition-all border",
                       isSelected
                         ? "bg-primary text-slate-950 border-primary"
                         : "bg-slate-950/90 text-white/95 border-white/25 group-hover:bg-slate-900 group-hover:border-emerald-400 group-hover:text-emerald-300"
@@ -288,17 +288,17 @@ export const PitchSlot = memo(function PitchSlot({
                 className={cn(
                   "min-w-[118px] max-w-[144px] rounded-xl bg-slate-950/95 border border-emerald-400/60 p-2 shadow-2xl flex flex-col gap-1 text-left cursor-pointer",
                   !reducedMotion ? "fx-flip-face fx-flip-face-back" : "col-start-1 row-start-1",
-                  flipped ? "opacity-100" : "opacity-0 pointer-events-none"
+                  flipped ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
                 )}
               >
                 <div className="flex items-center justify-between gap-1.5 min-w-0">
-                  <span className="text-[11px] font-bold text-white truncate">
+                  <span className="text-xs font-bold text-white truncate">
                     {assignedPlayer.name}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
                     <span
                       data-testid={`token-ovr-${assignedPlayer.id}`}
-                      className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-500 text-slate-950 shrink-0 leading-none"
+                      className="px-1 py-0.5 rounded-badge text-xs font-mono font-black bg-emerald-500 text-slate-950 shrink-0 leading-none"
                     >
                       {overallRating(toEnginePlayer(assignedPlayer).value, slot.label).value}
                     </span>
@@ -307,7 +307,7 @@ export const PitchSlot = memo(function PitchSlot({
                       title={MANAGER_FIT_LABEL}
                       aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(managerFitDelta)}`}
                       className={cn(
-                        "px-1 py-0.5 rounded text-[9px] font-mono font-bold border leading-none",
+                        "px-1 py-0.5 rounded-badge text-xs font-mono font-bold border leading-none",
                         managerFitDelta > 0
                           ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
                           : managerFitDelta < 0
@@ -320,11 +320,11 @@ export const PitchSlot = memo(function PitchSlot({
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-400/20 text-emerald-300 border border-emerald-400/40 uppercase leading-none">
+                  <span className="px-1 py-0.5 rounded-badge text-xs font-mono font-black bg-emerald-400/20 text-emerald-300 border border-emerald-400/40 uppercase leading-none">
                     {assignedPlayer.position}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1 text-[10px] leading-tight">
+                <div className="flex flex-wrap items-center gap-1 text-xs leading-tight">
                   {extraPositions.length > 0 ? (
                     <>
                       <span className="text-slate-300 font-medium">
@@ -333,14 +333,14 @@ export const PitchSlot = memo(function PitchSlot({
                       {extraPositions.map((pos) => (
                         <span
                           key={pos}
-                          className="px-1 py-0.5 rounded bg-white/10 text-emerald-200 font-mono font-bold text-[9px] border border-white/15"
+                          className="px-1 py-0.5 rounded-badge bg-white/10 text-emerald-200 font-mono font-bold text-xs border border-white/15"
                         >
                           {pos}
                         </span>
                       ))}
                     </>
                   ) : (
-                    <span className="text-slate-300 text-[10px]">
+                    <span className="text-slate-300 text-xs">
                       {FX_STRINGS.flipCard.noExtraPositions}
                     </span>
                   )}
@@ -363,8 +363,8 @@ export const PitchSlot = memo(function PitchSlot({
             }
           }}
           className={cn(
-            "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ease-out",
-            "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full"
+            "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer pointer-events-auto transition-all duration-200 ease-out",
+            "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"
           )}
         >
           <div className="flex flex-col items-center">
@@ -384,7 +384,7 @@ export const PitchSlot = memo(function PitchSlot({
             </div>
 
             {/* Slot Role Label */}
-            <span className="mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] sm:text-xs font-mono font-black bg-black/85 text-white/95 border border-white/25 uppercase shadow-md group-hover:border-emerald-400">
+            <span className="mt-1.5 px-2.5 py-0.5 rounded-badge text-xs font-mono font-black bg-black/85 text-white/95 border border-white/25 uppercase shadow-md group-hover:border-emerald-400">
               {slot.label}
             </span>
           </div>

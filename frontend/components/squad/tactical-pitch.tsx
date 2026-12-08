@@ -541,7 +541,7 @@ export function TacticalPitch({
               size="sm"
               aria-label="Auto-fill open slots"
               onClick={onAutoFill}
-              className="gap-1.5 text-xs font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
+              className="gap-1.5 text-sm font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
               title="Auto-fill open slots from squad roster"
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
@@ -554,7 +554,7 @@ export function TacticalPitch({
               aria-label="Clear pitch"
               onClick={onClearPitch}
               disabled={assignedCount === 0}
-              className="text-xs text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
+              className="text-sm text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
               title="Clear all assigned players from pitch"
             >
               <Trash2 className="w-3.5 h-3.5 md:mr-1" />
@@ -566,7 +566,7 @@ export function TacticalPitch({
               size="sm"
               aria-label="Add Player"
               onClick={onOpenAddPlayerModal}
-              className="gap-1.5 text-xs font-bold shadow-lg min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
+              className="gap-1.5 text-sm font-bold shadow-lg min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Add Player</span>
@@ -576,7 +576,7 @@ export function TacticalPitch({
 
         {/* ATTACKING DIRECTION BANNER (Thin strip above pitch, outside so it never covers tokens) */}
         <div className="relative z-10 px-4 py-1 flex items-center justify-center">
-          <div className="w-full max-w-md h-6 px-3 rounded-full bg-slate-950/80 border border-emerald-500/30 flex items-center justify-between text-[10px] font-mono font-bold tracking-widest text-emerald-400 uppercase select-none">
+          <div className="w-full max-w-md h-6 px-3 rounded-badge bg-slate-950/80 border border-emerald-500/30 flex items-center justify-between text-xs font-mono font-bold tracking-widest text-emerald-400 uppercase select-none">
             <span className="flex items-center gap-1 opacity-70">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>Own Half</span>
@@ -891,7 +891,7 @@ export function TacticalPitch({
                       <ChevronUp className="w-4 h-4 text-amber-400 shrink-0" />
                     )}
                     <Users className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="text-xs font-mono font-black uppercase text-foreground tracking-wider">
+                    <span className="text-sm font-mono font-black text-foreground uppercase tracking-wider">
                       Bench ({unassignedPlayers.length})
                     </span>
                     <div className="hidden sm:flex items-center gap-1.5 ml-1">
@@ -899,7 +899,7 @@ export function TacticalPitch({
                         <span
                           key={g.key}
                           className={cn(
-                            "px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold border",
+                            "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
                             g.badge
                           )}
                         >
@@ -912,7 +912,7 @@ export function TacticalPitch({
                   <button
                     type="button"
                     onClick={onOpenAddPlayerModal}
-                    className="min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-xl border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-[11px] font-bold text-muted hover:text-white transition-all shrink-0 cursor-pointer"
+                    className="min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-control border border-dashed border-white/25 hover:border-amber-400 bg-white/5 hover:bg-white/10 text-sm font-bold text-muted hover:text-white transition-all shrink-0 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-amber-400" />
                     <span>+ Add Player</span>
@@ -950,9 +950,9 @@ export function TacticalPitch({
                                 <div className="flex items-center justify-between">
                                   <div className="flex items-center gap-1.5">
                                     <GroupIcon className={cn("w-3.5 h-3.5", group.accentText)} />
-                                    <span className="text-xs font-bold text-foreground">{group.title}</span>
+                                    <span className="text-sm font-bold text-foreground">{group.title}</span>
                                   </div>
-                                  <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border", group.badge)}>
+                                  <span className={cn("px-2 py-0.5 rounded-badge text-xs font-mono font-bold border", group.badge)}>
                                     {group.players.length}
                                   </span>
                                 </div>
@@ -1021,12 +1021,12 @@ export function TacticalPitch({
                                               )}
                                             </div>
                                             {player.leadershipRole === "captain" && (
-                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
+                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-xs font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.9)] border border-amber-200 ring-2 ring-slate-950 z-10">
                                                 C
                                               </span>
                                             )}
                                             {player.leadershipRole === "vice_captain" && (
-                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
+                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
                                                 VC
                                               </span>
                                             )}
@@ -1034,17 +1034,17 @@ export function TacticalPitch({
 
                                           <div className="flex-1 min-w-0">
                                             <div className="flex items-center justify-between gap-1">
-                                              <span className="text-xs font-bold text-white truncate group-hover:text-amber-200">
+                                              <span className="text-sm font-bold text-white truncate group-hover:text-amber-200">
                                                 {player.name}
                                               </span>
-                                              <span className="text-[10px] font-mono font-black text-amber-300 shrink-0">
+                                              <span className="text-xs font-mono font-black text-amber-300 shrink-0">
                                                 #{player.number}
                                               </span>
                                             </div>
                                             <div className="flex items-center gap-1.5 mt-0.5">
                                               <span
                                                 data-testid={`bench-ovr-${player.id}`}
-                                                className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                                                className="px-1.5 py-0.2 rounded-badge text-xs font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
                                               >
                                                 {overallRating(toEnginePlayer(player).value, player.position).value}
                                               </span>
@@ -1056,7 +1056,7 @@ export function TacticalPitch({
                                                     title={MANAGER_FIT_LABEL}
                                                     aria-label={`${MANAGER_FIT_LABEL}: ${formatManagerFit(fit)}`}
                                                     className={cn(
-                                                      "px-1 py-0.2 rounded text-[9px] font-mono font-bold border",
+                                                      "px-1 py-0.2 rounded-badge text-xs font-mono font-bold border",
                                                       fit > 0
                                                         ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
                                                         : fit < 0
@@ -1068,16 +1068,16 @@ export function TacticalPitch({
                                                   </span>
                                                 );
                                               })()}
-                                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-400 text-slate-950 uppercase">
+                                              <span className="px-1.5 py-0.2 rounded-badge text-xs font-mono font-black bg-emerald-400 text-slate-950 uppercase">
                                                 {player.position}
                                               </span>
                                               {player.leadershipRole === "captain" && (
-                                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-amber-400 text-slate-950">
+                                                <span className="px-1.5 py-0.2 rounded-badge text-xs font-mono font-black bg-amber-400 text-slate-950">
                                                   C
                                                 </span>
                                               )}
                                               {player.leadershipRole === "vice_captain" && (
-                                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-black bg-white text-slate-950">
+                                                <span className="px-1.5 py-0.2 rounded-badge text-xs font-mono font-black bg-white text-slate-950">
                                                   VC
                                                 </span>
                                               )}
@@ -1088,7 +1088,7 @@ export function TacticalPitch({
                                     ))}
                                   </div>
                                 ) : (
-                                  <p className="text-[11px] text-muted italic py-1">{group.empty}</p>
+                                  <p className="text-sm text-muted italic py-1">{group.empty}</p>
                                 )}
                               </div>
                             );
@@ -1157,7 +1157,7 @@ export function TacticalPitch({
       {/* Pointer Drag Floating Ghost */}
       {activeDrag && dragCursor && (
         <div
-          className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
+          className="fixed z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-control bg-slate-950/95 border-2 border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center gap-2"
           style={{ left: dragCursor.x, top: dragCursor.y }}
         >
           <span className="font-mono text-emerald-300">#{activeDrag.player.number}</span>

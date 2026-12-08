@@ -485,7 +485,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
     <div
       data-testid={stacked ? "ratings-strip-panel" : "ratings-strip"}
       className={cn(
-        "w-full shrink-0 rounded-xl bg-surface/85 border border-white/10 text-[10px] font-mono tabular-nums",
+        "w-full shrink-0 rounded-xl bg-surface/85 border border-white/10 text-xs font-mono tabular-nums",
         stacked ? "p-2 flex flex-col gap-1.5" : "mb-1 px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-1"
       )}
     >
@@ -528,7 +528,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
       {stacked && (
         <div
           data-testid="sim-manager-fit"
-          className="flex items-center gap-1.5 text-[10px] font-mono pt-1 border-t border-white/10 justify-between"
+          className="flex items-center gap-1.5 text-xs font-mono pt-1 border-t border-white/10 justify-between"
         >
           <span className="text-muted">{MANAGER_FIT_LABEL}</span>
           <span
@@ -3905,7 +3905,7 @@ export default function SimulatePage() {
             variant="outline"
             size="sm"
             onClick={() => fetchSimulation()}
-            className="text-[11px] h-7 px-2.5 border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
+            className="text-sm h-7 px-2.5 border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
           >
             Retry
           </Button>
@@ -3957,14 +3957,14 @@ export default function SimulatePage() {
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider truncate">
+                      <span className="text-xs font-black text-amber-400 uppercase tracking-wider truncate">
                         {currentActiveManager.manager}
                       </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">
+                      <span className="text-xs font-mono px-1.5 py-0.5 rounded-badge bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">
                         {currentActiveManager.playstyle.toUpperCase().replace("_", " ")}
                       </span>
                     </div>
-                    <p className="text-[10px] text-foreground/80 font-medium truncate">
+                    <p className="text-sm text-foreground/80 font-medium truncate">
                       {currentActiveManager.instruction}
                     </p>
                   </div>
@@ -4000,7 +4000,7 @@ export default function SimulatePage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge
                     data-testid="replay-badge"
-                    className="bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5"
+                    className="bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider px-2 py-0.5"
                   >
                     Replay
                   </Badge>
@@ -4069,7 +4069,7 @@ export default function SimulatePage() {
                         data-testid={`replay-speed-${spd}`}
                         onClick={() => setReplaySpeed(spd)}
                         className={cn(
-                          "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded text-[10px] font-mono font-bold border",
+                          "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded-control text-sm font-mono font-bold border",
                           replaySpeed === spd
                             ? "bg-amber-400 text-slate-950 border-amber-300"
                             : "border-white/15 text-amber-100/80 hover:text-white"
@@ -4096,13 +4096,13 @@ export default function SimulatePage() {
                     }}
                     className="flex-1 accent-amber-400 cursor-pointer"
                   />
-                  <span data-testid="replay-step-label" className="text-[11px] font-mono font-bold text-amber-200 whitespace-nowrap">
+                  <span data-testid="replay-step-label" className="text-xs font-mono font-bold text-amber-200 whitespace-nowrap">
                     Step {replayCursor}/{recordedPlay.steps.length}
                   </span>
                   {activeReplayStep && (
                     <Badge
                       data-testid="replay-outcome-badge"
-                      className="bg-amber-950 text-amber-200 border border-amber-400/40 text-[10px] font-mono uppercase px-1.5 py-0.5 whitespace-nowrap"
+                      className="bg-amber-950 text-amber-200 border border-amber-400/40 text-xs font-mono uppercase px-1.5 py-0.5 whitespace-nowrap"
                     >
                       {activeReplayStep.outcome}
                     </Badge>
@@ -4130,7 +4130,7 @@ export default function SimulatePage() {
                   disabled={isReplayMode}
                   onClick={() => setIsPlaying(!isPlaying)}
                   className={cn(
-                    "min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-black min-w-[68px] lg:min-w-0 sm:px-2 lg:px-1.5 gap-1 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
+                    "min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-black min-w-[68px] lg:min-w-0 sm:px-2 lg:px-1.5 gap-1 rounded-control shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
                     isPlaying && "ring-2 ring-emerald-400/50 bg-emerald-500/20 text-white border-emerald-400/70"
                   )}
                 >
@@ -4149,7 +4149,7 @@ export default function SimulatePage() {
                   size="sm"
                   onClick={handleReset}
                   disabled={isPlaying || isReplayMode}
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 text-muted hover:text-foreground"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 text-muted hover:text-foreground"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Replay</span>
@@ -4161,7 +4161,7 @@ export default function SimulatePage() {
                   onClick={handleUndoPass}
                   disabled={undoStack.length === 0 || isPlaying || isReplayMode}
                   title="Undo pass (Ctrl+Z)"
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-1.5 text-xs font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-1.5 text-sm font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
                 >
                   <Undo className="w-3 h-3" />
                   <span>Undo pass</span>
@@ -4171,7 +4171,7 @@ export default function SimulatePage() {
                   size="sm"
                   data-testid="run-this-on-play-btn"
                   onClick={handleStartReplay}
-                  className="text-[11px] font-black px-2.5 lg:px-1.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
+                  className="text-sm font-black px-2.5 lg:px-1.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-control bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
                 >
                   <Play className="w-3 h-3 fill-current" />
                   <span>Run This on Play</span>
@@ -4183,7 +4183,7 @@ export default function SimulatePage() {
                   disabled={isPlaying || isReplayMode}
                   data-testid="new-seed-btn"
                   title={`Seed: ${playSeed}`}
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
                 >
                   <span>{t["simulate.newSeed"] || "New seed"}</span>
                 </Button>
@@ -4194,7 +4194,7 @@ export default function SimulatePage() {
                   aria-label="Keyboard shortcuts"
                   title="Keyboard shortcuts (?)"
                   onClick={() => setShortcutsOpen(true)}
-                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-1.5 text-xs font-black text-muted hover:text-foreground"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-1.5 text-sm font-black text-muted hover:text-foreground"
                 >
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="sr-only sm:not-sr-only sm:ml-0.5">?</span>
@@ -4213,7 +4213,7 @@ export default function SimulatePage() {
                   <>
                     <Badge
                       data-testid="demo-mode-badge"
-                      className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-bold px-1.5 py-0.5 whitespace-nowrap"
+                      className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-xs font-bold px-1.5 py-0.5 whitespace-nowrap"
                     >
                       Demo
                     </Badge>
@@ -4236,7 +4236,7 @@ export default function SimulatePage() {
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
-                  className="px-2 lg:px-1.5 py-0.5 rounded-lg bg-surface-2 border border-border text-[11px] font-mono font-black flex items-center gap-1 whitespace-nowrap"
+                  className="px-2 lg:px-1.5 py-0.5 rounded-badge bg-surface-2 border border-border text-xs font-mono font-black flex items-center gap-1 whitespace-nowrap"
                 >
                   <span className="text-accent">{t["simulate.own"] || "Own"}</span>
                   <span className="text-foreground">{displayOwnScore}</span>
@@ -4255,11 +4255,11 @@ export default function SimulatePage() {
                     undoStackRef.current = emptyUndo;
                     setUndoStack(emptyUndo);
                   }}
-                  className="min-h-[44px] sm:min-h-0 px-2 lg:px-1.5 py-0.5 rounded-lg bg-surface-2 border border-white/10 text-[10px] font-bold text-muted hover:text-foreground transition-colors whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 px-2 lg:px-1.5 py-0.5 rounded-control bg-surface-2 border border-white/10 text-sm font-bold text-muted hover:text-foreground transition-colors whitespace-nowrap"
                 >
                   {t["simulate.resetScore"] || "Reset score"}
                 </button>
-                <span className="text-[10px] font-mono text-muted whitespace-nowrap">
+                <span className="text-xs font-mono text-muted whitespace-nowrap">
                   Step {isReplayMode ? replayCursor : currentStepIdx + 1} of {isReplayMode ? recordedPlay.steps.length : steps.length || 1}
                 </span>
                 <div className="flex items-center gap-1">
@@ -4268,7 +4268,7 @@ export default function SimulatePage() {
                     aria-label="1x simulation speed"
                     onClick={() => setSpeed(1)}
                     className={cn(
-                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded text-[10px] font-bold border",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded-control text-sm font-bold border",
                       speed === 1 ? "bg-primary text-on-primary border-primary" : "border-border text-muted"
                     )}
                   >
@@ -4279,7 +4279,7 @@ export default function SimulatePage() {
                     aria-label="2x simulation speed"
                     onClick={() => setSpeed(2)}
                     className={cn(
-                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded text-[10px] font-bold border",
+                      "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-1.5 py-0.5 rounded-control text-sm font-bold border",
                       speed === 2 ? "bg-primary text-on-primary border-primary" : "border-border text-muted"
                     )}
                   >
@@ -4590,7 +4590,7 @@ export default function SimulatePage() {
                                 <rect
                                   x={midX - pillW / 2} y={midY - pillH / 2}
                                   width={pillW} height={pillH}
-                                  rx={pillH / 2} ry={pillH / 2}
+                                  rx={0.5} ry={0.5}
                                   fill={c.bg}
                                   stroke={c.stroke}
                                   strokeWidth="0.3"
@@ -4704,7 +4704,7 @@ export default function SimulatePage() {
                               <rect
                                 x={midX - 3.2} y={midY - 1.4}
                                 width="6.4" height="2.8"
-                                rx="1.4" ry="1.4"
+                                rx="0.5" ry="0.5"
                                 fill="rgba(15, 23, 42, 0.9)"
                                 stroke={strokeColor}
                                 strokeWidth="0.25"
@@ -4991,13 +4991,13 @@ export default function SimulatePage() {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
                           data-testid="lane-tooltip-prob"
-                          className="font-mono font-black text-emerald-300 text-[10px]"
+                          className="font-mono font-black text-emerald-300 text-xs"
                         >
                           {activeTooltipInfo.pathway.success_prob}%
                         </span>
                         <span
                           data-testid="lane-tooltip-type"
-                          className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-white/10 text-slate-200"
+                          className="px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold bg-white/10 text-slate-200"
                         >
                           {activeTooltipInfo.passType === "throughBall" || activeTooltipInfo.pathway.pass_mode === "through_ball"
                             ? "Through Ball"
@@ -5005,7 +5005,7 @@ export default function SimulatePage() {
                         </span>
                         <span
                           data-testid="lane-tooltip-tier"
-                          className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase"
+                          className="px-1.5 py-0.5 rounded-badge text-xs font-mono font-black uppercase"
                           style={{
                             backgroundColor: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].bg,
                             color: PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[activeTooltipInfo.riskTier]].text,
@@ -5015,7 +5015,7 @@ export default function SimulatePage() {
                         </span>
                       </div>
                     </div>
-                    <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                    <ul className="space-y-0.5 text-slate-300 font-mono text-sm">
                       {activeTooltipInfo.reasons.slice(0, 3).map((r) => (
                         <li key={r.key} className="flex items-center justify-between gap-2">
                           <span className="truncate">{formatEngineReason(r)}</span>
@@ -5041,7 +5041,7 @@ export default function SimulatePage() {
                     <div
                       data-testid="shot-tooltip"
                       className={cn(
-                        "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-[11px] min-w-[175px] max-w-[230px] -translate-x-1/2",
+                        "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-white/20 shadow-2xl backdrop-blur-md text-xs min-w-[175px] max-w-[230px] -translate-x-1/2",
                         isPortrait || shotAnchor.y > 60 ? "-translate-y-[calc(100%+18px)]" : "translate-y-[16px]"
                       )}
                       style={{
@@ -5057,7 +5057,7 @@ export default function SimulatePage() {
                           {`${t["simulate.tierLabel"] || "Tier"}: ${shotMetrics.riskTier}`}
                         </span>
                       </div>
-                      <ul className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                      <ul className="space-y-0.5 text-slate-300 font-mono text-sm">
                         {shotMetrics.reasons.slice(0, 3).map((r) => (
                           <li key={r.key} className="flex items-center justify-between gap-2">
                             <span className="truncate">{formatEngineReason(r)}</span>
@@ -5134,7 +5134,7 @@ export default function SimulatePage() {
                 {displayInterceptionBanner && (
                   <div
                     data-testid="interception-banner"
-                    className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md bg-rose-500/95 text-white border-rose-200 flex items-center gap-2 whitespace-nowrap"
+                    className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-control border font-mono font-black text-xs shadow-2xl backdrop-blur-md bg-rose-500/95 text-white border-rose-200 flex items-center gap-2 whitespace-nowrap"
                   >
                     <span>
                       {displayInterceptionBanner.interceptorId
@@ -5167,7 +5167,7 @@ export default function SimulatePage() {
                   <div
                     data-testid="shot-result-banner"
                     className={cn(
-                      "absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full border font-mono font-black text-xs shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95",
+                      "absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-control border font-mono font-black text-xs shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95",
                       displayShotResult.outcome === "goal"
                         ? "bg-emerald-500/95 text-slate-950 border-emerald-200"
                         : displayShotResult.outcome === "saved"
@@ -5339,19 +5339,19 @@ export default function SimulatePage() {
                             )}
                           </div>
                           {p.leadershipRole === "captain" && (
-                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-30">
+                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-xs font-mono font-black bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.95)] border border-amber-200 ring-2 ring-slate-950 z-30">
                               C
                             </span>
                           )}
                           {p.leadershipRole === "vice_captain" && (
-                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[9px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
+                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
                               VC
                             </span>
                           )}
                         </div>
                         <div
                           className={cn(
-                            "relative z-30 mt-0.5 px-1 py-0.2 rounded bg-slate-950/85 backdrop-blur-sm border border-white/20 text-[clamp(8px,1.25cqi,11px)] font-bold text-white whitespace-nowrap shadow select-none",
+                            "relative z-30 mt-0.5 px-1 py-0.2 rounded-badge bg-slate-950/85 backdrop-blur-sm border border-white/20 text-xs font-bold text-white whitespace-nowrap shadow select-none",
                             hasBall || isSelectedPasser || isHoveredTarget ? "block" : "hidden sm:block"
                           )}
                         >
@@ -5370,7 +5370,7 @@ export default function SimulatePage() {
                                 borderColor: tierColor.stroke,
                                 color: tierColor.text,
                               }}
-                              className="mt-0.5 px-1.5 py-0.2 rounded-full border text-[10px] font-black leading-tight whitespace-nowrap shadow pointer-events-none select-none z-40"
+                              className="mt-0.5 px-1.5 py-0.2 rounded-badge border text-xs font-black leading-tight whitespace-nowrap shadow pointer-events-none select-none z-40"
                             >
                               {dragOpt.chancePct}%
                             </span>
@@ -5413,7 +5413,7 @@ export default function SimulatePage() {
                           <div
                             style={{ width: "clamp(20px, 3.8cqi, 38px)", height: "clamp(20px, 3.8cqi, 38px)" }}
                             className={cn(
-                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-700 flex items-center justify-center font-bold text-[clamp(9px,1.2cqi,11px)] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-700 flex items-center justify-center font-bold text-[11px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
                               displayBlockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
                               displayInterceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
@@ -5421,7 +5421,7 @@ export default function SimulatePage() {
                           >
                             <span>{opp.number}</span>
                           </div>
-                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded text-[clamp(7px,1.05cqi,10px)] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded-badge text-[11px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
                             {opp.name}
                           </div>
                         </div>
@@ -5435,7 +5435,7 @@ export default function SimulatePage() {
             {/* Lane Legend Strip (always visible below pitch, never covers tokens) */}
             <div
               data-testid="lane-legend"
-              className="w-full shrink-0 mt-1 px-2.5 py-1 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
+              className="w-full shrink-0 mt-1 px-2.5 py-1 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
             >
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {(["defensive", "fair", "risky", "super_risky"] as const).map((level) => {
@@ -5444,11 +5444,11 @@ export default function SimulatePage() {
                     <div
                       key={level}
                       data-testid={`legend-tier-${level}`}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border"
                       style={{ backgroundColor: c.bg, borderColor: c.stroke }}
                     >
                       <span
-                        className="w-3.5 h-1 rounded-full inline-block"
+                        className="w-3.5 h-1 rounded-badge inline-block"
                         style={{ backgroundColor: c.stroke }}
                       />
                       <span className="font-bold" style={{ color: c.text }}>
@@ -5458,7 +5458,7 @@ export default function SimulatePage() {
                   );
                 })}
               </div>
-              <div className="hidden lg:flex items-center gap-2 text-[10px] font-mono font-bold text-muted ml-auto mr-1">
+              <div className="hidden lg:flex items-center gap-2 text-xs font-mono font-bold text-muted ml-auto mr-1">
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#22D3EE]" />
                   <span>Own</span>
@@ -5467,14 +5467,14 @@ export default function SimulatePage() {
                   <span className="w-2 h-2 rounded-full bg-[#FBBF24]" />
                   <span>Opp</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-primary/40 text-primary">
+                <span className="px-2 py-0.5 rounded-badge bg-surface-2 border border-primary/40 text-primary">
                   {currentStep?.phase || "Buildup"}
                 </span>
               </div>
               {!isDemoMode && (
                 <div className="flex items-center gap-1.5">
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-white/15 bg-slate-900/70 text-slate-300 opacity-75">
-                    <span className="w-3 h-0.5 rounded-full bg-slate-300 inline-block" />
+                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-white/15 bg-slate-900/70 text-slate-300 opacity-75">
+                    <span className="w-3 h-0.5 rounded-badge bg-slate-300 inline-block" />
                     <span>{t["simulate.secondaryLanesLegend"] || "More options"}</span>
                   </span>
                   <button
@@ -5483,7 +5483,7 @@ export default function SimulatePage() {
                     aria-pressed={showAllSecondaryLanes}
                     onClick={() => setShowAllSecondaryLanes((prev) => !prev)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[44px] rounded-full border text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950",
+                      "inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[44px] rounded-control border text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950",
                       showAllSecondaryLanes
                         ? "bg-emerald-950/90 border-emerald-400/70 text-emerald-200"
                         : "bg-slate-900 border-white/20 text-slate-100 hover:bg-slate-800"
@@ -5507,7 +5507,7 @@ export default function SimulatePage() {
                   });
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded-full border text-[11px] font-bold transition-colors",
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded-control border text-sm font-bold transition-colors",
                   showZones
                     ? "bg-cyan-950/90 border-cyan-400/70 text-cyan-200"
                     : "bg-slate-900 border-white/20 text-slate-100 hover:bg-slate-800"
@@ -5531,7 +5531,7 @@ export default function SimulatePage() {
                   type="button"
                   data-testid="dismiss-simulate-hint"
                   onClick={dismissFirstVisitHint}
-                  className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 transition-colors"
+                  className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control bg-emerald-400 text-slate-950 font-black text-sm shrink-0 hover:bg-emerald-300 transition-colors"
                 >
                   {t["simulate.dismissHint"] || "Got it"}
                 </button>
@@ -5550,7 +5550,7 @@ export default function SimulatePage() {
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-muted">
+                <div className="flex items-center gap-2 text-xs font-mono font-bold text-muted">
                   <span className="inline-flex items-center gap-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#22D3EE] shadow-[0_0_6px_rgba(34,211,238,0.8)]" />
                     <span>Own</span>
@@ -5560,7 +5560,7 @@ export default function SimulatePage() {
                     <span>Opp</span>
                   </span>
                 </div>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-surface-2 border border-primary/40 text-primary shrink-0">
+                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-badge bg-surface-2 border border-primary/40 text-primary shrink-0">
                   {currentStep?.phase || "Buildup"}
                 </span>
               </div>
@@ -5568,7 +5568,7 @@ export default function SimulatePage() {
             <div className="w-full flex flex-col gap-1.5">
               <div
                 data-testid="sim-manager-fit"
-                className="lg:hidden w-full px-2.5 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono"
+                className="lg:hidden w-full px-2.5 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex items-center justify-between gap-2 text-xs font-mono"
               >
                 <span className="text-muted">{MANAGER_FIT_LABEL}</span>
                 <span
@@ -5655,8 +5655,8 @@ export default function SimulatePage() {
                       className="w-6 h-6 rounded-md border border-amber-400/50 shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black text-warn uppercase truncate">{currentActiveManager.manager}</p>
-                      <p className="text-[9px] text-foreground/75 truncate">{currentActiveManager.instruction}</p>
+                      <p className="text-sm font-black text-warn uppercase truncate">{currentActiveManager.manager}</p>
+                      <p className="text-sm text-foreground/75 truncate">{currentActiveManager.instruction}</p>
                     </div>
                   </div>
                 )}
@@ -5676,7 +5676,7 @@ export default function SimulatePage() {
                 </div>
                 {/* 1. Match Scenario */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Match Scenario
                   </label>
                   <select
@@ -5694,7 +5694,7 @@ export default function SimulatePage() {
 
                 {/* 2. Tactical Style */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Tactical Style
                   </label>
                   <select
@@ -5727,7 +5727,7 @@ export default function SimulatePage() {
                           type="button"
                           data-testid="reset-manager-style-btn"
                           onClick={() => handlePlaystyleSwitch(mgr.defaultPlaystyle)}
-                          className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                          className="text-sm font-bold text-primary hover:underline cursor-pointer"
                         >
                           Reset to manager style
                         </button>
@@ -5738,7 +5738,7 @@ export default function SimulatePage() {
 
                 {/* 3. Opponent Shape */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Opponent Shape
                   </label>
                   <select
@@ -5759,7 +5759,7 @@ export default function SimulatePage() {
 
                 {/* 3b. Opponent Level */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     {t["simulate.opponentLevelLabel"] || "Opponent level"}
                   </label>
                   <select
@@ -5780,7 +5780,7 @@ export default function SimulatePage() {
                   </select>
                   <p
                     data-testid="opponent-strength-hint"
-                    className="text-[10px] text-muted/80 leading-tight"
+                    className="text-sm text-muted/80 leading-tight"
                   >
                     {`Opponent strength ${ENGINE_CONFIG.adapter.opponentStrengthPresets[opponentStrength] ?? 74
                       } (rates fitted to StatsBomb data)`}
@@ -5789,7 +5789,7 @@ export default function SimulatePage() {
 
                 {/* 4. Preset (Playbook Scenario) */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Preset
                   </label>
                   <select
@@ -5811,7 +5811,7 @@ export default function SimulatePage() {
 
                 {/* 5. Pass Delivery */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Pass Delivery
                   </label>
                   <select
@@ -5832,7 +5832,7 @@ export default function SimulatePage() {
 
                 {/* 6. Pass Risk */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Pass Risk
                   </label>
                   <select
@@ -5853,7 +5853,7 @@ export default function SimulatePage() {
 
                 {/* 7. Tempo */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Tempo
                   </label>
                   <select
@@ -5874,7 +5874,7 @@ export default function SimulatePage() {
 
                 {/* 8. Manager Mindset */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
                     Manager Mindset
                   </label>
                   <select
@@ -5957,7 +5957,7 @@ export default function SimulatePage() {
               ].map((item) => (
                 <li key={item.key} className="flex items-center justify-between gap-3">
                   <span className="text-muted">{item.desc}</span>
-                  <kbd className="px-2 py-0.5 rounded-md bg-surface-2 border border-white/15 font-mono font-bold text-foreground text-[11px]">
+                  <kbd className="px-2 py-0.5 rounded-badge bg-surface-2 border border-white/15 font-mono font-bold text-foreground text-xs">
                     {item.key}
                   </kbd>
                 </li>

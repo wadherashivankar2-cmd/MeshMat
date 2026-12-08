@@ -121,12 +121,12 @@ export function CountrySelector({
     <div className={cn("relative", compact ? "" : "space-y-1.5", className)} ref={dropdownRef}>
       {!compact && label && (
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+          <label className="text-sm font-bold text-foreground flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-primary" />
             <span>{label}</span>
           </label>
           {!hideSublines && (
-            <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider">
+            <span className="text-xs font-mono font-bold text-primary uppercase tracking-wider">
               {COUNTRIES_AND_REGIONS.length} Regions
             </span>
           )}
@@ -139,10 +139,10 @@ export function CountrySelector({
         className={cn(
           "w-full rounded-xl border text-left flex items-center justify-between transition-all duration-200 select-none",
           compact
-            ? "h-9 px-2.5 text-xs border-white/10 bg-surface-2 hover:bg-white/[0.08]"
+            ? "h-9 px-2.5 text-sm border-white/10 bg-surface-2 hover:bg-white/[0.08]"
             : isOpen
-            ? "h-14 px-4 rounded-2xl border-primary bg-surface-2 ring-2 ring-primary/20 shadow-lg"
-            : "h-14 px-4 rounded-2xl border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
+            ? "h-14 px-4 rounded-control border-primary bg-surface-2 ring-2 ring-primary/20 shadow-lg"
+            : "h-14 px-4 rounded-control border-white/15 bg-surface-2 hover:bg-white/[0.08] text-foreground"
         )}
       >
         <div className="flex items-center gap-2 truncate">
@@ -154,7 +154,7 @@ export function CountrySelector({
               {activeOption.name}
             </span>
             {!compact && !hideSublines && (
-              <span className="text-[11px] text-muted truncate">
+              <span className="text-xs text-muted truncate">
                 {activeOption.continent} • {activeOption.iconStars}
               </span>
             )}

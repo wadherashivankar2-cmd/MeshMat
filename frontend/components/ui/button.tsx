@@ -25,10 +25,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }[variant];
 
     const sizeStyles = {
-      sm: "h-10 px-4 text-xs sm:text-sm rounded-xl min-h-[40px] font-bold",
-      md: "h-12 px-5 text-sm sm:text-base rounded-2xl min-h-[48px] font-bold",
-      lg: "h-14 px-7 text-base sm:text-lg rounded-2xl min-h-[56px] font-black",
-      icon: "h-11 w-11 min-h-[44px] min-w-[44px] rounded-xl p-0 flex items-center justify-center",
+      sm: "h-10 px-4 text-sm rounded-control min-h-[40px] font-bold",
+      md: "h-12 px-5 text-sm sm:text-base rounded-control min-h-[48px] font-bold",
+      lg: "h-14 px-7 text-base sm:text-lg rounded-control min-h-[56px] font-black",
+      icon: "h-11 w-11 min-h-[44px] min-w-[44px] rounded-control p-0 flex items-center justify-center",
     }[size];
 
     return (

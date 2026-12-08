@@ -239,12 +239,12 @@ export function LanguageSelector({
     <div className={cn("relative space-y-1.5", className)} ref={dropdownRef}>
       {label && (
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+          <label className="text-sm font-bold text-foreground flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5 text-amber-400" />
             <span>{label}</span>
           </label>
           {!hideSublines && (
-            <span className="text-[10px] font-mono font-bold text-foreground uppercase tracking-wider">
+            <span className="text-xs font-mono font-bold text-foreground uppercase tracking-wider">
               Languages
             </span>
           )}
@@ -256,7 +256,7 @@ export function LanguageSelector({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "w-full h-14 px-4 rounded-2xl border text-start flex items-center justify-between transition-all duration-200 select-none",
+          "w-full h-14 px-4 rounded-control border text-start flex items-center justify-between transition-all duration-200 select-none",
           isOpen
             ? "border-amber-400 bg-surface-2 ring-2 ring-amber-400/20 shadow-lg"
             : "border-border bg-surface-2 hover:bg-surface-hover text-foreground"
@@ -269,7 +269,7 @@ export function LanguageSelector({
               {activeOption.nativeName}
             </span>
             {!hideSublines && (
-              <span className="text-[11px] text-muted truncate">
+              <span className="text-xs text-muted truncate">
                 {activeOption.name}
               </span>
             )}
@@ -281,7 +281,7 @@ export function LanguageSelector({
       {activeLocaleStatus === "machine" && (
         <p
           data-testid="machine-translated-note"
-          className="text-[11px] text-muted font-medium px-1"
+          className="text-sm text-muted font-medium px-1"
         >
           Machine-translated, unreviewed
         </p>

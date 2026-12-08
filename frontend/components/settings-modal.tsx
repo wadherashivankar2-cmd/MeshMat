@@ -113,7 +113,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <h2 className="text-xl font-black tracking-tight text-foreground">
                 {t["settings.title"] || "Settings & About"}
               </h2>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Platform calibration & controls
               </p>
             </div>
@@ -137,7 +137,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">{t["settings.country"] || "Selected Country"}</label>
+              <label className="text-sm font-bold text-foreground">{t["settings.country"] || "Selected Country"}</label>
               <CountrySelector
                 value={region}
                 onChange={(newReg) => setRegion(newReg)}
@@ -146,7 +146,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">{t["settings.language"] || "Interface Language"}</label>
+              <label className="text-sm font-bold text-foreground">{t["settings.language"] || "Interface Language"}</label>
               <LanguageSelector
                 value={language}
                 onChange={(newLang) => setLanguage(newLang)}
@@ -180,7 +180,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               </div>
               <div>
                 <div className="text-xs font-black">{t["settings.themeDark"] || "Dark"}</div>
-                <div className="text-[10px] text-muted">Deep Pitch</div>
+                <div className="text-xs text-muted">Deep Pitch</div>
               </div>
             </button>
 
@@ -200,7 +200,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               </div>
               <div>
                 <div className="text-xs font-black">{t["settings.themeLight"] || "Light"}</div>
-                <div className="text-[10px] text-muted">Clean Day</div>
+                <div className="text-xs text-muted">Clean Day</div>
               </div>
             </button>
 
@@ -220,7 +220,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               </div>
               <div>
                 <div className="text-xs font-black">{t["settings.themeVibrant"] || "Vibrant"}</div>
-                <div className="text-[10px] text-muted">Neon Emerald</div>
+                <div className="text-xs text-muted">Neon Emerald</div>
               </div>
             </button>
           </div>
@@ -248,7 +248,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               onChange={(e) => setTacticalSensitivity(Number(e.target.value))}
               className="w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer accent-primary"
             />
-            <div className="flex justify-between text-[10px] font-mono text-muted">
+            <div className="flex justify-between text-xs font-mono text-muted">
               <span>25% Shield</span>
               <span>50% Balanced</span>
               <span>75% High Press</span>
@@ -264,7 +264,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <span>{t["settings.about"] || "About MeshMat"}</span>
           </h3>
 
-          <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-3 text-xs leading-relaxed text-muted">
+          <div className="p-4 rounded-2xl bg-surface-2 border border-white/10 space-y-3 text-sm leading-relaxed text-muted">
             <p>
               <strong className="text-foreground">MeshMat</strong> Tactical intelligence engine.
             </p>
@@ -303,7 +303,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 onClose();
                 router.push("/");
               }}
-              className="px-4 font-bold text-xs rounded-xl border-bad/40 text-bad hover:bg-bad/10 hover:border-bad gap-1.5"
+              className="px-4 font-bold text-sm rounded-control border-bad/40 text-bad hover:bg-bad/10 hover:border-bad gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Leave team</span>
@@ -311,7 +311,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           ) : (
             <div />
           )}
-          <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-xs rounded-xl">
+          <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-sm rounded-control">
             {t["btn.done"] || t.btnDone || "Done"}
           </Button>
         </div>

@@ -2,7 +2,8 @@
    Adapted from 21st.dev Theme Specification (docs/THEME_SOURCE.md)
 */
 
-:root, [data-theme="dark"] {
+:root,
+[data-theme="dark"] {
   --bg: #0B0D10;
   --surface: #0F141B;
   --surface-2: #161D27;
@@ -107,13 +108,17 @@
   --space-section: 0.75rem;
   --space-card: 1rem;
   --radius-card: 1rem;
+  --radius-control: 6px;
+  --radius-badge: 4px;
   --type-page-title: clamp(1.125rem, 1.4vw, 1.5rem);
   --type-section-title: 0.9375rem;
   --type-body: 0.875rem;
   --type-meta: 0.75rem;
 }
 
-:root, [data-theme="dark"], [data-theme="vibrant"] {
+:root,
+[data-theme="dark"],
+[data-theme="vibrant"] {
   --on-primary: #020617;
 }
 

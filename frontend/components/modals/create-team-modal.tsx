@@ -68,7 +68,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
       if (typeof window !== "undefined") {
         localStorage.setItem("meshmat_selected_region", country);
       }
-      api.setTeamRegion(country).catch(() => {});
+      api.setTeamRegion(country).catch(() => { });
       clearStoredSquad();
       const res = await createTeam(teamName.trim(), ownerName.trim());
       setCreatedInfo(res);
@@ -172,7 +172,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           )}
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">
+            <label className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.teamName"] || "Team Name"}
             </label>
             <input
@@ -186,7 +186,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">
+            <label className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.yourName"] || "Your Name (Owner)"}
             </label>
             <input
@@ -200,7 +200,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">
+            <label className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.format"] || "Squad Format"}
             </label>
             <select
@@ -218,7 +218,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           {/* Side-by-side Country/Continent and Preferred Language Selectors */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
+              <label className="block text-sm font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>{t["settings.country"] || "Country / Continent"}</span>
               </label>

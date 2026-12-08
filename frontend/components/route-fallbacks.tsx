@@ -34,7 +34,7 @@ export function RouteErrorFallback({
             Something went wrong while loading this view. Your saved squad data is safe.
           </p>
           {error?.message && (
-            <p className="text-[11px] font-mono text-rose-300/90 break-words">
+            <p className="text-sm font-mono text-rose-300/90 break-words">
               {error.message}
             </p>
           )}

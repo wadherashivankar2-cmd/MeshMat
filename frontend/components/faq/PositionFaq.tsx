@@ -88,7 +88,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
         </div>
         <span
           data-testid="faq-group-badge"
-          className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-primary/15 text-primary border border-primary/30 shrink-0"
+          className="text-xs font-mono font-bold px-2.5 py-1 rounded-badge bg-primary/15 text-primary border border-primary/30 shrink-0"
         >
           {group}
         </span>
