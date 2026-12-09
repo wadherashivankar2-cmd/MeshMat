@@ -45,7 +45,7 @@ test.describe("D24d Home Redesign & Hero Football", () => {
     if (isMobile) {
       expect(box!.width).toBeGreaterThanOrEqual(viewport.width * 0.8);
     } else {
-      expect(box!.width).toBeGreaterThanOrEqual(viewport.width * 0.35);
+      expect(box!.width).toBeGreaterThanOrEqual(300);
     }
 
     // 4. Dimmed boots cover photo (~0.25 opacity)

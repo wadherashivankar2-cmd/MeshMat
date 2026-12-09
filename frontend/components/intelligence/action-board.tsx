@@ -136,7 +136,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                 Owned Tasks
               </Badge>
             </div>
-            <p className="text-[11px] text-muted">
+            <p className="text-xs text-muted">
               Graph fragments split from tactical adjustments into small checkable player tasks.
             </p>
           </div>
@@ -175,7 +175,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
       {error && (
         <div className="p-3 rounded-xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between">
           <span>{error}</span>
-          <Button variant="ghost" size="sm" onClick={fetchFragments} className="h-6 text-[10px]">
+          <Button variant="ghost" size="sm" onClick={fetchFragments} className="h-6 text-xs">
             Retry
           </Button>
         </div>
@@ -208,7 +208,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
               {/* Fragment Cards List */}
               <div className="space-y-3 min-h-[160px]">
                 {colFrags.length === 0 ? (
-                  <div className="h-28 rounded-xl border border-dashed border-white/15 flex flex-col items-center justify-center text-center p-3 text-muted text-[11px]">
+                  <div className="h-28 rounded-xl border border-dashed border-white/15 flex flex-col items-center justify-center text-center p-3 text-muted text-xs">
                     <span>No tasks in {col.label}</span>
                   </div>
                 ) : (
@@ -226,7 +226,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                         )}
                       >
                         {/* Top Meta: Kind Badge & Owner Chip */}
-                        <div className="flex items-center justify-between gap-1 text-[10px]">
+                        <div className="flex items-center justify-between gap-1 text-xs">
                           <Badge variant="outline" size="sm" className="capitalize font-mono">
                             {frag.kind}
                           </Badge>
@@ -238,7 +238,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                               {frag.player_name || "Squad Task"}
                             </span>
                             {frag.player_position && (
-                              <span className="text-[9px] font-mono opacity-70">
+                              <span className="text-xs font-mono opacity-70">
                                 ({frag.player_position})
                               </span>
                             )}
@@ -252,7 +252,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
 
                         {/* Saved Feedback Badge if Present */}
                         {frag.feedback && (
-                          <div className="p-1.5 rounded-lg bg-primary-subtle/50 border border-primary/20 text-[10px] text-foreground flex items-start gap-1.5">
+                          <div className="p-1.5 rounded-lg bg-primary-subtle/50 border border-primary/20 text-xs text-foreground flex items-start gap-1.5">
                             <MessageSquare className="w-3 h-3 text-primary shrink-0 mt-0.5" />
                             <span className="italic leading-tight">
                               &ldquo;{frag.feedback}&rdquo;
@@ -269,7 +269,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                               onClick={() => handleQuickFeedback(frag.id, "Helped")}
                               title="Tap feedback: Helped"
                               className={cn(
-                                "px-1.5 py-0.5 rounded border text-[10px] font-mono transition-colors flex items-center gap-0.5",
+                                "px-1.5 py-0.5 rounded border text-xs font-mono transition-colors flex items-center gap-0.5",
                                 frag.feedback?.includes("Helped")
                                   ? "bg-primary text-slate-950 border-primary font-bold"
                                   : "bg-surface-2 border-border text-muted hover:text-foreground"
@@ -284,7 +284,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                               onClick={() => handleQuickFeedback(frag.id, "Not yet")}
                               title="Tap feedback: Not yet"
                               className={cn(
-                                "px-1.5 py-0.5 rounded border text-[10px] font-mono transition-colors flex items-center gap-0.5",
+                                "px-1.5 py-0.5 rounded border text-xs font-mono transition-colors flex items-center gap-0.5",
                                 frag.feedback === "Not yet"
                                   ? "bg-warn/20 text-warn border-warn/40 font-bold"
                                   : "bg-surface-2 border-border text-muted hover:text-foreground"
@@ -300,7 +300,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                             type="button"
                             onClick={() => handleAdvanceStatus(frag)}
                             disabled={isSaving}
-                            className="px-2 py-1 rounded-lg bg-surface-2 hover:bg-surface-hover border border-border text-[10px] font-mono font-bold text-foreground transition-all flex items-center gap-1 shrink-0"
+                            className="px-2 py-1 rounded-lg bg-surface-2 hover:bg-surface-hover border border-border text-xs font-mono font-bold text-foreground transition-all flex items-center gap-1 shrink-0"
                             title="Tap to advance status"
                           >
                             {isSaved ? (

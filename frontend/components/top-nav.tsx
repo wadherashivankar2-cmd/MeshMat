@@ -32,7 +32,7 @@ export function TopNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-surface shadow-lg shadow-black/25">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-surface/90 backdrop-blur-md shadow-[inset_0_-1px_0_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.28)]">
         <div className="w-full max-w-none px-0 py-2.5 sm:py-3 h-16 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar">
           {/* Left: Brand Identity & Active Team Badge */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
@@ -70,9 +70,9 @@ export function TopNav() {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "flex items-center gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-control text-sm font-bold transition-all duration-200 select-none shrink-0 whitespace-nowrap",
+                      "flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-control text-sm font-bold transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] select-none shrink-0 whitespace-nowrap active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                       active
-                        ? "bg-surface-2 text-primary font-black border border-primary/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_16px_rgba(16,185,129,0.22)] -translate-y-0.5"
+                        ? "bg-surface-2 text-primary font-black border border-primary/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_16px_rgba(16,185,129,0.22)] -translate-y-0.5"
                         : "text-muted hover:text-foreground hover:bg-surface-hover hover:border-amber-400/60 border border-border hover:-translate-y-0.5"
                     )}
                   >

@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2 } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import type { GravityCloneItem } from "@/components/fx/gravity-overlay";
@@ -1263,11 +1263,11 @@ export default function SquadPage() {
         </div>
 
         {/* Side Panel: 240px wide on desktop */}
-        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-3 rounded-2xl bg-surface border border-border shadow-xl overflow-y-auto space-y-3">
+        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-3.5 rounded-2xl bg-surface/95 backdrop-blur-md border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_rgba(0,0,0,0.4)] overflow-y-auto space-y-3">
           <div className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <div>
-                <h2 className="text-sm font-bold text-foreground">Squad Controls</h2>
+                <h2 className="text-base font-bold text-foreground">Squad Controls</h2>
                 <p className="text-sm text-muted">Formation & Lineup</p>
               </div>
               <span className={cn(
@@ -1301,17 +1301,17 @@ export default function SquadPage() {
               </select>
             </div>
 
-            {/* Action Buttons: Auto-build, Seed XI, Bench All & Clear */}
+            {/* Action Buttons: Seed XI, Bench All & Clear */}
             <div className="space-y-2 pt-1">
               <ClickMomentum className="w-full">
                 <button
                   type="button"
-                  data-testid="auto-build-btn"
+                  data-testid="seed-xi-btn"
                   onClick={handleAutoBuild}
-                  className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm border border-cyan-200/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(34,211,238,0.28)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <Wand2 className="w-4 h-4" />
-                  <span>Auto-build</span>
+                  <Sparkles className="w-4 h-4 fill-slate-950" />
+                  <span>Seed XI</span>
                 </button>
               </ClickMomentum>
 
@@ -1324,19 +1324,6 @@ export default function SquadPage() {
                   {autoBuildMessage}
                 </p>
               )}
-
-              <ClickMomentum className="w-full">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSeedXI();
-                  }}
-                  className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-bold text-sm border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <Sparkles className="w-4 h-4 fill-slate-950" />
-                  <span>Seed XI</span>
-                </button>
-              </ClickMomentum>
 
               <button
                 type="button"

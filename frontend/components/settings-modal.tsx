@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
+import { useAuth, formatRemainingTtl } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
@@ -34,7 +34,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const router = useRouter();
-  const { session, logout } = useAuth();
+  const { session, tokenMeta, logout } = useAuth();
   const {
     language,
     setLanguage,
@@ -268,6 +268,19 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <p>
               <strong className="text-foreground">MeshMat</strong> Tactical intelligence engine.
             </p>
+            {tokenMeta && (
+              <div
+                data-testid="settings-token-info"
+                className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs font-mono"
+              >
+                <span className="text-muted">
+                  Session Token ({tokenMeta.durationLabel})
+                </span>
+                <span className="text-primary font-bold">
+                  {formatRemainingTtl(tokenMeta.expiresAt)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

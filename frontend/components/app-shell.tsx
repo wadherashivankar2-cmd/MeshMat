@@ -18,7 +18,7 @@ import {
   Settings,
   RotateCcw,
 } from "lucide-react";
-import { useAuth } from "@/lib/auth-context";
+import { useAuth, formatRemainingTtl } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
@@ -50,7 +50,7 @@ const useIsomorphicLayoutEffect =
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, hydrated: authHydrated, loginDemo, refreshSession } = useAuth();
+  const { session, tokenMeta, hydrated: authHydrated, loginDemo, refreshSession } = useAuth();
   const { t, language, setLanguage, region, setRegion } = useAppStore();
 
   const hasTeam = Boolean(authHydrated && session?.team);
@@ -261,16 +261,16 @@ export function AppShell({ children }: AppShellProps) {
                     href={item.href}
                     title={item.label}
                     className={cn(
-                      "relative flex items-center h-[44px] rounded-control transition-all duration-150 group select-none",
+                      "relative flex items-center h-[44px] rounded-control transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group select-none",
                       isCollapsed
                         ? "justify-center w-[48px] mx-auto"
                         : "gap-3 px-3 w-full text-sm font-semibold",
                       active
                         ? cn(
-                          "bg-primary/15 text-primary font-bold border border-primary/30 shadow-xs",
+                          "bg-primary/15 text-primary font-bold border border-primary/35 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_rgba(16,185,129,0.15)]",
                           "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r-md before:shadow-[0_0_8px_rgba(16,185,129,0.8)]"
                         )
-                        : "text-muted hover:text-foreground hover:bg-surface-hover border border-transparent"
+                        : "text-muted hover:text-foreground hover:bg-surface-hover hover:border-white/10 border border-transparent"
                     )}
                   >
                     <Icon
@@ -413,19 +413,32 @@ export function AppShell({ children }: AppShellProps) {
                 {/* Theme toggle */}
                 <ThemeSwitcher />
 
-                {/* Active team badge: only on workspace routes when a team exists */}
+                {/* Active team badge & token TTL: only on workspace routes when a team exists */}
                 {hasTeam && !isHome && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-testid="header-team-badge"
-                    onClick={() => setJoinTeamModalOpen(true)}
-                    title={rawTeamName}
-                    aria-label={`Active team: ${rawTeamName}`}
-                    className="text-sm px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm min-h-[44px] max-w-[160px]"
-                  >
-                    <span className="truncate">{shortTeamName}</span>
-                  </Button>
+                  <>
+                    {tokenMeta && (
+                      <span
+                        data-testid="header-token-ttl"
+                        title={`Session token (${tokenMeta.durationLabel})`}
+                        className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-surface-2/80 text-xs font-mono text-muted"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        <span>{tokenMeta.durationLabel}</span>
+                        <span className="text-foreground/80">· {formatRemainingTtl(tokenMeta.expiresAt)}</span>
+                      </span>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      data-testid="header-team-badge"
+                      onClick={() => setJoinTeamModalOpen(true)}
+                      title={rawTeamName}
+                      aria-label={`Active team: ${rawTeamName}`}
+                      className="text-sm px-2.5 sm:px-3.5 font-black whitespace-nowrap shadow-sm min-h-[44px] max-w-[160px]"
+                    >
+                      <span className="truncate">{shortTeamName}</span>
+                    </Button>
+                  </>
                 )}
 
                 {/* Settings gear */}

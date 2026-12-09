@@ -7,6 +7,7 @@ export interface StarballParticle {
   vy: number;
   alpha: number;
   size: number;
+  color: string;
 }
 
 export interface StarballPointer {
@@ -30,9 +31,9 @@ interface StarVertex {
 const ROT_X = 0.32;
 const ROT_Y = -0.26;
 const SPHERE_SAMPLES = 5200;
-const REPEL_RADIUS = 96;
-const SPRING_K = 0.085;
-const DAMPING = 0.84;
+const REPEL_RADIUS = 115;
+const SPRING_K = 0.075;
+const DAMPING = 0.85;
 const SETTLE_EPS = 0.03;
 
 function clamp(v: number, min: number, max: number): number {
@@ -157,23 +158,33 @@ export function buildStarballParticles(width: number, height: number): StarballP
 
     let alpha: number;
     let size: number;
+    let color: string;
 
-    if (Math.abs(ang - starEdge) < 0.022) {
-      alpha = 0.95;
-      size = 1.65;
+    if (Math.abs(ang - starEdge) < 0.024) {
+      alpha = 1.0;
+      size = 1.85;
+      color = "#ffffff";
     } else if (ang > starEdge) {
       const isGroove = bestDot - secondDot < 0.025;
-      alpha = isGroove ? 0.25 : clamp(0.45 + 0.55 * shade, 0.45, 1.0);
-      size = 1.25 + 0.65 * shade;
+      if (isGroove) {
+        alpha = 0.45;
+        size = 1.35;
+        color = "#525252";
+      } else {
+        alpha = clamp(0.65 + 0.35 * shade, 0.65, 1.0);
+        size = 1.45 + 0.75 * shade;
+        color = "#ffffff";
+      }
     } else {
       if (Math.sin(18 * ang + 5 * theta) <= -0.15) continue;
-      alpha = 0.28 + 0.32 * shade;
-      size = 1.15;
+      alpha = 0.42 + 0.38 * shade;
+      size = 1.25;
+      color = "#737373";
     }
 
     const hx = cx + u.x * R;
     const hy = cy + u.y * R;
-    particles.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, alpha, size });
+    particles.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, alpha, size, color });
   }
 
   // Crisp outer spherical rim every 1.5 degrees
@@ -182,10 +193,35 @@ export function buildStarballParticles(width: number, height: number): StarballP
     const rad = (deg * Math.PI) / 180;
     const hx = cx + Math.cos(rad) * rimR;
     const hy = cy + Math.sin(rad) * rimR;
-    particles.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, alpha: 1.0, size: 1.5 });
+    particles.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, alpha: 1.0, size: 1.65, color: "#e5e5e5" });
   }
 
   return particles;
+}
+
+export function impulseStarball(
+  particles: StarballParticle[],
+  pointer: StarballPointer
+): void {
+  if (!pointer.active) return;
+  const repelRadiusSq = REPEL_RADIUS * REPEL_RADIUS;
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const dx = p.x - pointer.x;
+    const dy = p.y - pointer.y;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < repelRadiusSq) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const falloff = 1 - dist / REPEL_RADIUS;
+      const force = Math.pow(falloff, 1.6) * 26;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      p.vx += nx * force * 0.45;
+      p.vy += ny * force * 0.45;
+      p.x += nx * force * 0.35;
+      p.y += ny * force * 0.35;
+    }
+  }
 }
 
 export function stepStarball(
@@ -209,7 +245,7 @@ export function stepStarball(
       if (distSq < repelRadiusSq) {
         const dist = Math.sqrt(distSq) || 0.001;
         const falloff = 1 - dist / REPEL_RADIUS;
-        const force = falloff * falloff * 14;
+        const force = Math.pow(falloff, 1.6) * 26;
         ax += (dx / dist) * force;
         ay += (dy / dist) * force;
       }

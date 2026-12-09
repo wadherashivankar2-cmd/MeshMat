@@ -172,7 +172,7 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
               <GitFork className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-accent font-bold">
+              <span className="text-xs font-mono uppercase tracking-wider text-accent font-bold">
                 7-HOP GRAPH PATH EXPLORER
               </span>
               <CardTitle className="text-xl font-bold text-foreground">
@@ -209,7 +209,7 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
                 {/* Tier Header Label */}
                 <span
                   style={{ color: tier.color }}
-                  className="text-[10px] font-mono font-bold uppercase tracking-wider text-center"
+                  className="text-xs font-mono font-bold uppercase tracking-wider text-center"
                 >
                   {tier.title}
                 </span>
@@ -241,7 +241,7 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
                           {node.label}
                         </div>
                         {node.sublabel && (
-                          <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">
+                          <div className="text-xs font-mono text-slate-400 truncate mt-0.5">
                             {node.sublabel}
                           </div>
                         )}
@@ -270,7 +270,7 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
                   style={{ backgroundColor: activeNode.color }}
                   className="w-3 h-3 rounded-full shrink-0"
                 />
-                <span className="font-mono text-[10px] uppercase font-bold text-muted">
+                <span className="font-mono text-xs uppercase font-bold text-muted">
                   Node Inspector: {activeNode.type}
                 </span>
                 <span className="font-bold text-foreground">{activeNode.label}</span>
@@ -281,7 +281,7 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
             </div>
 
             {/* Custom attributes based on node type */}
-            <div className="p-2.5 rounded-lg bg-surface border border-border text-[11px] text-muted space-y-1">
+            <div className="p-2.5 rounded-lg bg-surface border border-border text-xs text-muted space-y-1">
               {activeNode.type === "player" && (
                 <>
                   <div>

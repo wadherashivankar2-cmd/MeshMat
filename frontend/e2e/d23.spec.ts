@@ -104,7 +104,7 @@ test.describe("D23 Effects Visible and Proven", () => {
     expect(gravitySeen).toBe(true);
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
 
-    const autoBuildBtn = page.getByTestId("auto-build-btn");
+    const autoBuildBtn = page.getByTestId("seed-xi-btn");
     await autoBuildBtn.click();
     const autoOverlay = page.getByTestId("auto-build-overlay");
     const autoSeen = await autoOverlay
@@ -192,7 +192,7 @@ test.describe("D23 Effects Visible and Proven", () => {
     // Clear and Auto-build must NOT mount gravity or auto-build cursors
     await page.getByRole("button", { name: /^Clear$/i }).click();
     await expect(page.locator(".fx-gravity-token")).toHaveCount(0);
-    await page.getByTestId("auto-build-btn").click();
+    await page.getByTestId("seed-xi-btn").click();
     await expect(page.getByTestId("auto-build-overlay")).toHaveCount(0);
 
     // /intelligence must NOT auto-demo exploded view

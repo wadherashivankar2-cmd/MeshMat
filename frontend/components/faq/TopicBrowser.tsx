@@ -421,7 +421,7 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
                     className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-start text-sm font-bold text-foreground hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <span className="min-w-0 break-words flex-1">{res.entry.question}</span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 shrink-0">
+                    <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 shrink-0">
                       {res.topicName}
                     </span>
                     <ChevronDown
@@ -511,7 +511,7 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
                     <div className="text-xs sm:text-sm font-bold break-words">
                       {getTopicName(topicId)}
                     </div>
-                    <div className="text-[11px] font-mono text-muted">
+                    <div className="text-xs font-mono text-muted">
                       {questionCountLabel}
                     </div>
                   </div>
@@ -533,7 +533,7 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
                 <div className="text-xs sm:text-sm font-bold text-primary break-words">
                   {t["faq.topics.somethingElse"] || "Something else"}
                 </div>
-                <div className="text-[11px] text-muted break-words">
+                <div className="text-xs text-muted break-words">
                   {t["faq.topics.somethingElseSub"] || "Ask a custom football question"}
                 </div>
               </div>

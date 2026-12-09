@@ -520,7 +520,7 @@ export function TacticalPitch({
 
         {/* COMPACT FLOATING GLASS HUD TOP BAR (Single formation control lives in side panel) */}
         <div className="relative z-20 p-2 sm:p-3 flex items-center justify-end gap-2.5">
-          {/* Right HUD: XI Counter, Auto-Fill, Clear, Add Player */}
+          {/* Right HUD: XI Counter, Clear, Add Player */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
               className={cn(
@@ -535,18 +535,6 @@ export function TacticalPitch({
               </span>
               <span className="hidden sm:inline">Fielded XI</span>
             </div>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label="Auto-fill open slots"
-              onClick={onAutoFill}
-              className="gap-1.5 text-sm font-bold bg-slate-950/85 border-white/20 hover:border-emerald-400 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
-              title="Auto-fill open slots from squad roster"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden md:inline">Auto-Fill</span>
-            </Button>
 
             <Button
               variant="ghost"
@@ -1026,7 +1014,7 @@ export function TacticalPitch({
                                               </span>
                                             )}
                                             {player.leadershipRole === "vice_captain" && (
-                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
+                                              <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-xs font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.85)] border border-white ring-2 ring-slate-950 z-10">
                                                 VC
                                               </span>
                                             )}

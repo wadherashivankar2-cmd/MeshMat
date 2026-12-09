@@ -194,7 +194,7 @@ export function CoachPanel({
         <label htmlFor={`${baseId}-coach-input`} className="text-sm font-bold text-foreground">
           {t["faq.coachTitle"] || "Ask the AI coach"}
         </label>
-        <span className="text-[11px] font-mono text-muted">
+        <span className="text-xs font-mono text-muted">
           {t["faq.coachNote"] || "AI-generated, may be wrong"}
         </span>
       </div>

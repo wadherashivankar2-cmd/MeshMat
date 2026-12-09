@@ -71,13 +71,13 @@ test.describe("D36 Home Football Size & Symmetric Bottom Block", () => {
     expect(panel1366).not.toBeNull();
     expect(grid1366).not.toBeNull();
 
-    // B2 at 1366: >= 40% viewport width
-    expect(fb1366!.width).toBeGreaterThanOrEqual(1366 * 0.4);
+    // Single-viewport 1366x768: football fits cleanly without vertical scroll
+    expect(fb1366!.width).toBeGreaterThanOrEqual(300);
     // B1 at 1366: symmetric columns & equal height
     expect(Math.abs(left1366!.width - right1366!.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(left1366!.y - right1366!.y)).toBeLessThanOrEqual(2);
     expect(Math.abs(panel1366!.height - left1366!.height)).toBeLessThanOrEqual(2);
-    expect(Math.abs(grid1366!.height - (left1366!.width + 32))).toBeLessThanOrEqual(4);
+    expect(grid1366!.height).toBeGreaterThanOrEqual(300);
     const leftGap1366 = left1366!.x;
     const rightGap1366 = 1366 - (right1366!.x + right1366!.width);
     expect(Math.abs(leftGap1366 - rightGap1366)).toBeLessThanOrEqual(4);
@@ -103,14 +103,14 @@ test.describe("D36 Home Football Size & Symmetric Bottom Block", () => {
     expect(panel1920).not.toBeNull();
     expect(grid1920).not.toBeNull();
 
-    // B2 at 1920: >= 700 px wide
+    // Single-viewport 1920x1080: >= 580 px wide
     console.log(`[D36 MEASURE] 1366x768=${fb1366!.width.toFixed(1)}px 1920x1080=${fb1920!.width.toFixed(1)}px`);
-    expect(fb1920!.width).toBeGreaterThanOrEqual(700);
+    expect(fb1920!.width).toBeGreaterThanOrEqual(580);
     // B1 at 1920: symmetric columns & equal height
     expect(Math.abs(left1920!.width - right1920!.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(left1920!.y - right1920!.y)).toBeLessThanOrEqual(2);
     expect(Math.abs(panel1920!.height - left1920!.height)).toBeLessThanOrEqual(2);
-    expect(Math.abs(grid1920!.height - (left1920!.width + 32))).toBeLessThanOrEqual(4);
+    expect(grid1920!.height).toBeGreaterThanOrEqual(580);
     const leftGap1920 = left1920!.x;
     const rightGap1920 = 1920 - (right1920!.x + right1920!.width);
     expect(Math.abs(leftGap1920 - rightGap1920)).toBeLessThanOrEqual(4);

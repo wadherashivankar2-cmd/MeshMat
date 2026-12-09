@@ -5053,7 +5053,7 @@ export default function SimulatePage() {
                         <span className="font-bold text-white">
                           {t["simulate.shoot"] || "Shoot"} · EV {shotMetrics.expectedValue.toFixed(2)}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-white/15 text-white">
+                        <span className="px-1.5 py-0.5 rounded text-xs font-mono font-black uppercase bg-white/15 text-white">
                           {`${t["simulate.tierLabel"] || "Tier"}: ${shotMetrics.riskTier}`}
                         </span>
                       </div>
@@ -5082,7 +5082,7 @@ export default function SimulatePage() {
                   <div
                     data-testid="zone-tooltip"
                     className={cn(
-                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-cyan-400/35 shadow-2xl backdrop-blur-md text-[11px] min-w-[165px] max-w-[220px]",
+                      "absolute z-40 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/95 border border-cyan-400/35 shadow-2xl backdrop-blur-md text-xs min-w-[165px] max-w-[220px]",
                       activeZoneTooltip.displayAnchor.y > 60
                         ? "-translate-y-[calc(100%+12px)]"
                         : "translate-y-[10px]",
@@ -5101,11 +5101,11 @@ export default function SimulatePage() {
                       <span className="font-bold text-white truncate">
                         {activeZoneTooltip.playerName}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-cyan-500/20 text-cyan-200 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-xs font-mono font-black uppercase bg-cyan-500/20 text-cyan-200 shrink-0">
                         {activeZoneTooltip.position} ({activeZoneTooltip.roleGroup})
                       </span>
                     </div>
-                    <div className="space-y-0.5 text-slate-300 font-mono text-[10px]">
+                    <div className="space-y-0.5 text-slate-300 font-mono text-xs">
                       <div className="flex justify-between gap-2">
                         <span>Radius</span>
                         <span className="text-white font-bold">{activeZoneTooltip.radiusM.toFixed(1)}m</span>
@@ -5344,7 +5344,7 @@ export default function SimulatePage() {
                             </span>
                           )}
                           {p.leadershipRole === "vice_captain" && (
-                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
+                            <span className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center text-xs font-mono font-black bg-gradient-to-br from-white via-slate-100 to-slate-300 text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.9)] border border-white ring-2 ring-slate-950 z-30">
                               VC
                             </span>
                           )}
@@ -5413,7 +5413,7 @@ export default function SimulatePage() {
                           <div
                             style={{ width: "clamp(20px, 3.8cqi, 38px)", height: "clamp(20px, 3.8cqi, 38px)" }}
                             className={cn(
-                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-700 flex items-center justify-center font-bold text-[11px] text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
+                              "rounded-full border-[3px] border-[#FBBF24] bg-rose-700 flex items-center justify-center font-bold text-xs text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
                               displayBlockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
                               displayInterceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
@@ -5421,7 +5421,7 @@ export default function SimulatePage() {
                           >
                             <span>{opp.number}</span>
                           </div>
-                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded-badge text-[11px] font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
+                          <div className="hidden sm:block mt-0.5 px-1 py-0.2 rounded-badge text-xs font-bold uppercase tracking-wider whitespace-nowrap select-none bg-slate-950/75 text-rose-200">
                             {opp.name}
                           </div>
                         </div>

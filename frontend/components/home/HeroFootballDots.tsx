@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { computeFootballSide, themeGrey } from "@/lib/home/football-particles";
 import {
   buildStarballParticles,
+  impulseStarball,
   isStarballSettled,
   stepStarball,
   type StarballParticle,
@@ -43,7 +44,7 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
     let rafId: number | null = null;
     let lastTime = 0;
     let inView = true;
-    let dotColor = themeGrey(document.documentElement.getAttribute("data-theme"));
+    let isLightTheme = document.documentElement.getAttribute("data-theme") === "light";
     const pointer: StarballPointer = { x: 0, y: 0, active: false };
 
     const setLoop = (next: "running" | "stopped") => {
@@ -55,12 +56,26 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
 
-      ctx.fillStyle = dotColor;
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const half = p.size * 0.5;
-        ctx.globalAlpha = p.alpha;
-        ctx.fillRect(p.x - half, p.y - half, p.size, p.size);
+      if (isLightTheme) {
+        ctx.fillStyle = themeGrey("light");
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const half = p.size * 0.5;
+          ctx.globalAlpha = p.alpha;
+          ctx.fillRect(p.x - half, p.y - half, p.size, p.size);
+        }
+      } else {
+        let lastFill = "";
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (p.color !== lastFill) {
+            ctx.fillStyle = p.color;
+            lastFill = p.color;
+          }
+          const half = p.size * 0.5;
+          ctx.globalAlpha = p.alpha;
+          ctx.fillRect(p.x - half, p.y - half, p.size, p.size);
+        }
       }
       ctx.globalAlpha = 1;
     };
@@ -140,9 +155,9 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
     setLoop("stopped");
 
     const themeObserver = new MutationObserver(() => {
-      const nextColor = themeGrey(document.documentElement.getAttribute("data-theme"));
-      if (nextColor !== dotColor) {
-        dotColor = nextColor;
+      const nextIsLight = document.documentElement.getAttribute("data-theme") === "light";
+      if (nextIsLight !== isLightTheme) {
+        isLightTheme = nextIsLight;
         draw();
       }
     });
@@ -189,6 +204,8 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       pointer.x = e.clientX - box.left;
       pointer.y = e.clientY - box.top;
       pointer.active = true;
+      impulseStarball(particles, pointer);
+      draw();
       startLoop();
     };
 

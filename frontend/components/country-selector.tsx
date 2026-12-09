@@ -177,7 +177,7 @@ export function CountrySelector({
             />
           </div>
 
-          <div className="text-[10px] font-mono text-muted uppercase tracking-wider px-1">
+          <div className="text-xs font-mono text-muted uppercase tracking-wider px-1">
             {filteredCountries.length} Available
           </div>
 
@@ -200,7 +200,7 @@ export function CountrySelector({
                     <span className="text-xl shrink-0">{c.flag}</span>
                     <div className="flex flex-col truncate">
                       <span className="font-extrabold text-foreground">{c.name}</span>
-                      <span className="text-[11px] text-muted font-normal">{c.continent} • {c.iconStars}</span>
+                      <span className="text-xs text-muted font-normal">{c.continent} • {c.iconStars}</span>
                     </div>
                   </div>
                   {isSelected && <Check className="w-4 h-4 text-primary shrink-0" />}

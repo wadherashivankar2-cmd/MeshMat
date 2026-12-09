@@ -24,7 +24,8 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
     await expect(page.locator("aside")).toHaveCount(0);
     await expect(page.locator('nav[aria-label="Primary mobile navigation"]')).toHaveCount(0);
     await expect(page.getByTestId("header-team-badge")).toHaveCount(0);
-    await expect(page.getByTestId("continue-to-squad-btn")).toHaveCount(0);
+    await expect(page.getByTestId("token-30d-btn")).toBeVisible();
+    await expect(page.getByTestId("token-2h-btn")).toBeVisible();
 
     const noTeamOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
@@ -48,23 +49,22 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
       expect(badgeAria).toMatch(/^Active team:/i);
     }
 
-    // 3. Return to "/" WITH a saved team: still NO sidebar, NO bottom nav, NO header badge, but "Continue to squad" IS shown
+    // 3. Return to "/" WITH a saved team: still NO sidebar, NO bottom nav, NO header badge, and token buttons ARE shown
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.locator("aside")).toHaveCount(0);
     await expect(page.locator('nav[aria-label="Primary mobile navigation"]')).toHaveCount(0);
     await expect(page.getByTestId("header-team-badge")).toHaveCount(0);
 
-    const continueBtn = page.getByTestId("continue-to-squad-btn");
-    await expect(continueBtn).toBeVisible();
-    await expect(continueBtn).toHaveAttribute("href", "/squad");
+    const token30Btn = page.getByTestId("token-30d-btn");
+    await expect(token30Btn).toBeVisible();
 
     const savedTeamOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(savedTeamOverflow).toBeLessThanOrEqual(0);
 
-    // Clicking Continue to squad navigates back to /squad
-    await continueBtn.click();
+    // Clicking 30-Day Token activates tokenized session and navigates back to /squad
+    await token30Btn.click();
     await expect(page).toHaveURL(/\/squad/, { timeout: 15_000 });
 
     expect(errors).toEqual([]);
@@ -107,8 +107,8 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
     await assignDialog.getByRole("button", { name: /Create & Field into/i }).click();
     await expect(page.getByText(/1\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
 
-    // Click Auto-build: squad state becomes 11/11 immediately and custom player is preserved
-    const autoBuildBtn = page.getByTestId("auto-build-btn");
+    // Click Seed XI: squad state becomes 11/11 immediately and custom player is preserved
+    const autoBuildBtn = page.getByTestId("seed-xi-btn");
     await expect(autoBuildBtn).toBeVisible();
     await autoBuildBtn.click();
 

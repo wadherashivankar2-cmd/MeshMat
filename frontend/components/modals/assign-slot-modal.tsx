@@ -357,7 +357,7 @@ export function AssignSlotModal({
                           <div className="text-sm font-bold text-foreground group-hover:text-primary transition-colors flex items-center gap-2">
                             <span>{player.name}</span>
                             {isMatch && (
-                              <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono font-semibold">
+                              <span className="flex items-center gap-1 text-xs text-emerald-400 font-mono font-semibold">
                                 <Sparkles className="w-3 h-3" /> Fit
                               </span>
                             )}
@@ -431,7 +431,7 @@ export function AssignSlotModal({
                 ) : (
                   <>
                     <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" />
-                    <span className="text-[9px] font-mono font-bold text-muted">Photo</span>
+                    <span className="text-xs font-mono font-bold text-muted">Photo</span>
                   </>
                 )}
               </div>
@@ -579,7 +579,7 @@ export function AssignSlotModal({
                 <div className="mt-2.5 p-3 rounded-2xl border border-white/10 bg-slate-950/60 space-y-3">
                   {/* Tactical Strengths Dropdown */}
                   <div className="space-y-1.5">
-                    <label className="block text-[11px] font-mono uppercase text-emerald-400 font-bold">
+                    <label className="block text-xs font-mono uppercase text-emerald-400 font-bold">
                       Tactical Strengths
                     </label>
                     <div className="flex items-center gap-2">
@@ -643,7 +643,7 @@ export function AssignSlotModal({
 
                   {/* Focus Areas / Weaknesses Dropdown */}
                   <div className="space-y-1.5">
-                    <label className="block text-[11px] font-mono uppercase text-amber-400 font-bold">
+                    <label className="block text-xs font-mono uppercase text-amber-400 font-bold">
                       Focus Areas / Weaknesses
                     </label>
                     <div className="flex items-center gap-2">

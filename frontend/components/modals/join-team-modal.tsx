@@ -91,7 +91,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
           <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
             {t["joinTeam.joinBtn"] || "Join Team"}
           </Button>
-          <p className="text-[11px] text-muted text-center">Codes work on this device.</p>
+          <p className="text-xs text-muted text-center">Codes work on this device.</p>
         </div>
       </form>
     </BottomSheet>

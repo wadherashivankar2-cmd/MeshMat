@@ -115,7 +115,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
         <div className="space-y-4 pt-1">
           {/* Team Code Display */}
           <div className="rounded-xl border border-primary/30 bg-primary/10 p-4 space-y-1">
-            <span className="text-[11px] font-mono uppercase text-muted tracking-wider">
+            <span className="text-xs font-mono uppercase text-muted tracking-wider">
               {t["createTeam.teamCodeLabel"] || "Team Access Code"}
             </span>
             <div className="flex items-center justify-between">

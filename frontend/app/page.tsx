@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
+import { useAuth, type TokenDuration } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 
 const CreateTeamModal = dynamic(
@@ -25,10 +25,9 @@ const LiquidCursorReveal = dynamic(
 );
 import { HeroFootball } from "@/components/home/HeroFootball";
 import { HeroPhotoPanel } from "@/components/home/HeroPhotoPanel";
-import { Sparkles, Users, ArrowRight } from "lucide-react";
+import { Sparkles, Users, ArrowRight, KeyRound, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
-import { Credits } from "@/components/credits";
 import { api } from "@/lib/api";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
@@ -58,9 +57,9 @@ const itemVariants = {
 
 export default function HomePage() {
   const router = useRouter();
-  const { session, hydrated, loginDemo, joinTeam } = useAuth();
+  const { session, hydrated, loginDemo, activateTokenSession, joinTeam } = useAuth();
   const hasTeam = Boolean(hydrated && session?.team);
-  const { region, setRegion, setActiveTeamId, t } = useAppStore();
+  const { region, setActiveTeamId, t } = useAppStore();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
@@ -76,38 +75,57 @@ export default function HomePage() {
     api.wakeupPing();
   }, []);
 
+  const seedDemoSquadIfNeeded = () => {
+    setActiveTeamId("team_demo");
+    const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
+    const normalizedStarters = SAMPLE_NEUTRAL_XI.map((p, idx) =>
+      normalizePlayer(
+        {
+          ...p,
+          x: p.pitchX ?? 50,
+          y: p.pitchY ?? 50,
+        },
+        idx
+      )
+    );
+    const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
+    setStoredSquad({
+      formationId: "4-3-3",
+      formationName: "4-3-3 Attack",
+      captainId: "ply_04",
+      viceCaptainId: "ply_03",
+      players: normalizedStarters,
+      roster: normalizedRoster,
+    });
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("meshmat:squad-roster:team_demo", JSON.stringify(allSeeds));
+        localStorage.removeItem("meshmat:squad-layout:team_demo");
+        localStorage.removeItem(`meshmat:squad-layout:team_demo_${region}`);
+      } catch { }
+    }
+  };
+
   // One-click Launch Demo XI flow (replaces roster with exact 13 seed players: 11 starters + 2 bench)
   const handleLaunchDemoXI = async () => {
     setFullscreenLoading(true);
     try {
       await loginDemo("Demo Coach");
-      setActiveTeamId("team_demo");
-      const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
-      const normalizedStarters = SAMPLE_NEUTRAL_XI.map((p, idx) =>
-        normalizePlayer(
-          {
-            ...p,
-            x: p.pitchX ?? 50,
-            y: p.pitchY ?? 50,
-          },
-          idx
-        )
-      );
-      const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
-      setStoredSquad({
-        formationId: "4-3-3",
-        formationName: "4-3-3 Attack",
-        captainId: "ply_04",
-        viceCaptainId: "ply_03",
-        players: normalizedStarters,
-        roster: normalizedRoster,
-      });
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("meshmat:squad-roster:team_demo", JSON.stringify(allSeeds));
-          localStorage.removeItem("meshmat:squad-layout:team_demo");
-          localStorage.removeItem(`meshmat:squad-layout:team_demo_${region}`);
-        } catch { }
+      seedDemoSquadIfNeeded();
+      triggerBlueprintReveal();
+      router.push("/squad");
+    } catch {
+      setFullscreenLoading(false);
+    }
+  };
+
+  // Tokenized session launch (30d persistent vs 2h temporary)
+  const handleTokenSession = async (duration: TokenDuration) => {
+    setFullscreenLoading(true);
+    try {
+      await activateTokenSession(duration);
+      if (!hasTeam) {
+        seedDemoSquadIfNeeded();
       }
       triggerBlueprintReveal();
       router.push("/squad");
@@ -140,28 +158,23 @@ export default function HomePage() {
   return (
     <div
       data-fx-hero="true"
-      className="min-h-[calc(100dvh-3.5rem)] w-full relative overflow-x-hidden bg-background text-foreground flex flex-col justify-between"
+      className="min-h-[calc(100dvh-4rem)] lg:h-[calc(100dvh-4rem)] lg:overflow-hidden w-full relative overflow-x-hidden bg-background text-foreground flex flex-col"
     >
       <LiquidCursorReveal />
-      {/* Faint radial emerald glow */}
-      <div
-        className="pointer-events-none absolute -top-32 left-0 sm:left-1/4 w-full max-w-[700px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12),transparent_70%)] blur-3xl z-0"
-        aria-hidden="true"
-      />
 
-      {/* Home v2: Top centered actions; Bottom symmetric two-column football + side panel */}
+      {/* Home v2: Single-viewport centered actions + symmetric two-column Starball & side panel */}
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-4 pt-5 pb-6 lg:pt-6 lg:pb-8 flex flex-col gap-5 lg:gap-6 relative z-10"
+        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-3 pb-4 lg:pt-4 lg:pb-5 flex flex-col gap-3 lg:gap-4 relative z-10"
       >
         {/* Top Half: Centered heading, subtitle, and action rows */}
         <motion.section
           variants={itemVariants}
-          className="w-full max-w-2xl mx-auto flex flex-col items-center text-center gap-3 relative z-10"
+          className="w-full max-w-3xl mx-auto flex flex-col items-center text-center gap-2.5 relative z-10 shrink-0"
         >
-          <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(2.15rem,4.3vw,4.0rem)] text-foreground">
+          <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(2rem,3.6vw,3.35rem)] text-foreground">
             {t["home.heroTitle"] ? (
               <>
                 {t["home.heroTitle"].split(",")[0]},
@@ -181,31 +194,42 @@ export default function HomePage() {
             )}
           </h1>
 
-          <p className="text-base sm:text-lg text-muted font-normal leading-relaxed max-w-lg text-center">
+          <p className="text-base sm:text-lg text-muted font-normal leading-snug max-w-lg text-center">
             {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
           </p>
 
-          {/* Primary Actions: Continue to squad (if team exists), Launch Demo XI, Create Team */}
-          <div className="w-full flex flex-col items-center gap-4">
-            <div className="flex flex-wrap items-center justify-center gap-3.5">
-              {hasTeam && (
-                <ClickMomentum className="inline-flex">
-                  <Link
-                    href="/squad"
-                    data-testid="continue-to-squad-btn"
-                    className="h-[52px] px-7 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-[16px] border border-cyan-200/80 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.35)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
-                  >
-                    <span>Continue to squad</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </ClickMomentum>
-              )}
+          {/* Primary Actions: 30-Day Token, 2-Hour Token, Launch Demo XI, Create Team */}
+          <div className="w-full flex flex-col items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  data-testid="token-30d-btn"
+                  onClick={() => handleTokenSession("30d")}
+                  className="h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>30-Day Token</span>
+                </button>
+              </ClickMomentum>
+
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  data-testid="token-2h-btn"
+                  onClick={() => handleTokenSession("2h")}
+                  className="h-12 px-5 sm:px-6 rounded-2xl border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <Clock className="w-4 h-4 text-amber-400" />
+                  <span>2-Hour Token</span>
+                </button>
+              </ClickMomentum>
 
               <ClickMomentum className="inline-flex">
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="h-[52px] px-7 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[16px] border border-emerald-300/70 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.35)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.5)] active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
@@ -216,7 +240,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="h-[52px] px-7 rounded-2xl border border-border bg-surface-2 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[16px] transition-all duration-150 flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-12 px-5 sm:px-6 rounded-2xl border border-border bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Users className="w-4 h-4 text-primary" />
                   <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
@@ -224,7 +248,7 @@ export default function HomePage() {
               </ClickMomentum>
             </div>
 
-            {/* Join with Code: centered row with 52px-tall uppercase monospace input and 52px Join button */}
+            {/* Join with Code: centered row with 48px-tall uppercase monospace input and Join button */}
             <form onSubmit={handleInlineJoin} className="w-full max-w-md flex items-center justify-center gap-2.5">
               <input
                 type="text"
@@ -236,12 +260,12 @@ export default function HomePage() {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-[52px] flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
+                className="h-12 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
               />
               <button
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length < 4}
-                className={`h-[52px] px-7 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[16px] font-bold transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
+                className={`h-12 px-6 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
                   ? "bg-primary-subtle border-primary text-primary shadow-[0_6px_20px_rgba(16,185,129,0.22)] hover:bg-primary/20 hover:-translate-y-0.5 active:scale-[0.98]"
                   : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
                   }`}
@@ -260,88 +284,24 @@ export default function HomePage() {
         {/* Bottom Half: Two equal, symmetric columns (Left: dots football, Right: generated-art side panel) */}
         <div
           data-testid="hero-bottom-grid"
-          className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch relative z-10"
+          className="w-full flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch relative z-10"
         >
           <div
             data-testid="hero-left-col"
-            className="w-full flex items-center justify-center min-w-0 lg:py-4"
+            className="w-full h-full flex items-center justify-center min-w-0 min-h-0 lg:py-2"
           >
-            <div className="w-full flex items-center justify-center lg:aspect-square">
+            <div className="w-full h-full flex items-center justify-center min-h-0">
               <HeroFootball />
             </div>
           </div>
           <div
             data-testid="hero-right-col"
-            className="w-full flex items-stretch min-w-0"
+            className="w-full h-full flex items-stretch min-w-0 min-h-0"
           >
             <HeroPhotoPanel />
           </div>
         </div>
       </motion.div>
-
-      {/* 3-STEP STRIP AT THE BOTTOM OF THE HERO */}
-      <section className="w-full border-t border-border bg-surface px-6 sm:px-10 lg:px-16 py-2.5 relative z-20 shrink-0">
-        <div className="max-w-7xl mx-auto grid grid-cols-3 gap-4 items-center">
-          <ClickMomentum className="min-w-0">
-            <div className="flex items-center gap-3 cursor-pointer">
-              <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
-                1
-              </div>
-              <div className="min-w-0">
-                <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
-                  {t["home.stepRoles"] || "Assign Roles"}
-                </span>
-                <span className="hidden sm:block text-xs text-muted truncate">
-                  {t["home.stepRolesDesc"] || "Field starting XI"}
-                </span>
-              </div>
-            </div>
-          </ClickMomentum>
-
-          <ClickMomentum className="min-w-0">
-            <div className="flex items-center gap-3 cursor-pointer">
-              <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
-                2
-              </div>
-              <div className="min-w-0">
-                <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
-                  {t["home.stepManager"] || "Pick Manager"}
-                </span>
-                <span className="hidden sm:block text-xs text-muted truncate">
-                  {t["home.stepManagerDesc"] || "Match philosophy"}
-                </span>
-              </div>
-            </div>
-          </ClickMomentum>
-
-          <ClickMomentum className="min-w-0">
-            <div className="flex items-center gap-3 cursor-pointer">
-              <div className="w-7 h-7 rounded-full bg-background border border-primary/50 text-primary flex items-center justify-center text-xs font-mono font-bold shrink-0">
-                3
-              </div>
-              <div className="min-w-0">
-                <span className="block text-xs sm:text-sm font-bold text-foreground truncate">
-                  {t["home.stepSimulate"] || "Simulate Tactics"}
-                </span>
-                <span className="hidden sm:block text-xs text-muted truncate">
-                  {t["home.stepSimulateDesc"] || "Test passing sequences"}
-                </span>
-              </div>
-            </div>
-          </ClickMomentum>
-        </div>
-      </section>
-
-      <Credits variant="footer" />
-
-      <footer className="pb-4 flex justify-center">
-        <Link
-          href="/intelligence"
-          className="min-h-[44px] inline-flex items-center px-3 text-xs font-mono text-muted hover:text-foreground underline underline-offset-4 transition-colors"
-        >
-          Relate graph
-        </Link>
-      </footer>
 
       {/* Modals & Loaders */}
       <CreateTeamModal

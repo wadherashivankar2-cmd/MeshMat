@@ -43,19 +43,19 @@ export function EvidenceDrawer({
         {/* Metric Summary */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="p-3 rounded-xl border border-border bg-surface-2">
-            <span className="text-[10px] font-mono uppercase text-muted block">Distinct Contributors</span>
+            <span className="text-xs font-mono uppercase text-muted block">Distinct Contributors</span>
             <span className="text-xl font-bold text-foreground mt-0.5 block">
               {distinctPlayers} Players
             </span>
-            <span className="text-[10px] text-muted">No single-player duplicate inflation</span>
+            <span className="text-xs text-muted">No single-player duplicate inflation</span>
           </div>
 
           <div className="p-3 rounded-xl border border-border bg-surface-2">
-            <span className="text-[10px] font-mono uppercase text-muted block">Evidence Strength</span>
+            <span className="text-xs font-mono uppercase text-muted block">Evidence Strength</span>
             <span className={cn("text-xl font-bold uppercase mt-0.5 block", strengthColor)}>
               {evidenceStrength}
             </span>
-            <span className="text-[10px] text-muted">
+            <span className="text-xs text-muted">
               {distinctPlayers >= 5 ? "&ge; 5 Players (Strong)" : "3-4 Players (Moderate)"}
             </span>
           </div>
@@ -79,7 +79,7 @@ export function EvidenceDrawer({
         </div>
 
         {/* Explicit Fact vs Interpretation Boundary */}
-        <div className="p-2.5 rounded-xl border border-primary/30 bg-primary/5 text-[11px] text-muted">
+        <div className="p-2.5 rounded-xl border border-primary/30 bg-primary/5 text-xs text-muted">
           <strong className="text-foreground">Fact vs Interpretation Separation:</strong> The items below are raw
           unaltered struggle submissions stored as graph nodes. The tactical recommendation is derived deterministically
           by Cypher graph path traversal, never fabricated.
@@ -99,7 +99,7 @@ export function EvidenceDrawer({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                    <span className="w-5 h-5 rounded-full bg-surface border border-border flex items-center justify-center font-mono text-[10px] text-primary">
+                    <span className="w-5 h-5 rounded-full bg-surface border border-border flex items-center justify-center font-mono text-xs text-primary">
                       {r.player_number > 0 ? `#${r.player_number}` : "?"}
                     </span>
                     <span>{r.player_name}</span>
@@ -112,19 +112,19 @@ export function EvidenceDrawer({
                   </Badge>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[11px] text-muted">
+                <div className="flex items-center gap-1.5 text-xs text-muted">
                   <span className="font-semibold text-primary">{r.symptom_name}</span>
                   <span>in</span>
                   <span className="font-medium text-foreground">{r.situation}</span>
                 </div>
 
                 {r.comment && (
-                  <p className="text-[11px] text-muted/90 italic pl-1 border-l-2 border-primary/40">
+                  <p className="text-xs text-muted/90 italic pl-1 border-l-2 border-primary/40">
                     "{r.comment}"
                   </p>
                 )}
 
-                <div className="text-[9px] font-mono text-muted/60 pt-0.5">
+                <div className="text-xs font-mono text-muted/60 pt-0.5">
                   Report Node: {r.report_id} &bull; {new Date(r.created_at).toLocaleDateString()}
                 </div>
               </div>

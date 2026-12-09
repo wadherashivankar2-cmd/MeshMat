@@ -12,11 +12,8 @@ test.describe("D15a /intelligence Relate Graph Explorer (offline snapshot)", () 
     });
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    // Verify Home footer link exists and navigates to /intelligence
-    await page.goto("/", { waitUntil: "networkidle" });
-    const footerLink = page.getByRole("link", { name: /Relate graph/i });
-    await expect(footerLink).toBeVisible();
-    await footerLink.click();
+    // Navigate to /intelligence (home footer was removed for single-viewport layout)
+    await page.goto("/intelligence", { waitUntil: "networkidle" });
     await expect(page).toHaveURL(/\/intelligence/);
 
     // Verify Offline snapshot badge when backend is stopped

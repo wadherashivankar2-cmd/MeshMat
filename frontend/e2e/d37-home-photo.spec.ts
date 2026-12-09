@@ -115,11 +115,16 @@ test.describe("D37 Home Photo Panel & Grey Symmetric Dots Football", () => {
       `[D37 MEASURE] 1366x768 drawnCssWidth=${scan1366!.drawnCssWidth.toFixed(1)}px cssWidth=${scan1366!.cssWidth.toFixed(1)}px`
     );
     expect(scan1366!.widthRatio).toBeGreaterThanOrEqual(0.9);
-    expect(scan1366!.drawnCssWidth).toBeGreaterThanOrEqual(560);
+    expect(scan1366!.drawnCssWidth).toBeGreaterThanOrEqual(300);
     expect(scan1366!.centerXOffsetRatio).toBeLessThanOrEqual(0.02);
     expect(scan1366!.centerYOffsetRatio).toBeLessThanOrEqual(0.02);
     expect(scan1366!.nonGreyCount).toBe(0);
-    expect(Math.abs(scan1366!.maxOpaqueR - 163)).toBeLessThanOrEqual(1); // #a3a3a3
+    expect(Math.abs(scan1366!.maxOpaqueR - 255)).toBeLessThanOrEqual(1); // #ffffff
+
+    const verticalOverflow1366 = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight
+    );
+    expect(verticalOverflow1366).toBeLessThanOrEqual(0);
 
     // Photo panel checks if file exists
     const hasPhoto = fs.existsSync(PHOTO_PATH);
@@ -162,7 +167,7 @@ test.describe("D37 Home Photo Panel & Grey Symmetric Dots Football", () => {
       `[D37 MEASURE] 1920x1080 drawnCssWidth=${scan1920!.drawnCssWidth.toFixed(1)}px cssWidth=${scan1920!.cssWidth.toFixed(1)}px`
     );
     expect(scan1920!.widthRatio).toBeGreaterThanOrEqual(0.9);
-    expect(scan1920!.drawnCssWidth).toBeGreaterThanOrEqual(780);
+    expect(scan1920!.drawnCssWidth).toBeGreaterThanOrEqual(580);
     expect(scan1920!.centerXOffsetRatio).toBeLessThanOrEqual(0.02);
     expect(scan1920!.centerYOffsetRatio).toBeLessThanOrEqual(0.02);
     expect(scan1920!.nonGreyCount).toBe(0);

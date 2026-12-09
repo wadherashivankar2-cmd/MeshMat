@@ -77,12 +77,12 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-foreground">{c.pattern_name}</span>
-                        <span className="text-[11px] font-mono font-bold text-warn">
+                        <span className="text-xs font-mono font-bold text-warn">
                           {c.distinct_players}/3 Players
                         </span>
                       </div>
                       <p className="text-xs text-muted">{c.reason}</p>
-                      <div className="pt-1 flex items-center gap-2 text-[11px] font-mono text-muted/80">
+                      <div className="pt-1 flex items-center gap-2 text-xs font-mono text-muted/80">
                         <span>Need +{c.missing_players} players</span>
                         <span>&bull;</span>
                         <span>Need +{c.missing_symptoms} symptoms</span>
@@ -152,7 +152,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                 <Compass className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[11px] font-mono uppercase tracking-wider text-primary font-bold">
+                <span className="text-xs font-mono uppercase tracking-wider text-primary font-bold">
                   TEAM PATTERN DIAGNOSIS
                 </span>
                 <CardTitle className="text-xl sm:text-2xl font-black text-foreground">
@@ -181,7 +181,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
               </span>
             </div>
             <Link href="/struggles">
-              <Button variant="outline" size="sm" className="h-6 text-[11px] px-2.5 text-amber-300 border-amber-400/50 hover:bg-amber-400/10 font-bold shrink-0">
+              <Button variant="outline" size="sm" className="h-6 text-xs px-2.5 text-amber-300 border-amber-400/50 hover:bg-amber-400/10 font-bold shrink-0">
                 + Report
               </Button>
             </Link>
@@ -192,7 +192,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
           {/* Contributor Avatars & Evidence Banner */}
           <div className="p-4 rounded-xl border border-white/15 bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1.5">
-              <span className="text-[11px] font-mono uppercase text-muted block flex items-center gap-1.5 font-bold">
+              <span className="text-xs font-mono uppercase text-muted block flex items-center gap-1.5 font-bold">
                 <Users className="w-4 h-4 text-primary" />
                 <span>Contributing Teammates ({diagnosis.distinct_players} Players)</span>
               </span>
@@ -206,11 +206,11 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                       title={`${r.player_name} (${r.player_position}) - ${r.symptom_name}`}
                       className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface border border-white/15 text-xs shadow-sm hover:border-amber-400/60 transition-colors"
                     >
-                      <span className="w-5 h-5 rounded-full bg-primary-subtle text-primary font-mono font-bold text-[10px] flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-primary-subtle text-primary font-mono font-bold text-xs flex items-center justify-center">
                         {r.player_number > 0 ? r.player_number : "?"}
                       </span>
                       <span className="font-bold text-foreground text-xs">{r.player_name ? r.player_name.split(" ")[0] : "?"}</span>
-                      <span className="text-[10px] font-mono text-muted">{r.player_position}</span>
+                      <span className="text-xs font-mono text-muted">{r.player_position}</span>
                     </div>
                   ))
                 ) : (
@@ -237,7 +237,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* 1. Tactical Adjustment */}
             <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
-              <span className="text-[10px] font-mono uppercase text-purple-400 flex items-center gap-1.5 font-bold">
+              <span className="text-xs font-mono uppercase text-purple-400 flex items-center gap-1.5 font-bold">
                 <GitFork className="w-3.5 h-3.5" />
                 <span>Recommended Tactical Fix</span>
               </span>
@@ -251,7 +251,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
             {/* 2. Tactical Principle */}
             <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
-              <span className="text-[10px] font-mono uppercase text-indigo-400 flex items-center gap-1.5 font-bold">
+              <span className="text-xs font-mono uppercase text-indigo-400 flex items-center gap-1.5 font-bold">
                 <Target className="w-3.5 h-3.5" />
                 <span>Tactical Principle</span>
               </span>
@@ -265,7 +265,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
             {/* 3. Practice Drill */}
             <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
-              <span className="text-[10px] font-mono uppercase text-teal-400 flex items-center gap-1.5 font-bold">
+              <span className="text-xs font-mono uppercase text-teal-400 flex items-center gap-1.5 font-bold">
                 <Dumbbell className="w-3.5 h-3.5" />
                 <span>Practice Drill</span>
               </span>

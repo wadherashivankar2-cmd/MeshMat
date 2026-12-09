@@ -62,7 +62,7 @@ export function DemoRoleSwitcher({ className }: { className?: string }) {
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-border bg-surface p-1 shadow-2xl z-50 animate-in fade-in-0 zoom-in-95">
-            <div className="px-2.5 py-1.5 text-[11px] font-medium text-muted border-b border-border mb-1">
+            <div className="px-2.5 py-1.5 text-xs font-medium text-muted border-b border-border mb-1">
               Test Permissions as:
             </div>
             {ROLES.map((r) => {
@@ -78,9 +78,9 @@ export function DemoRoleSwitcher({ className }: { className?: string }) {
                 >
                   <div>
                     <div className="font-semibold">{r.label}</div>
-                    <div className="text-[10px] text-muted">{r.desc}</div>
+                    <div className="text-xs text-muted">{r.desc}</div>
                   </div>
-                  {active && <span className="text-primary text-[10px] font-mono">ACTIVE</span>}
+                  {active && <span className="text-primary text-xs font-mono">ACTIVE</span>}
                 </button>
               );
             })}

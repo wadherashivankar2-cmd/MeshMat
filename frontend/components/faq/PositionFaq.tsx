@@ -73,7 +73,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
       data-testid="position-faq"
       data-faq-group={group}
       aria-labelledby={`${baseId}-heading`}
-      className="w-full max-w-full min-w-0 p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-lg space-y-4"
+      className="w-full max-w-full min-w-0 p-4 sm:p-5 rounded-2xl bg-surface/95 backdrop-blur-md border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.35)] space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -120,7 +120,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
                   return (
                     <div
                       key={entry.id}
-                      className="rounded-xl bg-surface-2 border border-white/10 overflow-hidden"
+                      className="rounded-xl bg-surface-2/90 backdrop-blur-md border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-primary/40 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden"
                     >
                       <button
                         type="button"
@@ -129,7 +129,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
                         aria-expanded={isOpen}
                         aria-controls={panelId}
                         onClick={() => toggleItem(entry.id)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-start text-sm font-bold text-foreground hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-start text-sm sm:text-base font-bold text-foreground hover:bg-white/[0.04] active:scale-[0.99] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         <span className="min-w-0 break-words">{entry.question}</span>
                         <ChevronDown

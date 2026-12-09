@@ -234,7 +234,7 @@ export default function TrainingPage() {
               {tabItem.count !== null && (
                 <span
                   className={cn(
-                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                    "px-1.5 py-0.2 rounded-full text-xs font-mono",
                     activeTab === tabItem.id ? "bg-slate-950/20 text-slate-950" : "bg-white/10 text-muted"
                   )}
                 >
@@ -259,7 +259,7 @@ export default function TrainingPage() {
             type="button"
             data-testid="dismiss-training-hint"
             onClick={dismissTrainingHint}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-xs shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
           >
             {t["simulate.dismissHint"] || "Got it"}
           </button>
@@ -393,7 +393,7 @@ export default function TrainingPage() {
                     </div>
 
                     <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                      <span className="text-[11px] font-mono text-muted">Ready to run</span>
+                      <span className="text-xs font-mono text-muted">Ready to run</span>
                       <Button
                         variant="primary"
                         size="sm"
@@ -459,7 +459,7 @@ export default function TrainingPage() {
                     </div>
 
                     <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                      <span className="text-[11px] font-mono text-muted">{s.date}</span>
+                      <span className="text-xs font-mono text-muted">{s.date}</span>
                       <Button
                         variant="outline"
                         size="sm"
@@ -502,7 +502,7 @@ export default function TrainingPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-white/10 bg-surface-2/60 text-[11px] font-mono font-bold uppercase tracking-wider text-muted">
+                      <tr className="border-b border-white/10 bg-surface-2/60 text-xs font-mono font-bold uppercase tracking-wider text-muted">
                         <th className="py-3 px-4">Date & Time</th>
                         <th className="py-3 px-4">Session Focus</th>
                         <th className="py-3 px-4 text-center">Attended</th>
@@ -517,13 +517,13 @@ export default function TrainingPage() {
                           <tr key={s.id} className="hover:bg-white/[0.02] transition-colors">
                             <td className="py-4 px-4 whitespace-nowrap">
                               <div className="font-bold text-foreground">{s.date}</div>
-                              <div className="text-[11px] text-muted">{s.time}</div>
+                              <div className="text-xs text-muted">{s.time}</div>
                             </td>
                             <td className="py-4 px-4">
                               <div className="font-black font-sans text-sm text-foreground">
                                 {s.title}
                               </div>
-                              <div className="text-[11px] font-sans text-muted">{s.focus}</div>
+                              <div className="text-xs font-sans text-muted">{s.focus}</div>
                             </td>
                             <td className="py-4 px-4 text-center whitespace-nowrap">
                               {/* Huge attended count */}
@@ -532,7 +532,7 @@ export default function TrainingPage() {
                               </span>
                             </td>
                             <td className="py-4 px-4 text-right whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                 <Check className="w-3 h-3" />
                                 Completed
                               </span>
@@ -608,7 +608,7 @@ export default function TrainingPage() {
                       <div className="flex items-center gap-2.5">
                         <div
                           className={cn(
-                            "w-5 h-5 rounded-md flex items-center justify-center border text-[10px] font-bold font-mono",
+                            "w-5 h-5 rounded-md flex items-center justify-center border text-xs font-bold font-mono",
                             isChecked
                               ? "bg-primary text-slate-950 border-primary"
                               : "border-white/20 text-muted"
@@ -617,7 +617,7 @@ export default function TrainingPage() {
                           #{p.number}
                         </div>
                         <span className="text-xs font-bold font-sans">{p.name}</span>
-                        <span className="text-[10px] font-mono text-muted">({p.position})</span>
+                        <span className="text-xs font-mono text-muted">({p.position})</span>
                       </div>
 
                       <div
