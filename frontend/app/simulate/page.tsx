@@ -3640,14 +3640,17 @@ export default function SimulatePage() {
       if (!pitchRef.current) return null;
       const rect = pitchRef.current.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
-      const rawDx = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 4), 96);
-      const rawDy = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 4), 96);
+      const rawDx = Math.min(Math.max(((clientX - rect.left) / rect.width) * 100, 1), 99);
+      const rawDy = Math.min(Math.max(((clientY - rect.top) / rect.height) * 100, 1), 99);
       const { x: px, y: py } = toLogicalCoords(rawDx, rawDy, isPortrait);
 
       const fromId = selectedPasserId || ballHolder?.id;
       const teammates = effectiveUserPlayers.filter((p) => p.id !== fromId);
+      const isCompactMobile = isPortrait || rect.width < 640;
+      const hitLogical = isCompactMobile ? 11.5 : 8.5;
+      const hitPx = isCompactMobile ? 40 : 32;
 
-      // Magnet snap: match within 8.5% logical pitch OR 28px screen radius (covers full 44x44 tap targets on mobile)
+      // Magnet snap: match within logical pitch radius OR screen px radius (covers full 44x44+ tap targets on mobile)
       let closestTeammate: SimPlayerCoordinates | null = null;
       let bestScore = Infinity;
 
@@ -3657,11 +3660,27 @@ export default function SimulatePage() {
         const tmClientX = rect.left + (disp.x / 100) * rect.width;
         const tmClientY = rect.top + (disp.y / 100) * rect.height;
         const dPx = Math.hypot(tmClientX - clientX, tmClientY - clientY);
-        if (dLogical < 8.5 || dPx <= 28) {
-          const normScore = Math.min(dLogical / 8.5, dPx / 28);
+        if (dLogical < hitLogical || dPx <= hitPx) {
+          const normScore = Math.min(dLogical / hitLogical, dPx / hitPx);
           if (normScore < bestScore) {
             bestScore = normScore;
             closestTeammate = tm;
+          }
+        }
+      }
+
+      // Direct DOM hit-test fallback if pointer landed on a teammate marker's expanded label/hitbox
+      if (!closestTeammate && typeof document !== "undefined" && typeof document.elementsFromPoint === "function") {
+        const els = document.elementsFromPoint(clientX, clientY);
+        for (const el of els) {
+          const marker = (el as HTMLElement).closest?.('[data-testid^="user-player-"]');
+          if (marker) {
+            const tid = marker.getAttribute("data-testid")?.replace("user-player-", "");
+            const matched = teammates.find((tm) => tm.id === tid);
+            if (matched) {
+              closestTeammate = matched;
+              break;
+            }
           }
         }
       }
