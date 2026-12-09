@@ -514,9 +514,9 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
           ).map((bar) => (
             <div key={bar.key} className="flex items-center gap-1 flex-1 min-w-[40px]">
               <span className="text-muted truncate">{bar.key}</span>
-              <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden min-w-[14px]">
+              <div className="h-1.5 flex-1 rounded-badge bg-white/10 overflow-hidden min-w-[14px]">
                 <div
-                  className="h-full rounded-full transition-all duration-300"
+                  className="h-full rounded-badge transition-all duration-300"
                   style={{ width: `${bar.val}%`, backgroundColor: side.color }}
                 />
               </div>

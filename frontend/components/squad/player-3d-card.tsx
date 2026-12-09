@@ -398,9 +398,9 @@ export function Player3DCard({
                               <span className="text-foreground/90 truncate">{item.label}</span>
                               <span className="font-bold text-emerald-300 tabular-nums">{item.val}</span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div className="h-1.5 rounded-badge bg-white/10 overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-emerald-400"
+                                className="h-full rounded-badge bg-emerald-400"
                                 style={{ width: `${item.val}%` }}
                               />
                             </div>
@@ -417,9 +417,9 @@ export function Player3DCard({
                               <span className="text-foreground/90 truncate">{item.label}</span>
                               <span className="font-bold text-amber-300 tabular-nums">{item.val}</span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div className="h-1.5 rounded-badge bg-white/10 overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-amber-400"
+                                className="h-full rounded-badge bg-amber-400"
                                 style={{ width: `${item.val}%` }}
                               />
                             </div>

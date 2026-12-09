@@ -74,6 +74,7 @@ test.describe("D41a: Rectangular controls + bigger, clearer text", () => {
       controlSub14: number;
       clipped: number;
       ellipsis: number;
+      ms: number;
     }> = [];
 
     async function scanAndAssert(
@@ -82,8 +83,10 @@ test.describe("D41a: Rectangular controls + bigger, clearer text", () => {
       viewport: string,
       rootSelector?: string
     ) {
+      const t0 = Date.now();
       const shape = await scanPageShape(page, { rootSelector });
       const type = await scanPageType(page, { rootSelector });
+      const ms = Date.now() - t0;
 
       summary.push({
         route,
@@ -94,6 +97,7 @@ test.describe("D41a: Rectangular controls + bigger, clearer text", () => {
         controlSub14: type.controlTextFailures.length,
         clipped: shape.clipped.length,
         ellipsis: shape.ellipsisCount,
+        ms,
       });
 
       if (shape.pills.length > 0) {
@@ -185,6 +189,17 @@ test.describe("D41a: Rectangular controls + bigger, clearer text", () => {
           await tacticalViewBtn.click();
           await page.waitForTimeout(450);
           await scanAndAssert("modal:player-card-back", theme, "1366x768", '[role="dialog"]');
+          const attrBarRadii = await page.evaluate(() => {
+            const container = document.querySelector('[role="dialog"] [data-testid="card-attr-bars"]');
+            if (!container) return [];
+            return Array.from(container.querySelectorAll("div.h-1\\.5, div.h-full")).map((el) =>
+              parseFloat(getComputedStyle(el).borderTopLeftRadius)
+            );
+          });
+          expect(attrBarRadii.length, `Attribute bars in DOM (${theme})`).toBeGreaterThanOrEqual(6);
+          for (const radius of attrBarRadii) {
+            expect(radius, `Attribute bar border-top-left-radius (${theme})`).toBeLessThan(8);
+          }
         }
         await closeDialog(page);
       }

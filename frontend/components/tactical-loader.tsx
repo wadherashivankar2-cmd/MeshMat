@@ -129,9 +129,9 @@ export const TacticalLoader = memo(function TacticalLoader({
           <span className="truncate">{currentTip}</span>
           <span className="font-mono text-amber-400 shrink-0 ml-2">{roundedProgress}%</span>
         </div>
-        <div className="h-3 w-full rounded-full bg-slate-900/90 border border-white/20 overflow-hidden p-0.5">
+        <div className="h-3 w-full rounded-badge bg-slate-900/90 border border-white/20 overflow-hidden p-0.5">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-75 shadow-[0_0_12px_rgba(251,191,36,0.6)]"
+            className="h-full rounded-badge bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-75 shadow-[0_0_12px_rgba(251,191,36,0.6)]"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -175,9 +175,9 @@ export const TacticalLoader = memo(function TacticalLoader({
 
         {/* Huge Horizontal Golden Yellow Progress Bar */}
         <div className="w-full max-w-2xl space-y-2">
-          <div className="h-5 md:h-6 w-full rounded-full bg-slate-900/90 border border-white/20 p-1 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]">
+          <div className="h-5 md:h-6 w-full rounded-badge bg-slate-900/90 border border-white/20 p-1 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-75 ease-out shadow-[0_0_20px_rgba(251,191,36,0.7)]"
+              className="h-full rounded-badge bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-75 ease-out shadow-[0_0_20px_rgba(251,191,36,0.7)]"
               style={{ width: `${progress}%` }}
             />
           </div>
