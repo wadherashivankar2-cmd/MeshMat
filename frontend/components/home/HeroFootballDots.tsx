@@ -1,17 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { computeFootballSide, themeGrey } from "@/lib/home/football-particles";
 import {
-  computeFootballSide,
-  createParticles,
-  isSettled,
-  sampleFootballTargets,
-  spacingForSize,
-  step,
-  themeGrey,
-  type Particle,
-  type PointerState,
-} from "@/lib/home/football-particles";
+  buildStarballParticles,
+  isStarballSettled,
+  stepStarball,
+  type StarballParticle,
+  type StarballPointer,
+} from "@/lib/home/starball-particles";
 
 export interface HeroFootballDotsProps {
   onLoopChange: (state: "running" | "stopped") => void;
@@ -42,12 +39,12 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
 
     let size = 0;
     let dpr = 1;
-    let particles: Particle[] = [];
+    let particles: StarballParticle[] = [];
     let rafId: number | null = null;
     let lastTime = 0;
     let inView = true;
     let dotColor = themeGrey(document.documentElement.getAttribute("data-theme"));
-    const pointer: PointerState = { x: 0, y: 0, active: false };
+    const pointer: StarballPointer = { x: 0, y: 0, active: false };
 
     const setLoop = (next: "running" | "stopped") => {
       onLoopChange(next);
@@ -62,8 +59,10 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const half = p.size * 0.5;
+        ctx.globalAlpha = p.alpha;
         ctx.fillRect(p.x - half, p.y - half, p.size, p.size);
       }
+      ctx.globalAlpha = 1;
     };
 
     const stopLoop = () => {
@@ -84,10 +83,10 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       const dt = lastTime > 0 ? now - lastTime : 16.667;
       lastTime = now;
 
-      step(particles, pointer, dt, { footballSize: size });
+      stepStarball(particles, pointer, dt);
       draw();
 
-      if (isSettled(particles, pointer)) {
+      if (isStarballSettled(particles, pointer)) {
         draw();
         stopLoop();
         return;
@@ -133,8 +132,7 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       canvas.width = Math.round(size * dpr);
       canvas.height = Math.round(size * dpr);
 
-      const targets = sampleFootballTargets(size, spacingForSize(size));
-      particles = createParticles(targets);
+      particles = buildStarballParticles(size, size);
       draw();
     };
 

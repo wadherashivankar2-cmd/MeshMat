@@ -4,9 +4,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/lib/app-store";
 import { HeroSidePanel } from "./HeroSidePanel";
 
+const HAS_HERO_PHOTO = process.env.NEXT_PUBLIC_HAS_HERO_PHOTO !== "0";
+
 export function HeroPhotoPanel() {
   const { t } = useAppStore();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(!HAS_HERO_PHOTO);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function HeroPhotoPanel() {
     return <HeroSidePanel />;
   }
 
-  const alt = t["home.heroPhotoAlt"] || "Football boots arranged around a ball on grass";
+  const alt = t["home.heroPhotoAlt"] || "A football boot resting on a soccer ball on grass";
 
   return (
     <div

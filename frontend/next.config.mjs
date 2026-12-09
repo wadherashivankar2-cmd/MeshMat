@@ -1,8 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+
 /** @type {import('next').NextConfig} */
 const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const hasHeroPhoto = fs.existsSync(path.join(process.cwd(), "public", "media", "home-hero.webp"));
 
 const nextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_HAS_HERO_PHOTO: hasHeroPhoto ? "1" : "0",
+  },
   images: {
     unoptimized: true,
     formats: ["image/avif", "image/webp"],
