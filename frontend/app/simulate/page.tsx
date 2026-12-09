@@ -3647,30 +3647,12 @@ export default function SimulatePage() {
       const fromId = selectedPasserId || ballHolder?.id;
       const teammates = effectiveUserPlayers.filter((p) => p.id !== fromId);
       const isCompactMobile = isPortrait || rect.width < 640;
-      const hitLogical = isCompactMobile ? 11.5 : 8.5;
-      const hitPx = isCompactMobile ? 40 : 32;
+      const hitLogical = isCompactMobile ? 9.5 : 8.5;
+      const hitPx = isCompactMobile ? 34 : 30;
 
-      // Magnet snap: match within logical pitch radius OR screen px radius (covers full 44x44+ tap targets on mobile)
+      // 1. Direct DOM hit-test first: if pointer is directly over a teammate marker/label, resolve to it
       let closestTeammate: SimPlayerCoordinates | null = null;
-      let bestScore = Infinity;
-
-      for (const tm of teammates) {
-        const dLogical = Math.hypot(tm.x - px, tm.y - py);
-        const disp = toDisplayCoords(tm.x, tm.y, isPortrait);
-        const tmClientX = rect.left + (disp.x / 100) * rect.width;
-        const tmClientY = rect.top + (disp.y / 100) * rect.height;
-        const dPx = Math.hypot(tmClientX - clientX, tmClientY - clientY);
-        if (dLogical < hitLogical || dPx <= hitPx) {
-          const normScore = Math.min(dLogical / hitLogical, dPx / hitPx);
-          if (normScore < bestScore) {
-            bestScore = normScore;
-            closestTeammate = tm;
-          }
-        }
-      }
-
-      // Direct DOM hit-test fallback if pointer landed on a teammate marker's expanded label/hitbox
-      if (!closestTeammate && typeof document !== "undefined" && typeof document.elementsFromPoint === "function") {
+      if (typeof document !== "undefined" && typeof document.elementsFromPoint === "function") {
         const els = document.elementsFromPoint(clientX, clientY);
         for (const el of els) {
           const marker = (el as HTMLElement).closest?.('[data-testid^="user-player-"]');
@@ -3680,6 +3662,25 @@ export default function SimulatePage() {
             if (matched) {
               closestTeammate = matched;
               break;
+            }
+          }
+        }
+      }
+
+      // 2. Magnet snap fallback: match within logical pitch radius OR screen px radius
+      if (!closestTeammate) {
+        let bestScore = Infinity;
+        for (const tm of teammates) {
+          const dLogical = Math.hypot(tm.x - px, tm.y - py);
+          const disp = toDisplayCoords(tm.x, tm.y, isPortrait);
+          const tmClientX = rect.left + (disp.x / 100) * rect.width;
+          const tmClientY = rect.top + (disp.y / 100) * rect.height;
+          const dPx = Math.hypot(tmClientX - clientX, tmClientY - clientY);
+          if (dLogical < hitLogical || dPx <= hitPx) {
+            const normScore = Math.min(dLogical / hitLogical, dPx / hitPx);
+            if (normScore < bestScore) {
+              bestScore = normScore;
+              closestTeammate = tm;
             }
           }
         }
