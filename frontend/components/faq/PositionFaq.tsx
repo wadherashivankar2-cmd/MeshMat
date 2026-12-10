@@ -213,10 +213,10 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
                       backLabel={t["faq.topics.backToQuestions"] || "Back to questions"}
                       onBack={() => setOpenId(null)}
                     >
-                      <TopicBrowser group={group} teamId={teamId} />
+                      <TopicBrowser group={group} position={position} teamId={teamId} />
                     </TopicBrowserErrorBoundary>
                   ) : (
-                    <CoachPanel teamId={teamId} mode="direct" />
+                    <CoachPanel teamId={teamId} position={position} faqGroup={group} mode="direct" />
                   )}
                 </div>
               )}

@@ -261,6 +261,8 @@ export const ko = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "전환과 역습",
+  "faq.topics.name.set-pieces": "세트피스와 골키핑",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

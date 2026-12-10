@@ -9,14 +9,16 @@ import {
 export const TOPIC_IDS = [
   "aerial",
   "passing",
-  "defending",
-  "attacking",
   "ball-winning",
   "positioning",
   "first-touch",
-  "dribbling",
   "shooting",
   "pressing",
+  "defending",
+  "transitions",
+  "set-pieces",
+  "attacking",
+  "dribbling",
   "communication",
   "decision-making",
 ] as const;
@@ -29,8 +31,14 @@ export type AllTopicCardId = TopicId | typeof SOMETHING_ELSE_ID;
 export const FILLED_TOPIC_IDS: readonly TopicId[] = [
   "aerial",
   "passing",
-  "positioning",
   "ball-winning",
+  "positioning",
+  "first-touch",
+  "shooting",
+  "pressing",
+  "defending",
+  "transitions",
+  "set-pieces",
 ] as const;
 
 export const TOPIC_REVIEW_STATUS = "unreviewed" as const;
@@ -57,12 +65,12 @@ export const POSITION_STARTING_TOPICS: Record<
 > = {
   CB: ["aerial", "defending", "positioning"],
   FB: ["defending", "positioning", "passing"],
-  DM: ["ball-winning", "passing", "positioning"],
-  CM: ["passing", "first-touch", "decision-making"],
-  AM: ["dribbling", "shooting", "passing"],
-  WIDE: ["dribbling", "passing", "shooting"],
+  DM: ["ball-winning", "passing", "pressing"],
+  CM: ["passing", "first-touch", "transitions"],
+  AM: ["first-touch", "shooting", "passing"],
+  WIDE: ["transitions", "passing", "shooting"],
   ST: ["shooting", "positioning", "first-touch"],
-  GK: ["communication", "positioning", "decision-making"],
+  GK: ["set-pieces", "positioning", "passing"],
 };
 
 export const EXTRA_FORBIDDEN_PHRASES = [
@@ -85,8 +93,8 @@ export function validateTopicEntries(
   const errors: string[] = [];
   const filled = isFilledTopic(topicId);
 
-  if (entries.length !== 6) {
-    errors.push(`${topicId}: expected 6 entries, got ${entries.length}`);
+  if (entries.length < 6 || entries.length > 8) {
+    errors.push(`${topicId}: expected 6-8 entries, got ${entries.length}`);
     return errors;
   }
 

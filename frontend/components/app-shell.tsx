@@ -54,7 +54,7 @@ export function AppShell({ children }: AppShellProps) {
   const { t, language, setLanguage, region, setRegion } = useAppStore();
 
   const hasTeam = Boolean(authHydrated && session?.team);
-  const isHome = pathname === "/";
+  const isHome = pathname === "/" || pathname === "/home";
   const rawTeamName = session?.team?.name?.trim() || "";
   const shortTeamName = rawTeamName.length > 16 ? `${rawTeamName.slice(0, 15)}…` : rawTeamName;
 
@@ -175,7 +175,7 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const navItems = [
-    { href: "/", label: t["nav.home"] || t.navHome || "Home", icon: Home },
+    { href: "/home", label: t["nav.home"] || t.navHome || "Home", icon: Home },
     { href: "/squad", label: t["nav.squad"] || t.navSquad || "Squad", icon: Users },
     { href: "/simulate", label: t["nav.simulate"] || t.navSimulate || "Simulate", icon: Play },
     { href: "/training", label: t["nav.training"] || t.navTraining || "Training", icon: Target },
@@ -183,14 +183,14 @@ export function AppShell({ children }: AppShellProps) {
   ];
 
   const isItemActive = (href: string) => {
-    if (href === "/") {
-      return pathname === "/";
+    if (href === "/home" || href === "/") {
+      return pathname === "/" || pathname === "/home";
     }
     return pathname.startsWith(href);
   };
 
   const getPageTitle = (path: string): string => {
-    if (path === "/") return t["title.home"] || t.titleHome || "Home";
+    if (path === "/" || path === "/home") return t["title.home"] || t.titleHome || "Home";
     if (path.startsWith("/squad")) return t["title.squad"] || t.titleSquad || t.squadTitle || "Squad Board";
     if (path.startsWith("/simulate")) return t["title.simulate"] || t.titleSimulate || t.simulateTitle || "Match Simulator";
     if (path.startsWith("/training")) return t["title.training"] || t.titleTraining || t.drillsTitle || "Training Ground";

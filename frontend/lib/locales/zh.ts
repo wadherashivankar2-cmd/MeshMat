@@ -261,6 +261,8 @@ export const zh = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "攻防转换与反击",
+  "faq.topics.name.set-pieces": "定位球与门将",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

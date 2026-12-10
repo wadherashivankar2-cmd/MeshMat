@@ -405,23 +405,38 @@ export function TacticalPitch({
       let overPitch = false;
       for (const el of els) {
         const htmlEl = el as HTMLElement;
-        if (!slotId && htmlEl.dataset?.dropSlotId) slotId = htmlEl.dataset.dropSlotId;
-        if (htmlEl.dataset?.dropBench === "true") overBench = true;
-        if (htmlEl.dataset?.dropPitch === "true") overPitch = true;
+        if (!slotId) {
+          const direct = htmlEl.dataset?.dropSlotId;
+          const closestSlot =
+            !direct && typeof htmlEl.closest === "function"
+              ? htmlEl.closest<HTMLElement>("[data-drop-slot-id]")?.dataset?.dropSlotId
+              : undefined;
+          if (direct) slotId = direct;
+          else if (closestSlot) slotId = closestSlot;
+        }
+        if (
+          htmlEl.dataset?.dropBench === "true" ||
+          (typeof htmlEl.closest === "function" && Boolean(htmlEl.closest("[data-drop-bench='true']")))
+        ) {
+          overBench = true;
+        }
+        if (
+          htmlEl.dataset?.dropPitch === "true" ||
+          (typeof htmlEl.closest === "function" && Boolean(htmlEl.closest("[data-drop-pitch='true']")))
+        ) {
+          overPitch = true;
+        }
       }
       return { slotId, overBench, overPitch };
     };
 
     const onMove = (ev: PointerEvent) => {
       const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (!dragging && dist >= 6) {
+      if (!dragging && dist > 6) {
         dragging = true;
         suppressNextClickRef.current = true;
         setActiveDrag(payload);
         setDraggedPlayer(payload.player);
-        try {
-          targetEl.setPointerCapture?.(e.pointerId);
-        } catch { }
       }
       if (!dragging) return;
 
@@ -741,7 +756,8 @@ export function TacticalPitch({
                     assignedPlayer={assigned}
                     draggedPlayer={draggedPlayer}
                     isSelected={isSelected}
-                    isDropTarget={hoveredDropSlotId === slot.id}
+                    isDropTarget={hoveredDropSlotId === slot.id && !(activeDrag?.kind === "pitch_slot" && activeDrag.sourceSlotId === slot.id)}
+                    isDraggingSource={activeDrag?.kind === "pitch_slot" && activeDrag.sourceSlotId === slot.id}
                     isPortrait={isPortrait}
                     showFlipHint={flipHintVisible && slot.id === firstAssignedSlotId}
                     onDismissFlipHint={dismissFlipHint}

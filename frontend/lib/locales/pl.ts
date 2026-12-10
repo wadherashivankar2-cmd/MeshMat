@@ -261,6 +261,8 @@ export const pl = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "Przejścia i Kontratak",
+  "faq.topics.name.set-pieces": "Stałe Fragmenty i Bramkarz",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

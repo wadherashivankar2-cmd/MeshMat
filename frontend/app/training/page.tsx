@@ -6,6 +6,7 @@ import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
 import {
   TrainingSession,
+  getStoredArmbands,
   getStoredTrainingSessions,
   setStoredTrainingSessions,
 } from "@/lib/v2-store";
@@ -24,21 +25,46 @@ import {
   Users,
   Check,
   X,
-  Sparkles,
+  Pencil,
+  Trash2,
+  Lock,
+  ShieldCheck,
+  MessageSquare,
 } from "lucide-react";
+import { TeamHubDrawer } from "@/components/team/team-hub-drawer";
 import { cn } from "@/lib/utils";
+
+type LeadershipViewRole = "captain" | "vice_captain" | "player";
+
+function resolveDefaultLeadershipRole(memberRole?: string | null): LeadershipViewRole {
+  const r = (memberRole || "").toLowerCase();
+  if (r === "player") return "player";
+  if (r === "vice_captain") return "vice_captain";
+  return "captain";
+}
 
 export default function TrainingPage() {
   const { session } = useAuth();
-  const { t } = useAppStore();
+  const { t, captainId, viceCaptainId } = useAppStore();
   const currentTeamId = session?.team?.id || "demo-team";
 
   // Tab State: Schedule | Upcoming | Today | Completed
   const [activeTab, setActiveTab] = useState<"schedule" | "upcoming" | "today" | "completed">("today");
 
+  // Leadership Role Toggle (Captain C / Vice-Captain VC vs Regular Player Read-Only)
+  const [leadershipRole, setLeadershipRole] = useState<LeadershipViewRole>(() =>
+    resolveDefaultLeadershipRole(session?.member?.role)
+  );
+  useEffect(() => {
+    setLeadershipRole(resolveDefaultLeadershipRole(session?.member?.role));
+  }, [session?.member?.role]);
+
+  const canEditTraining = leadershipRole === "captain" || leadershipRole === "vice_captain";
+
   // Sessions Store
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
   const [squad, setSquad] = useState<PlayerRosterItem[]>([]);
+  const [teamHubOpen, setTeamHubOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [trainingHintHydrated, setTrainingHintHydrated] = useState(false);
   const [trainingHintDismissed, setTrainingHintDismissed] = useState(true);
@@ -64,6 +90,23 @@ export default function TrainingPage() {
   const [formTime, setFormTime] = useState<string>("17:30");
   const [formFocus, setFormFocus] = useState<string>("");
   const [formTitle, setFormTitle] = useState<string>("");
+  const [formDuration, setFormDuration] = useState<number>(45);
+  const [formTargetGroup, setFormTargetGroup] = useState<string>("Full Squad");
+  const [formStepCues, setFormStepCues] = useState<string>("");
+  const [formNotes, setFormNotes] = useState<string>("");
+
+  // Edit Training Modal State
+  const [editingSession, setEditingSession] = useState<TrainingSession | null>(null);
+  const [editTitle, setEditTitle] = useState<string>("");
+  const [editDate, setEditDate] = useState<string>("");
+  const [editTime, setEditTime] = useState<string>("");
+  const [editDuration, setEditDuration] = useState<number>(45);
+  const [editTargetGroup, setEditTargetGroup] = useState<string>("Full Squad");
+  const [editFocus, setEditFocus] = useState<string>("");
+  const [editStepCues, setEditStepCues] = useState<string>("");
+  const [editNotes, setEditNotes] = useState<string>("");
+  const editDialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(Boolean(editingSession), editDialogRef, () => setEditingSession(null));
 
   // Complete Modal State
   const [completingSession, setCompletingSession] = useState<TrainingSession | null>(null);
@@ -130,6 +173,10 @@ export default function TrainingPage() {
 
     const todayStr = new Date().toISOString().split("T")[0];
     const isToday = formDate === todayStr;
+    const cues = formStepCues
+      .split(/\n|;/)
+      .map((c) => c.trim())
+      .filter(Boolean);
 
     const newSession: TrainingSession = {
       id: `session_${Date.now()}`,
@@ -138,6 +185,10 @@ export default function TrainingPage() {
       time: formTime,
       focus: formFocus.trim(),
       status: isToday ? "today" : formDate > todayStr ? "upcoming" : "today",
+      durationMinutes: Number(formDuration) || 45,
+      targetGroup: formTargetGroup.trim() || "Full Squad",
+      stepCues: cues.length > 0 ? cues : undefined,
+      notes: formNotes.trim() || undefined,
     };
 
     const nextSessions = [newSession, ...sessions];
@@ -147,7 +198,57 @@ export default function TrainingPage() {
     setFormTitle("");
     setFormDate("");
     setFormFocus("");
+    setFormDuration(45);
+    setFormTargetGroup("Full Squad");
+    setFormStepCues("");
+    setFormNotes("");
     setActiveTab(newSession.status === "today" ? "today" : "upcoming");
+  };
+
+  // Open Edit modal (Captain / Vice-Captain gated)
+  const handleOpenEditModal = (s: TrainingSession) => {
+    if (!canEditTraining) return;
+    setEditingSession(s);
+    setEditTitle(s.title);
+    setEditDate(s.date);
+    setEditTime(s.time);
+    setEditDuration(s.durationMinutes || 45);
+    setEditTargetGroup(s.targetGroup || "Full Squad");
+    setEditFocus(s.focus);
+    setEditStepCues(Array.isArray(s.stepCues) ? s.stepCues.join("\n") : "");
+    setEditNotes(s.notes || "");
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSession || !canEditTraining) return;
+    const cues = editStepCues
+      .split(/\n|;/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const updated = sessions.map((s) =>
+      s.id === editingSession.id
+        ? {
+            ...s,
+            title: editTitle.trim() || s.title,
+            date: editDate || s.date,
+            time: editTime || s.time,
+            durationMinutes: Math.max(5, Math.min(180, Number(editDuration) || 45)),
+            targetGroup: editTargetGroup.trim() || "Full Squad",
+            focus: editFocus.trim() || s.focus,
+            stepCues: cues.length > 0 ? cues : undefined,
+            notes: editNotes.trim() || undefined,
+          }
+        : s
+    );
+    saveSessions(updated);
+    setEditingSession(null);
+  };
+
+  const handleDeleteSession = (sessionId: string) => {
+    if (!canEditTraining) return;
+    const updated = sessions.filter((s) => s.id !== sessionId);
+    saveSessions(updated);
   };
 
   // Open "Mark Complete" modal
@@ -190,27 +291,139 @@ export default function TrainingPage() {
   const todayList = sessions.filter((s) => s.status === "today");
   const completedList = sessions.filter((s) => s.status === "completed");
 
+  const storedArmbands = typeof window !== "undefined" ? getStoredArmbands() : { captainId: null, viceCaptainId: null };
+  const resolvedCaptainId = captainId || storedArmbands.captainId;
+  const resolvedViceCaptainId = viceCaptainId || storedArmbands.viceCaptainId;
+  const assignedCaptain =
+    squad.find((p) => p.id === resolvedCaptainId || p.leadershipRole === "captain") || null;
+  const assignedViceCaptain =
+    squad.find((p) => p.id === resolvedViceCaptainId || p.leadershipRole === "vice_captain") || null;
+
+  const targetGroupOptions = [
+    "Full Squad",
+    "Goalkeepers",
+    "Defenders",
+    "Midfielders",
+    "Attackers",
+    ...squad.map((p) => `#${p.number} ${p.name} (${p.position})`),
+  ];
+
+  const renderRoleActions = (s: TrainingSession) => {
+    if (!canEditTraining) {
+      return (
+        <span
+          data-testid={`training-readonly-badge-${s.id}`}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35"
+        >
+          <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span>Captain / Vice-Captain access only</span>
+        </span>
+      );
+    }
+    return (
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          data-testid={`edit-training-${s.id}`}
+          aria-label={`Edit ${s.title}`}
+          onClick={() => handleOpenEditModal(s)}
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-primary/60 hover:text-primary text-xs font-bold text-foreground inline-flex items-center gap-1 transition-colors cursor-pointer"
+        >
+          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          data-testid={`delete-training-${s.id}`}
+          aria-label={`Delete ${s.title}`}
+          onClick={() => handleDeleteSession(s.id)}
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-rose-400/60 hover:text-rose-300 text-xs font-bold text-muted inline-flex items-center gap-1 transition-colors cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Delete</span>
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="w-full max-w-none px-0 py-2 space-y-3 select-none font-sans">
       <TacticalLoader isLoading={loading} delayMs={150} label="Loading Training Sessions..." />
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md shrink-0">
             <Target className="w-5 h-5 text-slate-950" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
               {t["title.training"] || t["training.title"] || t.titleTraining || t.drillsTitle || "Training Grounds"}
             </h1>
-            <p className="text-xs text-muted">
-              Sessions and attendance logs.
+            <p className="text-xs text-muted truncate">
+              {assignedCaptain || assignedViceCaptain
+                ? `C: ${assignedCaptain?.name || "Unassigned"} • VC: ${assignedViceCaptain?.name || "Unassigned"}`
+                : "Sessions and attendance logs."}
             </p>
           </div>
         </div>
 
-        {/* 4 Tabs */}
-        <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner overflow-x-auto max-w-full">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="team-hub-open-btn"
+            onClick={() => setTeamHubOpen(true)}
+            className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-xs font-bold gap-1.5 border-white/15 hover:border-primary/60"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+            <span>Team Chat & Log</span>
+          </Button>
+
+          {/* Quick Leadership Role Toggle for Permissions Testing */}
+          <div
+            data-testid="training-role-toggle"
+            role="group"
+            aria-label="Leadership permission view"
+            className="flex items-center p-1 rounded-xl bg-surface-2 border border-white/10 gap-1"
+          >
+            {(
+              [
+                { id: "captain", label: "Captain (C)" },
+                { id: "vice_captain", label: "Vice-Captain (VC)" },
+                { id: "player", label: "Player" },
+              ] as const
+            ).map((roleOpt) => {
+              const active = leadershipRole === roleOpt.id;
+              return (
+                <button
+                  key={roleOpt.id}
+                  type="button"
+                  data-testid={`training-role-${roleOpt.id}`}
+                  aria-pressed={active}
+                  onClick={() => setLeadershipRole(roleOpt.id)}
+                  className={cn(
+                    "min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1",
+                    active
+                      ? roleOpt.id === "player"
+                        ? "bg-amber-400 text-slate-950 font-black"
+                        : "bg-primary text-slate-950 font-black"
+                      : "text-muted hover:text-foreground"
+                  )}
+                >
+                  {roleOpt.id === "player" ? (
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                  )}
+                  <span>{roleOpt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 4 Tabs */}
+          <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner overflow-x-auto max-w-full">
           {(
             [
               { id: "schedule", label: t["training.tabSchedule"] || t.tabSchedule || "Schedule", count: null },
@@ -245,6 +458,17 @@ export default function TrainingPage() {
           ))}
         </div>
       </div>
+      </div>
+
+      {!canEditTraining && (
+        <div
+          data-testid="training-readonly-banner"
+          className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-amber-200 flex items-center gap-2"
+        >
+          <Lock className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+          <span>Captain / Vice-Captain access only — switch role above to edit or delete training drills.</span>
+        </div>
+      )}
 
       {/* First-visit Training Hint */}
       {trainingHintHydrated && !trainingHintDismissed && (
@@ -331,6 +555,57 @@ export default function TrainingPage() {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-foreground">Duration (min)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={formDuration}
+                    onChange={(e) => setFormDuration(Number(e.target.value) || 45)}
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-foreground">Target Player / Group</label>
+                  <select
+                    aria-label="Target Player or Group"
+                    value={formTargetGroup}
+                    onChange={(e) => setFormTargetGroup(e.target.value)}
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                  >
+                    {targetGroupOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-foreground">Step Cues (optional, one per line)</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Scan shoulder early; Receive on back foot; Punch pass into half-space"
+                  value={formStepCues}
+                  onChange={(e) => setFormStepCues(e.target.value)}
+                  className="w-full mt-1.5 px-3.5 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-foreground">Coaching Notes (optional)</label>
+                <input
+                  type="text"
+                  placeholder="Key tactical reminders or equipment setup"
+                  value={formNotes}
+                  onChange={(e) => setFormNotes(e.target.value)}
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                />
+              </div>
+
               <div className="pt-2 flex justify-end">
                 <Button
                   type="submit"
@@ -376,24 +651,44 @@ export default function TrainingPage() {
                 {todayList.map((s) => (
                   <div
                     key={s.id}
+                    data-testid={`training-card-${s.id}`}
                     className="p-5 rounded-2xl bg-surface border border-primary/30 shadow-xl flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono font-bold text-primary flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5" />
-                          {s.time}
+                          {s.time} • {s.durationMinutes || 45}m
                         </span>
-                        <Badge variant="primary" size="sm">
-                          TODAY
-                        </Badge>
+                        <div className="flex items-center gap-1.5">
+                          {s.targetGroup && (
+                            <Badge variant="outline" size="sm">
+                              {s.targetGroup}
+                            </Badge>
+                          )}
+                          <Badge variant="primary" size="sm">
+                            TODAY
+                          </Badge>
+                        </div>
                       </div>
                       <h3 className="text-base font-black text-foreground">{s.title}</h3>
                       <p className="text-xs text-muted leading-relaxed">{s.focus}</p>
+                      {Array.isArray(s.stepCues) && s.stepCues.length > 0 && (
+                        <ul className="space-y-0.5 text-xs text-foreground/85 list-disc ps-4">
+                          {s.stepCues.map((cue, idx) => (
+                            <li key={idx}>{cue}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {s.notes && (
+                        <p className="text-xs text-muted italic border-l-2 border-primary/40 pl-2">
+                          {s.notes}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                      <span className="text-xs font-mono text-muted">Ready to run</span>
+                    <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                      {renderRoleActions(s)}
                       <Button
                         variant="primary"
                         size="sm"
@@ -442,24 +737,44 @@ export default function TrainingPage() {
                 {upcomingList.map((s) => (
                   <div
                     key={s.id}
+                    data-testid={`training-card-${s.id}`}
                     className="p-5 rounded-2xl bg-surface border border-white/10 shadow-lg flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono font-bold text-muted flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5" />
-                          {s.date} • {s.time}
+                          {s.date} • {s.time} • {s.durationMinutes || 45}m
                         </span>
-                        <Badge variant="outline" size="sm">
-                          UPCOMING
-                        </Badge>
+                        <div className="flex items-center gap-1.5">
+                          {s.targetGroup && (
+                            <Badge variant="outline" size="sm">
+                              {s.targetGroup}
+                            </Badge>
+                          )}
+                          <Badge variant="outline" size="sm">
+                            UPCOMING
+                          </Badge>
+                        </div>
                       </div>
                       <h3 className="text-base font-black text-foreground">{s.title}</h3>
                       <p className="text-xs text-muted leading-relaxed">{s.focus}</p>
+                      {Array.isArray(s.stepCues) && s.stepCues.length > 0 && (
+                        <ul className="space-y-0.5 text-xs text-foreground/85 list-disc ps-4">
+                          {s.stepCues.map((cue, idx) => (
+                            <li key={idx}>{cue}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {s.notes && (
+                        <p className="text-xs text-muted italic border-l-2 border-primary/40 pl-2">
+                          {s.notes}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                      <span className="text-xs font-mono text-muted">{s.date}</span>
+                    <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                      {renderRoleActions(s)}
                       <Button
                         variant="outline"
                         size="sm"
@@ -506,7 +821,7 @@ export default function TrainingPage() {
                         <th className="py-3 px-4">Date & Time</th>
                         <th className="py-3 px-4">Session Focus</th>
                         <th className="py-3 px-4 text-center">Attended</th>
-                        <th className="py-3 px-4 text-right">Status</th>
+                        <th className="py-3 px-4 text-right">Status & Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-xs font-mono">
@@ -514,16 +829,23 @@ export default function TrainingPage() {
                         const attendedCount = s.attendees?.length ?? 0;
                         const totalCount = s.totalSquad || squad.length || 11;
                         return (
-                          <tr key={s.id} className="hover:bg-white/[0.02] transition-colors">
+                          <tr key={s.id} data-testid={`training-card-${s.id}`} className="hover:bg-white/[0.02] transition-colors">
                             <td className="py-4 px-4 whitespace-nowrap">
                               <div className="font-bold text-foreground">{s.date}</div>
-                              <div className="text-xs text-muted">{s.time}</div>
+                              <div className="text-xs text-muted">{s.time} • {s.durationMinutes || 45}m</div>
                             </td>
                             <td className="py-4 px-4">
                               <div className="font-black font-sans text-sm text-foreground">
                                 {s.title}
                               </div>
-                              <div className="text-xs font-sans text-muted">{s.focus}</div>
+                              <div className="text-xs font-sans text-muted">
+                                {s.focus}{s.targetGroup ? ` • ${s.targetGroup}` : ""}
+                              </div>
+                              {s.notes && (
+                                <div className="text-xs font-sans text-muted/80 italic mt-0.5">
+                                  {s.notes}
+                                </div>
+                              )}
                             </td>
                             <td className="py-4 px-4 text-center whitespace-nowrap">
                               {/* Huge attended count */}
@@ -532,10 +854,13 @@ export default function TrainingPage() {
                               </span>
                             </td>
                             <td className="py-4 px-4 text-right whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                                <Check className="w-3 h-3" />
-                                Completed
-                              </span>
+                              <div className="inline-flex flex-col items-end gap-2">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                  <Check className="w-3 h-3" />
+                                  Completed
+                                </span>
+                                {renderRoleActions(s)}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -657,6 +982,147 @@ export default function TrainingPage() {
           </div>
         </div>
       )}
+
+      {/* Edit Training Drill Modal (Captain / Vice-Captain Only) */}
+      {editingSession && canEditTraining && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4"
+          onClick={() => setEditingSession(null)}
+        >
+          <div
+            ref={editDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit Training Session"
+            data-testid="edit-training-dialog"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-4 focus:outline-none"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-base font-black text-foreground">Edit Training Drill</h3>
+              <button
+                type="button"
+                aria-label="Close edit training dialog"
+                onClick={() => setEditingSession(null)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-foreground">Title</label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-foreground">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-foreground">Time</label>
+                  <input
+                    type="time"
+                    required
+                    value={editTime}
+                    onChange={(e) => setEditTime(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-foreground">Duration (min)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    required
+                    value={editDuration}
+                    onChange={(e) => setEditDuration(Number(e.target.value) || 45)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-foreground">Target Player / Group</label>
+                <select
+                  aria-label="Edit target player or group"
+                  value={editTargetGroup}
+                  onChange={(e) => setEditTargetGroup(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                >
+                  {targetGroupOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-foreground">Focus</label>
+                <input
+                  type="text"
+                  required
+                  value={editFocus}
+                  onChange={(e) => setEditFocus(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-foreground">Step Cues (one per line)</label>
+                <textarea
+                  rows={3}
+                  value={editStepCues}
+                  onChange={(e) => setEditStepCues(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-foreground">Notes</label>
+                <textarea
+                  rows={2}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-white/10 flex items-center justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setEditingSession(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" data-testid="save-training-edit-btn" className="font-black">
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      <TeamHubDrawer
+        isOpen={teamHubOpen}
+        onClose={() => setTeamHubOpen(false)}
+        teamId={currentTeamId}
+        roster={squad}
+      />
     </div>
   );
 }

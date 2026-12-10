@@ -327,6 +327,40 @@ export interface RangnickAdvisorResponse {
   };
 }
 
+export interface LoggedWeaknessItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  position: string;
+  weaknessText: string;
+  matchedDrillId: string;
+  matchedDrillTitle: string;
+  timestamp: string;
+  status: "open" | "resolved";
+}
+
+export interface TeamChatMessage {
+  id: string;
+  teamId: string;
+  senderName: string;
+  senderRole: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface WeeklyLogEntry {
+  id: string;
+  teamId: string;
+  authorName: string;
+  authorRole: string;
+  weekLabel: string;
+  sessionsCompleted: number;
+  focusArea: string;
+  availability: "Available" | "Limited" | "Unavailable";
+  notes: string;
+  timestamp: string;
+}
+
 export const hasApiBaseUrl = Boolean(
   typeof process !== "undefined" &&
   process.env.NEXT_PUBLIC_API_URL &&
@@ -585,6 +619,16 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
       roster: [],
       totalCount: 0,
     } as unknown as T;
+  }
+
+  if (norm.includes("/improve/weaknesses")) {
+    return { status: "ok", weaknesses: [] } as unknown as T;
+  }
+  if (norm.includes("/chat")) {
+    return { status: "ok", messages: [] } as unknown as T;
+  }
+  if (norm.includes("/weekly-logs")) {
+    return { status: "ok", logs: [] } as unknown as T;
   }
 
   // 5. Simulation full run
@@ -1276,6 +1320,58 @@ export const api = {
     return request<SimulateStepResponse>(endpoint, {
       method: "POST",
       body: JSON.stringify(req),
+    });
+  },
+
+  async getWeaknesses(): Promise<{ status: string; weaknesses: LoggedWeaknessItem[] }> {
+    return request<{ status: string; weaknesses: LoggedWeaknessItem[] }>("/api/improve/weaknesses");
+  },
+
+  async logWeakness(payload: LoggedWeaknessItem): Promise<{ status: string; weakness: LoggedWeaknessItem }> {
+    return request<{ status: string; weakness: LoggedWeaknessItem }>("/api/improve/weaknesses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateWeaknessStatus(id: string, status: "open" | "resolved"): Promise<{ status: string }> {
+    return request<{ status: string }>(`/api/improve/weaknesses/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  async deleteWeakness(id: string): Promise<{ status: string }> {
+    return request<{ status: string }>(`/api/improve/weaknesses/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  async getTeamChat(teamId: string): Promise<{ status: string; messages: TeamChatMessage[] }> {
+    return request<{ status: string; messages: TeamChatMessage[] }>(`/api/teams/${encodeURIComponent(teamId)}/chat`);
+  },
+
+  async postTeamChat(
+    teamId: string,
+    payload: Omit<TeamChatMessage, "teamId">
+  ): Promise<{ status: string; message: TeamChatMessage }> {
+    return request<{ status: string; message: TeamChatMessage }>(`/api/teams/${encodeURIComponent(teamId)}/chat`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getTeamWeeklyLogs(teamId: string): Promise<{ status: string; logs: WeeklyLogEntry[] }> {
+    return request<{ status: string; logs: WeeklyLogEntry[] }>(`/api/teams/${encodeURIComponent(teamId)}/weekly-logs`);
+  },
+
+  async postTeamWeeklyLog(
+    teamId: string,
+    payload: Omit<WeeklyLogEntry, "teamId">
+  ): Promise<{ status: string; log: WeeklyLogEntry }> {
+    return request<{ status: string; log: WeeklyLogEntry }>(`/api/teams/${encodeURIComponent(teamId)}/weekly-logs`, {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
 };

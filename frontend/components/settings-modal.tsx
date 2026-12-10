@@ -8,7 +8,7 @@ import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
 import { Theme } from "@/components/theme-switcher";
 import { Credits } from "@/components/credits";
-import { readV2Store, setStoredTheme } from "@/lib/v2-store";
+import { readV2Store, setStoredTheme, clearStoredSquad } from "@/lib/v2-store";
 import { Button } from "@/components/ui/button";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import {
@@ -24,6 +24,8 @@ import {
   Sparkles,
   Zap,
   LogOut,
+  Users,
+  Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +36,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const router = useRouter();
-  const { session, tokenMeta, logout } = useAuth();
+  const { session, tokenMeta, teams, createTeam, switchActiveTeam, logout } = useAuth();
   const {
     language,
     setLanguage,
@@ -42,8 +44,14 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setRegion,
     tacticalSensitivity,
     setTacticalSensitivity,
+    setActiveTeamId,
     t,
   } = useAppStore();
+  const [showNewTeamForm, setShowNewTeamForm] = useState(false);
+  const [newTeamName, setNewTeamName] = useState("");
+  const [newOwnerName, setNewOwnerName] = useState("Coach");
+  const [teamBusy, setTeamBusy] = useState(false);
+  const [teamError, setTeamError] = useState<string | null>(null);
 
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
   const modalRef = useRef<HTMLDivElement>(null);
@@ -257,6 +265,175 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </div>
         </div>
 
+        {/* Section 3b: Team Management */}
+        <div
+          data-testid="settings-team-management"
+          className="space-y-3 pt-3 border-t border-white/10"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-primary" />
+              <span>Team Management</span>
+            </h3>
+            <button
+              type="button"
+              data-testid="settings-new-team-btn"
+              disabled={teamBusy}
+              onClick={() => {
+                setTeamError(null);
+                setShowNewTeamForm((prev) => !prev);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>New Team</span>
+            </button>
+          </div>
+
+          {(() => {
+            const realTeams = teams.filter((rec) => !rec.team.is_demo);
+            if (
+              session?.team &&
+              !session.team.is_demo &&
+              !realTeams.some((rec) => rec.team.id === session.team!.id)
+            ) {
+              realTeams.unshift({
+                team: session.team,
+                team_code: "",
+                recovery_key: "",
+                owner_name: session.member?.display_name || "Owner",
+                format: "11v11",
+                players: [],
+                roster: [],
+                formation: "4-3-3",
+                updatedAt: new Date().toISOString(),
+              });
+            }
+            const currentId = session?.team && !session.team.is_demo ? session.team.id : "";
+
+            return realTeams.length > 0 ? (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="settings-team-select"
+                  className="text-[11px] text-muted block"
+                >
+                  Existing Teams
+                </label>
+                <select
+                  id="settings-team-select"
+                  data-testid="settings-team-select"
+                  aria-label="Switch existing team"
+                  value={currentId}
+                  disabled={teamBusy}
+                  onChange={async (e) => {
+                    const nextId = e.target.value;
+                    if (!nextId) return;
+                    setTeamBusy(true);
+                    setTeamError(null);
+                    try {
+                      await switchActiveTeam(nextId);
+                      setActiveTeamId(nextId);
+                      onClose();
+                      router.push("/squad");
+                    } catch (err) {
+                      setTeamError(err instanceof Error ? err.message : "Could not switch team.");
+                    } finally {
+                      setTeamBusy(false);
+                    }
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                >
+                  {!currentId && <option value="">Select a saved team...</option>}
+                  {realTeams.map((rec) => (
+                    <option key={rec.team.id} value={rec.team.id}>
+                      {rec.team.name}
+                      {rec.team_code ? ` (${rec.team_code})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <p className="text-xs text-muted">
+                No saved custom teams yet. Create a team to switch between squads.
+              </p>
+            );
+          })()}
+
+          {showNewTeamForm && (
+            <form
+              data-testid="settings-new-team-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const trimmedName = newTeamName.trim();
+                const trimmedOwner = newOwnerName.trim() || "Coach";
+                if (!trimmedName) {
+                  setTeamError("Enter a team name.");
+                  return;
+                }
+                setTeamBusy(true);
+                setTeamError(null);
+                try {
+                  clearStoredSquad();
+                  await createTeam(trimmedName, trimmedOwner);
+                  setNewTeamName("");
+                  setShowNewTeamForm(false);
+                  onClose();
+                  router.push("/squad");
+                } catch (err) {
+                  setTeamError(err instanceof Error ? err.message : "Failed to create team.");
+                } finally {
+                  setTeamBusy(false);
+                }
+              }}
+              className="p-3 rounded-xl bg-surface-2 border border-border space-y-2.5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  data-testid="settings-new-team-name"
+                  placeholder="Team name (e.g. Northside FC)"
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+                <input
+                  type="text"
+                  data-testid="settings-new-team-owner"
+                  placeholder="Your display name"
+                  value={newOwnerName}
+                  onChange={(e) => setNewOwnerName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowNewTeamForm(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={teamBusy}
+                  data-testid="settings-new-team-submit"
+                >
+                  {teamBusy ? "Creating..." : "Create & Switch"}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {teamError && (
+            <p className="text-xs text-red-400" role="alert">
+              {teamError}
+            </p>
+          )}
+        </div>
+
         {/* Section 4: About Platform & Social Links */}
         <div className="space-y-3 pt-3 border-t border-white/10">
           <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
@@ -284,8 +461,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </div>
         </div>
 
-        {/* Section 5: Data and credits */}
-        <Credits variant="section" />
+        {/* Section 5: Data and credits (compact) */}
+        <Credits variant="compact" />
 
         {/* Footer Action */}
         <div className="pt-2 flex items-center justify-between gap-3">

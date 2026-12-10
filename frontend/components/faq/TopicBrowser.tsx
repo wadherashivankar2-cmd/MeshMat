@@ -54,6 +54,8 @@ const TOPIC_ICONS: Record<TopicId, LucideIcon> = {
   dribbling: Sparkles,
   shooting: Crosshair,
   pressing: Users,
+  transitions: Zap,
+  "set-pieces": Shield,
   communication: MessageCircle,
   "decision-making": Compass,
 };
@@ -65,10 +67,11 @@ type BrowserView =
 
 export interface TopicBrowserProps {
   group: FaqGroup;
+  position?: string;
   teamId?: string;
 }
 
-export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps) {
+export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBrowserProps) {
   const { t, language } = useAppStore();
   const baseId = useId();
   const searchId = `${baseId}-topic-search`;
@@ -334,7 +337,13 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
           </h4>
         </div>
 
-        <CoachPanel teamId={teamId} initialQuery={view.prefill} mode="gated" />
+        <CoachPanel
+          teamId={teamId}
+          position={position}
+          faqGroup={group}
+          initialQuery={view.prefill}
+          mode="gated"
+        />
       </div>
     );
   }
@@ -346,10 +355,13 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
     "{count}",
     String(searchResults.length)
   );
-  const questionCountLabel = (t["faq.topics.questionCount"] || "Questions: {count}").replace(
-    "{count}",
-    "6"
-  );
+  const getQuestionCountLabel = (topicId: TopicId) => {
+    const count =
+      topicId === "aerial" || topicId === "passing" || topicId === "ball-winning" || topicId === "positioning"
+        ? 6
+        : 7;
+    return (t["faq.topics.questionCount"] || "Questions: {count}").replace("{count}", String(count));
+  };
 
   return (
     <div data-testid="faq-topic-browser" className="space-y-3.5 min-w-0">
@@ -512,7 +524,7 @@ export function TopicBrowser({ group, teamId = "team_demo" }: TopicBrowserProps)
                       {getTopicName(topicId)}
                     </div>
                     <div className="text-xs font-mono text-muted">
-                      {questionCountLabel}
+                      {getQuestionCountLabel(topicId)}
                     </div>
                   </div>
                 </button>

@@ -28,6 +28,7 @@ interface PitchSlotProps {
   draggedPlayer?: PlayerRosterItem | null;
   isSelected?: boolean;
   isDropTarget?: boolean;
+  isDraggingSource?: boolean;
   isPortrait?: boolean;
   showFlipHint?: boolean;
   onDismissFlipHint?: () => void;
@@ -49,6 +50,7 @@ export const PitchSlot = memo(function PitchSlot({
   draggedPlayer,
   isSelected,
   isDropTarget = false,
+  isDraggingSource = false,
   isPortrait,
   showFlipHint = false,
   onDismissFlipHint,
@@ -109,7 +111,9 @@ export const PitchSlot = memo(function PitchSlot({
       data-testid={`pitch-slot-${slot.id}`}
       data-drop-slot-id={slot.id}
       className={cn(
-        "absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none",
+        "absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none transition-opacity duration-150",
+        isDraggingSource && "opacity-45",
+        isOver && "z-30",
         flipped && "z-30"
       )}
     >
@@ -191,7 +195,7 @@ export const PitchSlot = memo(function PitchSlot({
                   }
                 }}
                 className={cn(
-                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ease-out touch-none pointer-events-none",
+                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-none pointer-events-none",
                   "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control",
                   !reducedMotion ? "fx-flip-face" : "col-start-1 row-start-1",
                   flipped ? "opacity-0 pointer-events-none" : "opacity-100"
@@ -211,10 +215,10 @@ export const PitchSlot = memo(function PitchSlot({
                           : assignedPlayer.leadershipRole === "vice_captain"
                             ? "border-white ring-4 ring-slate-200/90 shadow-[0_0_20px_rgba(226,232,240,0.7)]"
                             : posColorMap.ring,
-                        isSelected
-                          ? "border-primary ring-4 ring-primary/60 scale-105"
-                          : isOver
-                            ? "border-accent ring-4 ring-accent/70 scale-110"
+                        isOver
+                          ? "border-emerald-400 ring-2 ring-emerald-400 scale-110 shadow-[0_0_24px_rgba(16,185,129,0.65)]"
+                          : isSelected
+                            ? "border-primary ring-4 ring-primary/60 scale-105"
                             : "group-hover:ring-2 group-hover:ring-white/50"
                       )}
                     >
@@ -373,7 +377,7 @@ export const PitchSlot = memo(function PitchSlot({
               className={cn(
                 "rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all duration-200",
                 isOver
-                  ? "border-accent bg-accent/40 scale-115 ring-4 ring-accent/60 shadow-[0_0_24px_rgba(59,130,246,0.6)]"
+                  ? "border-emerald-400 bg-emerald-500/35 scale-110 ring-2 ring-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
                   : isSelected
                     ? "border-primary bg-primary/35 scale-105 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
                     : "border-white/60 bg-black/55 hover:border-emerald-400 hover:bg-black/75 shadow-xl hover:shadow-[0_0_20px_rgba(16,185,129,0.4)]"

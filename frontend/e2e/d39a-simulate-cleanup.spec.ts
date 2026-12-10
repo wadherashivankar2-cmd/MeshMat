@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("D39a Simulate Cleanup & Thin Sharp Arrows", () => {
-  test("removes Formation selector & throw-in/free-kick scenarios, keeps Manager Mindset, uses squad formation, renders thin sharp arrows, and passes ?demo=1", async ({
+  test("removes Formation selector, Manager Mindset & throw-in/free-kick scenarios, uses squad formation, renders thin sharp arrows, and passes ?demo=1", async ({
     page,
     isMobile,
   }) => {
@@ -57,7 +57,6 @@ test.describe("D39a Simulate Cleanup & Thin Sharp Arrows", () => {
         scenarioMode: "throw_in",
         playstyle: "possession",
         opponentShape: "4_4_2",
-        selectedManager: "Brian Clough",
         playSeed: 16,
       };
       localStorage.setItem("meshmat:v2:store", JSON.stringify(store));
@@ -88,9 +87,8 @@ test.describe("D39a Simulate Cleanup & Thin Sharp Arrows", () => {
     // Removed scenario in localStorage loaded as open_play
     await expect(scenarioSelect).toHaveValue("open_play");
 
-    // Manager Mindset is still present
-    const managerSelect = page.getByLabel("Manager Mindset");
-    await expect(managerSelect).toBeVisible();
+    // Manager Mindset is removed
+    await expect(page.getByLabel("Manager Mindset")).toHaveCount(0);
 
     if (isMobile) {
       await page.getByLabel("Close controls").click();
@@ -204,11 +202,11 @@ test.describe("D39a Simulate Cleanup & Thin Sharp Arrows", () => {
       );
 
     const basePositions = await getPositions();
-    for (const mgr of ["Brian Clough", "Pep Guardiola", "José Mourinho", "Ralf Rangnick"]) {
+    for (const style of ["counter_attack", "tiki_taka", "low_block", "gegenpressing"] as const) {
       if (isMobile) {
         await page.getByTestId("mobile-controls-btn").click();
       }
-      await page.getByLabel("Manager Mindset").selectOption(mgr);
+      await page.getByLabel("Tactical Style").selectOption(style);
       if (isMobile) {
         await page.getByLabel("Close controls").click();
       }

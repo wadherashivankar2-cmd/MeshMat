@@ -4,9 +4,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
-import { api, PlayerRosterItem } from "@/lib/api";
-import { DRILLS_CATALOG, findBestDrill, DrillDefinition } from "@/lib/drills-catalog";
-import { getLocalizedDrill, getLocalizedDrillCategory } from "@/lib/drills-translations";
+import { api, LoggedWeaknessItem, PlayerRosterItem } from "@/lib/api";
+import { DRILLS_CATALOG, findBestDrill, getDrillById, DrillDefinition } from "@/lib/drills-catalog";
+import { getLocalizedDrill } from "@/lib/drills-translations";
 import { DrillAnimator } from "@/components/improve/drill-animator";
 import { PositionFaq } from "@/components/faq/PositionFaq";
 import { Button } from "@/components/ui/button";
@@ -20,12 +20,37 @@ import {
   ArrowRight,
   Target,
   Zap,
+  Play,
+  Trash2,
+  Check,
+  RotateCcw,
+  ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
 
 const FALLBACK_ROSTER: PlayerRosterItem[] = SAMPLE_NEUTRAL_XI;
+const WEAKNESS_STORAGE_PREFIX = "meshmat:logged-weaknesses:";
+
+function readStoredWeaknesses(teamId: string): LoggedWeaknessItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(`${WEAKNESS_STORAGE_PREFIX}${teamId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredWeaknesses(teamId: string, items: LoggedWeaknessItem[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(`${WEAKNESS_STORAGE_PREFIX}${teamId}`, JSON.stringify(items));
+  } catch { }
+}
 
 export default function ImprovePage() {
   const { session } = useAuth();
@@ -39,8 +64,37 @@ export default function ImprovePage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [isLogging, setIsLogging] = useState<boolean>(false);
   const [loggedNotification, setLoggedNotification] = useState<string | null>(null);
-  const [activeCategory, setActiveCategory] = useState<string>("All");
-  const [drillSearch, setDrillSearch] = useState<string>("");
+  const [loggedWeaknesses, setLoggedWeaknesses] = useState<LoggedWeaknessItem[]>([]);
+  const [playerFilter, setPlayerFilter] = useState<string>("all");
+  const [weaknessSearch, setWeaknessSearch] = useState<string>("");
+
+  // Hydrate persisted logged weaknesses & merge with Relate backend
+  useEffect(() => {
+    let active = true;
+    const localItems = readStoredWeaknesses(currentTeamId);
+    setLoggedWeaknesses(localItems);
+
+    api
+      .getWeaknesses()
+      .then((res) => {
+        if (!active || !res?.weaknesses || res.weaknesses.length === 0) return;
+        const byId = new Map<string, LoggedWeaknessItem>();
+        for (const item of localItems) byId.set(item.id, item);
+        for (const item of res.weaknesses) {
+          if (item?.id && !byId.has(item.id)) byId.set(item.id, item);
+        }
+        const merged = Array.from(byId.values()).sort((a, b) =>
+          (b.timestamp || "").localeCompare(a.timestamp || "")
+        );
+        setLoggedWeaknesses(merged);
+        writeStoredWeaknesses(currentTeamId, merged);
+      })
+      .catch(() => { });
+
+    return () => {
+      active = false;
+    };
+  }, [currentTeamId]);
 
   // SSR Hydration Safe Load of Squad Roster
   useEffect(() => {
@@ -85,53 +139,96 @@ export default function ImprovePage() {
     }
   };
 
-  // Submit custom weakness or selected attribute to Relate graph / struggles API
+  // Submit custom weakness or selected attribute to localStorage & Relate graph
   const handleLogWeakness = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!selectedPlayer) return;
 
     setIsLogging(true);
     const situationDesc = customInput.trim() || `Targeted struggle: ${selectedDrill.title}`;
+    const matchedDrill = customInput.trim().length >= 2 ? findBestDrill(situationDesc) : selectedDrill;
+    setSelectedDrill(matchedDrill);
+
+    const newItem: LoggedWeaknessItem = {
+      id: `wk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      playerId: selectedPlayer.id,
+      playerName: selectedPlayer.name,
+      position: selectedPlayer.position,
+      weaknessText: situationDesc,
+      matchedDrillId: matchedDrill.id,
+      matchedDrillTitle: matchedDrill.title,
+      timestamp: new Date().toISOString(),
+      status: "open",
+    };
+
+    const nextItems = [newItem, ...loggedWeaknesses];
+    setLoggedWeaknesses(nextItems);
+    writeStoredWeaknesses(currentTeamId, nextItems);
 
     try {
-      try {
-        await api.submitStruggle({
+      await Promise.allSettled([
+        api.logWeakness(newItem),
+        api.submitStruggle({
           playerId: selectedPlayer.id,
-          symptomId: `symptom_${selectedDrill.slug}`,
+          symptomId: `symptom_${matchedDrill.slug}`,
           situation: situationDesc,
-          comment: `Individual improvement prescription: ${selectedDrill.title} (${selectedDrill.benefitBadge})`,
+          comment: `Individual improvement prescription: ${matchedDrill.title} (${matchedDrill.benefitBadge})`,
           visibility: "team",
-        });
-      } catch (err) { }
-
-      setLoggedNotification(`✓ Logged: ${selectedPlayer.name} → ${selectedDrill.title}`);
+        }),
+      ]);
+      setCustomInput("");
+      setLoggedNotification(`✓ Logged: ${selectedPlayer.name} → ${matchedDrill.title}`);
       setTimeout(() => setLoggedNotification(null), 4000);
     } finally {
       setIsLogging(false);
     }
   };
 
-  const categories = ["All", "Technical", "Tactical", "Physical", "Vision", "Defending", "Finishing"];
+  const handleLoadDrillFromWeakness = (item: LoggedWeaknessItem) => {
+    const drill = getDrillById(item.matchedDrillId) || findBestDrill(item.weaknessText);
+    setSelectedDrill(drill);
+    if (roster.some((p) => p.id === item.playerId)) {
+      setSelectedPlayerId(item.playerId);
+    }
+    setLoggedNotification(`Loaded drill: ${drill.title} for ${item.playerName}`);
+    setTimeout(() => setLoggedNotification(null), 3000);
+  };
+
+  const handleToggleWeaknessStatus = (item: LoggedWeaknessItem) => {
+    const nextStatus: "open" | "resolved" = item.status === "open" ? "resolved" : "open";
+    const nextItems = loggedWeaknesses.map((w) =>
+      w.id === item.id ? { ...w, status: nextStatus } : w
+    );
+    setLoggedWeaknesses(nextItems);
+    writeStoredWeaknesses(currentTeamId, nextItems);
+    api.updateWeaknessStatus(item.id, nextStatus).catch(() => { });
+  };
+
+  const handleDeleteWeakness = (id: string) => {
+    const nextItems = loggedWeaknesses.filter((w) => w.id !== id);
+    setLoggedWeaknesses(nextItems);
+    writeStoredWeaknesses(currentTeamId, nextItems);
+    api.deleteWeakness(id).catch(() => { });
+  };
 
   const localizedSelectedDrill = useMemo(
     () => getLocalizedDrill(selectedDrill, language),
     [selectedDrill, language]
   );
 
-  const filteredDrills = useMemo(() => {
-    const q = drillSearch.trim().toLowerCase();
-    return DRILLS_CATALOG.filter((d) => {
-      if (activeCategory !== "All" && d.category !== activeCategory) return false;
+  const filteredWeaknesses = useMemo(() => {
+    const q = weaknessSearch.trim().toLowerCase();
+    return loggedWeaknesses.filter((w) => {
+      if (playerFilter !== "all" && w.playerId !== playerFilter) return false;
       if (!q) return true;
-      const loc = getLocalizedDrill(d, language);
       return (
-        loc.title.toLowerCase().includes(q) ||
-        d.title.toLowerCase().includes(q) ||
-        loc.category.toLowerCase().includes(q) ||
-        loc.benefitBadge.toLowerCase().includes(q)
+        w.playerName.toLowerCase().includes(q) ||
+        w.weaknessText.toLowerCase().includes(q) ||
+        w.matchedDrillTitle.toLowerCase().includes(q) ||
+        w.position.toLowerCase().includes(q)
       );
     });
-  }, [activeCategory, drillSearch, language]);
+  }, [loggedWeaknesses, playerFilter, weaknessSearch]);
 
   return (
     <motion.div
@@ -210,6 +307,7 @@ export default function ImprovePage() {
             <div className="relative flex-1">
               <input
                 type="text"
+                data-testid="improve-weakness-input"
                 value={customInput}
                 onChange={handleCustomChange}
                 placeholder={t["improve.searchDrillPlaceholder"] || "Search weakness..."}
@@ -249,6 +347,155 @@ export default function ImprovePage() {
         )}
       </div>
 
+      {/* Persistent Logged Weaknesses Section */}
+      <section
+        data-testid="logged-weaknesses-section"
+        aria-label="Logged Weaknesses"
+        className="p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <ClipboardList className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
+                Logged Weaknesses
+              </h2>
+              <p className="text-xs text-muted">
+                {loggedWeaknesses.filter((w) => w.status === "open").length} open •{" "}
+                {loggedWeaknesses.filter((w) => w.status === "resolved").length} resolved
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              aria-label="Filter logged weaknesses"
+              data-testid="logged-weakness-search"
+              value={weaknessSearch}
+              onChange={(e) => setWeaknessSearch(e.target.value)}
+              placeholder="Filter weaknesses..."
+              className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-44"
+            />
+            <select
+              aria-label="Filter by player"
+              data-testid="logged-weakness-player-filter"
+              value={playerFilter}
+              onChange={(e) => setPlayerFilter(e.target.value)}
+              className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground"
+            >
+              <option value="all">All Players</option>
+              {roster.map((p) => (
+                <option key={p.id} value={p.id}>
+                  #{p.number} {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {filteredWeaknesses.length === 0 ? (
+          <div
+            data-testid="logged-weaknesses-empty"
+            className="p-5 text-center rounded-xl bg-surface-2/60 border border-dashed border-white/10 text-xs text-muted"
+          >
+            {loggedWeaknesses.length === 0
+              ? "No weaknesses logged yet. Enter a player weakness above and click Log Weakness."
+              : "No logged weaknesses match your filter."}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredWeaknesses.map((item) => {
+              const isResolved = item.status === "resolved";
+              return (
+                <div
+                  key={item.id}
+                  data-testid={`logged-weakness-item-${item.id}`}
+                  className={cn(
+                    "p-3 sm:p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors",
+                    isResolved
+                      ? "bg-surface-2/40 border-white/10 opacity-75"
+                      : "bg-surface-2 border-white/15"
+                  )}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-black text-foreground">
+                        {item.playerName}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-badge text-[11px] font-mono font-bold bg-white/10 text-muted">
+                        {item.position}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-badge text-[11px] font-mono font-bold bg-primary/15 text-primary border border-primary/35">
+                        {item.matchedDrillTitle}
+                      </span>
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-badge text-[11px] font-mono font-bold uppercase",
+                          isResolved
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
+                            : "bg-amber-500/20 text-amber-300 border border-amber-500/35"
+                        )}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                    <p
+                      className={cn(
+                        "text-xs text-muted break-words",
+                        isResolved && "line-through"
+                      )}
+                    >
+                      {item.weaknessText}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={`load-weakness-drill-${item.id}`}
+                      onClick={() => handleLoadDrillFromWeakness(item)}
+                      className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-primary text-slate-950 text-xs font-black inline-flex items-center gap-1 hover:brightness-110 cursor-pointer"
+                    >
+                      <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                      <span>Load Drill</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`toggle-weakness-status-${item.id}`}
+                      onClick={() => handleToggleWeaknessStatus(item)}
+                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface hover:border-emerald-400/60 text-xs font-bold text-foreground inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {isResolved ? (
+                        <>
+                          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                          <span>Reopen</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                          <span>Mark Resolved</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`delete-weakness-${item.id}`}
+                      aria-label={`Delete weakness for ${item.playerName}`}
+                      onClick={() => handleDeleteWeakness(item.id)}
+                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface hover:border-rose-400/60 hover:text-rose-300 text-xs font-bold text-muted inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Featured Demonstrator: Attribute Portrait + Looping Animated Tactical Pitch */}
       <DrillAnimator
         drill={localizedSelectedDrill}
@@ -260,121 +507,6 @@ export default function ImprovePage() {
       {selectedPlayer?.position && (
         <PositionFaq position={selectedPlayer.position} teamId={currentTeamId} />
       )}
-
-      {/* 12 Selectable Player Weaknesses & Attributes Section */}
-      <div className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-xl font-black text-foreground tracking-tight">
-              {t["improve.drillProtocols"] || "Drill Protocols"}
-            </h3>
-            <input
-              type="search"
-              aria-label={t["improve.filterDrillsPlaceholder"] || "Filter drills"}
-              data-testid="improve-drill-search"
-              value={drillSearch}
-              onChange={(e) => setDrillSearch(e.target.value)}
-              placeholder={t["improve.filterDrillsPlaceholder"] || "Filter drills..."}
-              className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-48"
-            />
-          </div>
-
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 w-full sm:w-auto min-w-0 max-w-full">
-            {categories.map((cat) => (
-              <button
-                type="button"
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className={cn(
-                  "shrink-0 min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control text-sm font-bold transition-all duration-150 active:scale-[0.97] whitespace-nowrap border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  activeCategory === cat
-                    ? "bg-primary text-on-primary border-primary shadow-sm font-black"
-                    : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
-                )}
-              >
-                {cat === "All" ? (t["common.all"] || "All") : getLocalizedDrillCategory(cat, language)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 12 Drills Interactive Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {filteredDrills.length === 0 ? (
-            <div
-              data-testid="improve-empty-state"
-              className="col-span-full p-8 sm:p-12 text-center rounded-2xl bg-surface border border-dashed border-white/10 space-y-3"
-            >
-              <Target className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
-              <p className="text-sm font-bold text-foreground">
-                {t["improve.noDrillsMatch"] || "No drills match your current filter."}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setActiveCategory("All");
-                  setDrillSearch("");
-                }}
-                className="min-h-[44px]"
-              >
-                {t["improve.resetFilter"] || "Reset filter"}
-              </Button>
-            </div>
-          ) : (
-            filteredDrills.map((drill, index) => {
-              const loc = getLocalizedDrill(drill, language);
-              const isSelected = selectedDrill.id === drill.id;
-              return (
-                <button
-                  type="button"
-                  key={drill.id}
-                  onClick={() => setSelectedDrill(drill)}
-                  className={cn(
-                    "cursor-pointer p-4 rounded-2xl border transition-all duration-150 flex flex-col justify-between space-y-3 group select-none relative overflow-hidden text-left w-full active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                    "hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]",
-                    isSelected
-                      ? "bg-surface-2 border-primary ring-2 ring-primary/40 shadow-[0_0_24px_rgba(16,185,129,0.25)] -translate-y-0.5"
-                      : "bg-surface border-border hover:bg-surface-2"
-                  )}
-                >
-                  {/* Top Badge: Number & Category */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-muted px-2 py-0.5 rounded-badge bg-surface-2 border border-border">
-                      #{index + 1} • {getLocalizedDrillCategory(drill.category, language)}
-                    </span>
-                    {isSelected && (
-                      <span className="text-xs font-mono font-bold text-primary px-2 py-0.5 rounded-badge bg-primary/20 border border-primary/40 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
-                        {t["common.active"] || "ACTIVE"}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Drill Title */}
-                  <div>
-                    <h4 className="font-extrabold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                      {loc.title}
-                    </h4>
-                  </div>
-
-                  {/* Match Benefit Pill */}
-                  <div className="pt-2 border-t border-border flex items-center justify-between">
-                    <span className="text-xs font-black font-mono text-primary">
-                      {loc.benefitBadge}
-                    </span>
-                    <span className="text-xs font-mono text-muted">
-                      {drill.duration}m
-                    </span>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-      </div>
     </motion.div>
   );
 }

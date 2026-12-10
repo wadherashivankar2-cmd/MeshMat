@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-test.describe("D20a Manager Default Formation, Manager Fit & Guide", () => {
-  test("default formation per manager, locked after user picks formation, unchanged in ?demo=1, guide toggles & switches, zero console errors, no overflow", async ({
+test.describe("D20a Simulate Controls, Formation Lock & ?demo=1", () => {
+  test("Tactical Style selector active, Formation selector removed from /simulate, unchanged in ?demo=1, zero console errors, no overflow", async ({
     page,
     isMobile,
   }) => {
@@ -31,60 +31,24 @@ test.describe("D20a Manager Default Formation, Manager Fit & Guide", () => {
       await dismiss.click();
     }
 
-    // 1. Guide starts collapsed, toggles open, and 4 chips switch text (>= 12px)
-    const guideBtn = page.getByTestId("manager-guide-toggle");
-    await expect(guideBtn).toBeVisible();
-    await expect(guideBtn).toHaveAttribute("aria-expanded", "false");
+    // 1. Manager guide & Manager Mindset removed from /simulate; Tactical Style drives simulation
+    await expect(page.getByTestId("manager-guide-toggle")).toHaveCount(0);
+    await expect(page.getByTestId("sim-manager-fit")).toHaveCount(0);
 
-    await guideBtn.click();
-    await expect(guideBtn).toHaveAttribute("aria-expanded", "true");
-    const guidePanel = page.getByTestId("manager-guide-panel");
-    await expect(guidePanel).toBeVisible();
-
-    const details = page.getByTestId("manager-guide-details");
-    await page.getByTestId("manager-guide-chip-pep").click();
-    await expect(details).toContainText("4-3-3");
-    await page.getByTestId("manager-guide-chip-mourinho").click();
-    await expect(details).toContainText("4-2-3-1");
-    await page.getByTestId("manager-guide-chip-rangnick").click();
-    await expect(details).toContainText("4-4-2");
-    await page.getByTestId("manager-guide-chip-clough").click();
-    await expect(details).toContainText("4-4-2");
-
-    const fontSizePx = await details.evaluate((el) =>
-      parseFloat(window.getComputedStyle(el).fontSize)
-    );
-    expect(fontSizePx).toBeGreaterThanOrEqual(12);
-
-    // Check no horizontal overflow with guide open
-    const overflowGuide = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth
-    );
-    expect(overflowGuide).toBeLessThanOrEqual(0);
-
-    // Collapse guide again
-    await guideBtn.click();
-    await expect(guideBtn).toHaveAttribute("aria-expanded", "false");
-
-    // 2. Manager fit label visible in team comparison
-    const fitLabel = page.getByTestId("sim-manager-fit").locator("visible=true").first();
-    await expect(fitLabel).toBeVisible();
-    await expect(fitLabel).toContainText("Manager fit (design assumption)");
-
-    // 3. Manager Mindset selector stays active and Formation selector is removed from /simulate
     if (isMobile) {
       await page.getByTestId("mobile-controls-btn").click();
     }
-    const managerSelect = page.getByLabel("Manager Mindset");
+    await expect(page.getByLabel("Manager Mindset")).toHaveCount(0);
     await expect(page.getByTestId("sim-formation-select")).toHaveCount(0);
 
-    await expect(managerSelect).toHaveValue("Brian Clough");
-    await managerSelect.selectOption("Pep Guardiola");
-    await expect(managerSelect).toHaveValue("Pep Guardiola");
-    await managerSelect.selectOption("José Mourinho");
-    await expect(managerSelect).toHaveValue("José Mourinho");
-    await managerSelect.selectOption("Ralf Rangnick");
-    await expect(managerSelect).toHaveValue("Ralf Rangnick");
+    const styleSelect = page.getByLabel("Tactical Style");
+    await expect(styleSelect).toBeVisible();
+    await styleSelect.selectOption("tiki_taka");
+    await expect(styleSelect).toHaveValue("tiki_taka");
+    await styleSelect.selectOption("low_block");
+    await expect(styleSelect).toHaveValue("low_block");
+    await styleSelect.selectOption("gegenpressing");
+    await expect(styleSelect).toHaveValue("gegenpressing");
 
     if (isMobile) {
       await page.getByLabel("Close controls").click();

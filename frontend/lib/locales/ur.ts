@@ -310,6 +310,8 @@ export const ur = {
   "faq.topics.name.pressing": "پریسنگ",
   "faq.topics.name.communication": "بات چیت",
   "faq.topics.name.decision-making": "فیصلہ سازی",
+  "faq.topics.name.transitions": "ٹرانزیشن اور جوابی حملہ",
+  "faq.topics.name.set-pieces": "سیٹ پیس اور گول کیپنگ",
   "common.all": "All",
   "common.active": "ACTIVE",
   "squad.controlsTitle": "Squad Controls",

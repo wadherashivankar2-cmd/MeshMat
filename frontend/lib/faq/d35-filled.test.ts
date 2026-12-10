@@ -146,7 +146,7 @@ describe("D35: All 8 FAQ groups filled & unfilled topics hidden", () => {
   it("topic filter excludes unfilled topics and starting-points hint keeps only filled topics", () => {
     const visible = getVisibleTopicIds();
     expect([...visible].sort()).toEqual([...FILLED_TOPIC_IDS].sort());
-    expect(visible).toHaveLength(4);
+    expect(visible).toHaveLength(10);
     for (const id of visible) {
       expect(isFilledTopic(id)).toBe(true);
     }

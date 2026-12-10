@@ -30,12 +30,11 @@ test.describe("D6g Team-Driven Visible Lanes & Mobile 393x852 Layout", () => {
     await expect(formSelect).toBeVisible();
     await formSelect.selectOption("3-5-2");
 
-    // Go to /simulate and set attacking setup (Ralf Rangnick + gegenpressing)
+    // Go to /simulate and set attacking setup (gegenpressing)
     await page.goto("/simulate", { waitUntil: "networkidle" });
     if (isMobile) {
       await page.getByTestId("mobile-controls-btn").click();
     }
-    await page.getByLabel("Manager Mindset").selectOption("Ralf Rangnick");
     await page.getByLabel("Tactical Style").selectOption("gegenpressing");
     if (isMobile) {
       await page.getByLabel("Close controls").click();
@@ -56,7 +55,7 @@ test.describe("D6g Team-Driven Visible Lanes & Mobile 393x852 Layout", () => {
     );
     expect(overflowAtt).toBeLessThanOrEqual(0);
 
-    // Switch to 5-4-1 defensive (José Mourinho + low_block) -> 3 visible lanes
+    // Switch to 5-4-1 defensive (low_block) -> 2 visible lanes
     await page.goto("/squad", { waitUntil: "networkidle" });
     const formSelectDef = page.getByLabel("Formation").last();
     await expect(formSelectDef).toBeVisible({ timeout: 15_000 });
@@ -66,7 +65,6 @@ test.describe("D6g Team-Driven Visible Lanes & Mobile 393x852 Layout", () => {
     if (isMobile) {
       await page.getByTestId("mobile-controls-btn").click();
     }
-    await page.getByLabel("Manager Mindset").selectOption("José Mourinho");
     await page.getByLabel("Tactical Style").selectOption("low_block");
     if (isMobile) {
       await page.getByLabel("Close controls").click();

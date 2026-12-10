@@ -610,3 +610,114 @@ WHERE w.expiresAt > $now
 RETURN w.id AS id, w.tier AS tier, w.memberId AS memberId, w.expiresAt AS expiresAt
 ORDER BY w.expiresAt DESC
 """
+
+# --- Logged Player Weaknesses (Player -[:EXHIBITS]-> Symptom -[:IMPROVED_BY]-> Drill) ---
+
+MERGE_PLAYER_WEAKNESS = """
+MERGE (w:PlayerWeakness {id: $id})
+ON CREATE SET w.teamId = $teamId,
+              w.playerId = $playerId,
+              w.playerName = $playerName,
+              w.position = $position,
+              w.weaknessText = $weaknessText,
+              w.matchedDrillId = $matchedDrillId,
+              w.matchedDrillTitle = $matchedDrillTitle,
+              w.timestamp = $timestamp,
+              w.status = $status
+ON MATCH SET w.status = $status,
+             w.weaknessText = $weaknessText,
+             w.matchedDrillId = $matchedDrillId,
+             w.matchedDrillTitle = $matchedDrillTitle
+RETURN w.id AS id
+"""
+
+LINK_PLAYER_WEAKNESS_GRAPH = """
+MATCH (p:Player {id: $playerId, teamId: $teamId})
+MATCH (s:Symptom {id: $symptomId})
+MATCH (d:Drill {id: $drillId})
+MERGE (p)-[:EXHIBITS]->(s)
+MERGE (s)-[:IMPROVED_BY]->(d)
+RETURN p.id AS playerId, s.id AS symptomId, d.id AS drillId
+"""
+
+GET_TEAM_WEAKNESSES = """
+MATCH (w:PlayerWeakness {teamId: $teamId})
+RETURN w.id AS id,
+       w.playerId AS playerId,
+       w.playerName AS playerName,
+       w.position AS position,
+       w.weaknessText AS weaknessText,
+       w.matchedDrillId AS matchedDrillId,
+       w.matchedDrillTitle AS matchedDrillTitle,
+       w.timestamp AS timestamp,
+       w.status AS status
+ORDER BY w.timestamp DESC
+"""
+
+UPDATE_WEAKNESS_STATUS = """
+MATCH (w:PlayerWeakness {id: $id, teamId: $teamId})
+SET w.status = $status
+RETURN w.id AS id, w.status AS status
+"""
+
+DELETE_WEAKNESS = """
+MATCH (w:PlayerWeakness {id: $id, teamId: $teamId})
+DETACH DELETE w
+RETURN count(w) AS deleted
+"""
+
+# --- Team Chat & Weekly Logs ---
+
+MERGE_TEAM_MESSAGE = """
+MATCH (t:Team {id: $teamId})
+MERGE (m:TeamMessage {id: $id})
+ON CREATE SET m.teamId = $teamId,
+              m.senderName = $senderName,
+              m.senderRole = $senderRole,
+              m.text = $text,
+              m.timestamp = $timestamp
+MERGE (t)-[:HAS_MESSAGE]->(m)
+RETURN m.id AS id
+"""
+
+GET_TEAM_MESSAGES = """
+MATCH (m:TeamMessage {teamId: $teamId})
+RETURN m.id AS id,
+       m.teamId AS teamId,
+       m.senderName AS senderName,
+       m.senderRole AS senderRole,
+       m.text AS text,
+       m.timestamp AS timestamp
+ORDER BY m.timestamp ASC
+"""
+
+MERGE_WEEKLY_LOG = """
+MATCH (t:Team {id: $teamId})
+MERGE (l:WeeklyLog {id: $id})
+ON CREATE SET l.teamId = $teamId,
+              l.authorName = $authorName,
+              l.authorRole = $authorRole,
+              l.weekLabel = $weekLabel,
+              l.sessionsCompleted = $sessionsCompleted,
+              l.focusArea = $focusArea,
+              l.availability = $availability,
+              l.notes = $notes,
+              l.timestamp = $timestamp
+MERGE (t)-[:HAS_WEEKLY_LOG]->(l)
+RETURN l.id AS id
+"""
+
+GET_WEEKLY_LOGS = """
+MATCH (l:WeeklyLog {teamId: $teamId})
+RETURN l.id AS id,
+       l.teamId AS teamId,
+       l.authorName AS authorName,
+       l.authorRole AS authorRole,
+       l.weekLabel AS weekLabel,
+       l.sessionsCompleted AS sessionsCompleted,
+       l.focusArea AS focusArea,
+       l.availability AS availability,
+       l.notes AS notes,
+       l.timestamp AS timestamp
+ORDER BY l.timestamp DESC
+"""

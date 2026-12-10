@@ -310,6 +310,8 @@ export const pa = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "Transitions & Counter-Attack",
+  "faq.topics.name.set-pieces": "Set Pieces & Goalkeeping",
   "common.all": "All",
   "common.active": "ACTIVE",
   "squad.controlsTitle": "Squad Controls",

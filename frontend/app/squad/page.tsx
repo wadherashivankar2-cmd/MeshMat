@@ -29,12 +29,16 @@ const AddPlayerModal = dynamic(
   () => import("@/components/modals/add-player-modal").then((m) => m.AddPlayerModal),
   { ssr: false, loading: () => <ModalSpinner /> }
 );
+const TeamHubDrawer = dynamic(
+  () => import("@/components/team/team-hub-drawer").then((m) => m.TeamHubDrawer),
+  { ssr: false }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2 } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import type { GravityCloneItem } from "@/components/fx/gravity-overlay";
@@ -168,6 +172,7 @@ export default function SquadPage() {
 
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [teamHubOpen, setTeamHubOpen] = useState(false);
   const [gravityItems, setGravityItems] = useState<GravityCloneItem[]>([]);
 
   // Prefetch AddPlayerModal chunk and likely next routes during idle after render
@@ -458,7 +463,7 @@ export default function SquadPage() {
           storedSquad.players.length >= 11
             ? storedSquad.players.map((p) => ({
               id: p.slotId || `pos_${p.number}`,
-              label: p.position || p.slotLabel || "POS",
+              label: p.slotLabel || p.position || "POS",
               role: inferTacticalRole(p.x, p.y).role,
               x: p.x,
               y: p.y,
@@ -541,7 +546,7 @@ export default function SquadPage() {
               playerId: p.id,
               x: p.x,
               y: p.y,
-              label: p.position || p.slotLabel,
+              label: p.slotLabel || p.position,
             })),
           }
           : getSavedLayoutFromStorage(`${targetTeamId}_${region}`) || getSavedLayoutFromStorage(targetTeamId);
@@ -780,19 +785,68 @@ export default function SquadPage() {
     persistSquadLayout(currentTeamId, formationId, newFormationName, newSlots, pitchAssignments);
   };
 
-  // Assign player to slot
+  // Assign player to slot (places on empty slot, or swaps with fielded player on occupied slot)
   const handleAssignPlayerToSlot = (slotId: string, player: PlayerRosterItem) => {
-    setPitchAssignments((prev) => {
-      const next = { ...prev };
-      for (const [sId, p] of Object.entries(next)) {
-        if (p.id === player.id) {
-          delete next[sId];
-        }
+    const targetSlot = placedSlots.find((s) => s.id === slotId);
+    const existingEntry = Object.entries(pitchAssignments).find(([, p]) => p.id === player.id);
+    const displacedPlayer = pitchAssignments[slotId];
+
+    const nextAssignments = { ...pitchAssignments };
+    if (existingEntry) {
+      delete nextAssignments[existingEntry[0]];
+    }
+
+    const updatedIncoming: PlayerRosterItem = {
+      ...player,
+      status: "starter",
+      playing: true,
+      slotId,
+      slotLabel: targetSlot?.label || player.slotLabel || player.position,
+    };
+
+    if (displacedPlayer && displacedPlayer.id !== player.id) {
+      if (existingEntry) {
+        const sourceSlot = placedSlots.find((s) => s.id === existingEntry[0]);
+        nextAssignments[existingEntry[0]] = {
+          ...displacedPlayer,
+          status: "starter",
+          playing: true,
+          slotId: existingEntry[0],
+          slotLabel: sourceSlot?.label || displacedPlayer.slotLabel || displacedPlayer.position,
+        };
       }
-      next[slotId] = player;
-      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
-      return next;
+    }
+
+    nextAssignments[slotId] = updatedIncoming;
+
+    const assignedByPlayerId = new Map<string, PlayerRosterItem>();
+    for (const [sId, p] of Object.entries(nextAssignments)) {
+      if (p) assignedByPlayerId.set(p.id, { ...p, slotId: sId });
+    }
+
+    const nextRoster = roster.map((r) => {
+      const assigned = assignedByPlayerId.get(r.id);
+      if (assigned) {
+        return {
+          ...r,
+          ...assigned,
+          leadershipRole: r.leadershipRole ?? assigned.leadershipRole ?? "none",
+          status: "starter" as PlayerStatus,
+          playing: true,
+        };
+      }
+      return {
+        ...r,
+        status: "bench" as PlayerStatus,
+        playing: false,
+        slotId: null,
+        slotLabel: null,
+      };
     });
+
+    setRoster(nextRoster);
+    setPitchAssignments(nextAssignments);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
     setSelectedSlotId(null);
   };
 
@@ -836,23 +890,61 @@ export default function SquadPage() {
     handleAssignPlayerToSlot(slotId, createdPlayer);
   };
 
-  // Swap two slots on pitch
+  // Swap two slots on pitch (updates assigned positions cleanly, preserves C / VC armbands)
   const handleSwapSlots = (sourceSlotId: string, targetSlotId: string) => {
-    setPitchAssignments((prev) => {
-      const next = { ...prev };
-      const sourcePlayer = next[sourceSlotId];
-      const targetPlayer = next[targetSlotId];
+    if (sourceSlotId === targetSlotId) return;
+    const sourceSlot = placedSlots.find((s) => s.id === sourceSlotId);
+    const targetSlot = placedSlots.find((s) => s.id === targetSlotId);
+    const sourcePlayer = pitchAssignments[sourceSlotId];
+    const targetPlayer = pitchAssignments[targetSlotId];
+    if (!sourcePlayer) return;
 
-      if (sourcePlayer && targetPlayer) {
-        next[sourceSlotId] = targetPlayer;
-        next[targetSlotId] = sourcePlayer;
-      } else if (sourcePlayer) {
-        next[targetSlotId] = sourcePlayer;
-        delete next[sourceSlotId];
+    const nextAssignments = { ...pitchAssignments };
+    const nextSourceForTarget: PlayerRosterItem = {
+      ...sourcePlayer,
+      status: "starter",
+      playing: true,
+      slotId: targetSlotId,
+      slotLabel: targetSlot?.label || sourcePlayer.slotLabel || sourcePlayer.position,
+      leadershipRole: sourcePlayer.leadershipRole || "none",
+    };
+
+    if (targetPlayer) {
+      const nextTargetForSource: PlayerRosterItem = {
+        ...targetPlayer,
+        status: "starter",
+        playing: true,
+        slotId: sourceSlotId,
+        slotLabel: sourceSlot?.label || targetPlayer.slotLabel || targetPlayer.position,
+        leadershipRole: targetPlayer.leadershipRole || "none",
+      };
+      nextAssignments[sourceSlotId] = nextTargetForSource;
+      nextAssignments[targetSlotId] = nextSourceForTarget;
+    } else {
+      nextAssignments[targetSlotId] = nextSourceForTarget;
+      delete nextAssignments[sourceSlotId];
+    }
+
+    const assignedByPlayerId = new Map<string, PlayerRosterItem>();
+    for (const p of Object.values(nextAssignments)) {
+      if (p) assignedByPlayerId.set(p.id, p);
+    }
+
+    const nextRoster = roster.map((r) => {
+      const updated = assignedByPlayerId.get(r.id);
+      if (updated) {
+        return {
+          ...r,
+          ...updated,
+          leadershipRole: r.leadershipRole ?? updated.leadershipRole ?? "none",
+        };
       }
-      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
-      return next;
+      return r;
     });
+
+    setRoster(nextRoster);
+    setPitchAssignments(nextAssignments);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
   };
 
   // Remove player from pitch to bench
@@ -1099,6 +1191,19 @@ export default function SquadPage() {
               <span className="hidden sm:inline">{t["squad.addPlayer"] || t.addPlayer || "Add Player"}</span>
             </Button>
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="team-hub-open-btn"
+            aria-label="Open Team Chat and Weekly Log"
+            onClick={() => setTeamHubOpen(true)}
+            className="gap-1.5 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 border-white/20 hover:border-primary/70"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-primary" />
+            <span className="hidden sm:inline">Team Chat</span>
+          </Button>
 
           <Button
             variant="ghost"
@@ -1595,6 +1700,12 @@ export default function SquadPage() {
       <GravityOverlay items={gravityItems} onDone={() => setGravityItems([])} />
       <AutoBuildCursors targets={autoBuildTargets} onDone={() => setAutoBuildTargets([])} />
       <BenchClickMomentum />
+      <TeamHubDrawer
+        isOpen={teamHubOpen}
+        onClose={() => setTeamHubOpen(false)}
+        teamId={currentTeamId}
+        roster={roster}
+      />
     </div>
   );
 }

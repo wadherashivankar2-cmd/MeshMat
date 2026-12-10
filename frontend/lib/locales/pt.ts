@@ -261,6 +261,8 @@ export const pt = {
   "faq.topics.name.pressing": "Pressão",
   "faq.topics.name.communication": "Comunicação",
   "faq.topics.name.decision-making": "Decisão",
+  "faq.topics.name.transitions": "Transições e Contra-Ataque",
+  "faq.topics.name.set-pieces": "Bolas Paradas e Goleiro",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

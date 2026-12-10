@@ -261,6 +261,8 @@ export const tr = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "Geçişler ve Kontra Atak",
+  "faq.topics.name.set-pieces": "Duran Toplar ve Kalecilik",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

@@ -261,6 +261,8 @@ export const fr = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Prise de décision",
+  "faq.topics.name.transitions": "Transitions et Contre-Attaque",
+  "faq.topics.name.set-pieces": "Coups de Pied Arrêtés et Gardien",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

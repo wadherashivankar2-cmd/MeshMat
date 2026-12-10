@@ -60,16 +60,32 @@ const NEW_TOPIC_UI_KEYS = [
 ] as const;
 
 describe("D28a Topic Browser schema, content, search, guard, flags, and locales", () => {
-  it("defines 12 topics plus something-else, with 4 filled (6 entries each) and 8 stubs", async () => {
-    expect(TOPIC_IDS).toHaveLength(12);
+  it("defines 14 topics plus something-else, with 10 filled (6-7 entries each, 60+ total) and 4 stubs", async () => {
+    expect(TOPIC_IDS).toHaveLength(14);
     expect(SOMETHING_ELSE_ID).toBe("something-else");
-    expect(FILLED_TOPIC_IDS).toEqual(["aerial", "passing", "positioning", "ball-winning"]);
+    expect(FILLED_TOPIC_IDS).toEqual([
+      "aerial",
+      "passing",
+      "ball-winning",
+      "positioning",
+      "first-touch",
+      "shooting",
+      "pressing",
+      "defending",
+      "transitions",
+      "set-pieces",
+    ]);
 
+    let totalFilledEntries = 0;
     for (const topicId of TOPIC_IDS) {
       const entries = await loadTopicEntries(topicId, "en");
       const errors = validateTopicEntries(topicId, entries);
       expect(errors, `${topicId} validation errors`).toEqual([]);
-      expect(entries).toHaveLength(6);
+      expect(entries.length).toBeGreaterThanOrEqual(6);
+      expect(entries.length).toBeLessThanOrEqual(8);
+      if (isFilledTopic(topicId)) {
+        totalFilledEntries += entries.length;
+      }
 
       for (const entry of entries) {
         expect(entry.reviewStatus).toBe(TOPIC_REVIEW_STATUS);
@@ -83,12 +99,13 @@ describe("D28a Topic Browser schema, content, search, guard, flags, and locales"
         }
       }
     }
+    expect(totalFilledEntries).toBeGreaterThanOrEqual(60);
   });
 
   it("search ranks question match above tag match, is accent-insensitive, handles empty & 500-char input, and finds aerial for 'heading'", async () => {
     clearFilledTopicsCache();
     const entries = await loadFilledTopicEntries("en");
-    expect(entries).toHaveLength(24);
+    expect(entries.length).toBeGreaterThanOrEqual(60);
 
     const index = buildTopicSearchIndex(entries, {
       aerial: "Aerial",

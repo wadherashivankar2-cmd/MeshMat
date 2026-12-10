@@ -72,22 +72,12 @@ test.describe("D22 Goalkeeper kickoff, opponent strength label, and style overri
     await oppLevelSelect.selectOption("Strong");
     await expect(hint).toHaveText("Opponent strength 74 (rates fitted to StatsBomb data)");
 
-    // Style override & Reset to manager style
-    await page.getByLabel("Manager Mindset").selectOption("Pep Guardiola");
-    await expect(page.getByTestId("style-override-note")).toHaveCount(0);
-
-    await page.getByLabel("Tactical Style").selectOption("gegenpressing");
-    const overrideNote = page.getByTestId("style-override-note");
-    await expect(overrideNote).toBeVisible();
-    await expect(overrideNote).toHaveText("Style override (manager: Pep Guardiola)");
-    const fontSize = await overrideNote.evaluate((el) =>
-      parseFloat(window.getComputedStyle(el).fontSize)
-    );
-    expect(fontSize).toBeGreaterThanOrEqual(12);
-
-    await page.getByTestId("reset-manager-style-btn").click();
+    // Tactical Style switching works cleanly with zero Manager Mindset dropdown
+    await expect(page.getByLabel("Manager Mindset")).toHaveCount(0);
+    await page.getByLabel("Tactical Style").selectOption("tiki_taka");
     await expect(page.getByLabel("Tactical Style")).toHaveValue("tiki_taka");
-    await expect(page.getByTestId("style-override-note")).toHaveCount(0);
+    await page.getByLabel("Tactical Style").selectOption("gegenpressing");
+    await expect(page.getByLabel("Tactical Style")).toHaveValue("gegenpressing");
 
     if (isMobile) {
       await page.getByLabel("Close controls").click();

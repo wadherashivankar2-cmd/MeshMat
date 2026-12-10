@@ -362,7 +362,7 @@ def run_simulation_step(
 
 class CoachAdvisorRequest(BaseModel):
     query: Optional[str] = Field(default="", description="Question or prompt for the coach")
-    coach: Optional[str] = Field(default="AI Coach", description="AI Coach, Brian Clough, Pep Guardiola, José Mourinho, or Ralf Rangnick")
+    coach: Optional[str] = Field(default="AI Coach", description="AI Coach or tactical style advisor")
     country: Optional[str] = Field(default="England")
     language: Optional[str] = Field(default="English", description="User preferred response language")
     playstyle: Optional[str] = Field(default="possession")
@@ -370,6 +370,8 @@ class CoachAdvisorRequest(BaseModel):
     opponentShape: Optional[str] = Field(default="5_4_1")
     scenario: Optional[str] = Field(default=None)
     ballHolderId: Optional[str] = Field(default=None)
+    position: Optional[str] = Field(default=None)
+    faqGroup: Optional[str] = Field(default=None)
 
 
 RangnickAdvisorRequest = CoachAdvisorRequest
@@ -431,8 +433,10 @@ def _call_groq_coach_llm(
     vc_name: str,
     pm_name: str,
     st_name: str,
+    position: Optional[str] = None,
+    faq_group: Optional[str] = None,
 ) -> Optional[tuple[str, list[str]]]:
-    """Attempts to generate manager directives using live Groq LLM."""
+    """Attempts to generate structured football-specific coaching directives using live Groq LLM."""
     try:
         from app.services.extractor import LLMExtractorService
         ext = LLMExtractorService()
@@ -440,17 +444,20 @@ def _call_groq_coach_llm(
         if not groq_key:
             return None
 
-        manager_info = MANAGER_PERSONAS.get(manager_name, MANAGER_PERSONAS["AI Coach"])
+        pos_ctx = position or faq_group or "Outfield Player"
         system_prompt = (
-            f"You are legendary football manager {manager_name} ({manager_info['title']}). "
-            f"Style: {manager_info['philosophy']}. "
-            f"Respond strictly in {language} for a team in {country}. "
-            f"Formation: {formation}, Captain: {cap_name}, Vice-Captain: {vc_name}, Key Midfielder: {pm_name}, Striker: {st_name}. "
-            f"Opponent shape: {opponent_shape}. "
+            f"You are an elite football tactical coach advising a {pos_ctx}. "
+            f"Respond strictly in {language}. "
+            f"Team context: Formation {formation}, Captain {cap_name}, Vice-Captain {vc_name}, Playmaker {pm_name}, Striker {st_name}, Opponent shape {opponent_shape}. "
+            "Answer the player's specific football question directly with zero vague platitudes. "
             "Output strictly a JSON object with two fields:\n"
-            "\"headline\": \"A bold one-line manager directive title\",\n"
-            "\"directives\": [\"Directive 1 (concise tactical instruction)\", \"Directive 2\", \"Directive 3\"]\n"
-            "Keep each directive punchy and under 25 words."
+            "\"headline\": \"Specific tactical focus title (<= 10 words)\",\n"
+            "\"directives\": [\n"
+            "  \"1. Immediate Action: <exact decision and execution for this question>\",\n"
+            "  \"2. Body Shape & Positioning: <exact footwork, hip angle, and pitch spacing for this position>\",\n"
+            "  \"3. Communication Cue: <exact short pitch call to teammates>\",\n"
+            "  \"4. Recommended Drill: <concrete training drill with setup and 1-2 cues>\"\n"
+            "]"
         )
 
         user_content = query if query and len(query.strip()) > 3 else f"Break through and counter the {opponent_shape} block."
@@ -946,6 +953,8 @@ def ask_tactical_coach(
         vc_name=vc_name,
         pm_name=pm_name,
         st_name=st_name,
+        position=payload.position,
+        faq_group=payload.faqGroup,
     )
     extraction_mode = "llm_groq" if llm_result else "deterministic"
 

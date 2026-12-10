@@ -49,7 +49,6 @@ test.describe("D29 Secondary Pass Lanes & Honest Loss Message", () => {
     if (isMobile) {
       await page.getByTestId("mobile-controls-btn").click();
     }
-    await page.getByLabel("Manager Mindset").selectOption("José Mourinho");
     await page.getByLabel("Tactical Style").selectOption("low_block");
     await page.getByLabel("Opponent Shape").selectOption("5_4_1");
     await page.getByLabel("Opponent level").selectOption("Average");

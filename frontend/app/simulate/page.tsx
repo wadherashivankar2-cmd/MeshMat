@@ -37,7 +37,6 @@ import {
   type ReasonFactor,
 } from "@/lib/engine";
 import {
-  resolvePassAttemptWithTactics,
   resolveShotAttemptWithConversion,
 } from "@/lib/simulate/tactical-sim";
 import { fromPitchMetres, toPitchMetres } from "@/lib/engine/adapter";
@@ -85,18 +84,12 @@ import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
-import { ManagerGuide } from "@/components/simulate/manager-guide";
 import { PossessionLostPopup } from "@/components/simulate/PossessionLostPopup";
 import { SecondaryLanes } from "@/components/simulate/SecondaryLanes";
 import { computeSecondaryLanesFromContext, type SecondaryLaneOption } from "@/lib/simulate/secondaryLanes";
 import { chooseSimulateFormationId } from "@/lib/simulate/formation";
 import { normalizeSimulateScenario } from "@/lib/simulate/scenario";
 import { computeSvgLaneArrow } from "@/lib/simulate/arrowGeometry";
-import {
-  computeTeamManagerFit,
-  formatManagerFit,
-  MANAGER_FIT_LABEL,
-} from "@/lib/manager-fit";
 import {
   Play,
   Pause,
@@ -151,15 +144,6 @@ interface PlaystyleOption {
   tag: string;
 }
 
-interface TacticalManagerOption {
-  name: string;
-  role: string;
-  shortDesc: string;
-  defaultPlaystyle: SimPlaystyle;
-  avatar: string;
-  tag: string;
-}
-
 const PLAYSTYLES: PlaystyleOption[] = [
   { id: "tiki_taka", name: "Tiki-Taka", shortDesc: "Short triangles & central overloads", tag: "Triangles & Overload" },
   { id: "gegenpressing", name: "Gegenpressing", shortDesc: "High press & vertical break", tag: "High Press & Direct" },
@@ -177,41 +161,6 @@ const DEFAULT_XT_GRID: number[][] = [
   [0.007, 0.009, 0.013, 0.018, 0.024, 0.034, 0.052, 0.082, 0.142, 0.215, 0.260, 0.285],
   [0.006, 0.008, 0.011, 0.014, 0.018, 0.024, 0.034, 0.049, 0.076, 0.115, 0.165, 0.210],
   [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
-];
-
-const TACTICAL_MANAGERS: TacticalManagerOption[] = [
-  {
-    name: "Brian Clough",
-    role: "Balanced Mode & Pragmatic Simplicity",
-    shortDesc: "Direct, no-nonsense simplicity & decisive purposeful transitions",
-    defaultPlaystyle: "counter_attack",
-    avatar: "",
-    tag: "Balanced & Direct",
-  },
-  {
-    name: "Pep Guardiola",
-    role: "Possession Control & Tiki-Taka",
-    shortDesc: "Positional play, third-man triangles & half-space overloads",
-    defaultPlaystyle: "tiki_taka",
-    avatar: "",
-    tag: "Tiki-Taka Triangles",
-  },
-  {
-    name: "José Mourinho",
-    role: "Counter-Attack & Low Block",
-    shortDesc: "Compact mid/low block, vertical transition traps & ruthless space exploitation",
-    defaultPlaystyle: "low_block",
-    avatar: "",
-    tag: "Low Block & Break",
-  },
-  {
-    name: "Ralf Rangnick",
-    role: "Gegenpressing Architect",
-    shortDesc: "6-second counter-press rule, vertical ball-hunting & high defensive line",
-    defaultPlaystyle: "gegenpressing",
-    avatar: "",
-    tag: "6s Gegenpress",
-  },
 ];
 
 const OPPONENT_SHAPES: { id: OpponentShape; name: string; desc: string }[] = [
@@ -371,11 +320,11 @@ function computeProgressionValueAndW(
   recv: { x: number; y: number },
   distanceM: number,
   engineOpps: Array<{ x: number }>,
-  selectedManager: string,
+  _unusedStyle: string,
   playstyle: string,
   passRisk: string
 ): { progressionValue: number; w: number } {
-  const primary = mapManagerToPlaystyle(selectedManager).value;
+  const primary = mapTacticalStyleToPlaystyle(playstyle).value;
   const secondary = mapTacticalStyleToPlaystyle(playstyle).value;
   const riskVal = mapPassRisk(passRisk).value;
   const pFx = getPlaystyleEffects(primary).value;
@@ -466,7 +415,6 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   defenceLabel,
   own,
   opp,
-  ownManagerFit = 0,
   stacked = false,
 }: {
   ownLabel: string;
@@ -477,7 +425,6 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
   defenceLabel: string;
   own: { passing: number; press: number; finishing: number; defence: number };
   opp: { passing: number; press: number; finishing: number; defence: number };
-  ownManagerFit?: number;
   stacked?: boolean;
 }) {
   const sides = [
@@ -529,26 +476,6 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
           ))}
         </div>
       ))}
-      {stacked && (
-        <div
-          data-testid="sim-manager-fit"
-          className="flex items-center gap-1.5 text-xs font-mono pt-1 border-t border-white/10 justify-between"
-        >
-          <span className="text-muted">{MANAGER_FIT_LABEL}</span>
-          <span
-            className={cn(
-              "px-1.5 py-0.5 rounded font-bold border",
-              ownManagerFit > 0
-                ? "bg-surface-2 text-primary border-primary/40"
-                : ownManagerFit < 0
-                  ? "bg-surface-2 text-warn border-warn/40"
-                  : "bg-white/10 text-muted border-white/15"
-            )}
-          >
-            {formatManagerFit(ownManagerFit)}
-          </span>
-        </div>
-      )}
     </div>
   );
 });
@@ -581,10 +508,6 @@ export default function SimulatePage() {
     setRegion: setUserCountry,
     language: userLanguage,
     setLanguage: setUserLanguage,
-    selectedManager,
-    setSelectedManager,
-    activeManagerPlay,
-    setActiveManagerPlay,
     playstyle,
     setPlaystyle,
     t,
@@ -658,8 +581,6 @@ export default function SimulatePage() {
         if (typeof stored.playSeed === "number") setPlaySeed(stored.playSeed);
         if (stored.selectedScenarioId) setSelectedScenarioId(stored.selectedScenarioId);
         if (stored.passTypeMode) setPassTypeMode(stored.passTypeMode as "auto" | "feet" | "through");
-        if (stored.selectedManager) setSelectedManager(stored.selectedManager);
-        if (stored.activeManagerPlay) setActiveManagerPlay(stored.activeManagerPlay);
         if (stored.throwInZone) setThrowInZone(stored.throwInZone as ThrowInZone);
         if (stored.freeKickType) setFreeKickType(stored.freeKickType as FreeKickType);
         if (stored.lastRun) setSimData(stored.lastRun);
@@ -808,27 +729,6 @@ export default function SimulatePage() {
 
   const centralityAnalysis = simData?.centralityAnalysis;
   const expectedThreatGrid = simData?.expectedThreatGrid || DEFAULT_XT_GRID;
-
-  const currentTacticalManager = useMemo(() => {
-    return (
-      TACTICAL_MANAGERS.find((m) => m.name === selectedManager) ||
-      TACTICAL_MANAGERS.find((m) => m.defaultPlaystyle === playstyle) ||
-      TACTICAL_MANAGERS[0]
-    );
-  }, [selectedManager, playstyle]);
-
-  const currentActiveManager = useMemo(() => {
-    if (activeManagerPlay) return activeManagerPlay;
-    const mgr =
-      TACTICAL_MANAGERS.find((m) => m.name === selectedManager) ||
-      TACTICAL_MANAGERS[0];
-    return {
-      manager: mgr.name,
-      instruction: mgr.shortDesc,
-      playstyle: mgr.defaultPlaystyle,
-      timestamp: 0,
-    };
-  }, [activeManagerPlay, selectedManager]);
 
   // Manual interactive pass & drag-and-drop state
   const [passTypeMode, setPassTypeMode] = useState<"auto" | "feet" | "through">("auto");
@@ -1452,7 +1352,6 @@ export default function SimulatePage() {
 
   const applyDemoPreset = useCallback(async () => {
     const DEMO_SEED = 16;
-    const DEMO_MANAGER = "Pep Guardiola";
     const DEMO_PLAYSTYLE: SimPlaystyle = "tiki_taka";
     const DEMO_PASS_RISK = "balanced";
     const DEMO_TEMPO = "normal";
@@ -1485,7 +1384,6 @@ export default function SimulatePage() {
     } catch { }
 
     setIsSquadEmpty(false);
-    setSelectedManager(DEMO_MANAGER);
     setPlaystyle(DEMO_PLAYSTYLE);
     setPassRisk(DEMO_PASS_RISK);
     setTempo(DEMO_TEMPO);
@@ -1503,7 +1401,6 @@ export default function SimulatePage() {
       opponentShape: DEMO_OPPONENT_SHAPE,
       opponentStrength: DEMO_OPPONENT_STRENGTH,
       playSeed: DEMO_SEED,
-      selectedManager: DEMO_MANAGER,
       passTypeMode: "auto",
     });
     handleReset();
@@ -1515,7 +1412,6 @@ export default function SimulatePage() {
   }, [
     session?.team?.id,
     loginDemo,
-    setSelectedManager,
     setPlaystyle,
     persistSimulateSetting,
     handleReset,
@@ -1928,7 +1824,7 @@ export default function SimulatePage() {
       ballHolderId: ballHolder.id,
       squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
       opponentStrength,
-      selectedManager,
+      selectedManager: playstyle,
       playstyle,
       isFreeKick: scenarioMode === "free_kick",
       slotAnchors: userSlotAnchorsPct,
@@ -1942,7 +1838,7 @@ export default function SimulatePage() {
       reasons: res.value.evaluation.reasons,
       riskTier: res.value.evaluation.riskTier,
     };
-  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, selectedManager, playstyle, scenarioMode, userSlotAnchorsPct]);
+  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, playstyle, scenarioMode, userSlotAnchorsPct]);
 
   const handleTakeShot = useCallback(() => {
     if (isReplayMode || !ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
@@ -1964,7 +1860,7 @@ export default function SimulatePage() {
       ballHolderId: ballHolder.id,
       squadFormation: getStoredSquad()?.formationId || DEFAULT_FORMATION_ID,
       opponentStrength,
-      selectedManager,
+      selectedManager: playstyle,
       playstyle,
       isFreeKick: scenarioMode === "free_kick",
       playSeed,
@@ -2052,7 +1948,6 @@ export default function SimulatePage() {
     effectiveUserPlayers,
     effectiveOpponentPlayers,
     opponentStrength,
-    selectedManager,
     playstyle,
     scenarioMode,
     passRisk,
@@ -2110,14 +2005,14 @@ export default function SimulatePage() {
     [clearManualPass, activeUserPlayers, fetchSimulation, throwInZone, freeKickType]
   );
 
-  // Tactical Coach AI Interaction (4 Managers)
+  // Tactical Coach AI Interaction
   const handleAskCoach = async (overrideQuery?: string) => {
     const q = overrideQuery ?? coachQuery;
     setCoachLoading(true);
     try {
       const res = await api.askCoachRangnick(currentTeamId, {
         query: q,
-        coach: selectedManager,
+        coach: "AI Coach",
         country: userCountry,
         language: userLanguage,
         playstyle,
@@ -2126,21 +2021,20 @@ export default function SimulatePage() {
       });
       setCoachResponse(res);
     } catch {
-      // Deterministic fallback matching selected manager's principles
       const isLowBlock = q.toLowerCase().includes("block") || opponentShape === "5_4_1";
       const isPress = q.toLowerCase().includes("press") || opponentShape === "4_3_3";
 
-      const headline = `${selectedManager}: Masterclass against ${opponentShape.replace('_', '-')} (${userCountry})`;
+      const headline = `Tactical Plan vs ${opponentShape.replace('_', '-')} (${playstyle.replace('_', ' ')})`;
       const directives = [
-        `1. Decisive execution: Establish direct, high-impact tactical discipline with Jaap Stam and Thiago Silva.`,
-        `2. Target pocket play: Find Ji-Sung Park in the transition pocket before their block shifts.`,
-        `3. Rapid penetration: Strike directly into the stride of Edinson Cavani in under 8 seconds.`,
+        `1. Immediate Action: Overload the half-spaces and establish support angles around the ball carrier.`,
+        `2. Body Shape & Spacing: Open hips on reception to play forward into pockets between the opponent lines.`,
+        `3. Transition Trigger: Release vertical runners into open channels as soon as the pressing line commits.`,
       ];
 
       setCoachResponse({
         status: "ok",
-        coach: selectedManager,
-        title: "Tactical Masterclass",
+        coach: "AI Coach",
+        title: "Tactical Plan",
         headline,
         directives,
         fullResponse: directives.join("\n\n"),
@@ -2176,28 +2070,9 @@ export default function SimulatePage() {
     setOpponentShape(targetOpp);
     setScenarioMode("open_play");
 
-    const mgrInstruction =
-      coachResponse?.directives?.[0] ||
-      (selectedManager === "Pep Guardiola"
-        ? "Positional play: circulate through third-man overloads and exploit the half-space."
-        : selectedManager === "José Mourinho"
-          ? "Compact defensive shield: lure the opponent high, then launch ruthless transition counters."
-          : selectedManager === "Ralf Rangnick"
-            ? "6-second counter-press rule: swarm the ball immediately on turnover and attack directly."
-            : "Direct vertical play: release early purposeful passes into running channels within 8 seconds.");
-
-    const playPayload = {
-      manager: selectedManager,
-      instruction: mgrInstruction,
-      playstyle: targetStyle,
-      timestamp: Date.now(),
-    };
-    setActiveManagerPlay(playPayload);
     persistSimulateSetting({
-      selectedManager,
       playstyle: targetStyle,
       opponentShape: targetOpp,
-      activeManagerPlay: playPayload,
     });
 
     const candidate =
@@ -2241,13 +2116,6 @@ export default function SimulatePage() {
     });
   }, [simFormationId, isDemoMode, activeUserPlayers, isHydrated]);
 
-  const ownManagerFit = useMemo(() => {
-    return computeTeamManagerFit(
-      activeUserPlayers as unknown as Array<Record<string, unknown>>,
-      selectedManager
-    );
-  }, [activeUserPlayers, selectedManager]);
-
   const ratingsStrip = useMemo(() => {
     return computeTeamRatingsStrip({
       userPlayers: activeUserPlayers,
@@ -2273,7 +2141,7 @@ export default function SimulatePage() {
       ballHolderId: settledSnapshot.ballHolderId,
       squadFormation: squadFormationId,
       opponentStrength,
-      selectedManager,
+      selectedManager: playstyle,
       playstyle,
       passRisk,
       tempo,
@@ -2292,7 +2160,7 @@ export default function SimulatePage() {
         ballHolderId: settledSnapshot.ballHolderId,
         squadFormation: squadFormationId,
         opponentStrength,
-        selectedManager,
+        selectedManager: playstyle,
         playstyle,
         passRisk,
         tempo,
@@ -2329,7 +2197,7 @@ export default function SimulatePage() {
         const teammates = engineUsers.filter((p) => p.player.id !== holder.player.id);
         const tbAll = evaluateAllLanes(holder, teammates, engineOpps, {
           formation: mapSquadFormation(squadFormationId).value,
-          playstyle: mapManagerToPlaystyle(selectedManager).value,
+          playstyle: mapTacticalStyleToPlaystyle(playstyle).value,
           secondaryPlaystyle: mapTacticalStyleToPlaystyle(playstyle).value,
           secondaryPlaystyleWeight: ENGINE_CONFIG.adapter.secondaryPlaystyleWeight,
           riskAppetite: mapPassRisk(passRisk).value,
@@ -2344,7 +2212,7 @@ export default function SimulatePage() {
               recv,
               item.evaluation.distanceM,
               engineOpps,
-              selectedManager,
+              playstyle,
               playstyle,
               passRisk
             );
@@ -2408,7 +2276,6 @@ export default function SimulatePage() {
     settledSnapshot,
     squadFormationId,
     opponentStrength,
-    selectedManager,
     playstyle,
     passRisk,
     tempo,
@@ -2434,7 +2301,7 @@ export default function SimulatePage() {
       fromId: settledSnapshot.ballHolderId,
       squadFormation: squadFormationId,
       opponentStrength,
-      selectedManager,
+      selectedManager: playstyle,
       playstyle,
       passRisk,
       tempo,
@@ -2449,7 +2316,6 @@ export default function SimulatePage() {
     settledSnapshot,
     squadFormationId,
     opponentStrength,
-    selectedManager,
     playstyle,
     passRisk,
     tempo,
@@ -2476,7 +2342,7 @@ export default function SimulatePage() {
       fromId,
       squadFormation: squadFormationId,
       opponentStrength,
-      selectedManager,
+      selectedManager: playstyle,
       playstyle,
       passRisk,
       tempo,
@@ -2507,7 +2373,7 @@ export default function SimulatePage() {
     effectiveOpponentPlayers,
     squadFormationId,
     opponentStrength,
-    selectedManager,
+    playstyle,
     playstyle,
     passRisk,
     tempo,
@@ -2688,11 +2554,11 @@ export default function SimulatePage() {
 
       ctx.fillStyle = "#fbbf24";
       ctx.font = "bold 16px sans-serif";
-      ctx.fillText(`${currentTacticalManager.name}`, 1080, 54);
+      ctx.fillText(playstyle.replace(/_/g, " ").toUpperCase(), 1080, 54);
 
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "12px sans-serif";
-      ctx.fillText(`${currentTacticalManager.role} • 4-3-3 Attack`, 1080, 72);
+      ctx.fillText(`${squadFormationId} • ${opponentShape}`, 1080, 72);
 
       // 3. Tactical Pitch (50, 110, 980, 680)
       const pitchX = 50;
@@ -3099,7 +2965,7 @@ export default function SimulatePage() {
     playstyle,
     opponentShape,
     scenarioMode,
-    currentTacticalManager,
+    squadFormationId,
     centralityAnalysis,
     activePathways,
     activeUserPlayers,
@@ -3163,7 +3029,7 @@ export default function SimulatePage() {
       undoStackRef.current = nextUndoStack;
       setUndoStack(nextUndoStack);
 
-      const resolvedValue = resolvePassAttemptWithTactics({
+      const resolvedValue = resolvePassAttempt({
         userPlayers: activeUserPlayers,
         opponentPlayers,
         fromId,
@@ -3171,7 +3037,7 @@ export default function SimulatePage() {
         passType: passMode === "through_ball" ? "throughBall" : "pass",
         squadFormation: squadFormationId,
         opponentStrength,
-        selectedManager,
+        selectedManager: playstyle,
         playstyle,
         passRisk,
         tempo,
@@ -3179,7 +3045,7 @@ export default function SimulatePage() {
         stepIndex: sequenceHistory.length,
         scenarioMode,
         slotAnchors: userSlotAnchorsPct,
-      });
+      }).value;
 
       const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
       const pToPre = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
@@ -3472,7 +3338,6 @@ export default function SimulatePage() {
       opponentShape,
       opponentStrength,
       squadFormationId,
-      selectedManager,
       passRisk,
       tempo,
       playSeed,
@@ -3518,7 +3383,7 @@ export default function SimulatePage() {
         toId,
         squadFormation: squadFormationId,
         opponentStrength,
-        selectedManager,
+        selectedManager: playstyle,
         playstyle,
         passRisk,
         tempo,
@@ -3536,7 +3401,6 @@ export default function SimulatePage() {
       effectiveOpponentPlayers,
       opponentStrength,
       squadFormationId,
-      selectedManager,
       playstyle,
       passRisk,
       tempo,
@@ -4000,32 +3864,6 @@ export default function SimulatePage() {
         <div className="flex flex-col lg:flex-row gap-2 items-stretch w-full lg:h-[calc(100dvh-5.625rem)] lg:overflow-hidden">
           {/* LEFT: Pitch Canvas Container (fills available height, 105:68, never cropped) */}
           <div className="flex-1 w-full flex flex-col items-center min-w-0 min-h-0">
-            {/* Persistent Active Manager Directive Banner (mobile/tablet above pitch; shown in controls panel on lg:) */}
-            {currentActiveManager && (
-              <div className="lg:hidden w-full mb-1 px-2.5 py-1 rounded-xl bg-surface border border-amber-400/30 backdrop-blur-xl shadow-md flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <InitialsAvatar
-                    name={currentActiveManager.manager}
-                    size={28}
-                    className="w-7 h-7 rounded-lg border border-amber-400/50 shadow-sm shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-black text-amber-400 uppercase tracking-wider truncate">
-                        {currentActiveManager.manager}
-                      </span>
-                      <span className="text-xs font-mono px-1.5 py-0.5 rounded-badge bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">
-                        {currentActiveManager.playstyle.toUpperCase().replace("_", " ")}
-                      </span>
-                    </div>
-                    <p className="text-sm text-foreground/80 font-medium truncate">
-                      {currentActiveManager.instruction}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Friendly Empty Recording Notice */}
             {replayEmptyMsg && (
               <div
@@ -4354,7 +4192,6 @@ export default function SimulatePage() {
                 defenceLabel={t["simulate.defence"] || "Defence"}
                 own={ratingsStrip.own}
                 opp={ratingsStrip.opp}
-                ownManagerFit={ownManagerFit}
               />
             </div>
 
@@ -5619,27 +5456,6 @@ export default function SimulatePage() {
                 </span>
               </div>
             </div>
-            <div className="w-full flex flex-col gap-1.5">
-              <div
-                data-testid="sim-manager-fit"
-                className="lg:hidden w-full px-2.5 py-1.5 rounded-xl bg-surface/85 border border-white/10 flex items-center justify-between gap-2 text-xs font-mono"
-              >
-                <span className="text-muted">{MANAGER_FIT_LABEL}</span>
-                <span
-                  className={cn(
-                    "px-1.5 py-0.5 rounded font-bold border",
-                    ownManagerFit > 0
-                      ? "bg-surface-2 text-primary border-primary/40"
-                      : ownManagerFit < 0
-                        ? "bg-surface-2 text-warn border-warn/40"
-                        : "bg-white/10 text-muted border-white/15"
-                  )}
-                >
-                  {formatManagerFit(ownManagerFit)}
-                </span>
-              </div>
-              <ManagerGuide selectedManager={selectedManager} />
-            </div>
           </div>
 
           {/* Mobile/Tablet (< 1024px) Bottom Sheet Backdrop for Controls */}
@@ -5701,19 +5517,6 @@ export default function SimulatePage() {
 
             {(!controlPanelCollapsed || mobileControlsOpen) && (
               <div className="space-y-3 w-full">
-                {currentActiveManager && (
-                  <div className="hidden lg:flex items-center gap-2 px-2 py-1.5 rounded-xl bg-surface-2 border border-amber-400/25">
-                    <InitialsAvatar
-                      name={currentActiveManager.manager}
-                      size={24}
-                      className="w-6 h-6 rounded-md border border-amber-400/50 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-sm font-black text-warn uppercase truncate">{currentActiveManager.manager}</p>
-                      <p className="text-sm text-foreground/75 truncate">{currentActiveManager.instruction}</p>
-                    </div>
-                  </div>
-                )}
                 <div className="hidden lg:block">
                   <SimRatingsStrip
                     stacked
@@ -5725,7 +5528,6 @@ export default function SimulatePage() {
                     defenceLabel={t["simulate.defence"] || "Defence"}
                     own={ratingsStrip.own}
                     opp={ratingsStrip.opp}
-                    ownManagerFit={ownManagerFit}
                   />
                 </div>
                 {/* 1. Match Scenario */}
@@ -5766,28 +5568,6 @@ export default function SimulatePage() {
                       </option>
                     ))}
                   </select>
-                  {isHydrated && (() => {
-                    const mgr = TACTICAL_MANAGERS.find((m) => m.name === selectedManager);
-                    if (!mgr || mgr.defaultPlaystyle === playstyle) return null;
-                    return (
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
-                        <span
-                          data-testid="style-override-note"
-                          className="text-xs text-warn leading-snug"
-                        >
-                          {(t["simulate.styleOverrideNote"] || "Style override (manager: {name})").replace("{name}", mgr.name)}
-                        </span>
-                        <button
-                          type="button"
-                          data-testid="reset-manager-style-btn"
-                          onClick={() => handlePlaystyleSwitch(mgr.defaultPlaystyle)}
-                          className="text-sm font-bold text-primary hover:underline cursor-pointer"
-                        >
-                          {t["simulate.resetManagerStyle"] || "Reset to manager style"}
-                        </button>
-                      </div>
-                    );
-                  })()}
                 </div>
 
                 {/* 3. Opponent Shape */}
@@ -5923,44 +5703,6 @@ export default function SimulatePage() {
                     <option value="normal">{t["simulate.tempo.normal"] || "Normal (90-95 BPM)"}</option>
                     <option value="high">{t["simulate.tempo.high"] || "High Tempo (Direct & Rapid)"}</option>
                     <option value="controlled">{t["simulate.tempo.controlled"] || "Controlled (Patient Build)"}</option>
-                  </select>
-                </div>
-
-                {/* 8. Manager Mindset */}
-                <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    {t["simulate.managerMindsetLabel"] || "Manager Mindset"}
-                  </label>
-                  <select
-                    aria-label={t["simulate.managerMindsetLabel"] || "Manager Mindset"}
-                    value={selectedManager}
-                    onChange={(e) => {
-                      const mgr = TACTICAL_MANAGERS.find((m) => m.name === e.target.value);
-                      if (mgr) {
-                        setSelectedManager(mgr.name);
-                        setPlaystyle(mgr.defaultPlaystyle);
-                        const mgrPlay = {
-                          manager: mgr.name,
-                          instruction: mgr.shortDesc,
-                          playstyle: mgr.defaultPlaystyle,
-                          timestamp: Date.now(),
-                        };
-                        setActiveManagerPlay(mgrPlay);
-                        persistSimulateSetting({
-                          selectedManager: mgr.name,
-                          playstyle: mgr.defaultPlaystyle,
-                          activeManagerPlay: mgrPlay,
-                        });
-                        fetchSimulation(scenarioMode, mgr.defaultPlaystyle, opponentShape, throwInZone, freeKickType);
-                      }
-                    }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
-                  >
-                    {TACTICAL_MANAGERS.map((mgr) => (
-                      <option key={mgr.name} value={mgr.name}>
-                        {mgr.name}
-                      </option>
-                    ))}
                   </select>
                 </div>
               </div>

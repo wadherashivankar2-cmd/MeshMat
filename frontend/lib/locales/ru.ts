@@ -261,6 +261,8 @@ export const ru = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "Переходы и Контратаки",
+  "faq.topics.name.set-pieces": "Стандарты и Игра Вратаря",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

@@ -261,6 +261,8 @@ export const nl = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "Omschakeling & Counter",
+  "faq.topics.name.set-pieces": "Spelhervattingen & Keeper",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

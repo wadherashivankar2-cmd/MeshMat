@@ -2,7 +2,16 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { api, MemberInfo, PlayerRole, SessionData, TeamInfo } from "./api";
-import { getStoredSession, setStoredSession, clearStoredSession } from "./v2-store";
+import {
+  getStoredSession,
+  setStoredSession,
+  clearStoredSession,
+  getStoredTeams,
+  saveStoredTeam,
+  setStoredSquad,
+  clearStoredSquad,
+  type LocalTeamRecord,
+} from "./v2-store";
 
 export type TokenDuration = "30d" | "2h";
 
@@ -165,6 +174,7 @@ export function formatRemainingTtl(expiresAt: number): string {
 interface AuthContextType {
   session: SessionData | null;
   tokenMeta: SessionTokenMeta | null;
+  teams: LocalTeamRecord[];
   loading: boolean;
   hydrated: boolean;
   error: string | null;
@@ -172,6 +182,7 @@ interface AuthContextType {
   joinTeam: (code: string, displayName: string) => Promise<void>;
   loginDemo: (displayName?: string) => Promise<void>;
   activateTokenSession: (duration: TokenDuration) => Promise<void>;
+  switchActiveTeam: (teamId: string) => Promise<void>;
   switchDemoRole: (role: PlayerRole) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -182,9 +193,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<SessionData | null>(null);
   const [tokenMeta, setTokenMeta] = useState<SessionTokenMeta | null>(null);
+  const [teams, setTeams] = useState<LocalTeamRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const syncTeamsList = () => {
+    setTeams(getStoredTeams());
+  };
 
   const persistTokenMeta = (meta: SessionTokenMeta | null) => {
     const prevToken = tokenMeta?.token;
@@ -209,6 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = async () => {
     try {
+      syncTeamsList();
       const hadRawMeta =
         typeof window !== "undefined" ? localStorage.getItem(TOKEN_META_STORAGE_KEY) : null;
       const validMeta = getStoredTokenMeta();
@@ -229,6 +246,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           member: data.member,
           token: data.token || (typeof window !== "undefined" ? localStorage.getItem("meshmat_session_token") || "" : ""),
         });
+        if (!data.team.is_demo) {
+          saveStoredTeam({
+            team: data.team,
+            team_code: data.team.code_hash || "",
+            recovery_key: "",
+            owner_name: data.member?.display_name || "Owner",
+            format: "11v11",
+          });
+        }
+        syncTeamsList();
       } else {
         const local = getStoredSession();
         if (local && local.team) {
@@ -246,6 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(null);
       }
     } finally {
+      syncTeamsList();
       setLoading(false);
       setHydrated(true);
     }
@@ -264,12 +292,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         member: res.member,
         token: res.token,
       };
+      saveStoredTeam({
+        team: res.team,
+        team_code: res.team_code,
+        recovery_key: res.recovery_key,
+        owner_name: ownerDisplayName,
+        format: "11v11",
+        formation: "4-3-3",
+        players: [],
+        roster: [],
+        updatedAt: new Date().toISOString(),
+      });
       setStoredSession({
         team: res.team,
         member: res.member,
         token: res.token,
       });
+      syncTeamsList();
       setSession(nextSession);
+      const now = Date.now();
+      persistTokenMeta({
+        token: res.token,
+        issuedAt: now,
+        expiresAt: now + DURATION_MS["30d"],
+        durationLabel: "30d",
+      });
       return {
         team_code: res.team_code,
         recovery_key: res.recovery_key,
@@ -290,12 +337,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         member: res.member,
         token: res.token,
       };
+      if (!res.team.is_demo) {
+        saveStoredTeam({
+          team: res.team,
+          team_code: code.trim().toUpperCase(),
+          recovery_key: "",
+          owner_name: displayName,
+          format: "11v11",
+          updatedAt: new Date().toISOString(),
+        });
+      }
       setStoredSession({
         team: res.team,
         member: res.member,
         token: res.token,
       });
+      syncTeamsList();
       setSession(nextSession);
+      const now = Date.now();
+      persistTokenMeta({
+        token: res.token,
+        issuedAt: now,
+        expiresAt: now + DURATION_MS["30d"],
+        durationLabel: "30d",
+      });
     } catch (err: any) {
       const msg = err.message || "Failed to join team";
       setError(msg);
@@ -360,6 +425,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     persistTokenMeta(meta);
   };
 
+  const switchActiveTeam = async (teamId: string) => {
+    const allTeams = getStoredTeams();
+    const target = allTeams.find((t) => t.team.id === teamId);
+    if (!target) return;
+
+    const nowIso = new Date().toISOString();
+    const token =
+      tokenMeta?.token ||
+      (typeof window !== "undefined" ? localStorage.getItem("meshmat_session_token") : null) ||
+      `local_${target.team_code || target.team.id}`;
+
+    const nextMember: MemberInfo = {
+      id: session?.member?.id || `member_${target.team.id}`,
+      team_id: target.team.id,
+      display_name: target.owner_name || session?.member?.display_name || "Owner",
+      role: "owner",
+      created_at: nowIso,
+    };
+
+    const nextSession: SessionData = {
+      team: target.team,
+      member: nextMember,
+      token,
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("meshmat_session_token", token);
+      } catch { }
+    }
+
+    setStoredSession({
+      team: target.team,
+      member: nextMember,
+      token,
+    });
+
+    // Restore team's squad layout into active v2 store
+    if (Array.isArray(target.players) || Array.isArray(target.roster)) {
+      setStoredSquad({
+        formationId: target.formation || "4-3-3",
+        formationName: target.formation || "4-3-3",
+        captainId: target.captainId ?? null,
+        viceCaptainId: target.viceCaptainId ?? null,
+        players: target.players || [],
+        roster: target.roster || [],
+      });
+    } else {
+      clearStoredSquad();
+    }
+
+    setSession(nextSession);
+    syncTeamsList();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("meshmat:team-switched", { detail: { teamId: target.team.id } }));
+    }
+  };
+
   const switchDemoRole = async (role: PlayerRole) => {
     try {
       const res = await api.switchDemoRole(role);
@@ -388,6 +511,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         session,
         tokenMeta,
+        teams,
         loading,
         hydrated,
         error,
@@ -395,6 +519,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         joinTeam,
         loginDemo,
         activateTokenSession,
+        switchActiveTeam,
         switchDemoRole,
         logout,
         refreshSession,

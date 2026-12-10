@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useAppStore } from "@/lib/app-store";
 
 interface CreditsProps {
-  variant?: "section" | "footer";
+  variant?: "section" | "footer" | "compact";
 }
 
 const STATSBOMB_URL = "https://github.com/statsbomb/open-data";
@@ -18,6 +18,26 @@ export function Credits({ variant = "section" }: CreditsProps) {
     t["credits.statement"] ||
     "Engine fitted to StatsBomb open data. Data provided by StatsBomb.";
   const title = t["credits.title"] || "Data and credits";
+
+  if (variant === "compact") {
+    return (
+      <p
+        data-testid="data-credits-section"
+        className="pt-2 border-t border-white/10 text-center text-[11px] text-muted/80"
+      >
+        Data fitted to{" "}
+        <a
+          href={STATSBOMB_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="underline hover:text-foreground transition-colors"
+        >
+          Hudl StatsBomb Open Data
+        </a>
+        .
+      </p>
+    );
+  }
 
   if (variant === "footer") {
     return (

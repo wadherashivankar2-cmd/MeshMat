@@ -17,6 +17,8 @@ const EN_TOPIC_LOADERS: Record<TopicId, () => Promise<TopicEntry[]>> = {
   dribbling: () => import("./content/en/dribbling").then((m) => m.entries),
   shooting: () => import("./content/en/shooting").then((m) => m.entries),
   pressing: () => import("./content/en/pressing").then((m) => m.entries),
+  transitions: () => import("./content/en/transitions").then((m) => m.entries),
+  "set-pieces": () => import("./content/en/set-pieces").then((m) => m.entries),
   communication: () => import("./content/en/communication").then((m) => m.entries),
   "decision-making": () => import("./content/en/decision-making").then((m) => m.entries),
 };

@@ -261,6 +261,8 @@ export const hi = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Communication",
   "faq.topics.name.decision-making": "Decision-making",
+  "faq.topics.name.transitions": "ट्रांज़िशन और काउंटर-अटैक",
+  "faq.topics.name.set-pieces": "सेट पीस और गोलकीपिंग",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

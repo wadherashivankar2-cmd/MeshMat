@@ -1,0 +1,345 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { useAuth, type TokenDuration } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
+
+const CreateTeamModal = dynamic(
+  () => import("@/components/modals/create-team-modal").then((m) => m.CreateTeamModal),
+  { ssr: false }
+);
+const JoinTeamModal = dynamic(
+  () => import("@/components/modals/join-team-modal").then((m) => m.JoinTeamModal),
+  { ssr: false }
+);
+const ClickMomentum = dynamic(
+  () => import("@/components/fx/click-momentum").then((m) => m.ClickMomentum),
+  { ssr: true }
+);
+const LiquidCursorReveal = dynamic(
+  () => import("@/components/fx/liquid-cursor-reveal").then((m) => m.LiquidCursorReveal),
+  { ssr: false }
+);
+import { HeroFootball } from "@/components/home/HeroFootball";
+import { HeroPhotoPanel } from "@/components/home/HeroPhotoPanel";
+import { Sparkles, Users, ArrowRight, KeyRound, Clock } from "lucide-react";
+import { motion } from "framer-motion";
+import { TacticalLoader } from "@/components/tactical-loader";
+import { api } from "@/lib/api";
+import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
+import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
+import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 10 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.4,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  },
+};
+
+export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
+  const router = useRouter();
+  const { session, tokenMeta, hydrated, loginDemo, activateTokenSession, joinTeam } = useAuth();
+  const hasTeam = Boolean(hydrated && session?.team);
+  const hasActiveTokenSession = Boolean(
+    hydrated &&
+      tokenMeta &&
+      tokenMeta.expiresAt > Date.now() &&
+      session?.team
+  );
+  const { region, setActiveTeamId, t } = useAppStore();
+
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
+  const [fullscreenLoading, setFullscreenLoading] = useState(false);
+
+  // Inline Join with Code state
+  const [joinCode, setJoinCode] = useState("");
+  const [joinLoading, setJoinLoading] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+
+  // Auto-redirect logged-in users with an active 30-Day or 2-Hour token + team directly to /squad
+  const [redirecting, setRedirecting] = useState(false);
+  useEffect(() => {
+    if (explicitHome || !hasActiveTokenSession || createModalOpen || joinModalOpen) return;
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("home") === "1") return;
+    }
+    setRedirecting(true);
+    router.replace("/squad");
+  }, [explicitHome, hasActiveTokenSession, createModalOpen, joinModalOpen, router]);
+
+  // Non-blocking wakeup ping for cold-start backends
+  useEffect(() => {
+    api.wakeupPing();
+  }, []);
+
+  if (redirecting) {
+    return <TacticalLoader isLoading={true} mode="fullscreen" delayMs={0} label="Entering Squad..." />;
+  }
+
+  const seedDemoSquadIfNeeded = () => {
+    setActiveTeamId("team_demo");
+    const allSeeds = [...SAMPLE_NEUTRAL_XI, ...SAMPLE_BENCH_RESERVES];
+    const normalizedStarters = SAMPLE_NEUTRAL_XI.map((p, idx) =>
+      normalizePlayer(
+        {
+          ...p,
+          x: p.pitchX ?? 50,
+          y: p.pitchY ?? 50,
+        },
+        idx
+      )
+    );
+    const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
+    setStoredSquad({
+      formationId: "4-3-3",
+      formationName: "4-3-3 Attack",
+      captainId: "ply_04",
+      viceCaptainId: "ply_03",
+      players: normalizedStarters,
+      roster: normalizedRoster,
+    });
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("meshmat:squad-roster:team_demo", JSON.stringify(allSeeds));
+        localStorage.removeItem("meshmat:squad-layout:team_demo");
+        localStorage.removeItem(`meshmat:squad-layout:team_demo_${region}`);
+      } catch { }
+    }
+  };
+
+  // One-click Launch Demo XI flow (replaces roster with exact 13 seed players: 11 starters + 2 bench)
+  const handleLaunchDemoXI = async () => {
+    setFullscreenLoading(true);
+    try {
+      await loginDemo("Demo Coach");
+      seedDemoSquadIfNeeded();
+      triggerBlueprintReveal();
+      router.push("/squad");
+    } catch {
+      setFullscreenLoading(false);
+    }
+  };
+
+  // Tokenized session launch (30d persistent vs 2h temporary)
+  const handleTokenSession = async (duration: TokenDuration) => {
+    setFullscreenLoading(true);
+    try {
+      await activateTokenSession(duration);
+      if (!hasTeam) {
+        seedDemoSquadIfNeeded();
+      }
+      triggerBlueprintReveal();
+      router.push("/squad");
+    } catch {
+      setFullscreenLoading(false);
+    }
+  };
+
+  // Inline Join with Code submit
+  const handleInlineJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = joinCode.trim().toUpperCase();
+    if (code.length < 4) {
+      setJoinError("Code must be at least 4 characters");
+      return;
+    }
+    setJoinLoading(true);
+    setJoinError(null);
+    try {
+      await joinTeam(code, "Player");
+      triggerBlueprintReveal();
+      router.push("/squad");
+    } catch (err: any) {
+      setJoinError(err?.message || "Invalid team code");
+    } finally {
+      setJoinLoading(false);
+    }
+  };
+
+  return (
+    <div
+      data-fx-hero="true"
+      className="min-h-[calc(100dvh-4rem)] lg:h-[calc(100dvh-4rem)] lg:overflow-hidden w-full relative overflow-x-hidden bg-background text-foreground flex flex-col"
+    >
+      <LiquidCursorReveal />
+
+      {/* Home v2: Single-viewport centered actions + symmetric two-column Starball & side panel */}
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-3 pb-4 lg:pt-4 lg:pb-5 flex flex-col gap-3 lg:gap-4 relative z-10"
+      >
+        {/* Top Half: Centered heading, subtitle, and action rows */}
+        <motion.section
+          variants={itemVariants}
+          className="w-full max-w-3xl mx-auto flex flex-col items-center text-center gap-2.5 relative z-10 shrink-0"
+        >
+          <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(2rem,3.6vw,3.35rem)] text-foreground">
+            {t["home.heroTitle"] ? (
+              <>
+                {t["home.heroTitle"].split(",")[0]},
+                <br />
+                <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                  {t["home.heroTitle"].split(",")[1]?.trim() || "simplified."}
+                </span>
+              </>
+            ) : (
+              <>
+                Football tactics,
+                <br />
+                <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                  simplified.
+                </span>
+              </>
+            )}
+          </h1>
+
+          <p className="text-base sm:text-lg text-muted font-normal leading-snug max-w-lg text-center">
+            {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
+          </p>
+
+          {/* Primary Actions: 30-Day Token, 2-Hour Token, Launch Demo XI, Create Team */}
+          <div className="w-full flex flex-col items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  data-testid="token-30d-btn"
+                  onClick={() => handleTokenSession("30d")}
+                  className="h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>30-Day Token</span>
+                </button>
+              </ClickMomentum>
+
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  data-testid="token-2h-btn"
+                  onClick={() => handleTokenSession("2h")}
+                  className="h-12 px-5 sm:px-6 rounded-2xl border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <Clock className="w-4 h-4 text-amber-400" />
+                  <span>2-Hour Token</span>
+                </button>
+              </ClickMomentum>
+
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  onClick={handleLaunchDemoXI}
+                  className="h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <Sparkles className="w-4 h-4 fill-slate-950" />
+                  <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
+                </button>
+              </ClickMomentum>
+
+              <ClickMomentum className="inline-flex">
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(true)}
+                  className="h-12 px-5 sm:px-6 rounded-2xl border border-border bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                >
+                  <Users className="w-4 h-4 text-primary" />
+                  <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
+                </button>
+              </ClickMomentum>
+            </div>
+
+            {/* Join with Code: centered row with 48px-tall uppercase monospace input and Join button */}
+            <form onSubmit={handleInlineJoin} className="w-full max-w-md flex items-center justify-center gap-2.5">
+              <input
+                type="text"
+                aria-label="Team join code"
+                maxLength={8}
+                placeholder="4-8 char code"
+                value={joinCode}
+                onChange={(e) => {
+                  setJoinCode(e.target.value.toUpperCase());
+                  setJoinError(null);
+                }}
+                className="h-12 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
+              />
+              <button
+                type="submit"
+                disabled={joinLoading || joinCode.trim().length < 4}
+                className={`h-12 px-6 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
+                  ? "bg-primary-subtle border-primary text-primary shadow-[0_6px_20px_rgba(16,185,129,0.22)] hover:bg-primary/20 hover:-translate-y-0.5 active:scale-[0.98]"
+                  : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
+                  }`}
+              >
+                <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+            <p className="text-sm text-muted">Codes work on this device.</p>
+            {joinError && (
+              <p className="text-sm text-red-400 font-medium">{joinError}</p>
+            )}
+          </div>
+        </motion.section>
+
+        {/* Bottom Half: Two equal, symmetric columns (Left: dots football, Right: generated-art side panel) */}
+        <div
+          data-testid="hero-bottom-grid"
+          className="w-full flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch relative z-10"
+        >
+          <div
+            data-testid="hero-left-col"
+            className="w-full h-full flex items-center justify-center min-w-0 min-h-0 lg:py-2"
+          >
+            <div className="w-full h-full flex items-center justify-center min-h-0">
+              <HeroFootball />
+            </div>
+          </div>
+          <div
+            data-testid="hero-right-col"
+            className="w-full h-full flex items-stretch min-w-0 min-h-0"
+          >
+            <HeroPhotoPanel />
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Modals & Loaders */}
+      <CreateTeamModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onStartLoading={() => setFullscreenLoading(true)}
+      />
+      <JoinTeamModal
+        isOpen={joinModalOpen}
+        onClose={() => setJoinModalOpen(false)}
+        onStartLoading={() => setFullscreenLoading(true)}
+      />
+      <TacticalLoader
+        isLoading={fullscreenLoading}
+        mode="fullscreen"
+        delayMs={0}
+      />
+    </div>
+  );
+}

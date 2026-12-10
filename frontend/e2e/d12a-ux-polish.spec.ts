@@ -106,7 +106,7 @@ test.describe("D12a Interaction & UX Polish", () => {
 
       // Shortcuts ignored while typing in an input
       await page.goto("/improve", { waitUntil: "networkidle" });
-      const search = page.getByTestId("improve-drill-search");
+      const search = page.getByTestId("logged-weakness-search");
       await search.click();
       await search.type("z");
       expect(await search.inputValue()).toBe("z");

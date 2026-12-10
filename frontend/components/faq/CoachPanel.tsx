@@ -14,6 +14,8 @@ import {
   type TopicSearchResult,
 } from "@/lib/faq/topics/search";
 import { TOPIC_IDS, type TopicId } from "@/lib/faq/topics/schema";
+import { buildStructuredCoachResponse } from "@/lib/faq/coach-engine";
+import type { FaqGroup } from "@/lib/faq/types";
 import { cn } from "@/lib/utils";
 
 export const MAX_COACH_CHARS = 300;
@@ -22,6 +24,8 @@ export const COOLDOWN_MS = 5000;
 
 export interface CoachPanelProps {
   teamId?: string;
+  position?: string;
+  faqGroup?: FaqGroup;
   initialQuery?: string;
   /** "gated" requires Continue + local suggestions before "No, ask the coach". "direct" is for kill-switch fallback. */
   mode?: "gated" | "direct";
@@ -29,6 +33,8 @@ export interface CoachPanelProps {
 
 export function CoachPanel({
   teamId = "team_demo",
+  position,
+  faqGroup,
   initialQuery = "",
   mode = "gated",
 }: CoachPanelProps) {
@@ -111,55 +117,80 @@ export function CoachPanel({
     setCoachError(null);
 
     try {
-      let res: RangnickAdvisorResponse;
+      let res: RangnickAdvisorResponse | null = null;
       if (hasApiBaseUrl) {
         res = await api.askCoachRangnick(teamId, {
           query: trimmed,
           language,
-        });
+          position,
+          faqGroup,
+        } as any);
       } else {
         const endpoint = teamId ? `/api/teams/${teamId}/simulate/coach` : "/api/simulate/coach";
         const resp = await fetch(resolveApiUrl(endpoint), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: trimmed, language }),
+          body: JSON.stringify({ query: trimmed, language, position, faqGroup }),
         });
-        if (!resp.ok) {
-          throw { status: resp.status };
+        if (resp.status === 429) {
+          throw { status: 429 };
         }
-        res = (await resp.json()) as RangnickAdvisorResponse;
+        if (resp.ok) {
+          res = (await resp.json()) as RangnickAdvisorResponse;
+        }
       }
 
-      const parts: string[] = [];
-      if (res.headline) parts.push(res.headline);
-      if (res.fullResponse) {
-        parts.push(res.fullResponse);
-      } else if (Array.isArray(res.directives) && res.directives.length > 0) {
-        parts.push(res.directives.join("\n"));
-      }
-      if (parts.length === 0) {
-        setCoachReply(null);
-        setCoachRemaining(null);
-        setCoachError(t["faq.coachBusy"] || "The coach is busy. Please try again later.");
-      } else {
+      if (res && (res.headline || res.fullResponse || (Array.isArray(res.directives) && res.directives.length > 0))) {
+        const parts: string[] = [];
+        if (res.headline) parts.push(res.headline);
+        if (res.fullResponse) {
+          parts.push(res.fullResponse);
+        } else if (Array.isArray(res.directives) && res.directives.length > 0) {
+          parts.push(res.directives.join("\n"));
+        }
         setCoachReply(parts.join("\n\n"));
         if (res.quota && typeof res.quota.remaining === "number") {
           setCoachRemaining(res.quota.remaining);
         } else {
           setCoachRemaining(null);
         }
+      } else {
+        // Relate tactical knowledge-base structured fallback
+        const structured = await buildStructuredCoachResponse({
+          query: trimmed,
+          position,
+          faqGroup,
+          language,
+        });
+        setCoachReply(`${structured.headline}\n\n${structured.fullResponse}`);
+        setCoachRemaining(null);
       }
     } catch (err: unknown) {
-      setCoachReply(null);
-      setCoachRemaining(null);
       const status =
         typeof err === "object" && err !== null && "status" in err
           ? (err as { status?: unknown }).status
           : undefined;
       if (status === 429) {
+        setCoachReply(null);
+        setCoachRemaining(null);
         setCoachError(t["faq.coachLimit"] || "Daily limit reached. Come back tomorrow.");
       } else {
-        setCoachError(t["faq.coachBusy"] || "The coach is busy. Please try again later.");
+        // Offline / 503 fallback using Relate tactical knowledge base + position context
+        try {
+          const structured = await buildStructuredCoachResponse({
+            query: trimmed,
+            position,
+            faqGroup,
+            language,
+          });
+          setCoachReply(`${structured.headline}\n\n${structured.fullResponse}`);
+          setCoachRemaining(null);
+          setCoachError(null);
+        } catch {
+          setCoachReply(null);
+          setCoachRemaining(null);
+          setCoachError(t["faq.coachBusy"] || "The coach is busy. Please try again later.");
+        }
       }
     } finally {
       setCoachSending(false);

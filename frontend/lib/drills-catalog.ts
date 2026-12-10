@@ -641,3 +641,7 @@ export function findBestDrill(customWeakness: string): DrillDefinition {
   // Default to First Touch & Close Control
   return DRILLS_CATALOG[0];
 }
+
+export function getDrillById(id: string): DrillDefinition | undefined {
+  return DRILLS_CATALOG.find((d) => d.id === id);
+}

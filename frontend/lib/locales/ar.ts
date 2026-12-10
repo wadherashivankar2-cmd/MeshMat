@@ -261,6 +261,8 @@ export const ar = {
   "faq.topics.name.pressing": "الضغط",
   "faq.topics.name.communication": "التواصل",
   "faq.topics.name.decision-making": "اتخاذ القرار",
+  "faq.topics.name.transitions": "التحولات والهجوم المرتد",
+  "faq.topics.name.set-pieces": "الكرات الثابتة وحراسة المرمى",
   "simulate.shoot": "Shoot",
   "simulate.goal": "Goal!",
   "simulate.saved": "Saved",

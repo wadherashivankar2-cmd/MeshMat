@@ -261,6 +261,8 @@ export const de = {
   "faq.topics.name.pressing": "Pressing",
   "faq.topics.name.communication": "Kommunikation",
   "faq.topics.name.decision-making": "Entscheidung",
+  "faq.topics.name.transitions": "Umschaltspiel & Konter",
+  "faq.topics.name.set-pieces": "Standards & Torwartspiel",
   "common.all": "Alle",
   "common.active": "AKTIV",
   "squad.controlsTitle": "Kader-Steuerung",

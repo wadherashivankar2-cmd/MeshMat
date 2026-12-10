@@ -119,6 +119,10 @@ export interface TrainingSession {
   time: string; // HH:mm
   focus: string;
   status: "upcoming" | "today" | "completed";
+  durationMinutes?: number;
+  targetGroup?: string;
+  notes?: string;
+  stepCues?: string[];
   attendees?: string[]; // player IDs
   totalSquad?: number;
   completedAt?: string;
@@ -190,6 +194,12 @@ export interface LocalTeamRecord {
   recovery_key: string;
   owner_name: string;
   format: string;
+  formation?: string;
+  players?: Player[];
+  roster?: Player[];
+  captainId?: string | null;
+  viceCaptainId?: string | null;
+  updatedAt?: string;
 }
 
 export interface LocalSessionRecord {
@@ -412,7 +422,8 @@ export function getStoredSquad(): SquadStoreData | null {
 }
 
 export function setStoredSquad(squadData: Partial<SquadStoreData>): void {
-  const current = readV2Store().squad || { formationId: "4-3-3", formationName: "4-3-3 Attack", players: [] };
+  const store = readV2Store();
+  const current = store.squad || { formationId: "4-3-3", formationName: "4-3-3 Attack", players: [] };
   const normalizedPlayers = squadData.players
     ? squadData.players.map((p, idx) => normalizePlayer(p, idx))
     : current.players;
@@ -420,14 +431,35 @@ export function setStoredSquad(squadData: Partial<SquadStoreData>): void {
     ? squadData.roster.map((p, idx) => normalizePlayer(p, idx))
     : current.roster;
 
+  const nextSquad: SquadStoreData = {
+    ...current,
+    ...squadData,
+    players: normalizedPlayers,
+    roster: normalizedRoster,
+    timestamp: Date.now(),
+  };
+
+  const activeTeamId = store.activeTeamId || store.activeSession?.team?.id;
+  const nextTeams =
+    activeTeamId && Array.isArray(store.teams)
+      ? store.teams.map((t) =>
+          t.team.id === activeTeamId
+            ? {
+                ...t,
+                formation: nextSquad.formationId,
+                players: nextSquad.players,
+                roster: nextSquad.roster,
+                captainId: squadData.captainId !== undefined ? squadData.captainId : t.captainId ?? store.captainId ?? null,
+                viceCaptainId: squadData.viceCaptainId !== undefined ? squadData.viceCaptainId : t.viceCaptainId ?? store.viceCaptainId ?? null,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        )
+      : store.teams;
+
   writeV2Store({
-    squad: {
-      ...current,
-      ...squadData,
-      players: normalizedPlayers,
-      roster: normalizedRoster,
-      timestamp: Date.now(),
-    },
+    squad: nextSquad,
+    ...(nextTeams ? { teams: nextTeams } : {}),
     ...(squadData.captainId !== undefined ? { captainId: squadData.captainId } : {}),
     ...(squadData.viceCaptainId !== undefined ? { viceCaptainId: squadData.viceCaptainId } : {}),
   });
@@ -569,10 +601,23 @@ export function getStoredTeams(): LocalTeamRecord[] {
 }
 
 export function saveStoredTeam(record: LocalTeamRecord): void {
-  const current = getStoredTeams().filter(
-    (t) => t.team_code.toUpperCase() !== record.team_code.toUpperCase() && t.team.id !== record.team.id
+  const all = getStoredTeams();
+  const existing = all.find(
+    (t) =>
+      t.team.id === record.team.id ||
+      (record.team_code && t.team_code.toUpperCase() === record.team_code.toUpperCase())
   );
-  writeV2Store({ teams: [...current, record] });
+  const merged: LocalTeamRecord = {
+    ...(existing || {}),
+    ...record,
+    updatedAt: record.updatedAt || new Date().toISOString(),
+  };
+  const current = all.filter(
+    (t) =>
+      t.team.id !== merged.team.id &&
+      (!merged.team_code || t.team_code.toUpperCase() !== merged.team_code.toUpperCase())
+  );
+  writeV2Store({ teams: [...current, merged] });
 }
 
 export function findStoredTeamByCode(code: string): LocalTeamRecord | null {
