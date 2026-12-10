@@ -3741,5 +3741,17 @@
       }
     ],
     "count": 8
-  }
+  },
+  "tacticalFactors": [
+    { "factor_id": "risk_safe", "category": "pass_risk", "label": "Safe Circulation", "outcome_id": "pass_completion", "weight": 0.035, "direction": "positive" },
+    { "factor_id": "risk_high", "category": "pass_risk", "label": "High Risk (Penetrative)", "outcome_id": "interception_risk", "weight": 0.045, "direction": "negative" },
+    { "factor_id": "risk_high_prog", "category": "pass_risk", "label": "High Risk (Penetrative)", "outcome_id": "line_break_bonus", "weight": 0.040, "direction": "positive" },
+    { "factor_id": "style_gegenpress", "category": "tactical_style", "label": "Gegenpress", "outcome_id": "press_intensity", "weight": 0.140, "direction": "positive" },
+    { "factor_id": "style_possession", "category": "tactical_style", "label": "Tiki-Taka / Possession", "outcome_id": "short_link_completion", "weight": 0.080, "direction": "positive" },
+    { "factor_id": "style_low_block", "category": "tactical_style", "label": "Low Block & Break", "outcome_id": "counter_directness", "weight": 0.090, "direction": "positive" },
+    { "factor_id": "tempo_high", "category": "tempo", "label": "High Tempo", "outcome_id": "runner_speed", "weight": 0.250, "direction": "positive" },
+    { "factor_id": "tempo_controlled", "category": "tempo", "label": "Controlled Tempo", "outcome_id": "first_touch_control", "weight": 0.045, "direction": "positive" },
+    { "factor_id": "delivery_through", "category": "pass_delivery", "label": "Through Ball", "outcome_id": "pace_duel_bonus", "weight": 0.060, "direction": "positive" },
+    { "factor_id": "attr_finishing_50", "category": "player_attributes", "label": "Finishing >= 50% Chance", "outcome_id": "shot_conversion", "weight": 1.000, "direction": "goal" }
+  ]
 }

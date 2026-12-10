@@ -13,6 +13,7 @@ export default defineConfig({
       "lib/locales-batch1.test.ts",
       "lib/languages.test.ts",
       "lib/faq/**/*.test.ts",
+      "lib/squad/**/*.test.ts",
     ],
     testTimeout: 30000,
   },

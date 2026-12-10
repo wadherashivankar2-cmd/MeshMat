@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
 import { DRILLS_CATALOG, findBestDrill, DrillDefinition } from "@/lib/drills-catalog";
+import { getLocalizedDrill, getLocalizedDrillCategory } from "@/lib/drills-translations";
 import { DrillAnimator } from "@/components/improve/drill-animator";
 import { PositionFaq } from "@/components/faq/PositionFaq";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ const FALLBACK_ROSTER: PlayerRosterItem[] = SAMPLE_NEUTRAL_XI;
 
 export default function ImprovePage() {
   const { session } = useAuth();
-  const { t } = useAppStore();
+  const { t, language } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
@@ -112,18 +113,25 @@ export default function ImprovePage() {
 
   const categories = ["All", "Technical", "Tactical", "Physical", "Vision", "Defending", "Finishing"];
 
+  const localizedSelectedDrill = useMemo(
+    () => getLocalizedDrill(selectedDrill, language),
+    [selectedDrill, language]
+  );
+
   const filteredDrills = useMemo(() => {
     const q = drillSearch.trim().toLowerCase();
     return DRILLS_CATALOG.filter((d) => {
       if (activeCategory !== "All" && d.category !== activeCategory) return false;
       if (!q) return true;
+      const loc = getLocalizedDrill(d, language);
       return (
+        loc.title.toLowerCase().includes(q) ||
         d.title.toLowerCase().includes(q) ||
-        d.category.toLowerCase().includes(q) ||
-        d.benefitBadge.toLowerCase().includes(q)
+        loc.category.toLowerCase().includes(q) ||
+        loc.benefitBadge.toLowerCase().includes(q)
       );
     });
-  }, [activeCategory, drillSearch]);
+  }, [activeCategory, drillSearch, language]);
 
   return (
     <motion.div
@@ -148,7 +156,7 @@ export default function ImprovePage() {
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight flex items-center gap-2">
               {t["title.improve"] || t["improve.title"] || t.titleImprove || "Improve"}
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
-                Drills
+                {t["improve.drillsBadge"] || "Drills"}
               </span>
             </h1>
           </div>
@@ -176,7 +184,7 @@ export default function ImprovePage() {
         <div className="md:col-span-4 space-y-1.5">
           <label className="text-sm font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-primary" />
-            Player
+            {t["improve.playerLabel"] || "Player"}
           </label>
           <select
             aria-label="Select player"
@@ -196,7 +204,7 @@ export default function ImprovePage() {
         <div className="md:col-span-8 space-y-1.5">
           <label className="text-sm font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
             <Search className="w-3.5 h-3.5 text-amber-400" />
-            Weakness
+            {t["improve.weaknessLabel"] || "Weakness"}
           </label>
           <form onSubmit={handleLogWeakness} className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -243,7 +251,7 @@ export default function ImprovePage() {
 
       {/* Featured Demonstrator: Attribute Portrait + Looping Animated Tactical Pitch */}
       <DrillAnimator
-        drill={selectedDrill}
+        drill={localizedSelectedDrill}
         selectedPlayerName={selectedPlayer?.name}
         selectedPlayerNumber={selectedPlayer?.number}
       />
@@ -258,15 +266,15 @@ export default function ImprovePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-xl font-black text-foreground tracking-tight">
-              Drill Protocols
+              {t["improve.drillProtocols"] || "Drill Protocols"}
             </h3>
             <input
               type="search"
-              aria-label="Filter drills"
+              aria-label={t["improve.filterDrillsPlaceholder"] || "Filter drills"}
               data-testid="improve-drill-search"
               value={drillSearch}
               onChange={(e) => setDrillSearch(e.target.value)}
-              placeholder="Filter drills..."
+              placeholder={t["improve.filterDrillsPlaceholder"] || "Filter drills..."}
               className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-48"
             />
           </div>
@@ -285,7 +293,7 @@ export default function ImprovePage() {
                     : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:bg-white/[0.06]"
                 )}
               >
-                {cat}
+                {cat === "All" ? (t["common.all"] || "All") : getLocalizedDrillCategory(cat, language)}
               </button>
             ))}
           </div>
@@ -317,6 +325,7 @@ export default function ImprovePage() {
             </div>
           ) : (
             filteredDrills.map((drill, index) => {
+              const loc = getLocalizedDrill(drill, language);
               const isSelected = selectedDrill.id === drill.id;
               return (
                 <button
@@ -334,12 +343,12 @@ export default function ImprovePage() {
                   {/* Top Badge: Number & Category */}
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono font-bold text-muted px-2 py-0.5 rounded-badge bg-surface-2 border border-border">
-                      #{index + 1} • {drill.category}
+                      #{index + 1} • {getLocalizedDrillCategory(drill.category, language)}
                     </span>
                     {isSelected && (
                       <span className="text-xs font-mono font-bold text-primary px-2 py-0.5 rounded-badge bg-primary/20 border border-primary/40 flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
-                        ACTIVE
+                        {t["common.active"] || "ACTIVE"}
                       </span>
                     )}
                   </div>
@@ -347,14 +356,14 @@ export default function ImprovePage() {
                   {/* Drill Title */}
                   <div>
                     <h4 className="font-extrabold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                      {drill.title}
+                      {loc.title}
                     </h4>
                   </div>
 
                   {/* Match Benefit Pill */}
                   <div className="pt-2 border-t border-border flex items-center justify-between">
                     <span className="text-xs font-black font-mono text-primary">
-                      {drill.benefitBadge}
+                      {loc.benefitBadge}
                     </span>
                     <span className="text-xs font-mono text-muted">
                       {drill.duration}m

@@ -14,10 +14,86 @@ export interface SessionTokenMeta {
 }
 
 const TOKEN_META_STORAGE_KEY = "meshmat:session_token_meta";
+export const INDEX_2H_STORAGE_KEY = "mm_index_2h";
+export const INDEX_30D_STORAGE_KEY = "mm_index_30d";
+
 const DURATION_MS: Record<TokenDuration, number> = {
   "30d": 30 * 24 * 60 * 60 * 1000,
   "2h": 2 * 60 * 60 * 1000,
 };
+
+function getBucketKey(tier: TokenDuration): string {
+  return tier === "2h" ? INDEX_2H_STORAGE_KEY : INDEX_30D_STORAGE_KEY;
+}
+
+function inferTierFromToken(token?: string | null): TokenDuration | null {
+  if (!token) return null;
+  if (token.startsWith("mm_2h_")) return "2h";
+  if (token.startsWith("mm_30d_")) return "30d";
+  return null;
+}
+
+export function readWindowBucket(tier: TokenDuration, now = Date.now()): SessionTokenMeta[] {
+  if (typeof window === "undefined") return [];
+  const key = getBucketKey(tier);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const active = parsed.filter(
+      (item): item is SessionTokenMeta =>
+        item &&
+        typeof item.token === "string" &&
+        typeof item.expiresAt === "number" &&
+        item.durationLabel === tier &&
+        item.expiresAt > now
+    );
+    if (active.length !== parsed.length) {
+      localStorage.setItem(key, JSON.stringify(active));
+    }
+    return active;
+  } catch {
+    return [];
+  }
+}
+
+export function writeWindowBucket(tier: TokenDuration, meta: SessionTokenMeta): void {
+  if (typeof window === "undefined") return;
+  const now = Date.now();
+  const active = readWindowBucket(tier, now).filter((item) => item.token !== meta.token);
+  if (meta.expiresAt > now) {
+    active.push(meta);
+  }
+  try {
+    localStorage.setItem(getBucketKey(tier), JSON.stringify(active));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function removeFromWindowBucket(tier: TokenDuration, token: string): void {
+  if (typeof window === "undefined") return;
+  const active = readWindowBucket(tier).filter((item) => item.token !== token);
+  try {
+    localStorage.setItem(getBucketKey(tier), JSON.stringify(active));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function resolveTokenFromPartitionedIndex(
+  activeToken?: string | null,
+  now = Date.now()
+): SessionTokenMeta | null {
+  const tier = inferTierFromToken(activeToken);
+  if (tier && activeToken) {
+    const bucket = readWindowBucket(tier, now);
+    const match = bucket.find((item) => item.token === activeToken);
+    if (match) return match;
+  }
+  return null;
+}
 
 export function generateSessionToken(duration: TokenDuration): SessionTokenMeta {
   let rand = "";
@@ -40,6 +116,12 @@ export function generateSessionToken(duration: TokenDuration): SessionTokenMeta 
 export function getStoredTokenMeta(): SessionTokenMeta | null {
   if (typeof window === "undefined") return null;
   try {
+    const activeToken = localStorage.getItem("meshmat_session_token");
+    const indexed = resolveTokenFromPartitionedIndex(activeToken);
+    if (indexed) {
+      return indexed;
+    }
+
     const raw = localStorage.getItem(TOKEN_META_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SessionTokenMeta>;
@@ -53,10 +135,13 @@ export function getStoredTokenMeta(): SessionTokenMeta | null {
     if (parsed.expiresAt <= Date.now()) {
       localStorage.removeItem(TOKEN_META_STORAGE_KEY);
       localStorage.removeItem("meshmat_session_token");
+      removeFromWindowBucket(parsed.durationLabel, parsed.token);
       clearStoredSession();
       return null;
     }
-    return parsed as SessionTokenMeta;
+    const meta = parsed as SessionTokenMeta;
+    writeWindowBucket(meta.durationLabel, meta);
+    return meta;
   } catch {
     return null;
   }
@@ -102,14 +187,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const persistTokenMeta = (meta: SessionTokenMeta | null) => {
+    const prevToken = tokenMeta?.token;
+    const prevTier = tokenMeta?.durationLabel;
     setTokenMeta(meta);
     if (typeof window === "undefined") return;
     try {
       if (meta) {
         localStorage.setItem(TOKEN_META_STORAGE_KEY, JSON.stringify(meta));
         localStorage.setItem("meshmat_session_token", meta.token);
+        writeWindowBucket(meta.durationLabel, meta);
       } else {
         localStorage.removeItem(TOKEN_META_STORAGE_KEY);
+        if (prevToken && prevTier) {
+          removeFromWindowBucket(prevTier, prevToken);
+        }
       }
     } catch {
       // ignore storage errors

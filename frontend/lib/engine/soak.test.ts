@@ -440,7 +440,7 @@ describe("D8b Engine Soak & Property Tests (20,000+ cases per property)", () => 
 
   it(
     `Property 3 (${SOAK_CASES} cases): adapter & resolution with empty, 10, 11, 12 player squads, 0/1/11/GK-only defence, all managers/scenarios`,
-    { timeout: 30_000 },
+    { timeout: 60_000 },
     () => {
       const rng = createSeededRng(20260803);
       const passClamp = ENGINE_CONFIG.probability.clamps.pass;

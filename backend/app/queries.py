@@ -592,3 +592,21 @@ DELETE_ALL_DATA_FOR_TEAM = """
 MATCH (n {teamId: $teamId})
 DETACH DELETE n
 """
+
+# --- Time-Windowed Session Buckets ---
+
+MERGE_SESSION_WINDOW = """
+MATCH (t:Team {id: $teamId})
+MERGE (w:SessionWindow {id: $windowId})
+ON CREATE SET w.tier = $windowTier, w.teamId = $teamId, w.memberId = $memberId, w.expiresAt = $expiresAt, w.createdAt = $createdAt
+ON MATCH SET w.expiresAt = $expiresAt, w.tier = $windowTier
+MERGE (t)-[:HAS_SESSION_WINDOW]->(w)
+RETURN w.id AS id, w.tier AS tier, w.expiresAt AS expiresAt
+"""
+
+LOOKUP_SESSION_WINDOW = """
+MATCH (t:Team {id: $teamId})-[:HAS_SESSION_WINDOW]->(w:SessionWindow {tier: $windowTier})
+WHERE w.expiresAt > $now
+RETURN w.id AS id, w.tier AS tier, w.memberId AS memberId, w.expiresAt AS expiresAt
+ORDER BY w.expiresAt DESC
+"""

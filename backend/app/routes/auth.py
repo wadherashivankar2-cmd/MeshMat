@@ -152,6 +152,7 @@ def try_demo(
     response: Response,
     request: Request,
     display_name: str = "Demo Judge",
+    window_tier: str = "30d",
     service: AccessService = Depends(get_access_service),
 ):
     """
@@ -165,12 +166,16 @@ def try_demo(
             display_name=display_name,
             ip_address=client_ip if client_ip != "unknown" else "127.0.0.1",
         )
+        if window_tier == "2h":
+            service.revoke_session(token)
+            token = service._create_session(member_info.id, member_info.team_id, window_tier="2h")
         updated_session = service.switch_demo_role(token, PlayerRole.COACH)
         set_session_cookie(response, token)
         return {
             "status": "ok",
             "member": member_info.model_copy(update={"role": updated_session.role}).model_dump(),
             "token": token,
+            "window_tier": "2h" if token.startswith("mm_2h_") else "30d",
             "is_demo": True,
         }
     except Exception as e:

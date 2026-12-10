@@ -167,6 +167,7 @@ class AccessStore:
                     token_hash TEXT PRIMARY KEY,
                     member_id TEXT NOT NULL,
                     team_id TEXT NOT NULL,
+                    window_tier TEXT NOT NULL DEFAULT '30d',
                     expires_at TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     FOREIGN KEY(member_id) REFERENCES members(id) ON DELETE CASCADE
@@ -201,6 +202,13 @@ class AccessStore:
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_ip ON llm_usage(ip_address, created_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_daily ON llm_usage(created_at);
             """)
+            # Migrate existing sessions table if window_tier column is missing
+            cols = [r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()]
+            if "window_tier" not in cols:
+                conn.execute("ALTER TABLE sessions ADD COLUMN window_tier TEXT NOT NULL DEFAULT '30d'")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_sessions_window_expires ON sessions(window_tier, expires_at, token_hash);"
+            )
 
     def _ensure_demo_team(self) -> None:
         """Seeds the demo team and its roles into SQLite if not already present."""
@@ -788,37 +796,90 @@ class AccessService:
             "teamId": actor_session.team_id,
         })
 
-    # --- Session Management ---
+    # --- Session Management (Time-Windowed Buckets: 2h hot vs 30d warm) ---
 
-    def _create_session(self, member_id: str, team_id: str) -> str:
-        raw_token = secrets.token_urlsafe(32)
+    @staticmethod
+    def _resolve_window_tier(token: Optional[str] = None, window_tier: Optional[str] = None) -> Tuple[str, timedelta]:
+        if window_tier == "2h" or (token and token.startswith("mm_2h_")):
+            return "2h", timedelta(hours=2)
+        return "30d", timedelta(days=30)
+
+    def _create_session(self, member_id: str, team_id: str, window_tier: str = "30d") -> str:
+        tier, delta = self._resolve_window_tier(window_tier=window_tier)
+        raw_token = f"mm_{tier}_{secrets.token_urlsafe(24)}"
         token_hash = hash_secret(raw_token)
         now = datetime.now(timezone.utc)
-        expires_at = (now + timedelta(days=30)).isoformat()
+        expires_at = (now + delta).isoformat()
 
         with self.store.get_connection() as conn:
             conn.execute("""
-                INSERT INTO sessions (token_hash, member_id, team_id, expires_at, created_at)
-                VALUES (?, ?, ?, ?, ?)
-            """, (token_hash, member_id, team_id, expires_at, now.isoformat()))
+                INSERT INTO sessions (token_hash, member_id, team_id, window_tier, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (token_hash, member_id, team_id, tier, expires_at, now.isoformat()))
+
+        # Mirror active window link in Relate graph (best-effort)
+        try:
+            self.relate_client.execute(queries.MERGE_SESSION_WINDOW, {
+                "teamId": team_id,
+                "windowId": f"win_{tier}_{token_hash[:12]}",
+                "windowTier": tier,
+                "memberId": member_id,
+                "expiresAt": expires_at,
+                "createdAt": now.isoformat(),
+            })
+        except Exception:
+            pass
 
         return raw_token
 
+    def create_windowed_session(self, member_id: str, team_id: str, window_tier: str = "30d") -> Dict[str, Any]:
+        """Creates a new session in either the hot 2h bucket or warm 30d bucket."""
+        tier, delta = self._resolve_window_tier(window_tier=window_tier)
+        token = self._create_session(member_id, team_id, window_tier=tier)
+        expires_at = (datetime.now(timezone.utc) + delta).isoformat()
+        return {"token": token, "window_tier": tier, "expires_at": expires_at}
+
+    def prune_expired_sessions(self, window_tier: Optional[str] = None) -> int:
+        """Prunes expired sessions from the specified bucket (or all buckets)."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self.store.get_connection() as conn:
+            if window_tier in ("2h", "30d"):
+                cur = conn.execute(
+                    "DELETE FROM sessions WHERE window_tier = ? AND expires_at <= ?",
+                    (window_tier, now),
+                )
+            else:
+                cur = conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+            return cur.rowcount
+
     def verify_session(self, token: str) -> SessionData:
-        """Verifies session token against SQLite store and returns SessionData."""
+        """Verifies session token strictly within its active time-windowed bucket."""
         token_hash = hash_secret(token)
         now = datetime.now(timezone.utc).isoformat()
+        has_prefix = token.startswith("mm_2h_") or token.startswith("mm_30d_")
+        tier = "2h" if token.startswith("mm_2h_") else "30d"
 
         with self.store.get_connection() as conn:
-            row = conn.execute("""
-                SELECT s.token_hash, s.member_id, s.team_id, s.expires_at,
-                       m.display_name, m.role, m.player_id,
-                       t.is_demo
-                FROM sessions s
-                JOIN members m ON s.member_id = m.id
-                JOIN teams t ON s.team_id = t.id
-                WHERE s.token_hash = ? AND s.expires_at > ?
-            """, (token_hash, now)).fetchone()
+            if has_prefix:
+                row = conn.execute("""
+                    SELECT s.token_hash, s.member_id, s.team_id, s.window_tier, s.expires_at,
+                           m.display_name, m.role, m.player_id,
+                           t.is_demo
+                    FROM sessions s
+                    JOIN members m ON s.member_id = m.id
+                    JOIN teams t ON s.team_id = t.id
+                    WHERE s.window_tier = ? AND s.expires_at > ? AND s.token_hash = ?
+                """, (tier, now, token_hash)).fetchone()
+            else:
+                row = conn.execute("""
+                    SELECT s.token_hash, s.member_id, s.team_id, s.window_tier, s.expires_at,
+                           m.display_name, m.role, m.player_id,
+                           t.is_demo
+                    FROM sessions s
+                    JOIN members m ON s.member_id = m.id
+                    JOIN teams t ON s.team_id = t.id
+                    WHERE s.expires_at > ? AND s.token_hash = ?
+                """, (now, token_hash)).fetchone()
 
             if row is None:
                 raise NotFoundError("Invalid or expired session.")

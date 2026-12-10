@@ -15,7 +15,18 @@ const EN_LOADERS: Record<FaqGroup, () => Promise<FaqEntry[]>> = {
 const LOCALE_GROUP_LOADERS: Record<
   string,
   Partial<Record<FaqGroup, () => Promise<PartialFaqLocaleMap>>>
-> = {};
+> = {
+  de: {
+    GK: () => import("./content/de/gk").then((m) => m.overrides),
+    CB: () => import("./content/de/cb").then((m) => m.overrides),
+    FB: () => import("./content/de/fb").then((m) => m.overrides),
+    DM: () => import("./content/de/dm").then((m) => m.overrides),
+    CM: () => import("./content/de/cm").then((m) => m.overrides),
+    AM: () => import("./content/de/am").then((m) => m.overrides),
+    WIDE: () => import("./content/de/wide").then((m) => m.overrides),
+    ST: () => import("./content/de/st").then((m) => m.overrides),
+  },
+};
 
 export function resolveFaqLocaleCode(language?: string | null): string {
   if (!language) return "en";

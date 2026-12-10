@@ -200,3 +200,30 @@ RETURN
 ORDER BY r.chemistry_score DESC
 LIMIT 5
 """
+
+# --- Tactical Factor -> Simulation Outcome Weights ---
+
+MERGE_TACTICAL_FACTOR_WEIGHT = """
+MERGE (f:TacticalFactor {id: $factorId})
+ON CREATE SET f.category = $category, f.label = $label, f.value = $value
+ON MATCH SET f.value = $value
+MERGE (o:SimOutcome {id: $outcomeId})
+ON CREATE SET o.label = $outcomeLabel
+MERGE (f)-[r:INFLUENCES_OUTCOME]->(o)
+ON CREATE SET r.weight = $weight, r.direction = $direction
+ON MATCH SET r.weight = $weight, r.direction = $direction
+RETURN f.id AS factor_id, o.id AS outcome_id, r.weight AS weight
+"""
+
+GET_TACTICAL_FACTOR_GRAPH = """
+MATCH (f:TacticalFactor)-[r:INFLUENCES_OUTCOME]->(o:SimOutcome)
+RETURN f.id AS factor_id,
+       f.category AS category,
+       f.label AS label,
+       f.value AS value,
+       r.weight AS weight,
+       r.direction AS direction,
+       o.id AS outcome_id,
+       o.label AS outcome_label
+ORDER BY f.category ASC, abs(r.weight) DESC
+"""

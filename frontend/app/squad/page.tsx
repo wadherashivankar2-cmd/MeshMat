@@ -13,6 +13,7 @@ import { PitchPatternSvg } from "@/components/avatars/pitch-pattern";
 import { getStoredSquad, setStoredSquad, clearStoredSquad, normalizePlayer, isOldNeutralPlayer, setStoredArmbands } from "@/lib/v2-store";
 import dynamic from "next/dynamic";
 import { computeSquadOverview } from "@/lib/engine";
+import { buildOptimalXIFromRoster, recommendBestFormation } from "@/lib/squad/formation-recommender";
 const ModalSpinner = () => (
   <div
     role="status"
@@ -33,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2 } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import type { GravityCloneItem } from "@/components/fx/gravity-overlay";
@@ -143,7 +144,7 @@ function mapPlayersToSlotsByPosition(
 export default function SquadPage() {
   const router = useRouter();
   const { session, hydrated: authHydrated } = useAuth();
-  const { region, setCaptainId, setViceCaptainId, t } = useAppStore();
+  const { region, setCaptainId, setViceCaptainId, t, language } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
   const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -648,6 +649,84 @@ export default function SquadPage() {
       filledSlotIds: Object.keys(addedMap),
       addedBenchCount: addedRosterEntries.length,
     };
+  };
+
+  const handleAutoBuildFromBench = () => {
+    const placedById = new Map<string, PlayerRosterItem>();
+    roster.forEach((p) => placedById.set(p.id, p));
+    Object.values(pitchAssignments).forEach((p) => {
+      if (p) placedById.set(p.id, p);
+    });
+    const availablePool = Array.from(placedById.values());
+    const { nextAssignments, newlyAssignedSlotIds } = buildOptimalXIFromRoster(
+      placedSlots,
+      availablePool,
+      pitchAssignments
+    );
+    if (newlyAssignedSlotIds.length === 0) {
+      setAutoBuildMessage(
+        Object.keys(pitchAssignments).length >= 11
+          ? "Starting XI is already full."
+          : "No bench players available to assign."
+      );
+      if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
+      autoBuildMsgTimerRef.current = setTimeout(() => setAutoBuildMessage(null), 3200);
+      return;
+    }
+
+    const assignedIds = new Set(Object.values(nextAssignments).map((p) => p.id));
+    const nextRoster = availablePool.map((p) => ({
+      ...p,
+      status: (assignedIds.has(p.id) ? "starter" : "bench") as PlayerStatus,
+    }));
+
+    setRoster(nextRoster);
+    setPitchAssignments(nextAssignments);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
+    setAutoBuildMessage(null);
+    if (!prefersReducedMotion()) {
+      void import("@/components/fx/auto-build-cursors").then(({ captureAutoBuildTargets }) => {
+        const targets = captureAutoBuildTargets(newlyAssignedSlotIds);
+        if (targets.length > 0) {
+          setAutoBuildTargets(targets);
+        }
+      });
+    }
+  };
+
+  const formationRecommendation = useMemo(() => {
+    const byId = new Map<string, PlayerRosterItem>();
+    roster.forEach((p) => byId.set(p.id, p));
+    Object.values(pitchAssignments).forEach((p) => {
+      if (p) byId.set(p.id, p);
+    });
+    return recommendBestFormation(Array.from(byId.values()), language);
+  }, [roster, pitchAssignments, language]);
+
+  const handleApplyRecommendedFormation = () => {
+    if (!formationRecommendation) return;
+    const f = FORMATIONS[formationRecommendation.formationId];
+    if (!f) return;
+    const newSlots = f.slots.map((s) => ({ ...s }));
+    const byId = new Map<string, PlayerRosterItem>();
+    roster.forEach((p) => byId.set(p.id, p));
+    Object.values(pitchAssignments).forEach((p) => {
+      if (p) byId.set(p.id, p);
+    });
+    const allPlayers = Array.from(byId.values());
+    const { nextAssignments } = buildOptimalXIFromRoster(newSlots, allPlayers, {});
+    const assignedIds = new Set(Object.values(nextAssignments).map((p) => p.id));
+    const nextRoster = allPlayers.map((p) => ({
+      ...p,
+      status: (assignedIds.has(p.id) ? "starter" : "bench") as PlayerStatus,
+    }));
+
+    setFormationId(f.id);
+    setFormationName(f.name);
+    setPlacedSlots(newSlots);
+    setPitchAssignments(nextAssignments);
+    setRoster(nextRoster);
+    persistSquadLayout(currentTeamId, f.id, f.name, newSlots, nextAssignments, nextRoster);
   };
 
   const handleAutoBuild = () => {
@@ -1267,8 +1346,8 @@ export default function SquadPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <div>
-                <h2 className="text-base font-bold text-foreground">Squad Controls</h2>
-                <p className="text-sm text-muted">Formation & Lineup</p>
+                <h2 className="text-base font-bold text-foreground">{t["squad.controlsTitle"] || "Squad Controls"}</h2>
+                <p className="text-sm text-muted">{t["squad.formationLineup"] || "Formation & Lineup"}</p>
               </div>
               <span className={cn(
                 "text-xs font-mono font-bold px-2.5 py-1 rounded-badge border",
@@ -1311,9 +1390,20 @@ export default function SquadPage() {
                   className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
-                  <span>Seed XI</span>
+                  <span>{t["squad.seedXi"] || "Seed XI"}</span>
                 </button>
               </ClickMomentum>
+
+              <button
+                type="button"
+                data-testid="auto-build-btn"
+                onClick={handleAutoBuildFromBench}
+                disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-cyan-400/50 bg-surface-2/95 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-cyan-300/80 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-bold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Wand2 className="w-3.5 h-3.5 text-cyan-400" />
+                <span>{t["squad.autoBuild"] || "Auto-build"}</span>
+              </button>
 
               {autoBuildMessage && (
                 <p
@@ -1332,7 +1422,7 @@ export default function SquadPage() {
                 className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-amber-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5 text-amber-400" />
-                <span>Bench All</span>
+                <span>{t["squad.benchAll"] || "Bench All"}</span>
               </button>
 
               <button
@@ -1342,7 +1432,7 @@ export default function SquadPage() {
                 className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-border bg-surface-2 shadow-sm hover:bg-surface-hover hover:border-bad/70 hover:-translate-y-0.5 active:scale-[0.98] text-muted hover:text-bad font-semibold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear</span>
+                <span>{t["squad.clear"] || "Clear"}</span>
               </button>
 
               <button
@@ -1352,13 +1442,43 @@ export default function SquadPage() {
                 className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-white/[0.08] hover:border-emerald-400/70 hover:-translate-y-0.5 active:scale-[0.98] text-foreground font-semibold text-sm transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Printer className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Print squad</span>
+                <span>{t["squad.printSquad"] || "Print squad"}</span>
               </button>
             </div>
 
             <div className="p-3 rounded-xl bg-surface-2 border border-border text-sm text-muted leading-relaxed">
-              💡 Tap any empty slot on the pitch to add or assign a player.
+              {t["squad.emptySlotHint"] || "💡 Tap any empty slot on the pitch to add or assign a player."}
             </div>
+
+            {formationRecommendation && (
+              <div
+                data-testid="formation-recommendation-card"
+                className="p-3 rounded-xl bg-primary/10 border border-primary/35 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-primary">
+                    {t["squad.recommendedFormation"] || "Recommended Formation"}
+                  </span>
+                  <span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
+                    {(t["squad.fitScore"] || "{score}% Fit").replace("{score}", String(formationRecommendation.fitScore))}
+                  </span>
+                </div>
+                <div className="text-sm font-black text-foreground">
+                  {formationRecommendation.formationName}
+                </div>
+                <p className="text-xs text-muted leading-snug">
+                  {formationRecommendation.reason}
+                </p>
+                <button
+                  type="button"
+                  data-testid="apply-recommended-formation-btn"
+                  onClick={handleApplyRecommendedFormation}
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-primary text-slate-950 font-black text-xs hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  {t["squad.applyFormation"] || "Apply Formation"}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-white/[0.07] space-y-2">

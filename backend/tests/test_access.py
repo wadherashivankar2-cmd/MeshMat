@@ -376,3 +376,35 @@ def test_owner_recovery_flow(access_env):
     # Invalid recovery key fails
     with pytest.raises(NotFoundError, match="Invalid recovery key"):
         service.recover_owner_access("RCV-INVALID-KEY-1234")
+
+
+def test_windowed_session_buckets_2h_vs_30d(access_env):
+    """Verify 2h hot bucket and 30d warm bucket indexing, verification, and pruning."""
+    service, store, _ = access_env
+    team_info, owner_info, _, _, owner_token_30d = service.create_team("Window FC", "Owner W")
+
+    assert owner_token_30d.startswith("mm_30d_")
+    sess_30d = service.verify_session(owner_token_30d)
+    assert sess_30d.team_id == team_info.id
+
+    res_2h = service.create_windowed_session(owner_info.id, team_info.id, window_tier="2h")
+    token_2h = res_2h["token"]
+    assert token_2h.startswith("mm_2h_")
+    assert res_2h["window_tier"] == "2h"
+
+    sess_2h = service.verify_session(token_2h)
+    assert sess_2h.member_id == owner_info.id
+
+    # Verify composite index exists and expired 2h session is pruned without affecting 30d
+    with store.get_connection() as conn:
+        indexes = [r["name"] for r in conn.execute("PRAGMA index_list(sessions)").fetchall()]
+        assert "idx_sessions_window_expires" in indexes
+        conn.execute("UPDATE sessions SET expires_at = '2020-01-01T00:00:00+00:00' WHERE window_tier = '2h'")
+
+    with pytest.raises(NotFoundError, match="Invalid or expired session"):
+        service.verify_session(token_2h)
+
+    pruned = service.prune_expired_sessions("2h")
+    assert pruned >= 1
+    # 30d session remains intact
+    assert service.verify_session(owner_token_30d).team_id == team_info.id

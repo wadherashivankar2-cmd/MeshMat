@@ -36,6 +36,10 @@ import {
   type RiskTier,
   type ReasonFactor,
 } from "@/lib/engine";
+import {
+  resolvePassAttemptWithTactics,
+  resolveShotAttemptWithConversion,
+} from "@/lib/simulate/tactical-sim";
 import { fromPitchMetres, toPitchMetres } from "@/lib/engine/adapter";
 import { computeDynamicZone, deriveTeamLineHeights, dynamicFit } from "@/lib/engine/dynamicZone";
 import { getOpponent11 } from "@/lib/opponent-shapes";
@@ -1954,7 +1958,7 @@ export default function SimulatePage() {
     setBlockedDefenderId(null);
     setShotTooltipOpen(false);
 
-    const res = resolveShotAttempt({
+    const res = resolveShotAttemptWithConversion({
       userPlayers: effectiveUserPlayers,
       opponentPlayers: effectiveOpponentPlayers,
       ballHolderId: ballHolder.id,
@@ -1968,7 +1972,7 @@ export default function SimulatePage() {
       slotAnchors: userSlotAnchorsPct,
     });
 
-    const { outcome, chancePct, blocker, roll } = res.value;
+    const { outcome, chancePct, blocker, roll } = res;
     const targetGoalY = 47 + (Math.floor(roll * 7) - 3) * 0.8;
     let targetCoords = { x: 99.5, y: targetGoalY };
 
@@ -1984,6 +1988,10 @@ export default function SimulatePage() {
 
     setShotBallTarget(targetCoords);
     setShotCount((c) => c + 1);
+    setShotResult({ outcome, chance: chancePct });
+    if (outcome === "goal") {
+      setOwnScore((s) => s + 1);
+    }
 
     const nextOwnScore = outcome === "goal" ? ownScore + 1 : ownScore;
     const recordedOpps =
@@ -2033,10 +2041,6 @@ export default function SimulatePage() {
     shotAnimTimerRef.current = setTimeout(() => {
       shotAnimTimerRef.current = null;
       setIsShooting(false);
-      setShotResult({ outcome, chance: chancePct });
-      if (outcome === "goal") {
-        setOwnScore((s) => s + 1);
-      }
     }, 500);
   }, [
     isReplayMode,
@@ -3159,7 +3163,7 @@ export default function SimulatePage() {
       undoStackRef.current = nextUndoStack;
       setUndoStack(nextUndoStack);
 
-      const resolved = resolvePassAttempt({
+      const resolvedValue = resolvePassAttemptWithTactics({
         userPlayers: activeUserPlayers,
         opponentPlayers,
         fromId,
@@ -3179,11 +3183,11 @@ export default function SimulatePage() {
 
       const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
       const pToPre = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
-      setLastPassChancePct(Math.round(resolved.value.evaluation.successProbability * 100));
+      setLastPassChancePct(Math.round(resolvedValue.evaluation.successProbability * 100));
 
-      if (!resolved.value.success) {
-        const ic = resolved.value.interceptor;
-        const chancePct = Math.round(resolved.value.evaluation.successProbability * 100);
+      if (!resolvedValue.success) {
+        const ic = resolvedValue.interceptor;
+        const chancePct = Math.round(resolvedValue.evaluation.successProbability * 100);
         const clampPct = (v: number) => Math.max(6, Math.min(94, v));
         const round1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -3429,7 +3433,7 @@ export default function SimulatePage() {
           playstyle,
           opponentShape,
           outcome: "completed",
-          chancePct: Math.round(resolved.value.evaluation.successProbability * 100),
+          chancePct: Math.round(resolvedValue.evaluation.successProbability * 100),
           userPlayers: syncOut.userPlayers,
           opponentPlayers: syncOut.opponentPlayers,
           ballPos: syncOut.ballPos,
@@ -3666,6 +3670,33 @@ export default function SimulatePage() {
             }
           }
         }
+      }
+
+      // 1b. Padded DOM bounding-box hit-test (handles Linux/mobile font metric shifts)
+      if (!closestTeammate && typeof document !== "undefined") {
+        const PADDING_PX = 18;
+        const markers = pitchRef.current.querySelectorAll('[data-testid^="user-player-"]');
+        let bestBoxDist = Infinity;
+        markers.forEach((marker) => {
+          const tid = marker.getAttribute("data-testid")?.replace("user-player-", "");
+          const matched = teammates.find((tm) => tm.id === tid);
+          if (!matched) return;
+          const mRect = marker.getBoundingClientRect();
+          if (
+            clientX >= mRect.left - PADDING_PX &&
+            clientX <= mRect.right + PADDING_PX &&
+            clientY >= mRect.top - PADDING_PX &&
+            clientY <= mRect.bottom + PADDING_PX
+          ) {
+            const cx = (mRect.left + mRect.right) / 2;
+            const cy = (mRect.top + mRect.bottom) / 2;
+            const dist = Math.hypot(cx - clientX, cy - clientY);
+            if (dist < bestBoxDist) {
+              bestBoxDist = dist;
+              closestTeammate = matched;
+            }
+          }
+        });
       }
 
       // 2. Magnet snap fallback: match within logical pitch radius OR screen px radius
@@ -4230,7 +4261,7 @@ export default function SimulatePage() {
                   className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1 text-foreground border-primary/40"
                 >
                   <Activity className="w-3.5 h-3.5 text-primary" />
-                  <span>Controls</span>
+                  <span>{t["simulate.controlsTitle"] || "Controls"}</span>
                 </Button>
                 {isDemoMode && (
                   <>
@@ -5640,7 +5671,7 @@ export default function SimulatePage() {
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-primary" />
                   <span className="text-xs font-black uppercase tracking-wider text-foreground">
-                    Controls
+                    {t["simulate.controlsTitle"] || "Controls"}
                   </span>
                 </div>
               )}
@@ -5700,10 +5731,10 @@ export default function SimulatePage() {
                 {/* 1. Match Scenario */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Match Scenario
+                    {t["simulate.matchScenarioLabel"] || "Match Scenario"}
                   </label>
                   <select
-                    aria-label="Match Scenario"
+                    aria-label={t["simulate.matchScenarioLabel"] || "Match Scenario"}
                     value={scenarioMode}
                     onChange={(e) => {
                       const m = e.target.value as SimScenarioMode;
@@ -5711,17 +5742,17 @@ export default function SimulatePage() {
                     }}
                     className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    <option value="open_play">Open Play (11v11)</option>
+                    <option value="open_play">{t["simulate.openPlay11v11"] || "Open Play (11v11)"}</option>
                   </select>
                 </div>
 
                 {/* 2. Tactical Style */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Tactical Style
+                    {t["simulate.tacticalStyleLabel"] || "Tactical Style"}
                   </label>
                   <select
-                    aria-label="Tactical Style"
+                    aria-label={t["simulate.tacticalStyleLabel"] || "Tactical Style"}
                     value={playstyle}
                     onChange={(e) => {
                       const s = e.target.value as SimPlaystyle;
@@ -5731,7 +5762,7 @@ export default function SimulatePage() {
                   >
                     {PLAYSTYLES.map((ps) => (
                       <option key={ps.id} value={ps.id}>
-                        {ps.name}
+                        {t[`simulate.playstyle.${ps.id}`] || ps.name}
                       </option>
                     ))}
                   </select>
@@ -5744,7 +5775,7 @@ export default function SimulatePage() {
                           data-testid="style-override-note"
                           className="text-xs text-warn leading-snug"
                         >
-                          {`Style override (manager: ${mgr.name})`}
+                          {(t["simulate.styleOverrideNote"] || "Style override (manager: {name})").replace("{name}", mgr.name)}
                         </span>
                         <button
                           type="button"
@@ -5752,7 +5783,7 @@ export default function SimulatePage() {
                           onClick={() => handlePlaystyleSwitch(mgr.defaultPlaystyle)}
                           className="text-sm font-bold text-primary hover:underline cursor-pointer"
                         >
-                          Reset to manager style
+                          {t["simulate.resetManagerStyle"] || "Reset to manager style"}
                         </button>
                       </div>
                     );
@@ -5762,10 +5793,10 @@ export default function SimulatePage() {
                 {/* 3. Opponent Shape */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Opponent Shape
+                    {t["simulate.opponentShapeLabel"] || "Opponent Shape"}
                   </label>
                   <select
-                    aria-label="Opponent Shape"
+                    aria-label={t["simulate.opponentShapeLabel"] || "Opponent Shape"}
                     value={opponentShape}
                     onChange={(e) => {
                       handleOpponentShapeSwitch(e.target.value as OpponentShape);
@@ -5813,10 +5844,10 @@ export default function SimulatePage() {
                 {/* 4. Preset (Playbook Scenario) */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Preset
+                    {t["simulate.presetLabel"] || "Preset"}
                   </label>
                   <select
-                    aria-label="Preset Scenario"
+                    aria-label={t["simulate.presetLabel"] || "Preset Scenario"}
                     value={selectedScenarioId}
                     onChange={(e) => {
                       const sc = OPPOSITION_SCENARIOS.find((s) => s.id === e.target.value);
@@ -5835,10 +5866,10 @@ export default function SimulatePage() {
                 {/* 5. Pass Delivery */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Pass Delivery
+                    {t["simulate.passDeliveryLabel"] || "Pass Delivery"}
                   </label>
                   <select
-                    aria-label="Pass Delivery"
+                    aria-label={t["simulate.passDeliveryLabel"] || "Pass Delivery"}
                     value={passTypeMode}
                     onChange={(e) => {
                       const val = e.target.value as "auto" | "feet" | "through";
@@ -5847,19 +5878,19 @@ export default function SimulatePage() {
                     }}
                     className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    <option value="auto">Auto (Calculated)</option>
-                    <option value="feet">Pass to Feet</option>
-                    <option value="through">Through Ball</option>
+                    <option value="auto">{t["simulate.passDelivery.auto"] || "Auto (Calculated)"}</option>
+                    <option value="feet">{t["simulate.passDelivery.feet"] || "Pass to Feet"}</option>
+                    <option value="through">{t["simulate.passDelivery.through"] || "Through Ball"}</option>
                   </select>
                 </div>
 
                 {/* 6. Pass Risk */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Pass Risk
+                    {t["simulate.passRiskLabel"] || "Pass Risk"}
                   </label>
                   <select
-                    aria-label="Pass Risk"
+                    aria-label={t["simulate.passRiskLabel"] || "Pass Risk"}
                     value={passRisk}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -5868,19 +5899,19 @@ export default function SimulatePage() {
                     }}
                     className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    <option value="balanced">Balanced Risk</option>
-                    <option value="safe">Safe Circulation</option>
-                    <option value="high">High Risk (Penetrative)</option>
+                    <option value="balanced">{t["simulate.passRisk.balanced"] || "Balanced Risk"}</option>
+                    <option value="safe">{t["simulate.passRisk.safe"] || "Safe Circulation"}</option>
+                    <option value="high">{t["simulate.passRisk.high"] || "High Risk (Penetrative)"}</option>
                   </select>
                 </div>
 
                 {/* 7. Tempo */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Tempo
+                    {t["simulate.tempoLabel"] || "Tempo"}
                   </label>
                   <select
-                    aria-label="Tempo"
+                    aria-label={t["simulate.tempoLabel"] || "Tempo"}
                     value={tempo}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -5889,19 +5920,19 @@ export default function SimulatePage() {
                     }}
                     className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    <option value="normal">Normal (90-95 BPM)</option>
-                    <option value="high">High Tempo (Direct & Rapid)</option>
-                    <option value="controlled">Controlled (Patient Build)</option>
+                    <option value="normal">{t["simulate.tempo.normal"] || "Normal (90-95 BPM)"}</option>
+                    <option value="high">{t["simulate.tempo.high"] || "High Tempo (Direct & Rapid)"}</option>
+                    <option value="controlled">{t["simulate.tempo.controlled"] || "Controlled (Patient Build)"}</option>
                   </select>
                 </div>
 
                 {/* 8. Manager Mindset */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Manager Mindset
+                    {t["simulate.managerMindsetLabel"] || "Manager Mindset"}
                   </label>
                   <select
-                    aria-label="Manager Mindset"
+                    aria-label={t["simulate.managerMindsetLabel"] || "Manager Mindset"}
                     value={selectedManager}
                     onChange={(e) => {
                       const mgr = TACTICAL_MANAGERS.find((m) => m.name === e.target.value);
