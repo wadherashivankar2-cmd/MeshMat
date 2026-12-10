@@ -178,10 +178,10 @@ interface AuthContextType {
   loading: boolean;
   hydrated: boolean;
   error: string | null;
-  createTeam: (teamName: string, ownerDisplayName: string) => Promise<{ team_code: string; recovery_key: string }>;
+  createTeam: (teamName: string, ownerDisplayName: string, duration?: TokenDuration) => Promise<{ team_code: string; recovery_key: string }>;
   joinTeam: (code: string, displayName: string) => Promise<void>;
   loginDemo: (displayName?: string) => Promise<void>;
-  activateTokenSession: (duration: TokenDuration) => Promise<void>;
+  activateTokenSession: (duration: TokenDuration, teamId?: string) => Promise<void>;
   switchActiveTeam: (teamId: string) => Promise<void>;
   switchDemoRole: (role: PlayerRole) => Promise<void>;
   logout: () => Promise<void>;
@@ -283,7 +283,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshSession();
   }, []);
 
-  const createTeam = async (teamName: string, ownerDisplayName: string) => {
+  const createTeam = async (teamName: string, ownerDisplayName: string, duration: TokenDuration = "30d") => {
     setError(null);
     try {
       const res = await api.createTeam(teamName, ownerDisplayName);
@@ -314,8 +314,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       persistTokenMeta({
         token: res.token,
         issuedAt: now,
-        expiresAt: now + DURATION_MS["30d"],
-        durationLabel: "30d",
+        expiresAt: now + DURATION_MS[duration],
+        durationLabel: duration,
       });
       return {
         team_code: res.team_code,
@@ -390,10 +390,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const activateTokenSession = async (duration: TokenDuration) => {
+  const activateTokenSession = async (duration: TokenDuration, teamId?: string) => {
     setError(null);
+    if (!teamId) {
+      throw new Error("Please select or create a team for your session.");
+    }
     const meta = generateSessionToken(duration);
-    const existing = session?.team ? session : getStoredSession();
+    const allTeams = getStoredTeams();
+    const targetTeam = allTeams.find((t) => t.team.id === teamId);
+
+    if (targetTeam) {
+      const nowIso = new Date().toISOString();
+      const nextMember: MemberInfo = {
+        id: session?.member?.id || `member_${targetTeam.team.id}`,
+        team_id: targetTeam.team.id,
+        display_name: targetTeam.owner_name || session?.member?.display_name || "Owner",
+        role: "owner",
+        created_at: nowIso,
+      };
+      const nextSession: SessionData = {
+        team: targetTeam.team,
+        member: nextMember,
+        token: meta.token,
+      };
+      if (Array.isArray(targetTeam.players) || Array.isArray(targetTeam.roster)) {
+        setStoredSquad({
+          formationId: targetTeam.formation || "4-3-3",
+          formationName: targetTeam.formation || "4-3-3",
+          captainId: targetTeam.captainId ?? null,
+          viceCaptainId: targetTeam.viceCaptainId ?? null,
+          players: targetTeam.players || [],
+          roster: targetTeam.roster || [],
+        });
+      } else {
+        clearStoredSquad();
+      }
+      setStoredSession({
+        team: targetTeam.team,
+        member: nextMember,
+        token: meta.token,
+      });
+      setSession(nextSession);
+      persistTokenMeta(meta);
+      syncTeamsList();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("meshmat:team-switched", { detail: { teamId: targetTeam.team.id } }));
+      }
+      return;
+    }
+
+    const storedSession = getStoredSession();
+    const existing =
+      session?.team?.id === teamId
+        ? session
+        : storedSession?.team?.id === teamId
+          ? storedSession
+          : null;
+
     if (existing && existing.team) {
       const nextSession: SessionData = {
         team: existing.team,
@@ -410,19 +463,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const res = await api.loginDemo("Demo Coach");
-    const nextSession: SessionData = {
-      team: res.team,
-      member: res.member,
-      token: meta.token,
-    };
-    setStoredSession({
-      team: res.team,
-      member: res.member,
-      token: meta.token,
-    });
-    setSession(nextSession);
-    persistTokenMeta(meta);
+    if (teamId === "team_demo") {
+      const res = await api.loginDemo("Demo Coach");
+      const nextSession: SessionData = {
+        team: res.team,
+        member: res.member,
+        token: meta.token,
+      };
+      setStoredSession({
+        team: res.team,
+        member: res.member,
+        token: meta.token,
+      });
+      setSession(nextSession);
+      persistTokenMeta(meta);
+      return;
+    }
+
+    throw new Error("Selected team not found.");
   };
 
   const switchActiveTeam = async (teamId: string) => {

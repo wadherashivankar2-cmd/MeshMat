@@ -63,8 +63,10 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
     );
     expect(savedTeamOverflow).toBeLessThanOrEqual(0);
 
-    // Clicking 30-Day Token activates tokenized session and navigates back to /squad
+    // Clicking 30-Day Token opens the team picker modal (no silent assignment), then selecting a team activates the session and navigates to /squad
     await token30Btn.click();
+    await expect(page.getByTestId("token-team-picker-modal")).toBeVisible();
+    await page.getByTestId("session-team-option-team_demo").click();
     await expect(page).toHaveURL(/\/squad/, { timeout: 15_000 });
 
     expect(errors).toEqual([]);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAuth, type TokenDuration } from "@/lib/auth-context";
@@ -14,6 +14,10 @@ const JoinTeamModal = dynamic(
   () => import("@/components/modals/join-team-modal").then((m) => m.JoinTeamModal),
   { ssr: false }
 );
+const TokenTeamPickerModal = dynamic(
+  () => import("@/components/modals/token-team-picker-modal").then((m) => m.TokenTeamPickerModal),
+  { ssr: false }
+);
 const ClickMomentum = dynamic(
   () => import("@/components/fx/click-momentum").then((m) => m.ClickMomentum),
   { ssr: true }
@@ -24,6 +28,7 @@ const LiquidCursorReveal = dynamic(
 );
 import { HeroFootball } from "@/components/home/HeroFootball";
 import { HeroPhotoPanel } from "@/components/home/HeroPhotoPanel";
+import { KeepyUppyOverlay, type KeepyUppyHandle } from "@/components/home/KeepyUppyOverlay";
 import { Sparkles, Users, ArrowRight, KeyRound, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -56,8 +61,7 @@ const itemVariants = {
 
 export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
   const router = useRouter();
-  const { session, tokenMeta, hydrated, loginDemo, activateTokenSession, joinTeam } = useAuth();
-  const hasTeam = Boolean(hydrated && session?.team);
+  const { session, tokenMeta, hydrated, loginDemo, joinTeam } = useAuth();
   const hasActiveTokenSession = Boolean(
     hydrated &&
       tokenMeta &&
@@ -68,7 +72,11 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
+  const [tokenPickerDuration, setTokenPickerDuration] = useState<TokenDuration | null>(null);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
+
+  const brandLogoRef = useRef<HTMLButtonElement>(null);
+  const keepyUppyRef = useRef<KeepyUppyHandle>(null);
 
   // Inline Join with Code state
   const [joinCode, setJoinCode] = useState("");
@@ -78,14 +86,22 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
   // Auto-redirect logged-in users with an active 30-Day or 2-Hour token + team directly to /squad
   const [redirecting, setRedirecting] = useState(false);
   useEffect(() => {
-    if (explicitHome || !hasActiveTokenSession || createModalOpen || joinModalOpen) return;
+    if (
+      explicitHome ||
+      !hasActiveTokenSession ||
+      createModalOpen ||
+      joinModalOpen ||
+      Boolean(tokenPickerDuration)
+    ) {
+      return;
+    }
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("home") === "1") return;
     }
     setRedirecting(true);
     router.replace("/squad");
-  }, [explicitHome, hasActiveTokenSession, createModalOpen, joinModalOpen, router]);
+  }, [explicitHome, hasActiveTokenSession, createModalOpen, joinModalOpen, tokenPickerDuration, router]);
 
   // Non-blocking wakeup ping for cold-start backends
   useEffect(() => {
@@ -140,19 +156,17 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
     }
   };
 
-  // Tokenized session launch (30d persistent vs 2h temporary)
-  const handleTokenSession = async (duration: TokenDuration) => {
-    setFullscreenLoading(true);
-    try {
-      await activateTokenSession(duration);
-      if (!hasTeam) {
-        seedDemoSquadIfNeeded();
-      }
-      triggerBlueprintReveal();
-      router.push("/squad");
-    } catch {
-      setFullscreenLoading(false);
-    }
+  // Open explicit team selection modal for 30d or 2h token (no silent assignment)
+  const handleTokenSession = (duration: TokenDuration) => {
+    setTokenPickerDuration(duration);
+  };
+
+  // Launch keepy-uppy footballs from the MeshMat brand logo
+  const handleBrandLogoClick = () => {
+    const el = brandLogoRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    keepyUppyRef.current?.launchBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
 
   // Inline Join with Code submit
@@ -179,23 +193,88 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
   return (
     <div
       data-fx-hero="true"
-      className="min-h-[calc(100dvh-4rem)] lg:h-[calc(100dvh-4rem)] lg:overflow-hidden w-full relative overflow-x-hidden bg-background text-foreground flex flex-col"
+      className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden w-full relative overflow-x-hidden bg-background text-foreground flex flex-col"
     >
       <LiquidCursorReveal />
+      <KeepyUppyOverlay ref={keepyUppyRef} />
 
-      {/* Home v2: Single-viewport centered actions + symmetric two-column Starball & side panel */}
+      {/* Home v2: Single-viewport centered brand + actions + symmetric two-column Starball & side panel */}
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-3 pb-4 lg:pt-4 lg:pb-5 flex flex-col gap-3 lg:gap-4 relative z-10"
+        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-2 pb-3 lg:pt-2.5 lg:pb-3.5 flex flex-col gap-2.5 lg:gap-2.5 relative z-10"
       >
-        {/* Top Half: Centered heading, subtitle, and action rows */}
+        {/* Top Half: Huge interactive MeshMat logo, heading, subtitle, and action rows */}
         <motion.section
           variants={itemVariants}
-          className="w-full max-w-3xl mx-auto flex flex-col items-center text-center gap-2.5 relative z-10 shrink-0"
+          className="w-full max-w-3xl mx-auto flex flex-col items-center text-center gap-1.5 sm:gap-2 relative z-10 shrink-0"
         >
-          <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(2rem,3.6vw,3.35rem)] text-foreground">
+          {/* Huge Top-Center Interactive MeshMat Brand Logo */}
+          <button
+            ref={brandLogoRef}
+            type="button"
+            data-testid="meshmat-brand-logo"
+            onClick={handleBrandLogoClick}
+            title="Click to launch footballs!"
+            aria-label="MeshMat — click to launch juggling footballs"
+            className="meshmat-brand-logo group inline-flex items-center justify-center gap-2.5 px-3 py-0.5 rounded-2xl cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] transition-transform"
+          >
+            {/* Custom Pitch-Crest Emblem */}
+            <svg
+              viewBox="0 0 40 40"
+              className="w-9 h-9 sm:w-11 sm:h-11 shrink-0 drop-shadow-[0_0_12px_rgba(16,185,129,0.45)] group-hover:scale-105 transition-transform duration-200"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="crest-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#10b981" />
+                  <stop offset="100%" stopColor="#059669" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M20 2.5 L35 8.5 V20.5 C35 28.8 28.6 35.1 20 38 C11.4 35.1 5 28.8 5 20.5 V8.5 Z"
+                fill="url(#crest-bg)"
+                fillOpacity="0.18"
+                stroke="#34d399"
+                strokeWidth="2"
+              />
+              {/* Inner pitch markings */}
+              <rect
+                x="11.5"
+                y="11"
+                width="17"
+                height="18"
+                rx="1.5"
+                fill="none"
+                stroke="rgba(255,255,255,0.75)"
+                strokeWidth="1.3"
+              />
+              <line
+                x1="11.5"
+                y1="20"
+                x2="28.5"
+                y2="20"
+                stroke="rgba(255,255,255,0.65)"
+                strokeWidth="1.2"
+              />
+              <circle
+                cx="20"
+                cy="20"
+                r="3.3"
+                fill="none"
+                stroke="#34d399"
+                strokeWidth="1.4"
+              />
+              <circle cx="20" cy="20" r="1.2" fill="#f59e0b" />
+            </svg>
+
+            <span className="meshmat-wordmark text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-emerald-200 to-emerald-400 bg-clip-text text-transparent">
+              MeshMat
+            </span>
+          </button>
+
+          <h1 className="text-center font-black tracking-tight leading-[1.03] text-[clamp(1.75rem,3vw,2.9rem)] text-foreground">
             {t["home.heroTitle"] ? (
               <>
                 {t["home.heroTitle"].split(",")[0]},
@@ -215,19 +294,19 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
             )}
           </h1>
 
-          <p className="text-base sm:text-lg text-muted font-normal leading-snug max-w-lg text-center">
+          <p className="text-sm sm:text-base text-muted font-normal leading-snug max-w-lg text-center">
             {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
           </p>
 
           {/* Primary Actions: 30-Day Token, 2-Hour Token, Launch Demo XI, Create Team */}
-          <div className="w-full flex flex-col items-center gap-2.5">
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <div className="w-full flex flex-col items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
               <ClickMomentum className="inline-flex">
                 <button
                   type="button"
                   data-testid="token-30d-btn"
                   onClick={() => handleTokenSession("30d")}
-                  className="h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-sm sm:text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>30-Day Token</span>
@@ -239,7 +318,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-2h-btn"
                   onClick={() => handleTokenSession("2h")}
-                  className="h-12 px-5 sm:px-6 rounded-2xl border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-2xl border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Clock className="w-4 h-4 text-amber-400" />
                   <span>2-Hour Token</span>
@@ -250,7 +329,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm sm:text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
@@ -261,7 +340,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="h-12 px-5 sm:px-6 rounded-2xl border border-border bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-2xl border border-white/10 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Users className="w-4 h-4 text-primary" />
                   <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
@@ -269,8 +348,8 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
               </ClickMomentum>
             </div>
 
-            {/* Join with Code: centered row with 48px-tall uppercase monospace input and Join button */}
-            <form onSubmit={handleInlineJoin} className="w-full max-w-md flex items-center justify-center gap-2.5">
+            {/* Join with Code: centered row with uppercase monospace input and Join button */}
+            <form onSubmit={handleInlineJoin} className="w-full max-w-md flex items-center justify-center gap-2">
               <input
                 type="text"
                 aria-label="Team join code"
@@ -281,21 +360,21 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-12 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
+                className="h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-white/10 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
               />
               <button
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length < 4}
-                className={`h-12 px-6 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
+                className={`h-11 px-5 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
                   ? "bg-primary-subtle border-primary text-primary shadow-[0_6px_20px_rgba(16,185,129,0.22)] hover:bg-primary/20 hover:-translate-y-0.5 active:scale-[0.98]"
-                  : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
+                  : "bg-surface-2 border-white/10 text-foreground hover:bg-surface-hover hover:border-primary/70"
                   }`}
               >
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-            <p className="text-sm text-muted">Codes work on this device.</p>
+            <p className="text-xs text-muted">Codes work on this device.</p>
             {joinError && (
               <p className="text-sm text-red-400 font-medium">{joinError}</p>
             )}
@@ -325,6 +404,11 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
       </motion.div>
 
       {/* Modals & Loaders */}
+      <TokenTeamPickerModal
+        duration={tokenPickerDuration}
+        onClose={() => setTokenPickerDuration(null)}
+        onStartLoading={() => setFullscreenLoading(true)}
+      />
       <CreateTeamModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}

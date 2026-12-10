@@ -1,0 +1,299 @@
+"use client";
+
+import React, { useMemo, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth, type TokenDuration } from "@/lib/auth-context";
+import { useAppStore } from "@/lib/app-store";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Button } from "@/components/ui/button";
+import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecord } from "@/lib/v2-store";
+import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
+import { Users, Plus, ArrowRight, KeyRound, Clock, Shield } from "lucide-react";
+
+interface TokenTeamPickerModalProps {
+  duration: TokenDuration | null;
+  onClose: () => void;
+  onStartLoading?: () => void;
+}
+
+interface TeamChoice {
+  id: string;
+  name: string;
+  code: string;
+  playerCount: number;
+  formation: string;
+  isDemo: boolean;
+}
+
+export function TokenTeamPickerModal({
+  duration,
+  onClose,
+  onStartLoading,
+}: TokenTeamPickerModalProps) {
+  const router = useRouter();
+  const { session, teams, activateTokenSession, createTeam } = useAuth();
+  const { setActiveTeamId } = useAppStore();
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [busyTeamId, setBusyTeamId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const teamChoices = useMemo<TeamChoice[]>(() => {
+    if (!duration) return [];
+    const activeSquad = getStoredSquad();
+    const storedSess = getStoredSession();
+    const activeId = session?.team?.id || storedSess?.team?.id || null;
+
+    const map = new Map<string, TeamChoice>();
+
+    const addRecord = (rec: LocalTeamRecord) => {
+      const id = rec.team.id;
+      const isActive = id === activeId;
+      const storedPlayers = Math.max(rec.roster?.length || 0, rec.players?.length || 0);
+      const activePlayers =
+        isActive && activeSquad
+          ? Math.max(activeSquad.roster?.length || 0, activeSquad.players?.length || 0)
+          : 0;
+      const playerCount = Math.max(storedPlayers, activePlayers);
+      const formation = rec.formation || (isActive && activeSquad?.formationId) || "4-3-3";
+      const rawCode = (rec.team_code || rec.team.code_hash || (rec.team.is_demo ? "DEMO" : "TEAM"))
+        .trim()
+        .toUpperCase();
+
+      map.set(id, {
+        id,
+        name: rec.team.name,
+        code: rawCode.slice(0, 6) || "TEAM",
+        playerCount,
+        formation,
+        isDemo: Boolean(rec.team.is_demo),
+      });
+    };
+
+    for (const rec of teams) {
+      addRecord(rec);
+    }
+
+    const activeTeam = session?.team || storedSess?.team;
+    if (activeTeam && !map.has(activeTeam.id)) {
+      const activePlayers = activeSquad
+        ? Math.max(activeSquad.roster?.length || 0, activeSquad.players?.length || 0)
+        : 0;
+      const rawCode = (activeTeam.code_hash || (activeTeam.is_demo ? "DEMO" : "TEAM"))
+        .trim()
+        .toUpperCase();
+      map.set(activeTeam.id, {
+        id: activeTeam.id,
+        name: activeTeam.name,
+        code: rawCode.slice(0, 6) || "TEAM",
+        playerCount: activePlayers,
+        formation: activeSquad?.formationId || "4-3-3",
+        isDemo: Boolean(activeTeam.is_demo),
+      });
+    }
+
+    return Array.from(map.values());
+  }, [duration, teams, session]);
+
+  useEffect(() => {
+    if (!duration) return;
+    setError(null);
+    setBusyTeamId(null);
+    setCreating(false);
+    setShowCreateForm(teamChoices.length === 0);
+  }, [duration, teamChoices.length]);
+
+  const handleSelectTeam = async (choice: TeamChoice) => {
+    if (!duration || busyTeamId || creating) return;
+    setError(null);
+    setBusyTeamId(choice.id);
+    onStartLoading?.();
+    try {
+      await activateTokenSession(duration, choice.id);
+      setActiveTeamId(choice.id);
+      onClose();
+      triggerBlueprintReveal();
+      router.push("/squad");
+    } catch (err: any) {
+      setError(err?.message || "Failed to activate session for team.");
+      setBusyTeamId(null);
+    }
+  };
+
+  const handleCreateAndActivate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!duration || creating || busyTeamId) return;
+    const trimmedTeam = teamName.trim();
+    const trimmedOwner = ownerName.trim() || "Coach";
+    if (trimmedTeam.length < 2) {
+      setError("Team name must be at least 2 characters.");
+      return;
+    }
+    setError(null);
+    setCreating(true);
+    try {
+      clearStoredSquad();
+      await createTeam(trimmedTeam, trimmedOwner, duration);
+      setTeamName("");
+      setOwnerName("");
+      onStartLoading?.();
+      onClose();
+      triggerBlueprintReveal();
+      router.push("/squad");
+    } catch (err: any) {
+      setError(err?.message || "Could not create team.");
+      setCreating(false);
+    }
+  };
+
+  const is2h = duration === "2h";
+
+  return (
+    <BottomSheet
+      isOpen={Boolean(duration)}
+      onClose={onClose}
+      title="Select Team for Your Session"
+      description={
+        is2h
+          ? "Choose an existing team or create a fresh squad for your 2-Hour Token."
+          : "Choose an existing team or create a fresh squad for your 30-Day Token."
+      }
+    >
+      <div data-testid="token-team-picker-modal" className="space-y-4">
+        {/* Token window indicator */}
+        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs font-mono tabular-nums">
+          <span className="inline-flex items-center gap-1.5 text-muted">
+            {is2h ? (
+              <Clock className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
+            )}
+            <span>Session Window</span>
+          </span>
+          <span className={is2h ? "font-bold text-amber-300" : "font-bold text-emerald-300"}>
+            {is2h ? "2-Hour Token (2h)" : "30-Day Token (30d)"}
+          </span>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs text-rose-300">
+            {error}
+          </div>
+        )}
+
+        {/* Saved teams list */}
+        {teamChoices.length > 0 ? (
+          <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+            {teamChoices.map((choice) => {
+              const isBusy = busyTeamId === choice.id;
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  data-testid={`session-team-option-${choice.id}`}
+                  disabled={Boolean(busyTeamId) || creating}
+                  onClick={() => void handleSelectTeam(choice)}
+                  className="w-full text-left p-3 rounded-xl bg-surface-2 hover:bg-surface-hover border border-white/10 hover:border-primary/60 transition-all flex items-center justify-between gap-3 group cursor-pointer disabled:opacity-50"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Shield className="w-4 h-4 text-primary shrink-0" />
+                      <span className="font-bold text-sm text-foreground truncate">
+                        {choice.name}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/10 text-[11px] font-mono tabular-nums font-bold text-emerald-300 shrink-0">
+                        {choice.code}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-muted font-mono tabular-nums pl-6">
+                      <span>{choice.playerCount} players</span>
+                      <span>•</span>
+                      <span>{choice.formation}</span>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-3.5 rounded-xl bg-surface-2/60 border border-white/10 text-xs text-muted flex items-center gap-2.5">
+            <Users className="w-4 h-4 text-primary shrink-0" />
+            <span>No saved teams found on this device yet. Create a new team below to start.</span>
+          </div>
+        )}
+
+        {/* Prominent + Create New Team option & inline form */}
+        {!showCreateForm ? (
+          <button
+            type="button"
+            data-testid="token-modal-create-team-btn"
+            onClick={() => {
+              setError(null);
+              setShowCreateForm(true);
+            }}
+            className="w-full h-11 px-4 rounded-xl border border-dashed border-primary/50 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>+ Create New Team</span>
+          </button>
+        ) : (
+          <form
+            data-testid="token-modal-create-form"
+            onSubmit={handleCreateAndActivate}
+            className="p-3.5 rounded-xl bg-surface-2 border border-white/10 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create New Team</span>
+              </span>
+              {teamChoices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm(false)}
+                  className="text-xs text-muted hover:text-foreground cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                required
+                data-testid="token-modal-team-name"
+                placeholder="Team name (e.g. Rovers FC)"
+                value={teamName}
+                onChange={(e) => setTeamName(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
+              />
+              <input
+                type="text"
+                data-testid="token-modal-owner-name"
+                placeholder="Your name (optional)"
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={creating}
+              disabled={Boolean(busyTeamId) || teamName.trim().length < 2}
+              data-testid="token-modal-create-submit"
+              className="w-full h-11 font-black rounded-xl gap-2"
+            >
+              <span>Create &amp; Start {is2h ? "2h" : "30d"} Session</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </form>
+        )}
+      </div>
+    </BottomSheet>
+  );
+}

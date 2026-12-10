@@ -128,6 +128,7 @@ import {
   SkipBack,
   SkipForward,
   Square,
+  Crosshair,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -844,6 +845,8 @@ export default function SimulatePage() {
   const [hoveredGoal, setHoveredGoal] = useState(false);
   const [blockedDefenderId, setBlockedDefenderId] = useState<string | null>(null);
   const [shotTooltipOpen, setShotTooltipOpen] = useState(false);
+  const [goalPulse, setGoalPulse] = useState(false);
+  const goalPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ballOuterRef = useRef<HTMLDivElement>(null);
   const ballSvgRef = useRef<SVGSVGElement>(null);
   const ballAngleRef = useRef<number>(0);
@@ -1196,6 +1199,11 @@ export default function SimulatePage() {
       clearTimeout(shotAnimTimerRef.current);
       shotAnimTimerRef.current = null;
     }
+    if (goalPulseTimerRef.current) {
+      clearTimeout(goalPulseTimerRef.current);
+      goalPulseTimerRef.current = null;
+    }
+    setGoalPulse(false);
     clearManualPass();
     clearRecordedPlay();
     const emptyUndo = clearUndoStack();
@@ -1306,6 +1314,11 @@ export default function SimulatePage() {
       clearTimeout(shotAnimTimerRef.current);
       shotAnimTimerRef.current = null;
     }
+    if (goalPulseTimerRef.current) {
+      clearTimeout(goalPulseTimerRef.current);
+      goalPulseTimerRef.current = null;
+    }
+    setGoalPulse(false);
     if (interceptionRafRef.current !== null) {
       cancelAnimationFrame(interceptionRafRef.current);
       interceptionRafRef.current = null;
@@ -1887,6 +1900,12 @@ export default function SimulatePage() {
     setShotResult({ outcome, chance: chancePct });
     if (outcome === "goal") {
       setOwnScore((s) => s + 1);
+      if (goalPulseTimerRef.current) clearTimeout(goalPulseTimerRef.current);
+      setGoalPulse(true);
+      goalPulseTimerRef.current = setTimeout(() => {
+        setGoalPulse(false);
+        goalPulseTimerRef.current = null;
+      }, 1150);
     }
 
     const nextOwnScore = outcome === "goal" ? ownScore + 1 : ownScore;
@@ -4128,7 +4147,7 @@ export default function SimulatePage() {
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
-                  className="px-2 lg:px-1.5 py-0.5 rounded-badge bg-surface-2 border border-border text-xs font-mono font-black flex items-center gap-1 whitespace-nowrap"
+                  className="px-2 lg:px-1.5 py-0.5 rounded-badge bg-surface-2 border border-border text-xs font-mono tabular-nums font-black flex items-center gap-1 whitespace-nowrap"
                 >
                   <span className="text-accent">{t["simulate.own"] || "Own"}</span>
                   <span className="text-foreground">{displayOwnScore}</span>
@@ -4151,7 +4170,7 @@ export default function SimulatePage() {
                 >
                   {t["simulate.resetScore"] || "Reset score"}
                 </button>
-                <span className="text-xs font-mono text-muted whitespace-nowrap">
+                <span className="text-xs font-mono tabular-nums text-muted whitespace-nowrap">
                   Step {isReplayMode ? replayCursor : currentStepIdx + 1} of {isReplayMode ? recordedPlay.steps.length : steps.length || 1}
                 </span>
                 <div className="flex items-center gap-1">
@@ -4203,6 +4222,7 @@ export default function SimulatePage() {
             >
               <div
                 data-testid="sim-pitch"
+                data-goal-pulse={goalPulse ? "true" : "false"}
                 data-last-pass-mode={sequenceHistory[sequenceHistory.length - 1]?.passMode ?? ""}
                 data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
                 data-last-pass-chance={lastPassChancePct ?? ""}
@@ -4210,7 +4230,8 @@ export default function SimulatePage() {
                 data-replay-step={isReplayMode ? String(replayCursor) : undefined}
                 data-replay-outcome={isReplayMode ? (activeReplayStep?.outcome ?? "initial") : undefined}
                 className={cn(
-                  "relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none",
+                  "relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none transition-colors",
+                  goalPulse && !prefersReducedMotion && "animate-goal-border-pulse",
                   !simPitchSize && "w-full aspect-[68/105] sm:aspect-[105/68]"
                 )}
                 data-eval-ms={isHydrated ? laneEvalMemo.evalMs.toFixed(3) : undefined}
@@ -4665,17 +4686,13 @@ export default function SimulatePage() {
                       </g>
                     )}
 
-                    {/* Aiming Line while dragging ball */}
-                    {isDraggingBall && ballHolder && dragPos && (() => {
+                    {/* Aiming Line while dragging ball (skip when hoveredGoal: rendered by precision shoot vector overlay) */}
+                    {isDraggingBall && ballHolder && dragPos && !hoveredGoal && (() => {
                       const hoveredOpt = hoveredTargetId ? dragOptionsMap.get(hoveredTargetId) : undefined;
                       const previewTier = hoveredOpt
                         ? PASS_TIER_COLORS[RISK_TIER_TO_LEVEL[hoveredOpt.evaluation.riskTier]]
                         : null;
-                      const previewStroke = hoveredGoal
-                        ? "#ffffff"
-                        : previewTier
-                          ? previewTier.stroke
-                          : "#fbbf24";
+                      const previewStroke = previewTier ? previewTier.stroke : "#fbbf24";
                       const pitchW = simPitchSize?.width ?? (isPortrait ? 361 : 821);
                       const pitchH = simPitchSize?.height ?? (isPortrait ? 557 : 531);
                       const dragArrow = computeSvgLaneArrow({
@@ -4773,81 +4790,180 @@ export default function SimulatePage() {
                         />
                       );
                     })()}
-
-                    {/* Shoot Option: Goal-ward white dashed lane + chance pill */}
-                    {!isReplayMode && shotMetrics && ballHolder && !isShooting && !shotBallTarget && !isPlayEnded && (
-                      <g
-                        onMouseEnter={() => setShotTooltipOpen(true)}
-                        onMouseLeave={() => setShotTooltipOpen(false)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleTakeShot();
-                        }}
-                        className="cursor-pointer"
-                        data-testid="shoot-option"
-                        aria-label={`Shoot, ${shotMetrics.chance}%, ${shotMetrics.riskTier}`}
-                      >
-                        <line
-                          x1={ballHolder.x}
-                          y1={ballHolder.y}
-                          x2={98.2}
-                          y2={50}
-                          stroke="#ffffff"
-                          strokeWidth="1.05"
-                          strokeDasharray="2.2,1.4"
-                          opacity={0.95}
-                        />
-                        {/* Goal Icon at target */}
-                        <g transform="translate(95.5, 47)">
-                          <rect
-                            x="0"
-                            y="0"
-                            width="4"
-                            height="6"
-                            rx="0.6"
-                            fill="rgba(15,23,42,0.85)"
-                            stroke="#ffffff"
-                            strokeWidth="0.5"
-                          />
-                          <line x1="1.3" y1="0" x2="1.3" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
-                          <line x1="2.7" y1="0" x2="2.7" y2="6" stroke="#ffffff" strokeWidth="0.25" opacity="0.6" />
-                        </g>
-                        {/* Chance Pill */}
-                        {(() => {
-                          const mx = (ballHolder.x + 98.2) / 2;
-                          const my = (ballHolder.y + 50) / 2;
-                          return (
-                            <g transform={isPortrait ? `rotate(90 ${mx} ${my})` : undefined}>
-                              <rect
-                                x={mx - (scenarioMode === "free_kick" ? 13 : 8.5)}
-                                y={my - 2.3}
-                                width={scenarioMode === "free_kick" ? 26 : 17}
-                                height="4.6"
-                                rx="2.3"
-                                fill="rgba(15, 23, 42, 0.95)"
-                                stroke="#ffffff"
-                                strokeWidth="0.45"
-                              />
-                              <text
-                                x={mx}
-                                y={my + 0.75}
-                                fill="#ffffff"
-                                fontSize={scenarioMode === "free_kick" ? "1.85" : "2.1"}
-                                fontWeight="bold"
-                                textAnchor="middle"
-                                className="font-mono select-none"
-                              >
-                                {scenarioMode === "free_kick"
-                                  ? `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}% · EV ${shotMetrics.expectedValue.toFixed(2)}`
-                                  : `${t["simulate.shoot"] || "Shoot"} ${shotMetrics.chance}%`}
-                              </text>
-                            </g>
-                          );
-                        })()}
-                      </g>
-                    )}
                   </g>
                 </svg>
+
+                {/* Precision Needle Shoot Vector & Goal-Mouth Target Reticle (Pixel-space SVG + Dark-Glass Pill) */}
+                {!isReplayMode &&
+                  shotMetrics &&
+                  ballHolder &&
+                  !isShooting &&
+                  !shotBallTarget &&
+                  !isPlayEnded &&
+                  (!isDraggingBall || hoveredGoal) && (() => {
+                    const isDragPreviewShoot = isDraggingBall && hoveredGoal;
+                    const pitchW = simPitchSize?.width ?? (isPortrait ? 361 : 821);
+                    const pitchH = simPitchSize?.height ?? (isPortrait ? 557 : 531);
+                    const goalLogical = { x: 98.2, y: 50 };
+                    const shooterDisp = toDisplayCoords(ballHolder.x, ballHolder.y, isPortrait);
+                    const goalDisp = toDisplayCoords(goalLogical.x, goalLogical.y, isPortrait);
+
+                    const sx = (shooterDisp.x / 100) * pitchW;
+                    const sy = (shooterDisp.y / 100) * pitchH;
+                    const gx = (goalDisp.x / 100) * pitchW;
+                    const gy = (goalDisp.y / 100) * pitchH;
+
+                    const dx = gx - sx;
+                    const dy = gy - sy;
+                    const dist = Math.hypot(dx, dy);
+                    const ux = dist > 1e-6 ? dx / dist : 1;
+                    const uy = dist > 1e-6 ? dy / dist : 0;
+
+                    const tokenRadiusPx = Math.min(46, Math.max(24, 0.045 * pitchW)) / 2 + 2;
+                    const startTrim = dist > tokenRadiusPx + 14 ? tokenRadiusPx : 0;
+                    const endTrim = dist > 14 ? 4 : 0;
+                    const x1 = sx + ux * startTrim;
+                    const y1 = sy + uy * startTrim;
+                    const x2 = gx - ux * endTrim;
+                    const y2 = gy - uy * endTrim;
+
+                    const midPctX = (shooterDisp.x + goalDisp.x) / 2;
+                    const midPctY = (shooterDisp.y + goalDisp.y) / 2;
+
+                    return (
+                      <>
+                        <svg
+                          className="absolute inset-0 w-full h-full pointer-events-none z-[18]"
+                          viewBox={`0 0 ${pitchW} ${pitchH}`}
+                          preserveAspectRatio="none"
+                        >
+                          <defs>
+                            <linearGradient
+                              id="shoot-laser-grad"
+                              gradientUnits="userSpaceOnUse"
+                              x1={x1}
+                              y1={y1}
+                              x2={x2}
+                              y2={y2}
+                            >
+                              <stop offset="0%" stopColor="#f43f5e" />
+                              <stop offset="100%" stopColor="#f59e0b" />
+                            </linearGradient>
+                            <marker
+                              id="shoot-needle-head"
+                              viewBox="0 0 14 14"
+                              refX="12"
+                              refY="7"
+                              markerWidth="10"
+                              markerHeight="10"
+                              orient="auto"
+                            >
+                              <path d="M 0 2.5 L 13 7 L 0 11.5 L 3.2 7 Z" fill="#f59e0b" />
+                            </marker>
+                          </defs>
+
+                          {/* Subtle goal mouth frame highlight */}
+                          {!isDragPreviewShoot && (
+                            <line
+                              x1={x1}
+                              y1={y1}
+                              x2={x2}
+                              y2={y2}
+                              stroke="transparent"
+                              strokeWidth={16}
+                              className="pointer-events-auto cursor-pointer"
+                              onMouseEnter={() => setShotTooltipOpen(true)}
+                              onMouseLeave={() => setShotTooltipOpen(false)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleTakeShot();
+                              }}
+                            />
+                          )}
+
+                          {/* Razor-thin 1.5px crimson-to-amber laser */}
+                          <line
+                            data-testid="shoot-laser-line"
+                            x1={x1}
+                            y1={y1}
+                            x2={x2}
+                            y2={y2}
+                            stroke="url(#shoot-laser-grad)"
+                            strokeWidth={1.5}
+                            strokeDasharray={isDragPreviewShoot ? "5 3" : undefined}
+                            markerEnd="url(#shoot-needle-head)"
+                            style={{ filter: "drop-shadow(0 0 4px rgba(244,63,94,0.65))" }}
+                          />
+
+                          {/* Goal-mouth 10px concentric target reticle + 4 hairline tick marks */}
+                          <g
+                            data-testid="shoot-target-reticle"
+                            className={isDragPreviewShoot ? undefined : "pointer-events-auto cursor-pointer"}
+                            onMouseEnter={isDragPreviewShoot ? undefined : () => setShotTooltipOpen(true)}
+                            onMouseLeave={isDragPreviewShoot ? undefined : () => setShotTooltipOpen(false)}
+                            onClick={
+                              isDragPreviewShoot
+                                ? undefined
+                                : (e) => {
+                                    e.stopPropagation();
+                                    handleTakeShot();
+                                  }
+                            }
+                          >
+                            <circle cx={gx} cy={gy} r={14} fill="transparent" />
+                            <circle
+                              cx={gx}
+                              cy={gy}
+                              r={5}
+                              fill="rgba(244, 63, 94, 0.10)"
+                              stroke="#f59e0b"
+                              strokeWidth={1}
+                            />
+                            <circle
+                              cx={gx}
+                              cy={gy}
+                              r={2.2}
+                              fill="none"
+                              stroke="#f43f5e"
+                              strokeWidth={0.9}
+                            />
+                            <circle cx={gx} cy={gy} r={0.9} fill="#f59e0b" />
+                            <line x1={gx} y1={gy - 8.5} x2={gx} y2={gy - 4} stroke="#f59e0b" strokeWidth={0.9} />
+                            <line x1={gx} y1={gy + 4} x2={gx} y2={gy + 8.5} stroke="#f59e0b" strokeWidth={0.9} />
+                            <line x1={gx - 8.5} y1={gy} x2={gx - 4} y2={gy} stroke="#f59e0b" strokeWidth={0.9} />
+                            <line x1={gx + 4} y1={gy} x2={gx + 8.5} y2={gy} stroke="#f59e0b" strokeWidth={0.9} />
+                          </g>
+                        </svg>
+
+                        {/* Compact Dark-Glass Shoot X% Pill */}
+                        {!isDragPreviewShoot && (
+                          <button
+                            type="button"
+                            data-testid="shoot-option"
+                            aria-label={`Shoot, ${shotMetrics.chance}%, ${shotMetrics.riskTier}`}
+                            onMouseEnter={() => setShotTooltipOpen(true)}
+                            onMouseLeave={() => setShotTooltipOpen(false)}
+                            onFocus={() => setShotTooltipOpen(true)}
+                            onBlur={() => setShotTooltipOpen(false)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTakeShot();
+                            }}
+                            style={{
+                              left: `${midPctX}%`,
+                              top: `${midPctY}%`,
+                            }}
+                            className="absolute z-[26] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 whitespace-nowrap bg-zinc-950/90 border border-rose-500/70 text-amber-300 text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full shadow-lg hover:border-amber-400 hover:text-amber-200 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                          >
+                            <Crosshair className="w-3 h-3 text-rose-400 shrink-0" aria-hidden="true" />
+                            <span>
+                              {t["simulate.shoot"] || "Shoot"} {shotMetrics.chance}%
+                            </span>
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
 
                 {/* Lane Tooltip (Hover, Focus, or Tap; viewport & pitch edge clamped) */}
                 {activeTooltipInfo && (

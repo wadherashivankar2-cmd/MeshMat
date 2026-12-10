@@ -204,13 +204,22 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative flex min-h-screen w-full bg-background text-foreground">
-        {/* Subtle Architectural Tactical Grid + Emerald Radial Spotlight */}
+        {/* Top-center emerald stadium radial glow */}
+        <div
+          className="pointer-events-none fixed inset-0 z-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse at 50% 0%, rgba(16,185,129,0.12), transparent 65%)",
+          }}
+          aria-hidden="true"
+        />
+        {/* Subtle Architectural Tactical Grid */}
         <div
           className="pointer-events-none fixed inset-0 z-0 opacity-[0.35]"
           style={{
             backgroundImage:
-              "radial-gradient(ellipse 65% 45% at 50% 0%, rgba(16, 185, 129, 0.12), transparent 70%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
-            backgroundSize: "100% 100%, 48px 48px, 48px 48px",
+              "linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
+            backgroundSize: "48px 48px, 48px 48px",
           }}
           aria-hidden="true"
         />
