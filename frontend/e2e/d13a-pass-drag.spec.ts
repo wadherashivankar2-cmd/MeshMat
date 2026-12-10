@@ -5,6 +5,8 @@ async function dragBallTo(page: Page, targetTestId: string) {
   const target = page.getByTestId(targetTestId);
   await expect(ball).toBeVisible({ timeout: 15_000 });
   await expect(target).toBeVisible({ timeout: 15_000 });
+  await target.scrollIntoViewIfNeeded();
+  await ball.scrollIntoViewIfNeeded();
 
   const ballBox = await ball.boundingBox();
   const targetBox = await target.boundingBox();

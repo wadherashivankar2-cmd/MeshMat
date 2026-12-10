@@ -829,6 +829,7 @@ export default function SimulatePage() {
   // Manual interactive pass & drag-and-drop state
   const [passTypeMode, setPassTypeMode] = useState<"auto" | "feet" | "through">("auto");
   const [isDraggingBall, setIsDraggingBall] = useState<boolean>(false);
+  const isDraggingBallRef = useRef<boolean>(false);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [throughTargetId, setThroughTargetId] = useState<string | null>(null);
@@ -3724,6 +3725,7 @@ export default function SimulatePage() {
 
   const finishBallDrag = useCallback(
     (clientX?: number, clientY?: number) => {
+      isDraggingBallRef.current = false;
       setIsDraggingBall(false);
       const fromId = selectedPasserId || ballHolder?.id;
       const coords =
@@ -3793,17 +3795,18 @@ export default function SimulatePage() {
     }
     setIsReturning(false);
     setSelectedPasserId(null);
+    isDraggingBallRef.current = true;
     setIsDraggingBall(true);
     updateDragCoordinates(e.clientX, e.clientY);
   };
 
   const handleBallPointerMove = (e: React.PointerEvent) => {
-    if (!isDraggingBall) return;
+    if (!isDraggingBallRef.current) return;
     updateDragCoordinates(e.clientX, e.clientY);
   };
 
   const handleBallPointerUp = (e: React.PointerEvent) => {
-    if (!isDraggingBall) return;
+    if (!isDraggingBallRef.current) return;
     e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
@@ -3812,7 +3815,7 @@ export default function SimulatePage() {
   };
 
   const handleBallPointerCancel = (e: React.PointerEvent) => {
-    if (!isDraggingBall) return;
+    if (!isDraggingBallRef.current) return;
     e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
@@ -3821,17 +3824,17 @@ export default function SimulatePage() {
   };
 
   const handlePitchPointerMove = (e: React.PointerEvent) => {
-    if (!isDraggingBall) return;
+    if (!isDraggingBallRef.current) return;
     updateDragCoordinates(e.clientX, e.clientY);
   };
 
   const handlePitchPointerUp = (e: React.PointerEvent) => {
-    if (!isDraggingBall) return;
+    if (!isDraggingBallRef.current) return;
     finishBallDrag(e.clientX, e.clientY);
   };
 
   const handlePitchPointerCancel = () => {
-    if (!isDraggingBall) return;
+    if (!isDraggingBallRef.current) return;
     finishBallDrag();
   };
 
