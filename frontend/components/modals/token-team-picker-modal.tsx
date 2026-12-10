@@ -8,7 +8,8 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecord } from "@/lib/v2-store";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
-import { Users, Plus, ArrowRight, KeyRound, Clock, Shield } from "lucide-react";
+import { Users, Plus, ArrowRight, KeyRound, Clock, Shield, Check } from "lucide-react";
+import { TeamQrPass } from "@/components/modals/team-qr-pass";
 
 interface TokenTeamPickerModalProps {
   duration: TokenDuration | null;
@@ -39,6 +40,7 @@ export function TokenTeamPickerModal({
   const [ownerName, setOwnerName] = useState("");
   const [busyTeamId, setBusyTeamId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [createdTeam, setCreatedTeam] = useState<{ name: string; code: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const teamChoices = useMemo<TeamChoice[]>(() => {
@@ -103,6 +105,7 @@ export function TokenTeamPickerModal({
     setError(null);
     setBusyTeamId(null);
     setCreating(false);
+    setCreatedTeam(null);
     setShowCreateForm(teamChoices.length === 0);
   }, [duration, teamChoices.length]);
 
@@ -136,17 +139,23 @@ export function TokenTeamPickerModal({
     setCreating(true);
     try {
       clearStoredSquad();
-      await createTeam(trimmedTeam, trimmedOwner, duration);
+      const res = await createTeam(trimmedTeam, trimmedOwner, duration);
       setTeamName("");
       setOwnerName("");
-      onStartLoading?.();
-      onClose();
-      triggerBlueprintReveal();
-      router.push("/squad");
+      setCreating(false);
+      setCreatedTeam({ name: trimmedTeam, code: res.team_code });
     } catch (err: any) {
       setError(err?.message || "Could not create team.");
       setCreating(false);
     }
+  };
+
+  const handleEnterCreatedSquad = () => {
+    setCreatedTeam(null);
+    onStartLoading?.();
+    onClose();
+    triggerBlueprintReveal();
+    router.push("/squad");
   };
 
   const is2h = duration === "2h";
@@ -184,7 +193,40 @@ export function TokenTeamPickerModal({
           </div>
         )}
 
-        {/* Saved teams list */}
+        {createdTeam ? (
+          <div data-testid="token-modal-created-view" className="space-y-3.5">
+            <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                <Check className="w-4 h-4" />
+                <span>Team Created • {createdTeam.name}</span>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs font-mono text-muted">Team Access Code</span>
+                <span
+                  data-testid="token-modal-created-code"
+                  className="text-2xl font-mono font-black tracking-widest text-emerald-300"
+                >
+                  {createdTeam.code}
+                </span>
+              </div>
+            </div>
+
+            <TeamQrPass teamName={createdTeam.name} teamCode={createdTeam.code} />
+
+            <Button
+              type="button"
+              variant="primary"
+              data-testid="token-modal-enter-squad-btn"
+              onClick={handleEnterCreatedSquad}
+              className="w-full h-11 font-black rounded-xl gap-2"
+            >
+              <span>Enter Squad Workspace</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
+        ) : (
+          <>
+            {/* Saved teams list */}
         {teamChoices.length > 0 ? (
           <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
             {teamChoices.map((choice) => {
@@ -292,6 +334,8 @@ export function TokenTeamPickerModal({
               <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
+        )}
+          </>
         )}
       </div>
     </BottomSheet>

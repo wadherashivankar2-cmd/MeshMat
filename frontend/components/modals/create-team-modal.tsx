@@ -8,6 +8,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Copy, Check, ShieldAlert, ArrowRight, Sparkles, Globe } from "lucide-react";
+import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import { LanguageSelector } from "@/components/language-selector";
 import { api } from "@/lib/api";
 import { clearStoredSquad } from "@/lib/v2-store";
@@ -157,6 +158,9 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               </Button>
             </div>
           </div>
+
+          {/* On-Demand Team Join QR Code & Downloadable Pass */}
+          <TeamQrPass teamName={teamName.trim() || "MeshMat Squad"} teamCode={createdInfo.team_code} />
 
           <Button variant="primary" className="w-full gap-2 mt-2" onClick={handleFinish}>
             <span>{t["createTeam.enterAppBtn"] || "Enter Squad Workspace"}</span>

@@ -131,6 +131,7 @@ import {
   Crosshair,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DetailedParticleFootball } from "@/components/ui/detailed-football";
 
 type SimScenarioMode = "open_play" | "throw_in" | "free_kick";
 type SimPlaystyle = "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
@@ -847,6 +848,12 @@ export default function SimulatePage() {
   const [shotTooltipOpen, setShotTooltipOpen] = useState(false);
   const [goalPulse, setGoalPulse] = useState(false);
   const goalPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [goalCelebration, setGoalCelebration] = useState<{
+    active: boolean;
+    fading: boolean;
+    chance: number;
+  } | null>(null);
+  const goalCelebrationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const ballOuterRef = useRef<HTMLDivElement>(null);
   const ballSvgRef = useRef<SVGSVGElement>(null);
   const ballAngleRef = useRef<number>(0);
@@ -1204,6 +1211,9 @@ export default function SimulatePage() {
       goalPulseTimerRef.current = null;
     }
     setGoalPulse(false);
+    goalCelebrationTimersRef.current.forEach((t) => clearTimeout(t));
+    goalCelebrationTimersRef.current = [];
+    setGoalCelebration(null);
     clearManualPass();
     clearRecordedPlay();
     const emptyUndo = clearUndoStack();
@@ -1319,6 +1329,9 @@ export default function SimulatePage() {
       goalPulseTimerRef.current = null;
     }
     setGoalPulse(false);
+    goalCelebrationTimersRef.current.forEach((t) => clearTimeout(t));
+    goalCelebrationTimersRef.current = [];
+    setGoalCelebration(null);
     if (interceptionRafRef.current !== null) {
       cancelAnimationFrame(interceptionRafRef.current);
       interceptionRafRef.current = null;
@@ -1906,6 +1919,17 @@ export default function SimulatePage() {
         setGoalPulse(false);
         goalPulseTimerRef.current = null;
       }, 1150);
+
+      goalCelebrationTimersRef.current.forEach((t) => clearTimeout(t));
+      goalCelebrationTimersRef.current = [];
+      setGoalCelebration({ active: true, fading: false, chance: chancePct });
+      const fadeTimer = setTimeout(() => {
+        setGoalCelebration((prev) => (prev ? { ...prev, fading: true } : null));
+      }, 1800);
+      const clearTimer = setTimeout(() => {
+        setGoalCelebration(null);
+      }, 2250);
+      goalCelebrationTimersRef.current = [fadeTimer, clearTimer];
     }
 
     const nextOwnScore = outcome === "goal" ? ownScore + 1 : ownScore;
@@ -5912,6 +5936,46 @@ export default function SimulatePage() {
               >
                 Load Demo
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Huge 3D Detailed Particle Football Goal Celebration Overlay */}
+      {goalCelebration?.active && (
+        <div
+          data-testid="goal-celebration-overlay"
+          aria-live="polite"
+          className={cn(
+            "pointer-events-none fixed inset-0 z-40 flex items-center justify-center transition-all duration-500 ease-out",
+            goalCelebration.fading
+              ? "opacity-0 scale-110"
+              : "opacity-100 scale-100 animate-in zoom-in-75 fade-in duration-300"
+          )}
+        >
+          <div className="relative flex flex-col items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="absolute w-64 h-64 rounded-full border-2 border-emerald-400/70 shadow-[0_0_45px_rgba(16,185,129,0.55)] animate-ping"
+              style={{ animationDuration: "1.4s" }}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute w-56 h-56 rounded-full bg-emerald-500/15 blur-2xl"
+            />
+            <DetailedParticleFootball
+              size={200}
+              spinSpeed={2.2}
+              outerHalo
+              glow={1.3}
+              className="relative z-10 drop-shadow-[0_16px_40px_rgba(16,185,129,0.45)]"
+            />
+            <div className="relative z-20 -mt-3 px-5 py-1.5 rounded-full bg-slate-950/90 border border-emerald-400/80 shadow-[0_0_24px_rgba(16,185,129,0.55)] backdrop-blur-md flex items-center gap-2.5">
+              <span className="text-lg font-black tracking-widest text-emerald-300 font-mono">
+                GOAL!
+              </span>
+              <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
+                {goalCelebration.chance}% xG
+              </span>
             </div>
           </div>
         </div>

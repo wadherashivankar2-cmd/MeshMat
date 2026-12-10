@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { api, MemberInfo, PlayerRole, SessionData, TeamInfo } from "./api";
 import {
   getStoredSession,
@@ -191,6 +192,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const handledJoinRef = useRef<string | null>(null);
   const [session, setSession] = useState<SessionData | null>(null);
   const [tokenMeta, setTokenMeta] = useState<SessionTokenMeta | null>(null);
   const [teams, setTeams] = useState<LocalTeamRecord[]>([]);
@@ -282,6 +286,83 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshSession();
   }, []);
+
+  // Auto-join deep-link: /?join=CODE or /squad?join=CODE
+  useEffect(() => {
+    if (!hydrated || typeof window === "undefined") return;
+    if (pathname !== "/" && pathname !== "/squad") return;
+
+    const params = new URLSearchParams(window.location.search);
+    const rawJoin = params.get("join")?.trim().toUpperCase();
+    if (!rawJoin || rawJoin.length < 3) return;
+    if (handledJoinRef.current === rawJoin) return;
+    handledJoinRef.current = rawJoin;
+
+    let cancelled = false;
+    const runDeepLinkJoin = async () => {
+      try {
+        await joinTeam(rawJoin, "Player");
+      } catch {
+        const allTeams = getStoredTeams();
+        const localMatch = allTeams.find(
+          (t) =>
+            (t.team_code || t.team.code_hash || "").trim().toUpperCase() === rawJoin
+        );
+        if (localMatch) {
+          await switchActiveTeam(localMatch.team.id);
+          if (!getStoredTokenMeta()) {
+            persistTokenMeta(generateSessionToken("30d"));
+          }
+        } else {
+          const nowIso = new Date().toISOString();
+          const meta = generateSessionToken("30d");
+          const teamId = `team_${rawJoin.toLowerCase()}`;
+          const nextTeam: TeamInfo = {
+            id: teamId,
+            name: `Squad ${rawJoin}`,
+            code_hash: rawJoin,
+            is_demo: false,
+            created_at: nowIso,
+          };
+          const nextMember: MemberInfo = {
+            id: `member_${rawJoin.toLowerCase()}`,
+            team_id: teamId,
+            display_name: "Player",
+            role: "player",
+            created_at: nowIso,
+          };
+          saveStoredTeam({
+            team: nextTeam,
+            team_code: rawJoin,
+            recovery_key: "",
+            owner_name: "Player",
+            format: "11v11",
+            formation: "4-3-3",
+            updatedAt: nowIso,
+          });
+          setStoredSession({
+            team: nextTeam,
+            member: nextMember,
+            token: meta.token,
+          });
+          persistTokenMeta(meta);
+          syncTeamsList();
+          setSession({ team: nextTeam, member: nextMember, token: meta.token });
+        }
+      }
+      if (cancelled) return;
+      if (pathname === "/") {
+        router.replace("/squad");
+      } else {
+        window.history.replaceState({}, "", "/squad");
+      }
+    };
+
+    void runDeepLinkJoin();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, pathname, router]);
 
   const createTeam = async (teamName: string, ownerDisplayName: string, duration: TokenDuration = "30d") => {
     setError(null);

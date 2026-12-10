@@ -60,6 +60,9 @@ test.describe("D42 Precision Shoot Vector, Token Team Picker, Keepy-Uppy MeshMat
     await page.getByTestId("token-modal-team-name").fill("Kestrel FC");
     await page.getByTestId("token-modal-owner-name").fill("Coach Maya");
     await page.getByTestId("token-modal-create-submit").click();
+    await expect(page.getByTestId("token-modal-created-view")).toBeVisible();
+    await expect(page.getByTestId("generate-team-qr-btn")).toBeVisible();
+    await page.getByTestId("token-modal-enter-squad-btn").click();
     await expect(page).toHaveURL(/\/squad/, { timeout: 15_000 });
 
     // Return to /home and click 30-Day Token -> lists Kestrel FC with code, player count, formation

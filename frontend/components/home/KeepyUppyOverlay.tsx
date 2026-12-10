@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { drawDetailedParticleFootball } from "@/components/ui/detailed-football";
 
 export interface KeepyUppyHandle {
   launchBurst: (originX: number, originY: number) => void;
@@ -19,10 +20,13 @@ interface BallEntity {
   y: number;
   vx: number;
   vy: number;
-  angle: number;
+  rx: number;
+  ry: number;
+  rz: number;
   vr: number;
   size: number;
   lastKickMs: number;
+  barrierActive: boolean;
 }
 
 interface BurstRing {
@@ -33,15 +37,25 @@ interface BurstRing {
 
 const GRAVITY_PX_S2 = 1150;
 const KICK_IMPULSE_VY = -650;
-const BALL_SIZE_PX = 44;
+const BALL_SIZE_PX = 48;
 const MAX_ACTIVE_BALLS = 12;
+const BARRIER_MAX_DY = 115;
+const BARRIER_MAX_DX = 95;
+const BARRIER_REPULSION_ACCEL = 980;
+const BARRIER_UPWARD_CUSHION_VY = -130;
 
 export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOverlay(_props, ref) {
   const [ballItems, setBallItems] = useState<Array<{ id: number; x: number; y: number; size: number }>>([]);
   const [bursts, setBursts] = useState<BurstRing[]>([]);
 
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ballsRef = useRef<BallEntity[]>([]);
   const ballElsRef = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
+    x: -9999,
+    y: -9999,
+    active: false,
+  });
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
   const nextIdRef = useRef<number>(1);
@@ -65,6 +79,76 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     );
   }, []);
 
+  const drawOverlayCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    for (let i = 0; i < ballsRef.current.length; i++) {
+      const ball = ballsRef.current[i];
+      const radius = ball.size * 0.5;
+
+      // Subtle faint emerald barrier shimmer arc under the ball when cursor barrier is active
+      if (ball.barrierActive) {
+        ctx.save();
+        const arcR = radius * 1.18;
+        const arcY = ball.y + radius * 0.35;
+        const grad = ctx.createLinearGradient(ball.x - arcR, arcY, ball.x + arcR, arcY);
+        grad.addColorStop(0, "rgba(16, 185, 129, 0)");
+        grad.addColorStop(0.5, "rgba(52, 211, 153, 0.58)");
+        grad.addColorStop(1, "rgba(16, 185, 129, 0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(ball.x, arcY, arcR, Math.PI * 0.14, Math.PI * 0.86);
+        ctx.stroke();
+
+        // Soft emerald cushion glow beneath ball
+        const glowGrad = ctx.createRadialGradient(
+          ball.x,
+          ball.y + radius * 1.05,
+          2,
+          ball.x,
+          ball.y + radius * 1.05,
+          radius * 1.25
+        );
+        glowGrad.addColorStop(0, "rgba(16, 185, 129, 0.22)");
+        glowGrad.addColorStop(1, "rgba(16, 185, 129, 0)");
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y + radius * 1.05, radius * 1.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawDetailedParticleFootball(
+        ctx,
+        ball.x,
+        ball.y,
+        radius,
+        ball.rx,
+        ball.ry,
+        ball.rz,
+        { glow: ball.barrierActive ? 1.18 : 1.0 }
+      );
+    }
+  }, []);
+
   const startLoop = useCallback(() => {
     if (rafRef.current !== null) return;
     lastTimeRef.current = performance.now();
@@ -75,14 +159,37 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
 
       const maxH = typeof window !== "undefined" ? window.innerHeight + 60 : 900;
       const maxW = typeof window !== "undefined" ? window.innerWidth : 1280;
+      const ptr = pointerRef.current;
       let removedAny = false;
 
       const surviving: BallEntity[] = [];
       for (const ball of ballsRef.current) {
         ball.vy += GRAVITY_PX_S2 * dt;
+
+        // Hover-below cursor barrier deflection
+        let barrierActive = false;
+        if (ptr.active && ptr.y > ball.y) {
+          const dy = ptr.y - ball.y;
+          const dx = Math.abs(ball.x - ptr.x);
+          if (dy <= BARRIER_MAX_DY && dx <= BARRIER_MAX_DX) {
+            barrierActive = true;
+            const dir = ball.x >= ptr.x ? 1 : -1;
+            const proximity = 1 - dy / BARRIER_MAX_DY;
+            const accel = BARRIER_REPULSION_ACCEL * (0.65 + 0.65 * proximity);
+            ball.vx = Math.max(-540, Math.min(540, ball.vx + dir * accel * dt));
+            ball.vy = Math.min(ball.vy, BARRIER_UPWARD_CUSHION_VY);
+            ball.vr += dir * 3.5 * dt;
+          }
+        }
+        ball.barrierActive = barrierActive;
+
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
-        ball.angle += ball.vr * dt;
+
+        // Realistic 3D spin coupled to horizontal & vertical motion
+        ball.ry += (ball.vx * 0.015 + ball.vr * 0.55) * dt;
+        ball.rx += (ball.vy * 0.008 + Math.abs(ball.vr) * 0.25) * dt;
+        ball.rz += ball.vr * 0.4 * dt;
 
         const half = ball.size / 2;
         if (ball.x < half + 4) {
@@ -100,7 +207,7 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
 
         const el = ballElsRef.current.get(ball.id);
         if (el) {
-          el.style.transform = `translate3d(${(ball.x - half).toFixed(1)}px, ${(ball.y - half).toFixed(1)}px, 0) rotate(${ball.angle.toFixed(1)}deg)`;
+          el.style.transform = `translate3d(${(ball.x - half).toFixed(1)}px, ${(ball.y - half).toFixed(1)}px, 0)`;
         }
         surviving.push(ball);
       }
@@ -110,6 +217,8 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
         syncBallState();
       }
 
+      drawOverlayCanvas();
+
       if (ballsRef.current.length > 0) {
         rafRef.current = requestAnimationFrame(tick);
       } else {
@@ -118,10 +227,28 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     };
 
     rafRef.current = requestAnimationFrame(tick);
-  }, [syncBallState]);
+  }, [drawOverlayCanvas, syncBallState]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      pointerRef.current.x = e.clientX;
+      pointerRef.current.y = e.clientY;
+      pointerRef.current.active = true;
+    };
+    const handlePointerLeave = () => {
+      pointerRef.current.active = false;
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("pointercancel", handlePointerLeave);
+    window.addEventListener("blur", handlePointerLeave);
+
     return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointercancel", handlePointerLeave);
+      window.removeEventListener("blur", handlePointerLeave);
       stopLoop();
       burstTimersRef.current.forEach((timer) => clearTimeout(timer));
       burstTimersRef.current.clear();
@@ -154,17 +281,20 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
       const spawned: BallEntity[] = spreads.map(([minVx, maxVx]) => {
         const vx = minVx + Math.random() * (maxVx - minVx);
         const vy = -(220 + Math.random() * 140);
-        const vr = (vx >= 0 ? 1 : -1) * (180 + Math.random() * 220);
+        const vr = (vx >= 0 ? 1 : -1) * (2.6 + Math.random() * 2.8);
         return {
           id: nextIdRef.current++,
           x: originX + (Math.random() - 0.5) * 24,
           y: originY + (Math.random() - 0.5) * 10,
           vx,
           vy,
-          angle: Math.random() * 360,
+          rx: Math.random() * Math.PI * 2,
+          ry: Math.random() * Math.PI * 2,
+          rz: Math.random() * Math.PI * 2,
           vr,
           size: BALL_SIZE_PX,
           lastKickMs: 0,
+          barrierActive: false,
         };
       });
 
@@ -199,7 +329,7 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
       const offsetX = typeof clientX === "number" && clientX > 0 ? clientX - ball.x : 0;
       ball.vy = KICK_IMPULSE_VY;
       ball.vx = Math.max(-460, Math.min(460, ball.vx * 0.45 - offsetX * 8.5 + (Math.random() - 0.5) * 60));
-      ball.vr = (ball.vx >= 0 ? 1 : -1) * (540 + Math.random() * 320);
+      ball.vr = (ball.vx >= 0 ? 1 : -1) * (7.5 + Math.random() * 4.5);
 
       spawnBurstRing(ball.x, ball.y);
       startLoop();
@@ -216,6 +346,13 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
       data-testid="keepy-uppy-overlay"
       className="fixed inset-0 z-50 pointer-events-none overflow-hidden"
     >
+      {/* 60fps 3D geodesic particle footballs & cursor barrier shimmer canvas */}
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+      />
+
       {/* Emerald burst rings on juggle kick */}
       {bursts.map((ring) => (
         <div
@@ -226,7 +363,7 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
         />
       ))}
 
-      {/* Active airborne footballs */}
+      {/* Accessible hit-target buttons synced to each 3D airborne football */}
       {ballItems.map((b) => (
         <button
           key={b.id}
@@ -254,42 +391,8 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
             transform: `translate3d(${(b.x - b.size / 2).toFixed(1)}px, ${(b.y - b.size / 2).toFixed(1)}px, 0)`,
             willChange: "transform",
           }}
-          className="absolute top-0 left-0 pointer-events-auto cursor-pointer select-none rounded-full flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        >
-          <svg
-            width={b.size}
-            height={b.size}
-            viewBox="0 0 24 24"
-            className="w-full h-full drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]"
-            aria-hidden="true"
-          >
-            <defs>
-              <radialGradient id={`juggle-shade-${b.id}`} cx="34%" cy="28%" r="72%">
-                <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="65%" stopColor="#f1f5f9" />
-                <stop offset="100%" stopColor="#94a3b8" />
-              </radialGradient>
-              <clipPath id={`juggle-clip-${b.id}`}>
-                <circle cx="12" cy="12" r="10.2" />
-              </clipPath>
-            </defs>
-            <circle cx="12" cy="12" r="10.2" fill={`url(#juggle-shade-${b.id})`} />
-            <g clipPath={`url(#juggle-clip-${b.id})`}>
-              <line x1="12" y1="8.1" x2="12" y2="2.8" stroke="#0f172a" strokeWidth="1" />
-              <line x1="15.7" y1="10.8" x2="20.8" y2="9.1" stroke="#0f172a" strokeWidth="1" />
-              <line x1="14.3" y1="15.2" x2="17.4" y2="19.7" stroke="#0f172a" strokeWidth="1" />
-              <line x1="9.7" y1="15.2" x2="6.6" y2="19.7" stroke="#0f172a" strokeWidth="1" />
-              <line x1="8.3" y1="10.8" x2="3.2" y2="9.1" stroke="#0f172a" strokeWidth="1" />
-              <polygon points="12,8.1 15.7,10.8 14.3,15.2 9.7,15.2 8.3,10.8" fill="#0f172a" />
-              <polygon points="12,2.8 15.2,1.5 13.8,-1.2 10.2,-1.2 8.8,1.5" fill="#0f172a" />
-              <polygon points="20.8,9.1 23.6,7.4 24.8,10.8 22.3,13.1" fill="#0f172a" />
-              <polygon points="17.4,19.7 21.4,18.2 22.6,21.7 19,24.2" fill="#0f172a" />
-              <polygon points="6.6,19.7 5,24.2 1.4,21.7 2.6,18.2" fill="#0f172a" />
-              <polygon points="3.2,9.1 1.7,13.1 -0.8,10.8 0.4,7.4" fill="#0f172a" />
-            </g>
-            <circle cx="12" cy="12" r="10.2" fill="none" stroke="#0f172a" strokeWidth="1.25" />
-          </svg>
-        </button>
+          className="absolute top-0 left-0 pointer-events-auto cursor-pointer select-none rounded-full bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        />
       ))}
     </div>
   );
