@@ -27,6 +27,9 @@ interface BallEntity {
   size: number;
   lastKickMs: number;
   barrierActive: boolean;
+  settledFrames: number;
+  resting: boolean;
+  onSurface: boolean;
 }
 
 interface BurstRing {
@@ -38,17 +41,22 @@ interface BurstRing {
 const GRAVITY_PX_S2 = 1150;
 const KICK_IMPULSE_VY = -650;
 const BALL_SIZE_PX = 48;
-const MAX_ACTIVE_BALLS = 12;
 const BARRIER_MAX_DY = 115;
 const BARRIER_MAX_DX = 95;
 const BARRIER_REPULSION_ACCEL = 980;
 const BARRIER_UPWARD_CUSHION_VY = -130;
+const BALL_RESTITUTION = 0.72;
+const SETTLE_SPEED_THRESHOLD = 38;
+const SETTLE_FRAMES_REQUIRED = 14;
+const WAKE_CURSOR_RADIUS = 95;
+const SPRITE_FRAMES = 36;
 
 export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOverlay(_props, ref) {
   const [ballItems, setBallItems] = useState<Array<{ id: number; x: number; y: number; size: number }>>([]);
   const [bursts, setBursts] = useState<BurstRing[]>([]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const spriteCacheRef = useRef<HTMLCanvasElement[] | null>(null);
   const ballsRef = useRef<BallEntity[]>([]);
   const ballElsRef = useRef<Map<number, HTMLButtonElement>>(new Map());
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
@@ -81,6 +89,36 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     );
   }, []);
 
+  const getSpriteCache = useCallback((size: number, dpr: number): HTMLCanvasElement[] => {
+    if (spriteCacheRef.current) return spriteCacheRef.current;
+    const pad = 4;
+    const frameDim = size + pad * 2;
+    const frames: HTMLCanvasElement[] = [];
+    for (let i = 0; i < SPRITE_FRAMES; i++) {
+      const c = document.createElement("canvas");
+      c.width = Math.round(frameDim * dpr);
+      c.height = Math.round(frameDim * dpr);
+      const cctx = c.getContext("2d");
+      if (cctx) {
+        cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const angle = (i / SPRITE_FRAMES) * Math.PI * 2;
+        drawDetailedParticleFootball(
+          cctx,
+          frameDim / 2,
+          frameDim / 2,
+          size * 0.5,
+          0.35 + angle * 0.5,
+          angle,
+          angle * 0.25,
+          { glow: 1.0 }
+        );
+      }
+      frames.push(c);
+    }
+    spriteCacheRef.current = frames;
+    return frames;
+  }, []);
+
   const drawOverlayCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -99,6 +137,10 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+
+    const useCache = ballsRef.current.length > 18;
+    const cache = useCache ? getSpriteCache(BALL_SIZE_PX, dpr) : null;
+    const frameDim = BALL_SIZE_PX + 8;
 
     for (let i = 0; i < ballsRef.current.length; i++) {
       const ball = ballsRef.current[i];
@@ -120,7 +162,6 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
         ctx.arc(ball.x, arcY, arcR, Math.PI * 0.14, Math.PI * 0.86);
         ctx.stroke();
 
-        // Soft emerald cushion glow beneath ball
         const glowGrad = ctx.createRadialGradient(
           ball.x,
           ball.y + radius * 1.05,
@@ -138,18 +179,30 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
         ctx.restore();
       }
 
-      drawDetailedParticleFootball(
-        ctx,
-        ball.x,
-        ball.y,
-        radius,
-        ball.rx,
-        ball.ry,
-        ball.rz,
-        { glow: ball.barrierActive ? 1.18 : 1.0 }
-      );
+      if (cache && !ball.barrierActive) {
+        const norm = (((ball.ry % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
+        const frameIdx = Math.floor(norm * SPRITE_FRAMES) % SPRITE_FRAMES;
+        ctx.drawImage(
+          cache[frameIdx],
+          ball.x - frameDim * 0.5,
+          ball.y - frameDim * 0.5,
+          frameDim,
+          frameDim
+        );
+      } else {
+        drawDetailedParticleFootball(
+          ctx,
+          ball.x,
+          ball.y,
+          radius,
+          ball.rx,
+          ball.ry,
+          ball.rz,
+          { glow: ball.barrierActive ? 1.18 : 1.0 }
+        );
+      }
     }
-  }, []);
+  }, [getSpriteCache]);
 
   const refreshColliders = useCallback((now: number) => {
     if (typeof document === "undefined") return;
@@ -187,19 +240,39 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
       const maxW = typeof window !== "undefined" ? window.innerWidth : 1280;
       const ptr = pointerRef.current;
       const colliders = colliderRectsRef.current;
-      let removedAny = false;
+      const activeBalls = ballsRef.current;
 
-      const surviving: BallEntity[] = [];
-      for (const ball of ballsRef.current) {
+      // 1. Wake resting balls if cursor moves within 95px
+      if (ptr.active) {
+        for (let i = 0; i < activeBalls.length; i++) {
+          const b = activeBalls[i];
+          if (b.resting && Math.hypot(b.x - ptr.x, b.y - ptr.y) <= WAKE_CURSOR_RADIUS) {
+            b.resting = false;
+            b.settledFrames = 0;
+          }
+        }
+      }
+
+      // 2. Integrate non-resting balls & resolve UI collider bounces
+      for (let i = 0; i < activeBalls.length; i++) {
+        const ball = activeBalls[i];
+        ball.barrierActive = false;
+
+        if (ball.resting) {
+          continue;
+        }
+
+        const prevX = ball.x;
+        const prevY = ball.y;
         ball.vy += GRAVITY_PX_S2 * dt;
+        ball.onSurface = false;
 
         // Hover-below cursor barrier deflection
-        let barrierActive = false;
         if (ptr.active && ptr.y > ball.y) {
           const dy = ptr.y - ball.y;
           const dx = Math.abs(ball.x - ptr.x);
           if (dy <= BARRIER_MAX_DY && dx <= BARRIER_MAX_DX) {
-            barrierActive = true;
+            ball.barrierActive = true;
             const dir = ball.x >= ptr.x ? 1 : -1;
             const proximity = 1 - dy / BARRIER_MAX_DY;
             const accel = BARRIER_REPULSION_ACCEL * (0.65 + 0.65 * proximity);
@@ -208,7 +281,6 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
             ball.vr += dir * 3.5 * dt;
           }
         }
-        ball.barrierActive = barrierActive;
 
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
@@ -225,13 +297,19 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
           if (distSq < half * half) {
             if (Math.abs(dy) >= Math.abs(dx)) {
               if (dy <= 0) {
-                // Top surface bounce + gentle horizontal roll toward edge
                 ball.y = rect.top - half;
-                ball.vy = -Math.abs(ball.vy) * 0.62;
-                const centerX = (rect.left + rect.right) * 0.5;
-                const rollDir = ball.x < centerX ? -1 : 1;
-                ball.vx += rollDir * 35;
-                ball.vr += rollDir * 1.4;
+                ball.onSurface = true;
+                if (Math.abs(ball.vy) < 42) {
+                  ball.vy = 0;
+                  ball.vx *= 0.88;
+                  ball.vr *= 0.85;
+                } else {
+                  ball.vy = -Math.abs(ball.vy) * 0.62;
+                  const centerX = (rect.left + rect.right) * 0.5;
+                  const rollDir = ball.x < centerX ? -1 : 1;
+                  ball.vx += rollDir * 24;
+                  ball.vr += rollDir * 1.1;
+                }
               } else {
                 ball.y = rect.bottom + half;
                 ball.vy = Math.abs(ball.vy) * 0.55;
@@ -239,16 +317,11 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
             } else {
               const sideDir = dx >= 0 ? 1 : -1;
               ball.x = sideDir > 0 ? rect.right + half : rect.left - half;
-              ball.vx = sideDir * Math.max(90, Math.abs(ball.vx) * 0.65);
+              ball.vx = sideDir * Math.max(60, Math.abs(ball.vx) * 0.62);
               ball.vr = -ball.vr * 0.8;
             }
           }
         }
-
-        // Realistic 3D spin coupled to horizontal & vertical motion
-        ball.ry += (ball.vx * 0.015 + ball.vr * 0.55) * dt;
-        ball.rx += (ball.vy * 0.008 + Math.abs(ball.vr) * 0.25) * dt;
-        ball.rz += ball.vr * 0.4 * dt;
 
         if (ball.x < half + 4) {
           ball.x = half + 4;
@@ -258,11 +331,100 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
           ball.vx = -Math.abs(ball.vx) * 0.78;
         }
 
+        // Spin coupled to motion
+        ball.ry += (ball.vx * 0.015 + ball.vr * 0.55) * dt;
+        ball.rx += (ball.vy * 0.008 + Math.abs(ball.vr) * 0.25) * dt;
+        ball.rz += ball.vr * 0.4 * dt;
+
+        // Track low-displacement / low-velocity settling when resting on surface or wedged
+        const disp = Math.hypot(ball.x - prevX, ball.y - prevY);
+        const speed = Math.hypot(ball.vx, ball.vy);
+        if (ball.onSurface && speed < SETTLE_SPEED_THRESHOLD && disp < 1.2) {
+          ball.settledFrames += 1;
+        } else {
+          ball.settledFrames = 0;
+        }
+      }
+
+      // 3. Pairwise ball-to-ball elastic circle collision resolution
+      for (let i = 0; i < activeBalls.length; i++) {
+        const a = activeBalls[i];
+        const ra = a.size * 0.5;
+        for (let j = i + 1; j < activeBalls.length; j++) {
+          const b = activeBalls[j];
+          const rb = b.size * 0.5;
+          const minDist = ra + rb;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq >= minDist * minDist) continue;
+
+          const dist = Math.sqrt(distSq) || 0.001;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+
+          // Wake resting ball if hit by a moving ball
+          const aMoving = !a.resting && Math.hypot(a.vx, a.vy) > 45;
+          const bMoving = !b.resting && Math.hypot(b.vx, b.vy) > 45;
+          if (a.resting && bMoving) {
+            a.resting = false;
+            a.settledFrames = 0;
+          }
+          if (b.resting && aMoving) {
+            b.resting = false;
+            b.settledFrames = 0;
+          }
+          if (a.resting && b.resting) continue;
+
+          // Separate overlap
+          if (a.resting) {
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+          } else if (b.resting) {
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+          } else {
+            a.x -= nx * overlap * 0.5;
+            a.y -= ny * overlap * 0.5;
+            b.x += nx * overlap * 0.5;
+            b.y += ny * overlap * 0.5;
+          }
+
+          // Exchange elastic impulse along collision normal
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal < 0) {
+            const impulse = (-(1 + BALL_RESTITUTION) * velAlongNormal) * 0.5;
+            if (!a.resting) {
+              a.vx -= impulse * nx;
+              a.vy -= impulse * ny;
+            }
+            if (!b.resting) {
+              b.vx += impulse * nx;
+              b.vy += impulse * ny;
+            }
+          }
+        }
+      }
+
+      // 4. Snap settled balls to clean rest & cull off-screen balls
+      let removedAny = false;
+      const surviving: BallEntity[] = [];
+      for (let i = 0; i < activeBalls.length; i++) {
+        const ball = activeBalls[i];
+        if (!ball.resting && ball.settledFrames > SETTLE_FRAMES_REQUIRED) {
+          ball.vx = 0;
+          ball.vy = 0;
+          ball.vr = 0;
+          ball.resting = true;
+        }
         if (ball.y > maxH) {
           removedAny = true;
           continue;
         }
-
+        const half = ball.size * 0.5;
         const el = ballElsRef.current.get(ball.id);
         if (el) {
           el.style.transform = `translate3d(${(ball.x - half).toFixed(1)}px, ${(ball.y - half).toFixed(1)}px, 0)`;
@@ -331,19 +493,20 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
         return;
       }
 
+      // 3 distinct spread angles per click (left, center-arc, right); unlimited total balls
       const spreads: [number, number][] = [
-        [-250, -110],
-        [-70, 70],
-        [110, 250],
+        [-270, -130],
+        [-65, 65],
+        [130, 270],
       ];
 
-      const spawned: BallEntity[] = spreads.map(([minVx, maxVx]) => {
+      const spawned: BallEntity[] = spreads.map(([minVx, maxVx], idx) => {
         const vx = minVx + Math.random() * (maxVx - minVx);
-        const vy = -(220 + Math.random() * 140);
+        const vy = idx === 1 ? -(310 + Math.random() * 110) : -(210 + Math.random() * 120);
         const vr = (vx >= 0 ? 1 : -1) * (2.6 + Math.random() * 2.8);
         return {
           id: nextIdRef.current++,
-          x: originX + (Math.random() - 0.5) * 24,
+          x: originX + (idx - 1) * 16 + (Math.random() - 0.5) * 8,
           y: originY + (Math.random() - 0.5) * 10,
           vx,
           vy,
@@ -354,14 +517,13 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
           size: BALL_SIZE_PX,
           lastKickMs: 0,
           barrierActive: false,
+          settledFrames: 0,
+          resting: false,
+          onSurface: false,
         };
       });
 
-      const combined = [...ballsRef.current, ...spawned];
-      ballsRef.current =
-        combined.length > MAX_ACTIVE_BALLS
-          ? combined.slice(combined.length - MAX_ACTIVE_BALLS)
-          : combined;
+      ballsRef.current = [...ballsRef.current, ...spawned];
 
       syncBallState();
       startLoop();
@@ -384,6 +546,8 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
       const now = performance.now();
       if (now - ball.lastKickMs < 90) return;
       ball.lastKickMs = now;
+      ball.resting = false;
+      ball.settledFrames = 0;
 
       const offsetX = typeof clientX === "number" && clientX > 0 ? clientX - ball.x : 0;
       ball.vy = KICK_IMPULSE_VY;

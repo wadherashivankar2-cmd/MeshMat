@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import QRCode from "qrcode";
-import { QrCode, Download } from "lucide-react";
+import { QrCode, Download, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface TeamQrPassProps {
@@ -20,6 +20,8 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
     typeof window !== "undefined"
       ? `${window.location.origin}/squad?join=${encodeURIComponent(normalizedCode)}`
       : `/squad?join=${encodeURIComponent(normalizedCode)}`;
+  const whatsappMessage = `You've been called up to ${teamName} on MeshMat. Less group-chat guesswork, more actual tactics. Join the squad directly here: ${joinUrl} (Code: ${normalizedCode})`;
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
 
   const handleGenerateQr = async () => {
     if (generating) return;
@@ -161,18 +163,30 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
             />
           </div>
           <p className="text-[11px] font-mono text-muted break-all px-2">{joinUrl}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            loading={downloading}
-            data-testid="download-team-qr-btn"
-            onClick={() => void handleDownloadPass()}
-            className="w-full gap-2 font-bold border-emerald-400/40 hover:border-emerald-400"
-          >
-            <Download className="w-4 h-4 text-emerald-400" />
-            <span>Download QR Pass</span>
-          </Button>
+          <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={downloading}
+              data-testid="download-team-qr-btn"
+              onClick={() => void handleDownloadPass()}
+              className="w-full gap-2 font-bold border-emerald-400/40 hover:border-emerald-400"
+            >
+              <Download className="w-4 h-4 text-emerald-400" />
+              <span>Download QR Pass</span>
+            </Button>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="share-whatsapp-qr-btn"
+              className="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>Share on WhatsApp</span>
+            </a>
+          </div>
         </div>
       )}
     </div>

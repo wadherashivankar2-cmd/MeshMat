@@ -29,12 +29,14 @@ test.describe("D43 3D Particle Football, Hover Barrier, On-Demand Team QR Pass &
     });
     await page.reload({ waitUntil: "networkidle" });
 
-    // 1. Keepy-uppy 3D particle footballs + hover-below barrier deflection
+    // 1. Keepy-uppy 3D particle footballs + unlimited multi-ball spawning + hover-below barrier deflection
     const brandLogo = page.getByTestId("meshmat-brand-logo");
     await expect(brandLogo).toBeVisible();
     await brandLogo.click();
     const balls = page.getByTestId("keepy-uppy-ball");
     await expect(balls).toHaveCount(3);
+    await brandLogo.click();
+    await expect(balls).toHaveCount(6);
     const box = await balls.first().boundingBox();
     if (box) {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 45);
@@ -53,6 +55,10 @@ test.describe("D43 3D Particle Football, Hover Barrier, On-Demand Team QR Pass &
     await genQrBtn.click();
 
     await expect(page.getByTestId("team-qr-image")).toBeVisible();
+    const waBtn = page.getByTestId("share-whatsapp-qr-btn");
+    await expect(waBtn).toBeVisible();
+    await expect(waBtn).toHaveAttribute("href", /https:\/\/wa\.me\/\?text=/);
+    await expect(waBtn).toHaveAttribute("target", "_blank");
     const downloadPromise = page.waitForEvent("download");
     await page.getByTestId("download-team-qr-btn").click();
     const download = await downloadPromise;
