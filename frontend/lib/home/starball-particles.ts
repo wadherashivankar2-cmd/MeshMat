@@ -227,7 +227,8 @@ export function impulseStarball(
 export function stepStarball(
   particles: StarballParticle[],
   pointer: StarballPointer,
-  dt: number
+  dt: number,
+  extraRepulsors: StarballPointer[] = []
 ): void {
   const dtNorm = Math.max(0.25, Math.min(dt, 32) / 16.667);
   const damp = Math.pow(DAMPING, dtNorm);
@@ -251,6 +252,21 @@ export function stepStarball(
       }
     }
 
+    for (let r = 0; r < extraRepulsors.length; r++) {
+      const rep = extraRepulsors[r];
+      if (!rep.active) continue;
+      const dx = p.x - rep.x;
+      const dy = p.y - rep.y;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < repelRadiusSq) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const falloff = 1 - dist / REPEL_RADIUS;
+        const force = Math.pow(falloff, 1.6) * 26;
+        ax += (dx / dist) * force;
+        ay += (dy / dist) * force;
+      }
+    }
+
     p.vx = (p.vx + ax * dtNorm) * damp;
     p.vy = (p.vy + ay * dtNorm) * damp;
     p.x += p.vx * dtNorm;
@@ -260,9 +276,10 @@ export function stepStarball(
 
 export function isStarballSettled(
   particles: StarballParticle[],
-  pointer: StarballPointer
+  pointer: StarballPointer,
+  hasExtraRepulsors = false
 ): boolean {
-  if (pointer.active) return false;
+  if (pointer.active || hasExtraRepulsors) return false;
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i];
     if (

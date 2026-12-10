@@ -56,6 +56,8 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     y: -9999,
     active: false,
   });
+  const colliderRectsRef = useRef<DOMRect[]>([]);
+  const lastColliderScanRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
   const nextIdRef = useRef<number>(1);
@@ -149,6 +151,29 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     }
   }, []);
 
+  const refreshColliders = useCallback((now: number) => {
+    if (typeof document === "undefined") return;
+    if (now - lastColliderScanRef.current < 160 && colliderRectsRef.current.length > 0) return;
+    lastColliderScanRef.current = now;
+    const nodes = document.querySelectorAll<HTMLElement>(
+      'button:not([data-testid="keepy-uppy-ball"]):not([data-testid="meshmat-brand-logo"]), [role="button"]:not([data-testid="keepy-uppy-ball"]):not([data-testid="meshmat-brand-logo"]), [data-testid="home-hero-media"], img'
+    );
+    const rects: DOMRect[] = [];
+    nodes.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < window.innerHeight) {
+        rects.push(r);
+      }
+    });
+    colliderRectsRef.current = rects;
+  }, []);
+
+  const emitBallPositions = useCallback((balls: BallEntity[]) => {
+    if (typeof window === "undefined") return;
+    const detail = balls.map((b) => ({ x: b.x, y: b.y, r: b.size * 0.5 }));
+    window.dispatchEvent(new CustomEvent("meshmat:keepy-uppy-balls", { detail }));
+  }, []);
+
   const startLoop = useCallback(() => {
     if (rafRef.current !== null) return;
     lastTimeRef.current = performance.now();
@@ -156,10 +181,12 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     const tick = (now: number) => {
       const dt = Math.min(0.032, Math.max(0.001, (now - lastTimeRef.current) / 1000));
       lastTimeRef.current = now;
+      refreshColliders(now);
 
       const maxH = typeof window !== "undefined" ? window.innerHeight + 60 : 900;
       const maxW = typeof window !== "undefined" ? window.innerWidth : 1280;
       const ptr = pointerRef.current;
+      const colliders = colliderRectsRef.current;
       let removedAny = false;
 
       const surviving: BallEntity[] = [];
@@ -186,12 +213,43 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
 
+        // Solid UI button / hero image collider bounces
+        const half = ball.size / 2;
+        for (let c = 0; c < colliders.length; c++) {
+          const rect = colliders[c];
+          const closestX = Math.max(rect.left, Math.min(ball.x, rect.right));
+          const closestY = Math.max(rect.top, Math.min(ball.y, rect.bottom));
+          const dx = ball.x - closestX;
+          const dy = ball.y - closestY;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < half * half) {
+            if (Math.abs(dy) >= Math.abs(dx)) {
+              if (dy <= 0) {
+                // Top surface bounce + gentle horizontal roll toward edge
+                ball.y = rect.top - half;
+                ball.vy = -Math.abs(ball.vy) * 0.62;
+                const centerX = (rect.left + rect.right) * 0.5;
+                const rollDir = ball.x < centerX ? -1 : 1;
+                ball.vx += rollDir * 35;
+                ball.vr += rollDir * 1.4;
+              } else {
+                ball.y = rect.bottom + half;
+                ball.vy = Math.abs(ball.vy) * 0.55;
+              }
+            } else {
+              const sideDir = dx >= 0 ? 1 : -1;
+              ball.x = sideDir > 0 ? rect.right + half : rect.left - half;
+              ball.vx = sideDir * Math.max(90, Math.abs(ball.vx) * 0.65);
+              ball.vr = -ball.vr * 0.8;
+            }
+          }
+        }
+
         // Realistic 3D spin coupled to horizontal & vertical motion
         ball.ry += (ball.vx * 0.015 + ball.vr * 0.55) * dt;
         ball.rx += (ball.vy * 0.008 + Math.abs(ball.vr) * 0.25) * dt;
         ball.rz += ball.vr * 0.4 * dt;
 
-        const half = ball.size / 2;
         if (ball.x < half + 4) {
           ball.x = half + 4;
           ball.vx = Math.abs(ball.vx) * 0.78;
@@ -218,6 +276,7 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
       }
 
       drawOverlayCanvas();
+      emitBallPositions(ballsRef.current);
 
       if (ballsRef.current.length > 0) {
         rafRef.current = requestAnimationFrame(tick);
@@ -227,7 +286,7 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     };
 
     rafRef.current = requestAnimationFrame(tick);
-  }, [drawOverlayCanvas, syncBallState]);
+  }, [drawOverlayCanvas, emitBallPositions, refreshColliders, syncBallState]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

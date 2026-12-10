@@ -46,6 +46,7 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
     let inView = true;
     let isLightTheme = document.documentElement.getAttribute("data-theme") === "light";
     const pointer: StarballPointer = { x: 0, y: 0, active: false };
+    let ballRepulsors: StarballPointer[] = [];
 
     const setLoop = (next: "running" | "stopped") => {
       onLoopChange(next);
@@ -98,10 +99,10 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       const dt = lastTime > 0 ? now - lastTime : 16.667;
       lastTime = now;
 
-      stepStarball(particles, pointer, dt);
+      stepStarball(particles, pointer, dt, ballRepulsors);
       draw();
 
-      if (isStarballSettled(particles, pointer)) {
+      if (isStarballSettled(particles, pointer, ballRepulsors.length > 0)) {
         draw();
         stopLoop();
         return;
@@ -214,12 +215,35 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       startLoop();
     };
 
+    const handleKeepyBalls = (e: Event) => {
+      const detail = (e as CustomEvent<Array<{ x: number; y: number; r: number }>>).detail;
+      if (!Array.isArray(detail) || detail.length === 0) {
+        ballRepulsors = [];
+        return;
+      }
+      const box = canvas.getBoundingClientRect();
+      ballRepulsors = detail
+        .map((b) => ({
+          x: b.x - box.left,
+          y: b.y - box.top,
+          active: true,
+        }))
+        .filter((b) => b.x > -140 && b.x < box.width + 140 && b.y > -140 && b.y < box.height + 140);
+      if (ballRepulsors.length > 0) {
+        for (let i = 0; i < ballRepulsors.length; i++) {
+          impulseStarball(particles, ballRepulsors[i]);
+        }
+        startLoop();
+      }
+    };
+
     if (!prefersReducedMotion) {
       canvas.addEventListener("pointermove", updatePointer);
       canvas.addEventListener("pointerdown", updatePointer);
       canvas.addEventListener("pointerleave", clearPointer);
       canvas.addEventListener("pointercancel", clearPointer);
       canvas.addEventListener("pointerup", clearPointer);
+      window.addEventListener("meshmat:keepy-uppy-balls", handleKeepyBalls);
     }
 
     return () => {
@@ -233,6 +257,7 @@ export function HeroFootballDots({ onLoopChange, onCanvasReady }: HeroFootballDo
       canvas.removeEventListener("pointerleave", clearPointer);
       canvas.removeEventListener("pointercancel", clearPointer);
       canvas.removeEventListener("pointerup", clearPointer);
+      window.removeEventListener("meshmat:keepy-uppy-balls", handleKeepyBalls);
     };
   }, [onCanvasReady, onLoopChange]);
 

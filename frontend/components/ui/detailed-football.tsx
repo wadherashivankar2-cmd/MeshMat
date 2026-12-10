@@ -211,19 +211,19 @@ export function drawDetailedParticleFootball(
 
   ctx.save();
 
-  // Optional subtle outer emerald/amber energy halo
+  // Optional subtle outer white/slate energy halo
   if (options.outerHalo) {
     const haloGrad = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.32);
-    haloGrad.addColorStop(0, `rgba(16, 185, 129, ${0.22 * glow})`);
-    haloGrad.addColorStop(0.55, `rgba(245, 158, 11, ${0.08 * glow})`);
-    haloGrad.addColorStop(1, "rgba(16, 185, 129, 0)");
+    haloGrad.addColorStop(0, `rgba(255, 255, 255, ${0.24 * glow})`);
+    haloGrad.addColorStop(0.55, `rgba(226, 232, 240, ${0.1 * glow})`);
+    haloGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = haloGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 1.32, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Clip sphere interior for crisp geodesic projection
+  // Clip sphere interior for crisp geodesic projection (slate-white depth)
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   const sphereBg = ctx.createRadialGradient(
@@ -234,9 +234,9 @@ export function drawDetailedParticleFootball(
     cy,
     radius
   );
-  sphereBg.addColorStop(0, "#0b3b2e");
-  sphereBg.addColorStop(0.55, "#04231b");
-  sphereBg.addColorStop(1, "#02100d");
+  sphereBg.addColorStop(0, "#334155");
+  sphereBg.addColorStop(0.58, "#1e293b");
+  sphereBg.addColorStop(1, "#0f172a");
   ctx.fillStyle = sphereBg;
   ctx.fill();
 
@@ -249,7 +249,7 @@ export function drawDetailedParticleFootball(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(0.75, radius * 0.025);
-  ctx.strokeStyle = "rgba(16, 185, 129, 0.16)";
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.18)";
   ctx.beginPath();
   for (let i = 0; i < TELSTAR_MESH.edges.length; i++) {
     const [a, b] = TELSTAR_MESH.edges[i];
@@ -307,16 +307,16 @@ export function drawDetailedParticleFootball(
     ctx.closePath();
 
     if (f.isPentagon) {
-      ctx.fillStyle = `rgba(2, 16, 13, ${(0.72 * depthAlpha).toFixed(3)})`;
+      ctx.fillStyle = `rgba(15, 23, 42, ${(0.82 * depthAlpha).toFixed(3)})`;
       ctx.fill();
       ctx.lineWidth = seamWidth;
-      ctx.strokeStyle = `rgba(251, 191, 36, ${(0.58 * depthAlpha * glow).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(226, 232, 240, ${(0.82 * depthAlpha * glow).toFixed(3)})`;
       ctx.stroke();
     } else {
-      ctx.fillStyle = `rgba(16, 185, 129, ${(0.16 * depthAlpha).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.18 * depthAlpha).toFixed(3)})`;
       ctx.fill();
       ctx.lineWidth = seamWidth * 0.85;
-      ctx.strokeStyle = `rgba(52, 211, 153, ${(0.68 * depthAlpha * glow).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.86 * depthAlpha * glow).toFixed(3)})`;
       ctx.stroke();
     }
   }
@@ -330,9 +330,9 @@ export function drawDetailedParticleFootball(
     cy,
     radius
   );
-  rimShade.addColorStop(0, "rgba(110, 231, 183, 0.14)");
-  rimShade.addColorStop(0.65, "rgba(6, 78, 59, 0.05)");
-  rimShade.addColorStop(1, "rgba(2, 12, 10, 0.58)");
+  rimShade.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+  rimShade.addColorStop(0.65, "rgba(148, 163, 184, 0.06)");
+  rimShade.addColorStop(1, "rgba(2, 6, 23, 0.62)");
   ctx.fillStyle = rimShade;
   ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
@@ -348,7 +348,7 @@ export function drawDetailedParticleFootball(
     const v = sortedVerts[i];
     if (v.z < -0.25) {
       // Faint back-hemisphere vertex particle
-      ctx.fillStyle = "rgba(52, 211, 153, 0.18)";
+      ctx.fillStyle = "rgba(226, 232, 240, 0.2)";
       ctx.beginPath();
       ctx.arc(v.x, v.y, baseDotR * 0.55, 0, Math.PI * 2);
       ctx.fill();
@@ -356,29 +356,29 @@ export function drawDetailedParticleFootball(
     }
 
     const frontWeight = Math.max(0.2, Math.min(1, (v.z + 0.25) / 1.15));
-    const isAmberAccent = v.idx % 5 === 0;
+    const isBrightWhite = v.idx % 5 === 0;
     const dotR = baseDotR * (0.65 + 0.5 * frontWeight);
 
     // Soft particle glow
-    ctx.fillStyle = isAmberAccent
-      ? `rgba(251, 191, 36, ${(0.32 * frontWeight * glow).toFixed(3)})`
-      : `rgba(52, 211, 153, ${(0.36 * frontWeight * glow).toFixed(3)})`;
+    ctx.fillStyle = isBrightWhite
+      ? `rgba(255, 255, 255, ${(0.42 * frontWeight * glow).toFixed(3)})`
+      : `rgba(226, 232, 240, ${(0.34 * frontWeight * glow).toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(v.x, v.y, dotR * 2.1, 0, Math.PI * 2);
     ctx.fill();
 
     // Crisp particle core
-    ctx.fillStyle = isAmberAccent
-      ? `rgba(253, 224, 71, ${(0.95 * frontWeight).toFixed(3)})`
-      : `rgba(167, 243, 208, ${(0.96 * frontWeight).toFixed(3)})`;
+    ctx.fillStyle = isBrightWhite
+      ? `rgba(255, 255, 255, ${(0.98 * frontWeight).toFixed(3)})`
+      : `rgba(241, 245, 249, ${(0.95 * frontWeight).toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(v.x, v.y, dotR, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // 5. Subtle emerald rim lighting ring
+  // 5. Subtle crisp white/slate rim lighting ring
   ctx.lineWidth = Math.max(1.1, radius * 0.032);
-  ctx.strokeStyle = `rgba(52, 211, 153, ${(0.52 * glow).toFixed(3)})`;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${(0.62 * glow).toFixed(3)})`;
   ctx.beginPath();
   ctx.arc(cx, cy, radius - ctx.lineWidth * 0.5, 0, Math.PI * 2);
   ctx.stroke();

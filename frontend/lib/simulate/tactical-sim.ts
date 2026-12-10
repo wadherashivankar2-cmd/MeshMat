@@ -1,6 +1,6 @@
 import {
   evaluateSimulateLanes,
-  evaluateSimulateShot,
+  evaluateSimulateShot as engineEvaluateSimulateShot,
   resolvePassAttempt,
   resolveShotAttempt,
   type EvaluateSimulateLanesInput,
@@ -54,21 +54,54 @@ export function evaluateSimulateLanesWithTactics(input: EvaluateSimulateLanesInp
 }
 
 /**
- * Resolves a shot attempt in `/simulate` with realistic >= 50% shot conversion:
- * when computed scoring probability is >= 50% (0.50), shots on target convert into a Goal reliably.
+ * Evaluates a shot attempt with a subtle +1% (+0.01) tuning adjustment.
+ */
+export function evaluateSimulateShot(input: EvaluateSimulateShotInput) {
+  const res = engineEvaluateSimulateShot(input);
+  const tunedProb = Math.min(0.99, res.value.evaluation.successProbability + 0.01);
+  return {
+    ...res,
+    value: {
+      ...res.value,
+      chancePct: Math.min(99, Math.round(tunedProb * 100)),
+      evaluation: {
+        ...res.value.evaluation,
+        successProbability: tunedProb,
+      },
+    },
+  };
+}
+
+/**
+ * Resolves a shot attempt in `/simulate` with +1% shot tuning and >= 40% shot conversion:
+ * when computed scoring probability is >= 40% (0.40), shots on target convert into a Goal reliably.
  */
 export function resolveShotAttemptWithConversion(
   input: EvaluateSimulateShotInput & { playSeed: number; stepIndex: number }
 ): ResolveShotAttemptResult {
   const base = resolveShotAttempt(input).value;
-  if (base.evaluation.successProbability >= 0.5 || base.chancePct >= 50) {
+  const tunedProb = Math.min(0.99, base.evaluation.successProbability + 0.01);
+  const tunedChancePct = Math.min(99, Math.round(tunedProb * 100));
+  const tunedEval = {
+    ...base.evaluation,
+    successProbability: tunedProb,
+  };
+
+  if (tunedProb >= 0.4 || tunedChancePct >= 40) {
     return {
       ...base,
+      chancePct: tunedChancePct,
+      evaluation: tunedEval,
       outcome: "goal",
       blocker: null,
     };
   }
-  return base;
+  const success = base.roll < tunedProb;
+  return {
+    ...base,
+    chancePct: tunedChancePct,
+    evaluation: tunedEval,
+    outcome: success ? "goal" : base.outcome,
+    blocker: success ? null : base.blocker,
+  };
 }
-
-export { evaluateSimulateShot };

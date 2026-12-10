@@ -23,7 +23,6 @@ import {
   evaluateAllLanes,
   evaluatePass,
   evaluateSimulateLanes,
-  evaluateSimulateShot,
   getPlaystyleEffects,
   mapManagerToPlaystyle,
   mapPassRisk,
@@ -37,6 +36,7 @@ import {
   type ReasonFactor,
 } from "@/lib/engine";
 import {
+  evaluateSimulateShot,
   resolveShotAttemptWithConversion,
 } from "@/lib/simulate/tactical-sim";
 import { fromPitchMetres, toPitchMetres } from "@/lib/engine/adapter";
@@ -4870,8 +4870,9 @@ export default function SimulatePage() {
                               x2={x2}
                               y2={y2}
                             >
-                              <stop offset="0%" stopColor="#f43f5e" />
-                              <stop offset="100%" stopColor="#f59e0b" />
+                              <stop offset="0%" stopColor="#ffffff" />
+                              <stop offset="55%" stopColor="#fbbf24" />
+                              <stop offset="100%" stopColor="#f43f5e" />
                             </linearGradient>
                             <marker
                               id="shoot-needle-head"
@@ -4882,7 +4883,7 @@ export default function SimulatePage() {
                               markerHeight="10"
                               orient="auto"
                             >
-                              <path d="M 0 2.5 L 13 7 L 0 11.5 L 3.2 7 Z" fill="#f59e0b" />
+                              <path d="M 0 2.5 L 13 7 L 0 11.5 L 3.2 7 Z" fill="#f43f5e" stroke="#ffffff" strokeWidth="0.9" />
                             </marker>
                           </defs>
 
@@ -4905,7 +4906,19 @@ export default function SimulatePage() {
                             />
                           )}
 
-                          {/* Razor-thin 1.5px crimson-to-amber laser */}
+                          {/* 1px dark backing stroke for contrast on green grass */}
+                          <line
+                            x1={x1}
+                            y1={y1}
+                            x2={x2}
+                            y2={y2}
+                            stroke="rgba(2, 6, 23, 0.78)"
+                            strokeWidth={3}
+                            strokeDasharray={isDragPreviewShoot ? "5 3" : undefined}
+                            strokeLinecap="round"
+                          />
+
+                          {/* High-contrast 2px white-to-gold/coral needle vector */}
                           <line
                             data-testid="shoot-laser-line"
                             x1={x1}
@@ -4913,10 +4926,10 @@ export default function SimulatePage() {
                             x2={x2}
                             y2={y2}
                             stroke="url(#shoot-laser-grad)"
-                            strokeWidth={1.5}
+                            strokeWidth={2}
                             strokeDasharray={isDragPreviewShoot ? "5 3" : undefined}
                             markerEnd="url(#shoot-needle-head)"
-                            style={{ filter: "drop-shadow(0 0 4px rgba(244,63,94,0.65))" }}
+                            style={{ filter: "drop-shadow(0 0 6px rgba(255,255,255,0.85))" }}
                           />
 
                           {/* Goal-mouth 10px concentric target reticle + 4 hairline tick marks */}

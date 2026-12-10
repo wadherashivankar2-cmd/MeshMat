@@ -94,7 +94,7 @@ test.describe("D42 Precision Shoot Vector, Token Team Picker, Keepy-Uppy MeshMat
 
     const laserLine = page.getByTestId("shoot-laser-line");
     await expect(laserLine).toBeAttached();
-    await expect(laserLine).toHaveAttribute("stroke-width", "1.5");
+    await expect(laserLine).toHaveAttribute("stroke-width", "2");
     await expect(laserLine).toHaveAttribute("marker-end", "url(#shoot-needle-head)");
     await expect(page.getByTestId("shoot-target-reticle")).toBeVisible();
     const shootPill = page.getByTestId("shoot-option");
