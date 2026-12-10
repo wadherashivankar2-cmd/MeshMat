@@ -66,11 +66,15 @@ test.describe("D8c UI/UX Hardening & Polish", () => {
 
     // 1c. /improve empty state + filter reset
     await page.goto("/improve", { waitUntil: "networkidle" });
-    const searchInput = page.getByTestId("improve-drill-search");
-    await searchInput.fill("zzzz_no_matching_drill");
-    await expect(page.getByTestId("improve-empty-state")).toBeVisible();
+    await expect(page.getByTestId("logged-weaknesses-empty")).toBeVisible();
+    await page.getByTestId("improve-weakness-input").fill("Hesitates under press");
+    await page.getByRole("button", { name: /Log Weakness/i }).click();
+    await expect(page.getByTestId("logged-weaknesses-empty")).toHaveCount(0);
+    const searchInput = page.getByTestId("logged-weakness-search");
+    await searchInput.fill("zzzz_no_matching_weakness");
+    await expect(page.getByTestId("logged-weaknesses-empty")).toBeVisible();
     await page.getByRole("button", { name: /Reset filter/i }).click();
-    await expect(page.getByTestId("improve-empty-state")).toHaveCount(0);
+    await expect(page.getByTestId("logged-weaknesses-empty")).toHaveCount(0);
 
     // 4a. /simulate?demo=1: clear prior state so demo preset loads cleanly; hint appears, dismisses, stays dismissed on reload
     await page.evaluate(() => {

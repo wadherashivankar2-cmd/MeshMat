@@ -397,11 +397,25 @@ export default function ImprovePage() {
         {filteredWeaknesses.length === 0 ? (
           <div
             data-testid="logged-weaknesses-empty"
-            className="p-5 text-center rounded-xl bg-surface-2/60 border border-dashed border-white/10 text-xs text-muted"
+            className="p-5 text-center rounded-xl bg-surface-2/60 border border-dashed border-white/10 text-xs text-muted space-y-2"
           >
-            {loggedWeaknesses.length === 0
-              ? "No weaknesses logged yet. Enter a player weakness above and click Log Weakness."
-              : "No logged weaknesses match your filter."}
+            <p>
+              {loggedWeaknesses.length === 0
+                ? "No weaknesses logged yet. Enter a player weakness above and click Log Weakness."
+                : "No logged weaknesses match your filter."}
+            </p>
+            {loggedWeaknesses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWeaknessSearch("");
+                  setPlayerFilter("all");
+                }}
+                className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-surface border border-white/10 text-foreground font-bold hover:border-primary/60 transition-colors cursor-pointer"
+              >
+                Reset filter
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-2">

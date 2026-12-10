@@ -135,6 +135,9 @@ export function CoachPanel({
         if (resp.status === 429) {
           throw { status: 429 };
         }
+        if (resp.status === 503) {
+          throw { status: 503 };
+        }
         if (resp.ok) {
           res = (await resp.json()) as RangnickAdvisorResponse;
         }
@@ -174,6 +177,10 @@ export function CoachPanel({
         setCoachReply(null);
         setCoachRemaining(null);
         setCoachError(t["faq.coachLimit"] || "Daily limit reached. Come back tomorrow.");
+      } else if (status === 503) {
+        setCoachReply(null);
+        setCoachRemaining(null);
+        setCoachError(t["faq.coachBusy"] || "The coach is busy. Please try again later.");
       } else {
         // Offline / 503 fallback using Relate tactical knowledge base + position context
         try {
