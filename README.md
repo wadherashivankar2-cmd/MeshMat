@@ -10,6 +10,14 @@
 
 ---
 
+## Live Deployment
+
+- **Web App (Vercel):** https://mesh-mat.vercel.app
+- **API & Relate Graph Service (Render):** https://meshmat-api.onrender.com
+- **API Health & Graph Check:** https://meshmat-api.onrender.com/health
+
+---
+
 ## Use case
 
 Amateur, academy, and semi-pro football squads routinely lose tactical feedback between matchday and midweek training. Individual players notice recurring breakdowns—receiving back-to-goal under pressure, isolated wingers, late counter-press triggers—yet those signals stay trapped in scattered chats or subjective post-match impressions. Coaches lack a structured way to verify whether an issue is isolated to one player or shared across the squad, and captains lack concrete pitch adjustments and owned training tasks to fix it.
@@ -51,7 +59,7 @@ Pattern detection requires at least **3 distinct players** (`count(DISTINCT p.id
 
 ## How it uses Relate
 
-- **Mode:** `single file` — embedded Relate graph database stored at `data/seed/graph.rl` (committed seed store) and copied automatically on startup to `data/runtime/graph.rl` via `ensure_runtime_graph()` in [`backend/app/relate_client.py`](backend/app/relate_client.py), paired with [`frontend/lib/graph/snapshot.json`](frontend/lib/graph/snapshot.json) for zero-backend offline inspection. All Relate connections run through `RelateClient` on a dedicated single-worker thread executor, and all Cypher queries are centralized in [`backend/app/queries.py`](backend/app/queries.py).
+- **Mode:** `single file` — embedded Relate (`relate_local`) graph database stored at `data/seed/graph.rl` (214 seeded tactical nodes and 360 relationships) and copied automatically on startup to `data/runtime/graph.rl` via `ensure_runtime_graph()` in [`backend/app/relate_client.py`](backend/app/relate_client.py), paired with [`frontend/lib/graph/snapshot.json`](frontend/lib/graph/snapshot.json) for zero-backend offline inspection. All Relate connections run through `RelateClient` on a dedicated single-worker thread executor, and all Cypher queries are centralized in [`backend/app/queries.py`](backend/app/queries.py) to execute multi-hop traversals from player match reports to actionable training drills.
 - **Why this mode:** Local single-file storage delivers deterministic multi-hop Cypher traversal across sessions without external database credentials, ensuring zero-config clone-and-run reproducibility and direct on-disk inspection by judges.
 - **What the graph models:**
   - **Core 7-hop & Action nodes:**
@@ -130,15 +138,17 @@ npx playwright test
 
 ## AI & Third-Party Tools Disclosure
 
-In accordance with the **Relate by Neo4j Hackathon Official Rules (Sections 3 & 4)**:
+In accordance with the **Relate by Neo4j Hackathon Official Rules (Sections 3, 4 & 8)**:
 
-- **Graph Database & Query Engine:** `Relate by Neo4j` (`relate-db`), executing embedded Cypher queries over a single-file `.rl` store.
+- **Graph Database & Query Engine:** `Relate by Neo4j` (`relate-db` / `relate_local`), executing embedded Cypher queries over a single-file `.rl` store.
+- **Hosting & Infrastructure:** Hosted on **Vercel** (frontend) and **Render** (backend API & Relate graph service).
 - **Open-Source Frameworks & Libraries:**
   - **Frontend:** Next.js 14, React 18, TypeScript, Tailwind CSS, Framer Motion, Lucide React, Zod, Vitest, Playwright.
-  - **Backend:** FastAPI, Uvicorn, Pydantic, NumPy, HTTPX, Pytest.
+  - **Backend:** FastAPI, Uvicorn, Pydantic, NumPy, SQLite, HTTPX, Pytest.
 - **Open Match Data Attribution:** Tactical pass/shot probability models in `/simulate` are fitted to **Hudl StatsBomb Open Data** (264 matches across FIFA World Cup 2022 & 2018, UEFA Euro 2024 & 2020, and 1. Bundesliga 2023/24).
 - **Visual Assets:** Hero photography on `/` by Connor Coyne (`@concoyne`) via Unsplash License (see [`docs/ASSETS.md`](docs/ASSETS.md)). All player avatars, pitch graphics, crests, and icons are generated locally in code via inline SVG/Canvas.
-- **AI-Assisted Development Tools:** Parts of codebase scaffolding, refactoring, test authoring, and documentation were assisted using **Gemini** in **Antigravity IDE** and **GitHub Copilot**.
+- **AI-Assisted Development Tools:** Parts of codebase scaffolding, refactoring, UI styling, Playwright E2E test scaffolding, and documentation were assisted using **Gemini** in **Antigravity IDE** and **GitHub Copilot**. All tactical graph schemas, Cypher queries, physics simulations, and seed datasets were reviewed, tested, and verified by the author.
+- **Branding & Affiliation Disclaimer (Section 8):** MeshMat is an independent hackathon submission created for the Relate by Neo4j Hackathon and is not officially affiliated with, endorsed by, or sponsored by Neo4j, Inc.
 
 ---
 
