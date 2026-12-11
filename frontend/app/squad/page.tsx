@@ -1561,24 +1561,24 @@ export default function SquadPage() {
                 className="p-3 rounded-xl bg-primary/10 border border-primary/35 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-primary">
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-primary">
                     {t["squad.recommendedFormation"] || "Recommended Formation"}
                   </span>
-                  <span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
+                  <span className="text-xs font-mono font-black px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
                     {(t["squad.fitScore"] || "{score}% Fit").replace("{score}", String(formationRecommendation.fitScore))}
                   </span>
                 </div>
                 <div className="text-sm font-black text-foreground">
                   {formationRecommendation.formationName}
                 </div>
-                <p className="text-xs text-muted leading-snug">
+                <p className="text-sm text-muted leading-snug">
                   {formationRecommendation.reason}
                 </p>
                 <button
                   type="button"
                   data-testid="apply-recommended-formation-btn"
                   onClick={handleApplyRecommendedFormation}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-primary text-[var(--on-primary)] font-black text-xs hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-primary text-[var(--on-primary)] font-black text-sm hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   {t["squad.applyFormation"] || "Apply Formation"}
                 </button>

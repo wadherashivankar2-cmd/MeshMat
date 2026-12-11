@@ -283,7 +283,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 setTeamError(null);
                 setShowNewTeamForm((prev) => !prev);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 text-sm font-bold uppercase tracking-wider transition-colors cursor-pointer"
             >
               <Plus className="w-3 h-3" />
               <span>New Team</span>
@@ -353,7 +353,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </select>
               </div>
             ) : (
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 No saved custom teams yet. Create a team to switch between squads.
               </p>
             );

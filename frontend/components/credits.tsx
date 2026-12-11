@@ -23,7 +23,7 @@ export function Credits({ variant = "section" }: CreditsProps) {
     return (
       <p
         data-testid="data-credits-section"
-        className="pt-2 border-t border-white/10 text-center text-[11px] text-muted/80"
+        className="pt-2 border-t border-white/10 text-center text-sm text-muted/80"
       >
         Data fitted to{" "}
         <a

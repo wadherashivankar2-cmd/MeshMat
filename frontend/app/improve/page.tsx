@@ -360,7 +360,7 @@ export default function ImprovePage() {
               <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
                 Logged Weaknesses
               </h2>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 {loggedWeaknesses.filter((w) => w.status === "open").length} open •{" "}
                 {loggedWeaknesses.filter((w) => w.status === "resolved").length} resolved
               </p>
@@ -397,7 +397,7 @@ export default function ImprovePage() {
         {filteredWeaknesses.length === 0 ? (
           <div
             data-testid="logged-weaknesses-empty"
-            className="p-5 text-center rounded-xl bg-surface-2/60 border border-dashed border-white/10 text-xs text-muted space-y-2"
+            className="p-5 text-center rounded-xl bg-surface-2/60 border border-dashed border-white/10 text-sm text-muted space-y-2"
           >
             <p>
               {loggedWeaknesses.length === 0

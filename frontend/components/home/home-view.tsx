@@ -374,7 +374,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-            <p className="text-xs text-muted">Codes work on this device.</p>
+            <p className="text-sm text-muted">Codes work on this device.</p>
             {joinError && (
               <p className="text-sm text-red-400 font-medium">{joinError}</p>
             )}
