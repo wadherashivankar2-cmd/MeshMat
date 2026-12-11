@@ -1578,7 +1578,7 @@ export default function SquadPage() {
                   type="button"
                   data-testid="apply-recommended-formation-btn"
                   onClick={handleApplyRecommendedFormation}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-primary text-slate-950 font-black text-xs hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-primary text-[var(--on-primary)] font-black text-xs hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   {t["squad.applyFormation"] || "Apply Formation"}
                 </button>

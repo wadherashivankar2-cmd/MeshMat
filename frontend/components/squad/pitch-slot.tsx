@@ -274,7 +274,7 @@ export const PitchSlot = memo(function PitchSlot({
                     className={cn(
                       "mt-0.5 px-1.5 sm:px-2 py-0 sm:py-0.5 rounded-badge text-[12px] sm:text-xs leading-tight font-bold text-center truncate max-w-[64px] sm:max-w-[105px] shadow-xl backdrop-blur-md transition-all border",
                       isSelected
-                        ? "bg-primary text-slate-950 border-primary"
+                        ? "bg-emerald-400 text-slate-950 border-emerald-400"
                         : "bg-slate-950/90 text-white/95 border-white/25 group-hover:bg-slate-900 group-hover:border-emerald-400 group-hover:text-emerald-300"
                     )}
                   >

@@ -116,7 +116,7 @@ export function RosterColumn({
               className={cn(
                 "px-2.5 py-1 rounded-control text-sm font-mono font-medium transition-colors shrink-0",
                 filter === f
-                  ? "bg-primary text-slate-950 font-bold shadow-xs"
+                  ? "bg-primary text-[var(--on-primary)] font-bold shadow-xs"
                   : "bg-surface-2 text-muted hover:text-foreground hover:bg-surface-hover"
               )}
             >
