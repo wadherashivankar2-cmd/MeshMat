@@ -114,9 +114,6 @@ export function DrillAnimator({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left Column: Attribute Portrait Card with Safe onError Fallback */}
         <div className="lg:col-span-4 flex flex-col justify-between p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]">
-          {/* Ambient Glow */}
-          <div className="absolute top-0 right-0 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-
           <div className="space-y-3 relative z-10">
             {/* Header / Category Badge */}
             <div className="flex items-center justify-between">
@@ -156,7 +153,7 @@ export function DrillAnimator({
 
               {/* Target Player Pin Badge */}
               <div className="dark-surface absolute bottom-2 left-2 px-2.5 py-1 rounded-badge bg-slate-950/90 border border-white/20 backdrop-blur-md text-xs font-bold text-foreground flex items-center gap-1.5 shadow-lg">
-                <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-primary" />
                 <span>
                   {selectedPlayerNumber ? `#${selectedPlayerNumber} ` : ""}
                   {selectedPlayerName}
@@ -317,7 +314,6 @@ export function DrillAnimator({
                     stroke="#10b981"
                     strokeWidth="1.2"
                     strokeDasharray="1 1"
-                    className="animate-pulse"
                   />
                   {/* Gate Posts */}
                   <circle cx={currentCoords.targetGate.x1} cy={currentCoords.targetGate.y1} r="1.2" fill="#34d399" />
@@ -372,8 +368,6 @@ export function DrillAnimator({
               }}
             >
               <div className="relative flex flex-col items-center">
-                {/* Glowing Ring */}
-                <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary animate-ping absolute -inset-0.5 pointer-events-none" />
                 <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-400 to-teal-400 border-2 border-white flex items-center justify-center text-xs font-black text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.8)]">
                   {selectedPlayerNumber || 10}
                 </div>
@@ -465,7 +459,6 @@ export function DrillAnimator({
               }}
             >
               <div className="relative">
-                <div className="w-4 h-4 rounded-full bg-amber-400/40 animate-ping absolute -inset-0.5" />
                 <div className="w-4 h-4 rounded-full bg-white border border-slate-900 shadow-[0_0_10px_rgba(255,255,255,0.9)] flex items-center justify-center text-xs font-black text-slate-950">
                   ⚽
                 </div>

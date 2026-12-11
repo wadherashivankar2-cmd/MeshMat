@@ -119,7 +119,7 @@ export function EvidenceDrawer({
                 </div>
 
                 {r.comment && (
-                  <p className="text-xs text-muted/90 italic pl-1 border-l-2 border-primary/40">
+                  <p className="text-xs text-muted/90 pl-1 border-l-2 border-primary/40">
                     "{r.comment}"
                   </p>
                 )}

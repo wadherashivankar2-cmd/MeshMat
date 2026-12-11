@@ -254,7 +254,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                         {frag.feedback && (
                           <div className="p-1.5 rounded-lg bg-primary-subtle/50 border border-primary/20 text-xs text-foreground flex items-start gap-1.5">
                             <MessageSquare className="w-3 h-3 text-primary shrink-0 mt-0.5" />
-                            <span className="italic leading-tight">
+                            <span className="leading-tight">
                               &ldquo;{frag.feedback}&rdquo;
                             </span>
                           </div>

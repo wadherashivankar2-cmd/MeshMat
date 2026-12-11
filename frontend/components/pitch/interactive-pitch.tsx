@@ -557,7 +557,7 @@ export function InteractivePitch({
             {/* Top Pitch Indicator Strip */}
             <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-white/90 drop-shadow mb-2 px-1">
               <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span className="font-bold">
                   {tacticalMode === "now" ? "CURRENT SHAPE (NOW)" : "TACTICAL FIX (LANES & MOVES)"}
                 </span>
@@ -872,7 +872,7 @@ export function InteractivePitch({
                   }}
                 >
                   <div className="px-2.5 py-1 rounded-full bg-slate-950/95 border border-white/60 text-white text-[10px] font-bold shadow-2xl backdrop-blur-md flex items-center gap-1.5 animate-in zoom-in-90 duration-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                     <span>{activeLaneHighlight.label}</span>
                   </div>
                 </div>
@@ -917,14 +917,14 @@ export function InteractivePitch({
                       top: `${pos.y}%`,
                     }}
                   >
-                    {/* Pulsing Highlight Ring */}
+                    {/* Highlight Ring */}
                     {isPulsing && (
-                      <div className="absolute inset-0 -m-2 rounded-full border-2 border-primary animate-ping pointer-events-none" />
+                      <div className="absolute inset-0 -m-2 rounded-full border-2 border-primary pointer-events-none" />
                     )}
 
                     {/* Moved Token Glow Halo when in Fix mode */}
                     {tacticalMode === "fix" && isMoved && (
-                      <div className="absolute inset-0 -m-1 rounded-full bg-primary/30 animate-pulse pointer-events-none blur-[2px]" />
+                      <div className="absolute inset-0 -m-1 rounded-full bg-primary/30 pointer-events-none blur-[2px]" />
                     )}
 
                     {/* Main Token Circle */}

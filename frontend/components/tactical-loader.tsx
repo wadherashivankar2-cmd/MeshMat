@@ -24,11 +24,11 @@ export function CloudWarmingPill({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-semibold shadow-md animate-pulse",
+        "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-semibold shadow-md",
         className
       )}
     >
-      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
+      <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
       <span>Cloud Engine Warming Up • Local Tactical Engine Active</span>
     </div>
   );
@@ -162,7 +162,7 @@ export const TacticalLoader = memo(function TacticalLoader({
 
         {/* Subtle glowing pill label */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs sm:text-sm font-semibold tracking-wide uppercase">
-          <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+          <Sparkles className="w-4 h-4 text-amber-400" />
           <span>{label}</span>
         </div>
 

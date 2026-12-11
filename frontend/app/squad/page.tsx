@@ -1250,7 +1250,7 @@ export default function SquadPage() {
       {/* TACTILE DRAGGABLE ARMBAND DOCK (Captain C & Vice-Captain VC) */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-2xl border border-border bg-surface shadow-lg">
         <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+          <div className="w-2 h-2 rounded-full bg-amber-400" />
           <span className="text-xs font-black uppercase tracking-wider text-foreground">
             Leadership Armband Dock
           </span>

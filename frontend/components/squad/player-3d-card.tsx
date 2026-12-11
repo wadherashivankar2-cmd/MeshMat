@@ -446,7 +446,7 @@ export function Player3DCard({
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs text-muted italic">Specialist role only</span>
+                      <span className="text-xs text-muted">Specialist role only</span>
                     )}
                   </div>
                 </div>

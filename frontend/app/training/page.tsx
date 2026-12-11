@@ -681,7 +681,7 @@ export default function TrainingPage() {
                         </ul>
                       )}
                       {s.notes && (
-                        <p className="text-xs text-muted italic border-l-2 border-primary/40 pl-2">
+                        <p className="text-xs text-muted border-l-2 border-primary/40 pl-2">
                           {s.notes}
                         </p>
                       )}
@@ -767,7 +767,7 @@ export default function TrainingPage() {
                         </ul>
                       )}
                       {s.notes && (
-                        <p className="text-xs text-muted italic border-l-2 border-primary/40 pl-2">
+                        <p className="text-xs text-muted border-l-2 border-primary/40 pl-2">
                           {s.notes}
                         </p>
                       )}
@@ -842,7 +842,7 @@ export default function TrainingPage() {
                                 {s.focus}{s.targetGroup ? ` • ${s.targetGroup}` : ""}
                               </div>
                               {s.notes && (
-                                <div className="text-xs font-sans text-muted/80 italic mt-0.5">
+                                <div className="text-xs font-sans text-muted/80 mt-0.5">
                                   {s.notes}
                                 </div>
                               )}

@@ -262,7 +262,7 @@ export const PitchSlot = memo(function PitchSlot({
                     {assignedPlayer.reportCount > 0 && (
                       <span
                         title={`${assignedPlayer.reportCount} struggle reports`}
-                        className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-warn text-slate-950 text-xs font-black flex items-center justify-center shadow-lg border border-black/40 animate-pulse z-10"
+                        className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-warn text-slate-950 text-xs font-black flex items-center justify-center shadow-lg border border-black/40 z-10"
                       >
                         !
                       </span>

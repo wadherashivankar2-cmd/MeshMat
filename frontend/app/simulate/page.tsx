@@ -4764,7 +4764,6 @@ export default function SimulatePage() {
                             fill={hoveredGoal ? "rgba(255,255,255,0.35)" : "rgba(251,191,36,0.3)"}
                             stroke={previewStroke}
                             strokeWidth="0.8"
-                            className="animate-pulse"
                           />
                           {hoveredOpt && previewTier && (
                             <g data-testid="drag-option-preview-odds" pointerEvents="none">
@@ -5278,7 +5277,7 @@ export default function SimulatePage() {
                           className={cn(
                             "absolute -inset-1.5 rounded-full pointer-events-none transition-opacity",
                             isPlaying || isAnimatingPass || isReturning
-                              ? "bg-emerald-300/65 blur-[4px] animate-pulse opacity-100"
+                              ? "bg-emerald-300/65 blur-[4px] opacity-100"
                               : "bg-white/35 blur-[2px] opacity-85"
                           )}
                         />
@@ -5355,13 +5354,13 @@ export default function SimulatePage() {
                     >
                       <div className="relative flex flex-col items-center">
                         {hasBall && (
-                          <div className="absolute -inset-2 rounded-full border-2 border-amber-400 animate-ping opacity-75 pointer-events-none" />
+                          <div className="absolute -inset-2 rounded-full border-2 border-amber-400 opacity-75 pointer-events-none" />
                         )}
                         {isSelectedPasser && (
-                          <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 animate-pulse ring-2 ring-amber-400/50 pointer-events-none" />
+                          <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 ring-2 ring-amber-400/50 pointer-events-none" />
                         )}
                         {isHoveredTarget && (
-                          <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 animate-ping opacity-90 pointer-events-none" />
+                          <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 opacity-90 pointer-events-none" />
                         )}
                         <div className="relative">
                           <div
@@ -5372,7 +5371,7 @@ export default function SimulatePage() {
                               hasBall
                                 ? "bg-amber-400 scale-110"
                                 : isHoveredTarget
-                                  ? "bg-amber-300 scale-125 ring-4 ring-amber-400/80 animate-pulse"
+                                  ? "bg-amber-300 scale-125 ring-4 ring-amber-400/80"
                                   : "bg-emerald-400"
                             )}
                           >
@@ -5459,7 +5458,7 @@ export default function SimulatePage() {
                             className={cn(
                               "rounded-full border-[3px] border-[#FBBF24] bg-rose-700 flex items-center justify-center font-bold text-xs text-white shadow-[0_0_12px_rgba(251,191,36,0.55)]",
                               isWallToken && "ring-2 ring-amber-300",
-                              displayBlockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125 animate-pulse",
+                              displayBlockedDefenderId === opp.id && "ring-4 ring-rose-300 scale-125",
                               displayInterceptionBanner?.interceptorId === opp.id && "ring-4 ring-rose-400 scale-125"
                             )}
                           >
@@ -5966,15 +5965,6 @@ export default function SimulatePage() {
           )}
         >
           <div className="relative flex flex-col items-center justify-center">
-            <div
-              aria-hidden="true"
-              className="absolute w-64 h-64 rounded-full border-2 border-emerald-400/70 shadow-[0_0_45px_rgba(16,185,129,0.55)] animate-ping"
-              style={{ animationDuration: "1.4s" }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute w-56 h-56 rounded-full bg-emerald-500/15 blur-2xl"
-            />
             <DetailedParticleFootball
               size={200}
               spinSpeed={2.2}

@@ -791,7 +791,7 @@ export function TacticalPitch({
         >
           {/* Glowing Drop-to-Bench Highlight Overlay */}
           {isBenchDragOver && (
-            <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/85 border-2 border-dashed border-amber-400 rounded-xl backdrop-blur-md shadow-[0_0_30px_rgba(251,191,36,0.35)] animate-pulse pointer-events-none">
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/85 border-2 border-dashed border-amber-400 rounded-xl backdrop-blur-md shadow-[0_0_30px_rgba(251,191,36,0.35)] pointer-events-none">
               <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amber-400/20 text-amber-300 font-mono font-bold text-xs border border-amber-400/50">
                 <ArrowDownToLine className="w-4 h-4 text-amber-400" />
                 <span>Drop here to move to Bench</span>
@@ -1092,7 +1092,7 @@ export function TacticalPitch({
                                     ))}
                                   </div>
                                 ) : (
-                                  <p className="text-sm text-muted italic py-1">{group.empty}</p>
+                                  <p className="text-sm text-muted py-1">{group.empty}</p>
                                 )}
                               </div>
                             );

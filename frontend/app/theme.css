@@ -33,7 +33,7 @@
   --chart-4: #8B5CF6;
   --chart-5: #F43F5E;
   --gx: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0.04) 52%, transparent 58%);
-  --band-gradient: repeating-linear-gradient(135deg, transparent 0 0.45em, color-mix(in oklab, white 10%, transparent) 0.45em 0.56em), linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black));
+  --band-gradient: linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black));
 }
 
 [data-theme="light"] {
@@ -66,7 +66,7 @@
   --chart-4: #7C3AED;
   --chart-5: #E11D48;
   --gx: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.45) 48%, rgba(255, 255, 255, 0.15) 52%, transparent 58%);
-  --band-gradient: repeating-linear-gradient(135deg, transparent 0 0.45em, color-mix(in oklab, white 20%, transparent) 0.45em 0.56em), linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black));
+  --band-gradient: linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black));
 }
 
 [data-theme="vibrant"] {
@@ -99,7 +99,7 @@
   --chart-4: #A78BFA;
   --chart-5: #FB7185;
   --gx: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.08) 52%, transparent 58%);
-  --band-gradient: repeating-linear-gradient(135deg, transparent 0 0.45em, color-mix(in oklab, white 15%, transparent) 0.45em 0.56em), linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black));
+  --band-gradient: linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black));
 }
 
 /* Unified spacing & typography scale tokens */
