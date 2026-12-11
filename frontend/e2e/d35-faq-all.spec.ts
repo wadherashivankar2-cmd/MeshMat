@@ -41,7 +41,7 @@ async function selectPlayerByName(page: Page, playerName: string) {
 }
 
 test.describe("D35 All 8 FAQ Groups Filled & Unfilled Topics Hidden", () => {
-  test("All 8 Seed XI groups show >25 word answers, no Coming soon, 4 topic cards + Something else, zero coach requests", async ({
+  test("All 8 Seed XI groups show >25 word answers, no Coming soon, 10 topic cards + Something else, zero coach requests", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -79,13 +79,13 @@ test.describe("D35 All 8 FAQ Groups Filled & Unfilled Topics Hidden", () => {
     // "Coming soon" appears nowhere on /improve
     await expect(page.getByText(/Coming soon/i)).toHaveCount(0);
 
-    // Open Others -> exactly 4 topic cards + Something else, none disabled, no "Coming soon"
+    // Open Others -> exactly 10 topic cards + Something else, none disabled, no "Coming soon"
     await page.getByTestId("faq-others-button").click();
     const browser = page.getByTestId("faq-topic-browser");
     await expect(browser).toBeVisible({ timeout: 10_000 });
 
     const topicCards = page.locator("[data-testid^='faq-topic-card-']");
-    await expect(topicCards).toHaveCount(5);
+    await expect(topicCards).toHaveCount(11);
     await expect(page.getByTestId("faq-topic-card-something-else")).toBeVisible();
 
     const count = await topicCards.count();
