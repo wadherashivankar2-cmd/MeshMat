@@ -271,11 +271,13 @@ export function SearchAutocomplete<T = unknown>({
                   aria-selected={isSelected}
                   onMouseDown={(e) => {
                     e.preventDefault();
+                  }}
+                  onClick={() => {
                     commitSelection(option);
                   }}
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={cn(
-                    "w-full px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-left cursor-pointer transition-colors",
+                    "w-full min-h-[44px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-left cursor-pointer touch-manipulation transition-colors",
                     isSelected
                       ? "bg-primary/15 text-foreground ring-1 ring-primary/40"
                       : "hover:bg-surface-2 text-foreground"

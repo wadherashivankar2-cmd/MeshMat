@@ -127,6 +127,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
     );
     const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
     setStoredSquad({
+      format: "11v11",
       formationId: "4-3-3",
       formationName: "4-3-3 Attack",
       captainId: "ply_04",

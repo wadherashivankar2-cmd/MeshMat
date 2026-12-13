@@ -582,6 +582,8 @@ import {
   clearStoredSession,
 } from "./v2-store";
 import { getOpponent11 } from "./opponent-shapes";
+import { getFormatOpponents, getFormatSeedSquad } from "./simulate/format-engine";
+import { normalizeMatchFormat } from "./formats";
 
 function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T | null {
   const norm = endpoint.toLowerCase();
@@ -782,10 +784,13 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
   // 5. Simulation full run
   if (norm.includes("/simulate/simulate") || norm.includes("/api/simulate")) {
     const storedSquad = getStoredSquad();
+    const activeFmt = normalizeMatchFormat(storedSquad?.format);
+    const fmtSeed = getFormatSeedSquad(activeFmt);
     const sourcePlayers = (storedSquad && storedSquad.players.length > 0)
       ? storedSquad.players
-      : SAMPLE_NEUTRAL_XI;
+      : fmtSeed.starters;
 
+    const midIdx = Math.min(5, Math.max(0, Math.floor(sourcePlayers.length / 2)));
     const userPlayers = sourcePlayers.map((rawP, idx) => {
       const p = rawP as any;
       return {
@@ -796,7 +801,7 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
         x: p.x ?? p.pitchX ?? 50,
         y: p.y ?? p.pitchY ?? 50,
         role: p.position,
-        isBallHolder: idx === 5 || p.id === "ply_06",
+        isBallHolder: idx === midIdx || p.id === "ply_06",
         tacticalRole: p.significantFactor || "Playmaker",
         significantFactor: p.significantFactor || "Anchor",
         leadershipRole: p.leadershipRole,
@@ -805,8 +810,8 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
     });
 
     const ballHolder = userPlayers.find((p) => p.isBallHolder) || userPlayers[0];
-    const target1 = userPlayers[10] || userPlayers[userPlayers.length - 1];
-    const target2 = userPlayers[9] || userPlayers[1];
+    const target1 = userPlayers[userPlayers.length - 1] || userPlayers[0];
+    const target2 = userPlayers[Math.max(0, userPlayers.length - 2)] || userPlayers[0];
 
     let oppShape = "4_4_2";
     try {
@@ -816,7 +821,8 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
       }
     } catch {}
 
-    const opponent11 = getOpponent11(oppShape);
+    const opponentPlayers =
+      activeFmt === "11v11" ? getOpponent11(oppShape) : getFormatOpponents(activeFmt, oppShape);
 
     return {
       status: "ok",
@@ -833,7 +839,7 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
           ballHolderId: ballHolder.id,
           ballCoords: { x: ballHolder.x, y: ballHolder.y },
           userPlayers,
-          opponentPlayers: opponent11,
+          opponentPlayers,
           passingOptions: [
             { targetPlayerId: target1.id, targetCoords: { x: target1.x, y: target1.y }, probability: 82, tacticalCategory: "Direct Penetration", riskScore: 0.18, xTGain: 0.045 },
             { targetPlayerId: target2.id, targetCoords: { x: target2.x, y: target2.y }, probability: 89, tacticalCategory: "Wide Overload", riskScore: 0.11, xTGain: 0.038 },

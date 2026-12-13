@@ -357,7 +357,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               setSelectedKey(opt.id);
               setNodeSearchQuery(opt.label);
             }}
-            inputClassName="h-9 text-xs font-sans"
+            inputClassName="min-h-[44px] sm:min-h-0 sm:h-9 text-sm sm:text-xs font-sans"
           />
         </div>
         <div
@@ -376,7 +376,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                 aria-pressed={active}
                 onClick={() => setFormatFilter(fmt)}
                 className={cn(
-                  "min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-control text-sm font-mono font-bold border transition-colors cursor-pointer",
+                  "min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-control text-sm font-mono font-bold border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
                   active
                     ? "bg-primary text-[var(--on-primary)] border-primary"
                     : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"

@@ -77,11 +77,12 @@ import {
   RangnickAdvisorResponse,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
-import { getFormatConfig, getFormatFormationById, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
+import { getFormatConfig, getFormatFormationById, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import {
   applyFormatPassCalibration,
   applyFormatShotCalibration,
   getFormatOpponents,
+  getFormatSeedSquad,
 } from "@/lib/simulate/format-engine";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
@@ -567,6 +568,7 @@ export default function SimulatePage() {
     playstyle,
     setPlaystyle,
     matchFormat: storeMatchFormat,
+    setMatchFormat: setStoreMatchFormat,
     t,
   } = useAppStore();
 
@@ -801,6 +803,8 @@ export default function SimulatePage() {
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [throughTargetId, setThroughTargetId] = useState<string | null>(null);
   const [selectedPasserId, setSelectedPasserId] = useState<string | null>(null);
+  const [swapMode, setSwapMode] = useState<boolean>(false);
+  const [swapSourcePlayerId, setSwapSourcePlayerId] = useState<string | null>(null);
   const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null);
   const [sequenceHistory, setSequenceHistory] = useState<SequenceStep[]>([]);
   const [isAnimatingPass, setIsAnimatingPass] = useState<boolean>(false);
@@ -975,8 +979,50 @@ export default function SimulatePage() {
     };
   }, [currentTeamId]);
 
-  // Seed neutral XI sample squad for empty state
+  // Seed sample squad for empty state (respects activeMatchFormat: 5v5 / 7v7 / 9v9 / 11v11)
   const handleSeedXI = () => {
+    if (activeMatchFormat !== "11v11") {
+      const seedPack = getFormatSeedSquad(activeMatchFormat);
+      const defaultForm = activeFormatCfg.formations[0];
+      const seededSlots = seedPack.starters.map((p, idx) => ({
+        slotId: p.slotId || defaultForm.slots[idx]?.id || `slot_${idx + 1}`,
+        playerId: p.id,
+        label: p.slotLabel || defaultForm.slots[idx]?.label || p.position,
+        x: p.pitchX ?? defaultForm.slots[idx]?.x ?? 50,
+        y: p.pitchY ?? defaultForm.slots[idx]?.y ?? 50,
+      }));
+      try {
+        localStorage.setItem(
+          `meshmat:squad-layout:${currentTeamId}`,
+          JSON.stringify({
+            formationId: defaultForm.id,
+            formationName: defaultForm.name,
+            slotAssignments: seededSlots,
+            timestamp: Date.now(),
+          })
+        );
+        setStoredSquad({
+          format: activeMatchFormat,
+          formationId: defaultForm.id,
+          formationName: defaultForm.name,
+          players: seedPack.starters.map((p, idx) =>
+            normalizePlayer(
+              {
+                ...p,
+                x: seededSlots[idx]?.x ?? p.pitchX ?? 50,
+                y: seededSlots[idx]?.y ?? p.pitchY ?? 50,
+              },
+              idx
+            )
+          ),
+          roster: [...seedPack.starters, ...seedPack.bench].map((p, idx) => normalizePlayer(p, idx)),
+        });
+      } catch { }
+      setIsSquadEmpty(false);
+      fetchSimulation();
+      return;
+    }
+
     const seededMap = [
       { slotId: "pos_1", playerId: "ply_dax", label: "GK", x: 10, y: 50 },
       { slotId: "pos_2", playerId: "ply_vel", label: "LB", x: 28, y: 18 },
@@ -1001,6 +1047,7 @@ export default function SimulatePage() {
         })
       );
       setStoredSquad({
+        format: "11v11",
         formationId: "4-3-3",
         formationName: "4-3-3 Attack",
         players: SAMPLE_NEUTRAL_XI.map((p, idx) =>
@@ -1017,6 +1064,54 @@ export default function SimulatePage() {
     } catch { }
     setIsSquadEmpty(false);
     fetchSimulation();
+  };
+
+  const handleSimulateFormatSwitch = (nextFmtRaw: string) => {
+    const nextFmt = normalizeMatchFormat(nextFmtRaw);
+    if (nextFmt === activeMatchFormat && !isDemoMode) return;
+    const nextCfg = getFormatConfig(nextFmt);
+    const defaultForm =
+      nextFmt === "11v11"
+        ? FORMATIONS[DEFAULT_FORMATION_ID]
+        : getFormatFormationById(nextFmt, nextCfg.defaultFormationId);
+    const stored = getStoredSquad();
+    const pool = stored?.roster?.length
+      ? stored.roster
+      : stored?.players?.length
+        ? stored.players
+        : [];
+    const mappedPlayers =
+      pool.length > 0
+        ? defaultForm.slots.slice(0, pool.length).map((slot, idx) => {
+            const p = pool[idx];
+            return normalizePlayer(
+              {
+                ...p,
+                x: slot.x,
+                y: slot.y,
+                slotId: slot.id,
+                slotLabel: slot.label,
+              },
+              idx
+            );
+          })
+        : [];
+
+    setIsDemoMode(false);
+    setStoreMatchFormat(nextFmt);
+    setSimFormationId(defaultForm.id);
+    setSwapSourcePlayerId(null);
+    setSelectedPasserId(null);
+    setInteractiveStep(null);
+    setSequenceHistory([]);
+    if (mappedPlayers.length > 0) {
+      setStoredSquad({
+        format: nextFmt,
+        formationId: defaultForm.id,
+        formationName: defaultForm.name,
+        players: mappedPlayers,
+      });
+    }
   };
 
   // Invalidate predictive prefetch cache whenever tactical parameters or team change
@@ -1456,6 +1551,7 @@ export default function SimulatePage() {
       );
       const normalizedRoster = allSeeds.map((p, idx) => normalizePlayer(p, idx));
       setStoredSquad({
+        format: "11v11",
         formationId: "4-3-3",
         formationName: "4-3-3 Attack",
         captainId: "ply_04",
@@ -3609,11 +3705,72 @@ export default function SimulatePage() {
     ]
   );
 
-  // Two-Tap ("Both Players") Tap/Click Handler: Tap A to select passer, Tap B to pass to B!
+  // Two-Tap ("Both Players") Tap/Click Handler:
+  // - In Swap Mode: Tap A highlights A, Tap B swaps A and B's pitch positions cleanly
+  // - Default Mode: Tap A selects passer, Tap B passes to B
   const handlePlayerClick = useCallback(
     (clickedPlayerId: string) => {
       // If replaying or currently dragging ball or just released a drag, ignore player click
       if (isReplayMode || isDraggingBall || suppressNextClickRef.current || isPlayEnded) return;
+
+      if (swapMode) {
+        if (!swapSourcePlayerId) {
+          setSwapSourcePlayerId(clickedPlayerId);
+          return;
+        }
+        if (swapSourcePlayerId === clickedPlayerId) {
+          setSwapSourcePlayerId(null);
+          return;
+        }
+        const sourcePlayer = activeUserPlayers.find((u) => u.id === swapSourcePlayerId);
+        const targetPlayer = activeUserPlayers.find((u) => u.id === clickedPlayerId);
+        if (!sourcePlayer || !targetPlayer) {
+          setSwapSourcePlayerId(null);
+          return;
+        }
+
+        const swappedPlayers = activeUserPlayers.map((u) => {
+          if (u.id === sourcePlayer.id) {
+            return { ...u, x: targetPlayer.x, y: targetPlayer.y };
+          }
+          if (u.id === targetPlayer.id) {
+            return { ...u, x: sourcePlayer.x, y: sourcePlayer.y };
+          }
+          return u;
+        });
+
+        const nextHolderId = activeHolderId || swappedPlayers[0]?.id || "";
+        const nextHolder = swappedPlayers.find((u) => u.id === nextHolderId) || swappedPlayers[0];
+        setInteractiveStep({
+          userPlayers: swappedPlayers,
+          opponentPlayers: effectiveOpponentPlayers,
+          ballPos: nextHolder
+            ? { x: nextHolder.x + 1.8, y: nextHolder.y + 2.0 }
+            : { x: 50, y: 50 },
+          ballHolderId: nextHolderId,
+          passingOptions: [],
+          pathways: activePathways,
+          insight: `Swapped ${sourcePlayer.name.split(" ").pop()} ↔ ${targetPlayer.name.split(" ").pop()}`,
+        });
+        const stored = getStoredSquad();
+        if (stored && stored.players.length > 0) {
+          setStoredSquad({
+            ...stored,
+            format: activeMatchFormat,
+            players: stored.players.map((sp) => {
+              if (sp.id === sourcePlayer.id) {
+                return { ...sp, x: targetPlayer.x, y: targetPlayer.y };
+              }
+              if (sp.id === targetPlayer.id) {
+                return { ...sp, x: sourcePlayer.x, y: sourcePlayer.y };
+              }
+              return sp;
+            }),
+          });
+        }
+        setSwapSourcePlayerId(null);
+        return;
+      }
 
       // If no passer currently selected:
       if (!selectedPasserId) {
@@ -3634,7 +3791,21 @@ export default function SimulatePage() {
       const chosenMode = resolveUiPassMode(selectedPasserId, clickedPlayerId);
       executePassStep(selectedPasserId, clickedPlayerId, chosenMode);
     },
-    [isReplayMode, isDraggingBall, isPlayEnded, selectedPasserId, activeUserPlayers, resolveUiPassMode, executePassStep]
+    [
+      isReplayMode,
+      isDraggingBall,
+      isPlayEnded,
+      swapMode,
+      swapSourcePlayerId,
+      selectedPasserId,
+      activeUserPlayers,
+      activeHolderId,
+      effectiveOpponentPlayers,
+      activePathways,
+      activeMatchFormat,
+      resolveUiPassMode,
+      executePassStep,
+    ]
   );
 
   // Double-click teammate pass execution
@@ -4053,10 +4224,10 @@ export default function SimulatePage() {
             <Button
               variant="primary"
               onClick={handleSeedXI}
-              className="gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20"
+              className="min-h-[44px] gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20 touch-manipulation"
             >
               <Sparkles className="w-4 h-4" />
-              <span>{t["simulate.seedSampleSquad"] || "Seed XI"}</span>
+              <span>{activeMatchFormat === "11v11" ? (t["simulate.seedSampleSquad"] || "Seed XI") : `Seed ${activeFormatCfg.label}`}</span>
             </Button>
             <Link href="/squad">
               <Button variant="outline" className="gap-2">
@@ -4305,8 +4476,29 @@ export default function SimulatePage() {
                   onClick={() => setMobileControlsOpen(true)}
                   className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1 text-foreground border-primary/40"
                 >
-                  <Activity className="w-3.5 h-3.5 text-primary" />
+                  <ArrowRight className="w-3.5 h-3.5 text-primary" />
                   <span>{t["simulate.controlsTitle"] || "Controls"}</span>
+                </Button>
+                <Button
+                  variant={swapMode ? "primary" : "outline"}
+                  size="sm"
+                  data-testid="sim-swap-mode-btn"
+                  aria-pressed={swapMode}
+                  onClick={() => {
+                    setSwapMode((prev) => !prev);
+                    setSwapSourcePlayerId(null);
+                    setSelectedPasserId(null);
+                  }}
+                  disabled={isPlaying || isReplayMode}
+                  className={cn(
+                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 whitespace-nowrap touch-manipulation",
+                    swapMode
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300 font-black"
+                      : "text-muted hover:text-foreground"
+                  )}
+                  title="Tap two players to swap positions"
+                >
+                  <span>{swapMode ? "Swap: ON" : "Swap"}</span>
                 </Button>
                 {isDemoMode && (
                   <>
@@ -4419,7 +4611,8 @@ export default function SimulatePage() {
                 data-replay-step={isReplayMode ? String(replayCursor) : undefined}
                 data-replay-outcome={isReplayMode ? (activeReplayStep?.outcome ?? "initial") : undefined}
                 className={cn(
-                  "relative mx-auto rounded-inner border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none transition-colors",
+                  "relative mx-auto rounded-inner border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none transition-colors",
+                  isDraggingBall ? "touch-none" : "touch-manipulation",
                   goalPulse && !prefersReducedMotion && "animate-goal-border-pulse",
                   !simPitchSize && "w-full aspect-[68/105] sm:aspect-[105/68]"
                 )}
@@ -5492,6 +5685,7 @@ export default function SimulatePage() {
                     p.id === displayHolderId;
                   const isHoveredTarget = !isReplayMode && p.id === hoveredTargetId;
                   const isSelectedPasser = !isReplayMode && p.id === selectedPasserId;
+                  const isSwapSource = !isReplayMode && swapMode && p.id === swapSourcePlayerId;
                   const displayPos = toDisplayCoords(p.x, p.y, isPortrait);
 
                   return (
@@ -5500,8 +5694,9 @@ export default function SimulatePage() {
                       data-testid={`user-player-${p.id}`}
                       data-position={p.position}
                       data-ball-holder={hasBall ? "true" : "false"}
+                      data-swap-selected={isSwapSource ? "true" : "false"}
                       className={cn(
-                        "absolute z-20 group select-none min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        "absolute z-20 group select-none min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                         isReplayMode ? "cursor-default pointer-events-none" : "cursor-pointer"
                       )}
                       style={{
@@ -5526,6 +5721,9 @@ export default function SimulatePage() {
                         )}
                         {isSelectedPasser && (
                           <div className="absolute -inset-2.5 rounded-full border-2 border-amber-400 ring-2 ring-amber-400/50 pointer-events-none" />
+                        )}
+                        {isSwapSource && (
+                          <div className="absolute -inset-2.5 rounded-full border-2 border-cyan-300 ring-4 ring-cyan-300/75 shadow-[0_0_20px_rgba(34,211,238,0.8)] pointer-events-none" />
                         )}
                         {isHoveredTarget && (
                           <div className="absolute -inset-2.5 rounded-full border-2 border-amber-300 opacity-90 pointer-events-none" />
@@ -5853,6 +6051,34 @@ export default function SimulatePage() {
                     opp={ratingsStrip.opp}
                   />
                 </div>
+                {/* 0. Match Format Pills */}
+                <div className="space-y-1">
+                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                    Match Format
+                  </label>
+                  <div role="group" aria-label="Match Format" className="grid grid-cols-4 gap-1.5">
+                    {MATCH_FORMATS.map((fmt) => {
+                      const active = activeMatchFormat === fmt;
+                      return (
+                        <button
+                          key={fmt}
+                          type="button"
+                          data-testid={`sim-format-pill-${fmt}`}
+                          aria-pressed={active}
+                          onClick={() => handleSimulateFormatSwitch(fmt)}
+                          className={cn(
+                            "min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-control text-xs font-mono font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
+                            active
+                              ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
+                              : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:border-primary/50"
+                          )}
+                        >
+                          {fmt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 {/* 1. Match Scenario */}
                 <div className="space-y-1">
                   <label className="text-sm font-black uppercase tracking-wider text-muted">
@@ -5865,9 +6091,13 @@ export default function SimulatePage() {
                       const m = e.target.value as SimScenarioMode;
                       handleModeSwitch(m);
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    <option value="open_play">{t["simulate.openPlay11v11"] || "Open Play (11v11)"}</option>
+                    <option value="open_play">
+                      {activeMatchFormat === "11v11"
+                        ? (t["simulate.openPlay11v11"] || "Open Play (11v11)")
+                        : `Open Play (${activeFormatCfg.label})`}
+                    </option>
                   </select>
                 </div>
 
@@ -5883,7 +6113,7 @@ export default function SimulatePage() {
                       const s = e.target.value as SimPlaystyle;
                       handlePlaystyleSwitch(s);
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {PLAYSTYLES.map((ps) => (
                       <option key={ps.id} value={ps.id}>
@@ -5904,7 +6134,7 @@ export default function SimulatePage() {
                     onChange={(e) => {
                       handleOpponentShapeSwitch(e.target.value as OpponentShape);
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {OPPONENT_SHAPES.map((opp) => (
                       <option key={opp.id} value={opp.id}>
@@ -5927,7 +6157,7 @@ export default function SimulatePage() {
                       setOpponentStrength(val);
                       persistSimulateSetting({ opponentStrength: val });
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {OPPONENT_STRENGTHS.map((str) => (
                       <option key={str} value={str}>
@@ -5956,7 +6186,7 @@ export default function SimulatePage() {
                       const sc = OPPOSITION_SCENARIOS.find((s) => s.id === e.target.value);
                       if (sc) handleApplyScenario(sc);
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {OPPOSITION_SCENARIOS.map((sc) => (
                       <option key={sc.id} value={sc.id}>
@@ -5979,7 +6209,7 @@ export default function SimulatePage() {
                       setPassTypeMode(val);
                       persistSimulateSetting({ passTypeMode: val });
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="auto">{t["simulate.passDelivery.auto"] || "Auto (Calculated)"}</option>
                     <option value="feet">{t["simulate.passDelivery.feet"] || "Pass to Feet"}</option>
@@ -6000,7 +6230,7 @@ export default function SimulatePage() {
                       setPassRisk(val);
                       persistSimulateSetting({ passRisk: val });
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="balanced">{t["simulate.passRisk.balanced"] || "Balanced Risk"}</option>
                     <option value="safe">{t["simulate.passRisk.safe"] || "Safe Circulation"}</option>
@@ -6021,7 +6251,7 @@ export default function SimulatePage() {
                       setTempo(val);
                       persistSimulateSetting({ tempo: val });
                     }}
-                    className="w-full h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="normal">{t["simulate.tempo.normal"] || "Normal (90-95 BPM)"}</option>
                     <option value="high">{t["simulate.tempo.high"] || "High Tempo (Direct & Rapid)"}</option>

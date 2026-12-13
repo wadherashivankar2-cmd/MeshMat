@@ -210,6 +210,27 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
             <label className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.format"] || "Squad Format"}
             </label>
+            <div role="group" aria-label={t["createTeam.format"] || "Squad Format"} className="grid grid-cols-4 gap-2 mb-2">
+              {MATCH_FORMATS.map((fmt) => {
+                const active = formatStr === fmt;
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    data-testid={`create-format-pill-${fmt}`}
+                    aria-pressed={active}
+                    onClick={() => setFormatStr(fmt)}
+                    className={`min-h-[44px] min-w-[44px] px-2 rounded-xl border text-xs font-mono font-black transition-colors touch-manipulation cursor-pointer ${
+                      active
+                        ? "bg-primary text-[var(--on-primary)] border-primary"
+                        : "bg-surface-2 text-muted border-white/15 hover:text-foreground"
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                );
+              })}
+            </div>
             <select
               aria-label={t["createTeam.format"] || "Squad Format"}
               value={formatStr}

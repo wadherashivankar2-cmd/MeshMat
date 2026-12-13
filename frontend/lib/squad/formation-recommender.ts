@@ -65,10 +65,10 @@ function getSlotAttributeScore(attrs: AttributeMap, slotLabel: string): number {
   const gkAvg = (attrs.reflexes + attrs.handling + attrs.distribution) / 3;
 
   if (pos === "GK") return gkAvg * 0.85 + attrs.composure * 0.15;
-  if (pos === "CB" || pos === "LCB" || pos === "RCB") {
+  if (pos === "CB" || pos === "LCB" || pos === "RCB" || pos === "FIXO" || pos === "CD") {
     return defAvg * 0.55 + attrs.strength * 0.2 + attrs.aerial * 0.15 + attrs.passing * 0.1;
   }
-  if (pos === "LB" || pos === "RB" || pos === "LWB" || pos === "RWB") {
+  if (pos === "LB" || pos === "RB" || pos === "LWB" || pos === "RWB" || pos === "LD" || pos === "RD") {
     return attrs.pace * 0.3 + attrs.stamina * 0.25 + defAvg * 0.25 + attrs.crossing * 0.2;
   }
   if (pos === "DM" || pos === "CDM") {
@@ -77,13 +77,13 @@ function getSlotAttributeScore(attrs: AttributeMap, slotLabel: string): number {
   if (pos === "CM" || pos === "LCM" || pos === "RCM") {
     return attrs.passing * 0.35 + attrs.vision * 0.25 + attrs.stamina * 0.2 + attrs.dribbling * 0.2;
   }
-  if (pos === "AM" || pos === "CAM") {
+  if (pos === "AM" || pos === "CAM" || pos === "LAM" || pos === "RAM") {
     return attrs.vision * 0.3 + attrs.passing * 0.25 + attrs.dribbling * 0.25 + attrs.finishing * 0.2;
   }
-  if (pos === "LW" || pos === "RW" || pos === "LM" || pos === "RM") {
+  if (pos === "LW" || pos === "RW" || pos === "LM" || pos === "RM" || pos === "ALA_L" || pos === "ALA_R") {
     return attrs.pace * 0.3 + attrs.dribbling * 0.3 + attrs.crossing * 0.2 + attrs.finishing * 0.2;
   }
-  // ST / CF
+  // ST / CF / PIVO / LF / RF / LS / RS
   return attrs.finishing * 0.4 + attrs.composure * 0.2 + attrs.pace * 0.2 + attrs.strength * 0.2;
 }
 
@@ -260,8 +260,8 @@ function buildFormationReason(
       : `${metrics.wideCount} wide attackers and ${metrics.avgPace} avg pace maximize high pressing and front-three width.`;
   }
   return de
-    ? `Optimale Kader-Passung (${metrics.avgPassing} Passspiel, ${metrics.avgDefending} Abwehr) für alle 11 Positionen.`
-    : `Optimal squad balance (${metrics.avgPassing} passing, ${metrics.avgDefending} defence) across all 11 slots.`;
+    ? `Optimale Kader-Passung (${metrics.avgPassing} Passspiel, ${metrics.avgDefending} Abwehr) für alle ${formation.slots.length} Positionen.`
+    : `Optimal squad balance (${metrics.avgPassing} passing, ${metrics.avgDefending} defence) across all ${formation.slots.length} slots.`;
 }
 
 /**

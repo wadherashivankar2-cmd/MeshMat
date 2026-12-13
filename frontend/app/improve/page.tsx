@@ -34,6 +34,9 @@ import {
 import { cn } from "@/lib/utils";
 
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
+import { getStoredSquad } from "@/lib/v2-store";
+import { getFormatSeedSquad } from "@/lib/simulate/format-engine";
+import { normalizeMatchFormat } from "@/lib/formats";
 
 const FALLBACK_ROSTER: PlayerRosterItem[] = SAMPLE_NEUTRAL_XI;
 const WEAKNESS_STORAGE_PREFIX = "meshmat:logged-weaknesses:";
@@ -59,8 +62,9 @@ function writeStoredWeaknesses(teamId: string, items: LoggedWeaknessItem[]): voi
 
 export default function ImprovePage() {
   const { session } = useAuth();
-  const { t, language } = useAppStore();
+  const { t, language, matchFormat: storeMatchFormat } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
+  const activeFormat = normalizeMatchFormat(session?.team?.format || storeMatchFormat);
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
@@ -111,14 +115,27 @@ export default function ImprovePage() {
         if (isMounted && res.roster && res.roster.length > 0) {
           setRoster(res.roster);
           setSelectedPlayerId(res.roster[0].id);
-        } else if (isMounted) {
-          setRoster(FALLBACK_ROSTER);
-          setSelectedPlayerId(FALLBACK_ROSTER[0].id);
+          return;
+        }
+        const storedSquad = getStoredSquad();
+        const storedRoster = (storedSquad?.roster || storedSquad?.players || []) as unknown as PlayerRosterItem[];
+        if (isMounted && storedRoster.length > 0) {
+          setRoster(storedRoster);
+          setSelectedPlayerId(storedRoster[0].id);
+          return;
+        }
+        const fmtSeed = getFormatSeedSquad(activeFormat);
+        const seedRoster = fmtSeed.starters.length > 0 ? fmtSeed.starters : FALLBACK_ROSTER;
+        if (isMounted) {
+          setRoster(seedRoster);
+          setSelectedPlayerId(seedRoster[0].id);
         }
       } catch (e) {
         if (isMounted) {
-          setRoster(FALLBACK_ROSTER);
-          setSelectedPlayerId(FALLBACK_ROSTER[0].id);
+          const fmtSeed = getFormatSeedSquad(activeFormat);
+          const seedRoster = fmtSeed.starters.length > 0 ? fmtSeed.starters : FALLBACK_ROSTER;
+          setRoster(seedRoster);
+          setSelectedPlayerId(seedRoster[0].id);
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -128,7 +145,7 @@ export default function ImprovePage() {
     return () => {
       isMounted = false;
     };
-  }, [currentTeamId]);
+  }, [currentTeamId, activeFormat]);
 
   const selectedPlayer = useMemo(() => {
     return roster.find((p) => p.id === selectedPlayerId) || roster[0] || FALLBACK_ROSTER[0];
@@ -391,7 +408,7 @@ export default function ImprovePage() {
             <Search className="w-3.5 h-3.5 text-amber-400" />
             {t["improve.weaknessLabel"] || "Weakness"}
           </label>
-          <form onSubmit={handleLogWeakness} className="flex items-center gap-2">
+          <form onSubmit={handleLogWeakness} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="flex-1 min-w-0">
               <SearchAutocomplete
                 testId="improve-weakness-input"
@@ -418,7 +435,7 @@ export default function ImprovePage() {
               variant="primary"
               size="md"
               disabled={isLogging}
-              className="text-sm font-black gap-1.5 shrink-0"
+              className="min-h-[44px] text-sm font-black gap-1.5 shrink-0 touch-manipulation"
             >
               <Zap className="w-3.5 h-3.5 text-slate-950" />
               <span>{isLogging ? (t["improve.saving"] || "Logging...") : (t["improve.logWeakness"] || t.btnLogWeakness || "Log Weakness")}</span>

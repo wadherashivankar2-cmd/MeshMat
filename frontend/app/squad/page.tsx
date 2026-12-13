@@ -1112,6 +1112,7 @@ export default function SquadPage() {
     setPitchAssignments({});
     setSelectedSlotId(null);
     setStoredSquad({
+      format: matchFormat,
       formationId,
       formationName,
       captainId: currentCaptain?.id || null,
@@ -1167,6 +1168,7 @@ export default function SquadPage() {
     setCaptainId(undoSnapshot.captainId);
     setViceCaptainId(undoSnapshot.viceCaptainId);
     setStoredSquad({
+      format: matchFormat,
       formationId,
       formationName,
       captainId: undoSnapshot.captainId,
@@ -1197,7 +1199,8 @@ export default function SquadPage() {
 
   // Delete player from roster & pitch
   const handleDeletePlayer = (playerId: string) => {
-    setRoster((prev) => prev.filter((p) => p.id !== playerId));
+    const nextRoster = roster.filter((p) => p.id !== playerId);
+    setRoster(nextRoster);
     setPitchAssignments((prev) => {
       const next = { ...prev };
       for (const [slotId, p] of Object.entries(next)) {
@@ -1205,7 +1208,7 @@ export default function SquadPage() {
           delete next[slotId];
         }
       }
-      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next);
+      persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, next, nextRoster, matchFormat);
       return next;
     });
   };
@@ -1235,7 +1238,7 @@ export default function SquadPage() {
   }
 
   return (
-    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] overflow-y-auto flex flex-col px-0 py-2 gap-3">
+    <div className="relative w-full max-w-none mx-0 min-h-[calc(100dvh-5.5rem)] overflow-y-auto overflow-x-hidden flex flex-col px-0 py-2 gap-3">
       <TacticalLoader
         isLoading={syncing}
         delayMs={200}
@@ -1330,7 +1333,7 @@ export default function SquadPage() {
             </div>
           </div>
           <Link href="/">
-            <Button variant="primary" size="sm" className="gap-1 text-xs font-bold h-7 px-2.5">
+            <Button variant="primary" size="sm" className="gap-1 text-xs font-bold min-h-[44px] sm:min-h-0 sm:h-7 px-2.5">
               <span>Try Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
@@ -1571,6 +1574,32 @@ export default function SquadPage() {
               <label htmlFor="squad-format-select" className="text-sm font-semibold text-muted">
                 Match Format
               </label>
+              <div
+                role="group"
+                aria-label="Quick Match Format Pills"
+                className="grid grid-cols-4 gap-1.5"
+              >
+                {MATCH_FORMATS.map((fmt) => {
+                  const active = matchFormat === fmt;
+                  return (
+                    <button
+                      key={fmt}
+                      type="button"
+                      data-testid={`squad-format-pill-${fmt}`}
+                      aria-pressed={active}
+                      onClick={() => handleFormatSwitch(fmt)}
+                      className={cn(
+                        "min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-control text-xs font-mono font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
+                        active
+                          ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
+                          : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
+                      )}
+                    >
+                      {fmt}
+                    </button>
+                  );
+                })}
+              </div>
               <select
                 id="squad-format-select"
                 data-testid="squad-format-select"
@@ -1704,7 +1733,7 @@ export default function SquadPage() {
                   type="button"
                   data-testid="apply-recommended-formation-btn"
                   onClick={handleApplyRecommendedFormation}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-primary text-[var(--on-primary)] font-black text-sm hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full min-h-[44px] px-3 py-1.5 rounded-lg bg-primary text-[var(--on-primary)] font-black text-sm hover:brightness-110 active:scale-[0.98] transition-all touch-manipulation cursor-pointer"
                 >
                   {t["squad.applyFormation"] || "Apply Formation"}
                 </button>

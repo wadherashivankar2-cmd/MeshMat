@@ -262,7 +262,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             team_code: data.team.code_hash || "",
             recovery_key: "",
             owner_name: data.member?.display_name || "Owner",
-            format: "11v11",
+            format: normalizeMatchFormat(data.team.format),
           });
         }
         syncTeamsList();
@@ -438,23 +438,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const res = await api.joinTeam(code, displayName);
+      const resolvedTeam: TeamInfo = res.team ?? {
+        id: res.member.team_id,
+        name: "Joined Squad",
+        code_hash: code.trim().toUpperCase(),
+        is_demo: false,
+        format: "11v11",
+        created_at: res.member.created_at,
+      };
+      const resolvedFormat = normalizeMatchFormat(resolvedTeam.format);
       const nextSession: SessionData = {
-        team: res.team,
+        team: { ...resolvedTeam, format: resolvedFormat },
         member: res.member,
         token: res.token,
       };
-      if (!res.team.is_demo) {
+      if (!resolvedTeam.is_demo) {
         saveStoredTeam({
-          team: res.team,
+          team: { ...resolvedTeam, format: resolvedFormat },
           team_code: code.trim().toUpperCase(),
           recovery_key: "",
           owner_name: displayName,
-          format: "11v11",
+          format: resolvedFormat,
           updatedAt: new Date().toISOString(),
         });
       }
       setStoredSession({
-        team: res.team,
+        team: { ...resolvedTeam, format: resolvedFormat },
         member: res.member,
         token: res.token,
       });

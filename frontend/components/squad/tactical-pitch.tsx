@@ -540,7 +540,27 @@ export function TacticalPitch({
         <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)] pointer-events-none" />
 
         {/* COMPACT FLOATING GLASS HUD TOP BAR (Single formation control lives in side panel) */}
-        <div className="relative z-20 p-2 sm:p-3 flex items-center justify-end gap-2.5">
+        <div className="relative z-20 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2">
+          {selectedSlotId && pitchAssignments[selectedSlotId] ? (
+            <div
+              data-testid="squad-tap-swap-banner"
+              role="status"
+              className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-amber-500/20 border border-amber-300/70 text-amber-100 text-xs font-bold backdrop-blur-xl shadow-lg"
+            >
+              <span className="truncate max-w-[200px] sm:max-w-none">
+                Swap <strong>{pitchAssignments[selectedSlotId].name.split(" ")[0]}</strong> — tap target slot
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectSlot(null)}
+                className="min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0 px-2 rounded-control bg-slate-950/80 border border-amber-300/50 text-amber-200 font-black hover:bg-slate-900 touch-manipulation cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <div />
+          )}
           {/* Right HUD: Squad Counter, Clear, Add Player */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
@@ -612,7 +632,10 @@ export function TacticalPitch({
             ref={pitchRef}
             data-drop-pitch="true"
             data-match-format={formatCfg.id}
-            className="relative rounded-inner shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
+            className={cn(
+              "relative rounded-inner shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30",
+              activeDrag ? "touch-none" : "touch-manipulation"
+            )}
             style={
               pitchBoxSize
                 ? {
@@ -770,6 +793,7 @@ export function TacticalPitch({
                     assignedPlayer={assigned}
                     draggedPlayer={draggedPlayer}
                     isSelected={isSelected}
+                    canSwapTarget={Boolean(selectedSlotId && selectedSlotId !== slot.id && pitchAssignments[selectedSlotId])}
                     isDropTarget={hoveredDropSlotId === slot.id && !(activeDrag?.kind === "pitch_slot" && activeDrag.sourceSlotId === slot.id)}
                     isDraggingSource={activeDrag?.kind === "pitch_slot" && activeDrag.sourceSlotId === slot.id}
                     isPortrait={isPortrait}
@@ -990,7 +1014,7 @@ export function TacticalPitch({
                                             onAssignArmband?.(player.id, activeArmbandAssignRole);
                                             return;
                                           }
-                                          if (selectedSlotId && !pitchAssignments[selectedSlotId]) {
+                                          if (selectedSlotId) {
                                             onAssignPlayerToSlot(selectedSlotId, player);
                                             onSelectSlot(null);
                                             setSelectedBenchPlayer(null);
@@ -1005,7 +1029,7 @@ export function TacticalPitch({
                                           }
                                         }}
                                         className={cn(
-                                          "group min-h-[44px] touch-none flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
+                                          "group min-h-[44px] touch-manipulation flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
                                           selectedBenchPlayer?.id === player.id
                                             ? "border-emerald-400 bg-emerald-500/20 ring-2 ring-emerald-400"
                                             : "border-white/10 bg-slate-950/75 hover:bg-slate-800/90 hover:border-amber-400/70"

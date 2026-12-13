@@ -27,6 +27,7 @@ interface PitchSlotProps {
   assignedPlayer?: PlayerRosterItem;
   draggedPlayer?: PlayerRosterItem | null;
   isSelected?: boolean;
+  canSwapTarget?: boolean;
   isDropTarget?: boolean;
   isDraggingSource?: boolean;
   isPortrait?: boolean;
@@ -50,6 +51,7 @@ export const PitchSlot = memo(function PitchSlot({
   assignedPlayer,
   draggedPlayer,
   isSelected,
+  canSwapTarget = false,
   isDropTarget = false,
   isDraggingSource = false,
   isPortrait,
@@ -187,6 +189,8 @@ export const PitchSlot = memo(function PitchSlot({
                 role="button"
                 tabIndex={flipped ? -1 : 0}
                 aria-hidden={flipped}
+                aria-pressed={Boolean(isSelected)}
+                data-selected={isSelected ? "true" : "false"}
                 aria-label={`${assignedPlayer.name}, ${slot.label}`}
                 onPointerDown={(e) => {
                   if (!flipped) onPointerStart?.(e, slot.id);
@@ -201,10 +205,10 @@ export const PitchSlot = memo(function PitchSlot({
                   }
                 }}
                 className={cn(
-                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-none pointer-events-none",
+                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation",
                   "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control",
                   !reducedMotion ? "fx-flip-face" : "col-start-1 row-start-1",
-                  flipped ? "opacity-0 pointer-events-none" : "opacity-100"
+                  flipped ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
                 )}
               >
                 <div className="flex flex-col items-center">
@@ -224,8 +228,10 @@ export const PitchSlot = memo(function PitchSlot({
                         isOver
                           ? "border-emerald-400 ring-2 ring-emerald-400 scale-110 shadow-[0_0_24px_rgba(16,185,129,0.65)]"
                           : isSelected
-                            ? "border-primary ring-4 ring-primary/60 scale-105"
-                            : "group-hover:ring-2 group-hover:ring-white/50"
+                            ? "border-amber-300 ring-4 ring-amber-300/90 scale-110 shadow-[0_0_26px_rgba(251,191,36,0.9)]"
+                            : canSwapTarget
+                              ? "ring-2 ring-emerald-300/75"
+                              : "group-hover:ring-2 group-hover:ring-white/50"
                       )}
                     >
                       {!isGeneratedAvatarUrl(assignedPlayer.avatarUrl) ? (
@@ -373,7 +379,7 @@ export const PitchSlot = memo(function PitchSlot({
             }
           }}
           className={cn(
-            "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer pointer-events-auto transition-all duration-200 ease-out",
+            "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer pointer-events-auto touch-manipulation transition-all duration-200 ease-out",
             "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"
           )}
         >
@@ -386,9 +392,11 @@ export const PitchSlot = memo(function PitchSlot({
                   ? "border-emerald-400 bg-emerald-500/35 scale-110 ring-2 ring-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
                   : isSelected
                     ? "border-primary bg-primary/35 scale-105 shadow-[0_0_24px_rgba(16,185,129,0.6)]"
-                    : "border-white/60 bg-black/55 hover:border-emerald-400 hover:bg-black/75 shadow-xl hover:shadow-[0_0_20px_rgba(16,185,129,0.4)]"
+                    : canSwapTarget
+                      ? "border-emerald-300 bg-emerald-500/25 ring-2 ring-emerald-400/70 scale-105 shadow-[0_0_18px_rgba(16,185,129,0.45)]"
+                      : "border-white/60 bg-black/55 hover:border-emerald-400 hover:bg-black/75 shadow-xl hover:shadow-[0_0_20px_rgba(16,185,129,0.4)]"
               )}
-              title={`Click to assign player to ${slot.label}`}
+              title={canSwapTarget ? `Tap to move selected player to ${slot.label}` : `Click to assign player to ${slot.label}`}
             >
               <Plus className="w-5 h-5 sm:w-6 sm:h-6 text-white group-hover:text-emerald-300 transition-colors" />
             </div>
