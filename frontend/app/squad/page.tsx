@@ -1383,7 +1383,7 @@ export default function SquadPage() {
               data-testid="squad-whatsapp-share-btn"
               aria-label="Share on WhatsApp"
               title="Share lineup on WhatsApp"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 rounded-control border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-bold transition-colors touch-manipulation"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 rounded-control border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors touch-manipulation"
             >
               <MessageCircle className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Share on WhatsApp</span>

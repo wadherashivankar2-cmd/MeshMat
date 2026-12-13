@@ -269,7 +269,7 @@ export function TokenTeamPickerModal({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="token-modal-whatsapp-share-btn"
-                  className="w-full min-h-[44px] px-4 rounded-xl border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors touch-manipulation"
+                  className="w-full min-h-[44px] px-4 rounded-xl border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors touch-manipulation"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" />
                   <span>Share on WhatsApp</span>
@@ -332,7 +332,7 @@ export function TokenTeamPickerModal({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="token-modal-active-whatsapp-btn"
-                  className="min-h-[44px] px-3 rounded-lg border border-emerald-500/45 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation"
+                  className="min-h-[44px] px-3 rounded-lg border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation"
                 >
                   <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>Share on WhatsApp</span>

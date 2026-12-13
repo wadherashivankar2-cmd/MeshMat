@@ -318,7 +318,7 @@ export function TeamHubDrawer({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="team-hub-whatsapp-share-btn"
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation"
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Share on WhatsApp</span>

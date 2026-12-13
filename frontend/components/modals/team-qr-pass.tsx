@@ -178,7 +178,7 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
               target="_blank"
               rel="noopener noreferrer"
               data-testid="share-whatsapp-qr-btn"
-              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-sm transition-colors"
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-lg border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm transition-colors"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />
               <span>Share on WhatsApp</span>
