@@ -1,6 +1,6 @@
 # MeshMat
 
-**Turning fragmented player struggle reports into team tactical intelligence, interactive 11v11 pitch simulations, and owned training drills — powered by Relate by Neo4j.**
+**Turning fragmented player struggle reports into team tactical intelligence, format-calibrated `5v5 / 7v7 / 9v9 / 11v11` pitch simulations, and owned training drills — powered by Relate by Neo4j.**
 
 ![Relate Single-File Store](https://img.shields.io/badge/Relate-Single--File%20Store-10B981?style=flat-square)
 ![Graph Size](https://img.shields.io/badge/Graph-214%20Nodes%20%7C%20360%20Relationships-059669?style=flat-square)
@@ -15,6 +15,7 @@
 - **Web App (Vercel):** https://mesh-mat.vercel.app
 - **API & Relate Graph Service (Render):** https://meshmat-api.onrender.com
 - **API Health & Graph Check:** https://meshmat-api.onrender.com/health
+- **Probes:** `/healthz` (liveness), `/readyz` (readiness with `db_mode` and Relate status), and `/api/health`
 
 ---
 
@@ -48,12 +49,38 @@ Pattern detection requires at least **3 distinct players** (`count(DISTINCT p.id
 
 | Route | Capabilities & Implementation Highlights |
 |---|---|
-| `/` | Top-center interactive `MeshMat` crest with hover floodlight flicker and keepy-uppy juggling physics (`KeepyUppyOverlay`); explicit **Select Team for Your Session** modal (`TokenTeamPickerModal`) for indexed `2-Hour` (`2h`) vs. `30-Day` (`30d`) session tokens; `Launch Demo XI`, `Create Team`, and `Join with Code`. |
-| `/squad` | `Seed XI` and attribute-weighted `Auto-build`, smooth drag-and-drop position swapping preserving Captain (`C`) and Vice-Captain (`VC`) armbands, Attribute-Driven Formation Recommender, 3D player flip cards, and Team Chat & Weekly Log drawer backed by Relate. |
-| `/simulate` | Deterministic 11v11 pass/shot engine fitted to Hudl StatsBomb Open Data, integrating `Pass Risk`, `Tactical Style`, `Tempo`, `Pass Delivery`, and player attributes; crimson-to-amber precision needle shot vector, `10px` goal-mouth target reticle, `Shoot X%` dark-glass pill, `GOAL!` emerald border pulse, and `>= 40%` shot-on-target `GOAL!` conversion (`resolveShotAttemptWithConversion`). |
-| `/improve` | Persistent **Logged Weaknesses** ledger (`Player -[:EXHIBITS]-> Symptom -[:IMPROVED_BY]-> Drill`), 3-step animated drill visualizer, 10-topic / 60+ Q&A tactical library, and structured coaching assistant across multiple languages (including Deutsch, English, Español, Français, العربية, and more). |
-| `/training` | Scheduled drill plan connected to diagnosed graph principles, with Captain (`C`) and Vice-Captain (`VC`) role-gated edit and delete permissions and read-only lock badges for standard players. |
-| `/intelligence` | Live multi-hop Relate graph explorer (`Live graph` via FastAPI with automatic `Offline snapshot` fallback), interactive node/edge inspector, exploded 3D layer view, and transparent Cypher inspection drawer. |
+| `/` | Top-center interactive `MeshMat` crest with hover floodlight flicker and keepy-uppy juggling physics (`KeepyUppyOverlay`); explicit **Select Team for Your Session** modal (`TokenTeamPickerModal`) for indexed `2-Hour` (`2h`) vs. `30-Day` (`30d`) session tokens; `Launch Demo XI`, `Create Team` (with `5v5 / 7v7 / 9v9 / 11v11` format selector), and `Join with Code`. |
+| `/squad` | `Seed XI` / format-exact seeding, attribute-weighted `Auto-build`, mobile **tap-to-select + tap-to-swap** and drag-and-drop position swapping preserving Captain (`C`) and Vice-Captain (`VC`) armbands, Attribute-Driven Formation Recommender across all formats, 3D player flip cards, and Team Chat & Weekly Log drawer. |
+| `/simulate` | Format-calibrated `5v5 / 7v7 / 9v9 / 11v11` pass/shot engine fitted to Hudl StatsBomb Open Data, tap-to-pass & Swap Mode position swapping, `Pass Risk`, `Tactical Style`, `Tempo`, `Pass Delivery`, and player attributes; crimson-to-amber precision needle shot vector, `10px` goal-mouth target reticle, `Shoot X%` pill, and `>= 40%` shot-on-target `GOAL!` conversion. |
+| `/improve` | Persistent **Logged Weaknesses** ledger (`Player -[:EXHIBITS]-> Symptom -[:IMPROVED_BY]-> Drill`), debounced keyboard autocomplete search (`SearchAutocomplete`), 3-step animated drill visualizer, 10-topic / 60+ Q&A tactical library, and structured coaching assistant. |
+| `/training` | Scheduled drill plan & session logs connected to diagnosed graph principles, format-tagged drill search, and Captain (`C`) / Vice-Captain (`VC`) role-gated edit and delete permissions. |
+| `/intelligence` | Live multi-hop Relate graph explorer (`Live graph` via FastAPI with automatic `Offline snapshot` fallback), `All / 5v5 / 7v7 / 9v9 / 11v11` format filters, node/edge inspector, exploded 3D layer view, and transparent Cypher inspection drawer. |
+
+---
+
+## Multi-Format Support, Physics, Load Balancing & Persistence
+
+### 1. Multi-Format Squads (`5v5`, `7v7`, `9v9`, `11v11`)
+Teams choose their match format during creation or directly on `/squad` and `/simulate` via `>= 44px` mobile format pills (`frontend/lib/formats.ts` and `backend/app/formats.py`):
+- **`5v5` (`4 + 1 GK`):** `25×40m` pitch, formations `1-2-1 Diamond`, `2-2 Box`, `3-1 Low Block`, no offside, GK sweeper-pivot build-up outlet enabled.
+- **`7v7` (`6 + 1 GK`):** `40×60m` pitch, formations `2-3-1 Standard`, `3-2-1 Compact`, `2-1-2-1 Diamond`, retreat-line rules, GK CB distribution enabled.
+- **`9v9` (`8 + 1 GK`):** `55×75m` pitch, formations `3-2-3`, `3-3-2 Control`, `2-4-2 High Press`, final-third offside active.
+- **`11v11` (`10 + 1 GK`):** `68×105m` FIFA pitch with 29 tactical formations and full offside rules.
+
+### 2. Format-Calibrated Simulation Physics
+[`frontend/lib/simulate/format-engine.ts`](frontend/lib/simulate/format-engine.ts) calibrates the core engine for smaller pitches while keeping `11v11` identical to the baseline:
+- **Pass corridor & press scaling:** Scales interception corridor widths (`1.45×` in `5v5`, `1.25×` in `7v7`, `1.12×` in `9v9`), press-turnover decay, and format-specific offside rules (`applyFormatPassCalibration`), plus GK back-pass outlets in `5v5`/`7v7`.
+- **Shot xG distance decay:** Calibrates effective shooting range (`16m` in `5v5`, `22m` in `7v7`, `26m` in `9v9`, `30m` in `11v11`) via `applyFormatShotCalibration`.
+- **Format-matched opponents:** `getFormatOpponents` renders `5`, `7`, `9`, or `11` defenders in matching shapes.
+
+### 3. Multi-Origin Load Balancing & Peak-Hour Warmup
+- **Frontend (`frontend/lib/api.ts`):** Reads comma-separated `NEXT_PUBLIC_API_URLS` (falling back to `NEXT_PUBLIC_API_BASE_URL` / `NEXT_PUBLIC_API_URL`) and routes requests with EWMA latency health-weighted round-robin, automatic 5xx/network failover, a 30-second circuit breaker per origin, and in-flight `GET` request coalescing.
+- **Backend (`backend/app/main.py`):** Protects embedded Relate calls with `asyncio.Semaphore(8)` and a bounded 60-second `TTLCache` (invalidated on writes), while keeping `/health`, `/healthz`, `/readyz`, and `/api/health` unqueued.
+- **Keep-Alive (`.github/workflows/keep-alive.yml`):** Pings `/healthz` every 14 minutes during peak match hours (`16:00–23:30 IST` / `10:30–18:00 UTC` daily) so free-tier Render containers stay warm before evening kickoffs.
+
+### 4. Turso / libSQL Shared Persistence + SQLite Fallback
+- **Dual-driver relational store (`backend/app/db/adapters.py`, `backend/app/services/access.py`):** When `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set, connects to Turso over the Hrana v2 HTTP pipeline (`libsql://` normalized to `https://.../v2/pipeline`) so teams (including `format`), 30-day tokens, team chat logs, weekly logs, training sessions, and logged weaknesses persist across Render redeploys and replicas.
+- **Zero-config local fallback:** When Turso env vars are unset, automatically falls back to local SQLite at `data/runtime/access.db`. Both `/health` and `/readyz` expose `db_mode` (`"turso"` or `"local_sqlite"`).
 
 ---
 
@@ -82,7 +109,7 @@ Pattern detection requires at least **3 distinct players** (`count(DISTINCT p.id
 ### Prerequisites
 - **Python 3.11+** (with `pip`)
 - **Node.js 20+** (with `npm`)
-- **Zero API keys required** — deterministic tactical reasoning, Relate Cypher queries, and the simulation engine run completely offline/locally.
+- **Zero API keys required** — deterministic tactical reasoning, Relate Cypher queries, SQLite fallback, and the simulation engine run completely offline/locally. Copy [`backend/.env.example`](backend/.env.example) and [`frontend/.env.example`](frontend/.env.example) for production Turso or multi-origin deployments.
 
 ### 1. Start the Backend (FastAPI + Relate)
 
@@ -132,6 +159,7 @@ npx playwright test
 |---|---|---|
 | [`data/seed/graph.rl`](data/seed/graph.rl) | Committed & tracked | Canonical seeded Relate single-file graph store (**214 nodes**, **360 relationships**). |
 | `data/runtime/graph.rl` | Gitignored | Active writable runtime copy created automatically from `data/seed/graph.rl` via `ensure_runtime_graph()`. |
+| `data/runtime/access.db` | Gitignored | Local SQLite fallback relational store used when `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` are unset. |
 | [`frontend/lib/graph/snapshot.json`](frontend/lib/graph/snapshot.json) | Committed & tracked | Captured JSON snapshot of the Relate multi-hop graph enabling zero-backend `Offline snapshot` inspection on `/intelligence`. |
 
 ---

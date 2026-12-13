@@ -1,0 +1,27 @@
+name: Render Peak-Hour Keep-Alive
+
+on:
+  schedule:
+    # 16:00 - 23:30 IST daily (UTC+05:30 => 10:30 - 18:00 UTC), every 14 minutes
+    - cron: "30,44,58 10 * * *"
+    - cron: "*/14 11-17 * * *"
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping-healthz:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend /healthz endpoints
+        env:
+          KEEPALIVE_URLS: ${{ vars.RENDER_KEEPALIVE_URLS || 'https://meshmat-api.onrender.com' }}
+        run: |
+          IFS=',' read -ra ORIGINS <<< "$KEEPALIVE_URLS"
+          for raw in "${ORIGINS[@]}"; do
+            origin="$(echo "$raw" | xargs | sed 's:/*$::')"
+            if [ -n "$origin" ]; then
+              echo "Pinging ${origin}/healthz ..."
+              curl -fsS --max-time 25 --retry 2 "${origin}/healthz" || echo "Warning: ${origin}/healthz returned non-2xx"
+              echo ""
+            fi
+          done
