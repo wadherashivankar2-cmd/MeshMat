@@ -47,8 +47,9 @@ import { Button } from "@/components/ui/button";
 import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare, MessageCircle } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare, MessageCircle, Download } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
+import { exportLineupCardPng, type LineupCardPlayer } from "@/lib/lineup-card-export";
 import {
   buildWhatsAppLineupShareUrl,
   resolveShareJoinCode,
@@ -310,6 +311,51 @@ export default function SquadPage() {
       starters,
       bench,
     });
+  };
+
+  const [exportingCard, setExportingCard] = useState(false);
+
+  const handleExportLineupCard = async () => {
+    if (exportingCard) return;
+    const assignedIds = new Set(Object.values(pitchAssignments).map((p) => p.id));
+    const cardPlayers: LineupCardPlayer[] = placedSlots
+      .filter((slot) => Boolean(pitchAssignments[slot.id]))
+      .map((slot) => {
+        const p = pitchAssignments[slot.id];
+        return {
+          slotLabel: slot.label,
+          name: p.name,
+          number: p.number,
+          position: p.position,
+          x: slot.x,
+          y: slot.y,
+          isCaptain: p.leadershipRole === "captain",
+          isViceCaptain: p.leadershipRole === "vice_captain",
+        };
+      });
+
+    if (cardPlayers.length === 0 && roster.length === 0) {
+      if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
+      setPrintToast("Squad is empty — add players to export a lineup card.");
+      printToastTimerRef.current = setTimeout(() => setPrintToast(null), 4000);
+      return;
+    }
+
+    const shareCode = resolveShareJoinCode({ team: session?.team, teamsList: teams });
+    const benchCount = roster.filter((p) => !assignedIds.has(p.id)).length;
+    setExportingCard(true);
+    try {
+      await exportLineupCardPng({
+        teamName: session?.team?.name || "MeshMat FC",
+        matchFormat,
+        formationName,
+        players: cardPlayers,
+        benchCount,
+        teamCode: shareCode,
+      });
+    } finally {
+      setExportingCard(false);
+    }
   };
 
   const squadStartersForShare = useMemo<WhatsAppLineupStarter[]>(() => {
@@ -1389,6 +1435,19 @@ export default function SquadPage() {
               <span className="hidden sm:inline">Share on WhatsApp</span>
             </a>
           )}
+
+          <button
+            type="button"
+            data-testid="squad-export-card-btn"
+            aria-label="Download Card"
+            title="Download 1080×1350 matchday lineup PNG"
+            disabled={exportingCard}
+            onClick={() => void handleExportLineupCard()}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground text-sm font-bold transition-colors touch-manipulation cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{exportingCard ? "Exporting..." : "Download Card"}</span>
+          </button>
 
           <Button
             variant="ghost"
