@@ -9,7 +9,7 @@ Per User Requirements:
 
 from datetime import datetime, timezone
 import secrets
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
@@ -313,4 +313,73 @@ def post_team_weekly_log(
             "notes": notes,
             "timestamp": ts,
         },
+    }
+
+
+AvailabilityStatusLiteral = Literal["playing", "sub", "out"]
+
+
+class UpdateAvailabilityRequest(BaseModel):
+    status: AvailabilityStatusLiteral
+
+
+@router.get("/{team_id}/availability")
+def get_team_availability(
+    team_id: str,
+    response: Response,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+) -> Dict[str, Any]:
+    """Retrieves matchday availability ('playing' | 'sub' | 'out') scoped to session team."""
+    records = access_service.get_team_availability(session.team_id)
+    availability_map = {rec["playerId"]: rec for rec in records}
+    counts = {"playing": 0, "sub": 0, "out": 0}
+    for rec in records:
+        st = rec.get("status")
+        if st in counts:
+            counts[st] += 1
+
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "status": "ok",
+        "teamId": session.team_id,
+        "availability": availability_map,
+        "records": records,
+        "counts": counts,
+    }
+
+
+@router.put("/{team_id}/availability/{player_id}")
+def put_player_availability(
+    team_id: str,
+    player_id: str,
+    payload: UpdateAvailabilityRequest,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+) -> Dict[str, Any]:
+    """Updates a player's matchday availability status and invalidates relevant TTL caches."""
+    clean_pid = player_id.strip()
+    if not clean_pid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Player ID is required.",
+        )
+
+    record = access_service.set_player_availability(
+        team_id=session.team_id,
+        player_id=clean_pid,
+        availability_status=payload.status,
+    )
+
+    try:
+        from app.main import GRAPH_TTL_CACHE
+
+        GRAPH_TTL_CACHE.clear()
+    except Exception:
+        pass
+
+    return {
+        "status": "ok",
+        "teamId": session.team_id,
+        "record": record,
     }

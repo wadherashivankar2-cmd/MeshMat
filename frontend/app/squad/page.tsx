@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
+import { api, AvailabilityStatus, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
 import {
   getFormatConfig,
@@ -186,6 +186,7 @@ export default function SquadPage() {
   }, [matchFormat]);
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
+  const [availabilityMap, setAvailabilityMap] = useState<Record<string, AvailabilityStatus>>({});
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -605,7 +606,51 @@ export default function SquadPage() {
     } catch { }
   }, [currentTeamId]);
 
+  const fetchAvailability = useCallback(async (targetTeamId: string) => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(`meshmat:availability:${targetTeamId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, { status?: AvailabilityStatus }>;
+          if (parsed && typeof parsed === "object") {
+            const hydrated: Record<string, AvailabilityStatus> = {};
+            for (const [pid, rec] of Object.entries(parsed)) {
+              if (rec?.status === "playing" || rec?.status === "sub" || rec?.status === "out") {
+                hydrated[pid] = rec.status;
+              }
+            }
+            if (Object.keys(hydrated).length > 0) {
+              setAvailabilityMap((prev) => ({ ...hydrated, ...prev }));
+            }
+          }
+        }
+      } catch {}
+    }
+
+    try {
+      const availRes = await api.getTeamAvailability(targetTeamId);
+      const nextMap: Record<string, AvailabilityStatus> = {};
+      for (const [pid, rec] of Object.entries(availRes.availability || {})) {
+        if (rec?.status === "playing" || rec?.status === "sub" || rec?.status === "out") {
+          nextMap[pid] = rec.status;
+        }
+      }
+      setAvailabilityMap(nextMap);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            `meshmat:availability:${targetTeamId}`,
+            JSON.stringify(availRes.availability || {})
+          );
+        } catch {}
+      }
+    } catch {
+      // Keep optimistic/local availability when offline
+    }
+  }, []);
+
   const fetchSquadData = async (targetTeamId: string) => {
+    void fetchAvailability(targetTeamId);
     const storedBefore = getStoredSquad();
     const hasLocalAlready = Boolean(storedBefore && Array.isArray(storedBefore.players) && storedBefore.players.length > 0);
     if (!hasLocalAlready) {
@@ -966,6 +1011,105 @@ export default function SquadPage() {
   useEffect(() => {
     fetchSquadData(currentTeamId);
   }, [currentTeamId, region]);
+
+  useEffect(() => {
+    if (!authHydrated) return;
+    void fetchAvailability(currentTeamId);
+    if (!hasActiveTeam) return;
+
+    const onFocus = () => {
+      void fetchAvailability(currentTeamId);
+    };
+    window.addEventListener("focus", onFocus);
+    const intervalId = window.setInterval(() => {
+      void fetchAvailability(currentTeamId);
+    }, 15_000);
+
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [authHydrated, hasActiveTeam, currentTeamId, fetchAvailability]);
+
+  const availabilityRoster = useMemo(() => {
+    const byId = new Map<string, PlayerRosterItem>();
+    for (const p of roster) {
+      if (p?.id) byId.set(p.id, p);
+    }
+    for (const p of Object.values(pitchAssignments)) {
+      if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
+    }
+    return Array.from(byId.values());
+  }, [roster, pitchAssignments]);
+
+  const fieldedPlayerIdSet = useMemo(
+    () => new Set(Object.values(pitchAssignments).map((p) => p.id)),
+    [pitchAssignments]
+  );
+
+  const getEffectiveAvailability = useCallback(
+    (player: PlayerRosterItem): AvailabilityStatus => {
+      const explicit = availabilityMap[player.id];
+      if (explicit === "playing" || explicit === "sub" || explicit === "out") {
+        return explicit;
+      }
+      if (fieldedPlayerIdSet.has(player.id)) return "playing";
+      if (player.status === "reserve" || player.playing === false) return "out";
+      if (player.status === "bench") return "sub";
+      return "playing";
+    },
+    [availabilityMap, fieldedPlayerIdSet]
+  );
+
+  const availabilityCounts = useMemo(() => {
+    let playing = 0;
+    let sub = 0;
+    let out = 0;
+    for (const p of availabilityRoster) {
+      const st = getEffectiveAvailability(p);
+      if (st === "playing") playing += 1;
+      else if (st === "sub") sub += 1;
+      else out += 1;
+    }
+    return { playing, sub, out };
+  }, [availabilityRoster, getEffectiveAvailability]);
+
+  const handleCyclePlayerAvailability = useCallback(
+    async (playerId: string, currentStatus: AvailabilityStatus) => {
+      const nextStatus: AvailabilityStatus =
+        currentStatus === "playing" ? "sub" : currentStatus === "sub" ? "out" : "playing";
+
+      setAvailabilityMap((prev) => {
+        const updated = { ...prev, [playerId]: nextStatus };
+        if (typeof window !== "undefined") {
+          try {
+            const storedRaw = localStorage.getItem(`meshmat:availability:${currentTeamId}`);
+            const storedObj = storedRaw ? JSON.parse(storedRaw) : {};
+            storedObj[playerId] = {
+              playerId,
+              status: nextStatus,
+              updatedAt: new Date().toISOString(),
+            };
+            localStorage.setItem(`meshmat:availability:${currentTeamId}`, JSON.stringify(storedObj));
+          } catch {}
+        }
+        return updated;
+      });
+
+      try {
+        const res = await api.setPlayerAvailability(currentTeamId, playerId, nextStatus);
+        if (res?.record?.status) {
+          setAvailabilityMap((prev) => ({
+            ...prev,
+            [playerId]: res.record.status,
+          }));
+        }
+      } catch {
+        // Optimistic update preserved locally
+      }
+    },
+    [currentTeamId]
+  );
 
   const canManageRoster = session?.member?.role
     ? ["owner", "coach", "captain", "vice_captain"].includes(session.member.role.toLowerCase() as any)
@@ -1657,6 +1801,19 @@ export default function SquadPage() {
                 {ov.formationFitPct}%
               </span>
             </div>
+            <div
+              data-testid="squad-headcount-pill"
+              className={cn(
+                "px-3 py-1 rounded-control border text-sm font-bold tabular-metric",
+                availabilityCounts.playing >= formatCfg.playerCount
+                  ? "bg-emerald-700 text-white border-emerald-600"
+                  : "bg-surface-2 text-foreground border-border"
+              )}
+            >
+              {availabilityCounts.playing}/{formatCfg.playerCount} Playing • {availabilityCounts.sub}{" "}
+              {availabilityCounts.sub === 1 ? "Sub" : "Subs"}
+              {availabilityCounts.out > 0 ? ` • ${availabilityCounts.out} Out` : ""}
+            </div>
           </div>
         );
       })()}
@@ -1909,6 +2066,70 @@ export default function SquadPage() {
           </div>
         </aside>
       </div>
+
+      {/* Matchday Squad Availability (tap any player to cycle Playing / Sub / Out) */}
+      {availabilityRoster.length > 0 && (
+        <section
+          data-testid="squad-availability-panel"
+          aria-label="Matchday Availability"
+          className="w-full shrink-0 p-3.5 rounded-card border border-border bg-surface shadow-md space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-foreground">Matchday Availability</h2>
+              <span className="text-sm text-muted">
+                Tap player to toggle Playing, Sub, or Out
+              </span>
+            </div>
+            <span className="px-2.5 py-1 rounded-control bg-surface-2 border border-border text-sm font-bold text-foreground tabular-metric">
+              {availabilityCounts.playing}/{formatCfg.playerCount} Playing • {availabilityCounts.sub}{" "}
+              {availabilityCounts.sub === 1 ? "Sub" : "Subs"}
+              {availabilityCounts.out > 0 ? ` • ${availabilityCounts.out} Out` : ""}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {availabilityRoster.map((player) => {
+              const st = getEffectiveAvailability(player);
+              const statusLabel = st === "playing" ? "Playing" : st === "sub" ? "Sub" : "Out";
+              return (
+                <button
+                  key={player.id}
+                  type="button"
+                  data-testid={`availability-pill-${player.id}`}
+                  data-availability-status={st}
+                  aria-label={`Set availability for ${player.name}, currently ${statusLabel}`}
+                  onClick={() => void handleCyclePlayerAvailability(player.id, st)}
+                  className={cn(
+                    "min-h-[44px] touch-manipulation inline-flex items-center gap-2 px-3 py-1.5 rounded-control border text-sm font-bold transition-colors cursor-pointer",
+                    st === "playing"
+                      ? "bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-600"
+                      : st === "sub"
+                        ? "bg-amber-800 hover:bg-amber-900 text-white border-amber-700"
+                        : "bg-rose-800 hover:bg-rose-900 text-white border-rose-700"
+                  )}
+                >
+                  <span>
+                    #{player.number} {player.name}
+                  </span>
+                  <span
+                    className={cn(
+                      "px-1.5 py-0.5 rounded-badge text-white text-sm font-mono font-black",
+                      st === "playing"
+                        ? "bg-emerald-900"
+                        : st === "sub"
+                          ? "bg-amber-950"
+                          : "bg-rose-950"
+                    )}
+                  >
+                    {statusLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* First-visit Squad Hint (below pitch so it never shifts pitch CLS) */}
       {squadHintHydrated && !squadHintDismissed && (

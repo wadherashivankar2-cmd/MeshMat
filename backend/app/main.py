@@ -117,6 +117,8 @@ def _build_cache_key(request: Request) -> str:
 def _should_cache_get(path: str) -> bool:
     if path == "/api/training/sessions":
         return False
+    if path.startswith("/api/teams/") and path.endswith("/availability"):
+        return True
     return any(path == p or path.startswith(f"{p}/") for p in _CACHEABLE_GET_PREFIXES)
 
 
@@ -126,7 +128,11 @@ def _should_invalidate_cache(method: str, path: str) -> bool:
     if any(path == p or path.startswith(f"{p}/") for p in _INVALIDATING_WRITE_PREFIXES):
         return True
     if path.startswith("/api/teams/") and (
-        "/squad" in path or "/players" in path or "/reports" in path or "/weaknesses" in path
+        "/squad" in path
+        or "/players" in path
+        or "/reports" in path
+        or "/weaknesses" in path
+        or "/availability" in path
     ):
         return True
     return False

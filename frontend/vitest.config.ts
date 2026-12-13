@@ -15,6 +15,8 @@ export default defineConfig({
       "lib/faq/**/*.test.ts",
       "lib/squad/**/*.test.ts",
       "lib/hardening.test.ts",
+      "lib/lineup-card-export.test.ts",
+      "lib/availability.test.ts",
     ],
     testTimeout: 30000,
   },

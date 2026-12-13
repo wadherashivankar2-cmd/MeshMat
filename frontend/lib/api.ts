@@ -1,7 +1,26 @@
 export type PlayerRole = "owner" | "coach" | "captain" | "vice_captain" | "player";
 export type PlayerStatus = "starter" | "bench" | "reserve";
+export type AvailabilityStatus = "playing" | "sub" | "out";
 export type ReportVisibility = "private" | "leaders" | "team";
 export type LeadershipRole = "none" | "captain" | "vice_captain";
+
+export interface PlayerAvailabilityRecord {
+  playerId: string;
+  status: AvailabilityStatus;
+  updatedAt: string;
+}
+
+export interface TeamAvailabilityResponse {
+  status: string;
+  teamId: string;
+  availability: Record<string, PlayerAvailabilityRecord>;
+  records: PlayerAvailabilityRecord[];
+  counts: {
+    playing: number;
+    sub: number;
+    out: number;
+  };
+}
 
 export interface TeamInfo {
   id: string;
@@ -862,6 +881,63 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
   if (norm.includes("/weekly-logs")) {
     return { status: "ok", logs: [] } as unknown as T;
   }
+  if (norm.includes("/availability")) {
+    const teamMatch = endpoint.match(/\/teams\/([^/?]+)\/availability(?:\/([^/?]+))?/);
+    const fallbackTeamId = decodeURIComponent(teamMatch?.[1] || "team_demo");
+    const storageKey = `meshmat:availability:${fallbackTeamId}`;
+    let storedMap: Record<string, PlayerAvailabilityRecord> = {};
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") storedMap = parsed;
+        }
+      } catch {}
+    }
+
+    if (options.method === "PUT" && teamMatch?.[2]) {
+      const playerId = decodeURIComponent(teamMatch[2]);
+      let nextStatus: AvailabilityStatus = "playing";
+      try {
+        if (options.body && typeof options.body === "string") {
+          const parsedBody = JSON.parse(options.body);
+          if (
+            parsedBody?.status === "playing" ||
+            parsedBody?.status === "sub" ||
+            parsedBody?.status === "out"
+          ) {
+            nextStatus = parsedBody.status;
+          }
+        }
+      } catch {}
+      const record: PlayerAvailabilityRecord = {
+        playerId,
+        status: nextStatus,
+        updatedAt: new Date().toISOString(),
+      };
+      storedMap[playerId] = record;
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(storedMap));
+        } catch {}
+      }
+      return { status: "ok", teamId: fallbackTeamId, record } as unknown as T;
+    }
+
+    const records = Object.values(storedMap);
+    const counts = { playing: 0, sub: 0, out: 0 };
+    for (const r of records) {
+      if (r.status in counts) counts[r.status] += 1;
+    }
+    return {
+      status: "ok",
+      teamId: fallbackTeamId,
+      availability: storedMap,
+      records,
+      counts,
+    } as unknown as T;
+  }
 
   // 5. Simulation full run
   if (norm.includes("/simulate/simulate") || norm.includes("/api/simulate")) {
@@ -1676,6 +1752,27 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+
+  async getTeamAvailability(teamId: string): Promise<TeamAvailabilityResponse> {
+    return request<TeamAvailabilityResponse>(
+      `/api/teams/${encodeURIComponent(teamId)}/availability`,
+      { cache: "no-store" }
+    );
+  },
+
+  async setPlayerAvailability(
+    teamId: string,
+    playerId: string,
+    status: AvailabilityStatus
+  ): Promise<{ status: string; teamId: string; record: PlayerAvailabilityRecord }> {
+    return request<{ status: string; teamId: string; record: PlayerAvailabilityRecord }>(
+      `/api/teams/${encodeURIComponent(teamId)}/availability/${encodeURIComponent(playerId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      }
+    );
   },
 };
 

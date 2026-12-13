@@ -267,6 +267,14 @@ class AccessStore:
                     status TEXT NOT NULL DEFAULT 'open'
                 );
 
+                CREATE TABLE IF NOT EXISTS player_availability (
+                    team_id TEXT NOT NULL,
+                    player_id TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'playing',
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (team_id, player_id)
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_join_ip ON join_attempts(ip_address, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_join_code ON join_attempts(code_hash, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_members_team ON members(team_id);
@@ -277,6 +285,7 @@ class AccessStore:
                 CREATE INDEX IF NOT EXISTS idx_weekly_logs_team_ts ON team_weekly_logs(team_id, timestamp);
                 CREATE INDEX IF NOT EXISTS idx_training_sessions_team ON training_sessions(team_id, kind, updated_at);
                 CREATE INDEX IF NOT EXISTS idx_player_weaknesses_team ON player_weaknesses(team_id, timestamp);
+                CREATE INDEX IF NOT EXISTS idx_player_availability_team ON player_availability(team_id, updated_at);
             """)
             # Migrate existing teams/sessions tables if format or window_tier columns are missing
             team_cols = [r["name"] for r in conn.execute("SELECT name FROM pragma_table_info('teams')").fetchall()]
@@ -1066,3 +1075,61 @@ class AccessService:
             filtered.append(rep)
 
         return filtered
+
+    # --- Matchday Squad Availability ---
+
+    VALID_AVAILABILITY_STATUSES = ("playing", "sub", "out")
+
+    def get_team_availability(self, team_id: str) -> List[Dict[str, Any]]:
+        """Returns persisted matchday availability statuses for a team."""
+        with self.store.get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT player_id, status, updated_at
+                FROM player_availability
+                WHERE team_id = ?
+                ORDER BY updated_at DESC, player_id ASC
+                """,
+                (team_id,),
+            ).fetchall()
+            return [
+                {
+                    "playerId": r["player_id"],
+                    "status": r["status"],
+                    "updatedAt": r["updated_at"],
+                }
+                for r in rows
+            ]
+
+    def set_player_availability(
+        self,
+        team_id: str,
+        player_id: str,
+        availability_status: str,
+    ) -> Dict[str, Any]:
+        """Upserts a player's matchday availability ('playing' | 'sub' | 'out')."""
+        clean_pid = player_id.strip()
+        if not clean_pid:
+            raise ValueError("player_id must not be empty")
+        clean_status = availability_status.strip().lower()
+        if clean_status not in self.VALID_AVAILABILITY_STATUSES:
+            raise ValueError("availability status must be 'playing', 'sub', or 'out'")
+
+        now = datetime.now(timezone.utc).isoformat()
+        with self.store.get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO player_availability (team_id, player_id, status, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(team_id, player_id) DO UPDATE SET
+                    status = excluded.status,
+                    updated_at = excluded.updated_at
+                """,
+                (team_id, clean_pid, clean_status, now),
+            )
+
+        return {
+            "playerId": clean_pid,
+            "status": clean_status,
+            "updatedAt": now,
+        }
