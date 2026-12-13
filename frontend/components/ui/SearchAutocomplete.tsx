@@ -80,7 +80,6 @@ export function SearchAutocomplete<T = unknown>({
   const [internalValue, setInternalValue] = useState<string>(value ?? "");
   const query = value !== undefined ? value : internalValue;
 
-  const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
 
@@ -89,7 +88,6 @@ export function SearchAutocomplete<T = unknown>({
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedQuery(query);
       onDebouncedChange?.(query);
     }, debounceMs);
     return () => window.clearTimeout(timer);
@@ -102,12 +100,21 @@ export function SearchAutocomplete<T = unknown>({
         setActiveIndex(-1);
       }
     };
+    const form = inputRef.current?.form;
+    const handleFormSubmit = () => {
+      setIsOpen(false);
+      setActiveIndex(-1);
+    };
     document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
+    form?.addEventListener("submit", handleFormSubmit);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      form?.removeEventListener("submit", handleFormSubmit);
+    };
   }, []);
 
   const filteredOptions = useMemo(() => {
-    const q = debouncedQuery.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     if (!q) {
       return options.slice(0, maxResults);
     }
@@ -126,7 +133,7 @@ export function SearchAutocomplete<T = unknown>({
         return tokens.every((tok) => haystack.includes(tok));
       })
       .slice(0, maxResults);
-  }, [options, debouncedQuery, maxResults]);
+  }, [options, query, maxResults]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -186,11 +193,18 @@ export function SearchAutocomplete<T = unknown>({
         setIsOpen(false);
         setActiveIndex(-1);
       }
+      return;
+    }
+
+    if (e.key === "Tab") {
+      setIsOpen(false);
+      setActiveIndex(-1);
     }
   };
 
+  const hasVisibleDropdown = isOpen && filteredOptions.length > 0;
   const activeOptionId =
-    isOpen && activeIndex >= 0 && filteredOptions[activeIndex]
+    hasVisibleDropdown && activeIndex >= 0 && filteredOptions[activeIndex]
       ? `${inputId}-option-${activeIndex}`
       : undefined;
 
@@ -207,7 +221,7 @@ export function SearchAutocomplete<T = unknown>({
           type="text"
           role="combobox"
           aria-label={ariaLabel}
-          aria-expanded={isOpen}
+          aria-expanded={hasVisibleDropdown}
           aria-controls={listboxId}
           aria-autocomplete="list"
           aria-activedescendant={activeOptionId}
@@ -232,7 +246,6 @@ export function SearchAutocomplete<T = unknown>({
             aria-label="Clear search"
             onClick={() => {
               setQuery("");
-              setDebouncedQuery("");
               onDebouncedChange?.("");
               setIsOpen(false);
               setActiveIndex(-1);
@@ -245,7 +258,7 @@ export function SearchAutocomplete<T = unknown>({
         )}
       </div>
 
-      {isOpen && (
+      {hasVisibleDropdown && (
         <ul
           id={listboxId}
           role="listbox"
@@ -253,69 +266,60 @@ export function SearchAutocomplete<T = unknown>({
           data-testid={testId ? `${testId}-listbox` : undefined}
           className="absolute z-50 left-0 right-0 mt-1.5 max-h-72 overflow-y-auto rounded-inner bg-surface border border-border shadow-2xl p-1.5 space-y-1 backdrop-blur-xl"
         >
-          {filteredOptions.length === 0 ? (
-            <li
-              role="presentation"
-              className="px-3 py-2.5 text-sm text-muted text-center"
-            >
-              {emptyMessage}
-            </li>
-          ) : (
-            filteredOptions.map((option, idx) => {
-              const isSelected = idx === activeIndex;
-              return (
-                <li
-                  key={option.id}
-                  id={`${inputId}-option-${idx}`}
-                  role="option"
-                  aria-selected={isSelected}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                  }}
-                  onClick={() => {
-                    commitSelection(option);
-                  }}
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  className={cn(
-                    "w-full min-h-[44px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-left cursor-pointer touch-manipulation transition-colors",
-                    isSelected
-                      ? "bg-primary/15 text-foreground ring-1 ring-primary/40"
-                      : "hover:bg-surface-2 text-foreground"
+          {filteredOptions.map((option, idx) => {
+            const isSelected = idx === activeIndex;
+            return (
+              <li
+                key={option.id}
+                id={`${inputId}-option-${idx}`}
+                role="option"
+                aria-selected={isSelected}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                }}
+                onClick={() => {
+                  commitSelection(option);
+                }}
+                onMouseEnter={() => setActiveIndex(idx)}
+                className={cn(
+                  "w-full min-h-[44px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-left cursor-pointer touch-manipulation transition-colors",
+                  isSelected
+                    ? "bg-primary/15 text-foreground ring-1 ring-primary/40"
+                    : "hover:bg-surface-2 text-foreground"
+                )}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold truncate">{option.label}</div>
+                  {option.subtitle && (
+                    <div className="text-xs text-muted truncate">
+                      {option.subtitle}
+                    </div>
                   )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold truncate">{option.label}</div>
-                    {option.subtitle && (
-                      <div className="text-xs text-muted truncate">
-                        {option.subtitle}
-                      </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                  <span
+                    className={cn(
+                      "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
+                      getChipTone(option.category)
                     )}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                  >
+                    {option.category}
+                  </span>
+                  {option.secondaryChips?.slice(0, 3).map((chip) => (
                     <span
+                      key={chip}
                       className={cn(
                         "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
-                        getChipTone(option.category)
+                        getChipTone(chip)
                       )}
                     >
-                      {option.category}
+                      {chip}
                     </span>
-                    {option.secondaryChips?.slice(0, 3).map((chip) => (
-                      <span
-                        key={chip}
-                        className={cn(
-                          "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
-                          getChipTone(chip)
-                        )}
-                      >
-                        {chip}
-                      </span>
-                    ))}
-                  </div>
-                </li>
-              );
-            })
-          )}
+                  ))}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

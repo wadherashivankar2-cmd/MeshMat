@@ -559,7 +559,7 @@ export function TacticalPitch({
             <div
               data-testid="squad-tap-swap-banner"
               role="status"
-              className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-amber-500/20 border border-amber-300/70 text-amber-100 text-xs font-bold backdrop-blur-xl shadow-lg"
+              className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-amber-500/20 border border-amber-300/70 text-amber-100 text-sm font-bold backdrop-blur-xl shadow-lg"
             >
               <span className="truncate max-w-[200px] sm:max-w-none">
                 Swap <strong>{pitchAssignments[selectedSlotId].name.split(" ")[0]}</strong> — tap target slot
@@ -567,7 +567,7 @@ export function TacticalPitch({
               <button
                 type="button"
                 onClick={() => onSelectSlot(null)}
-                className="min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0 px-2 rounded-control bg-slate-950/80 border border-amber-300/50 text-amber-200 font-black hover:bg-slate-900 touch-manipulation cursor-pointer"
+                className="min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0 px-2 rounded-control bg-slate-950/80 border border-amber-300/50 text-sm text-amber-200 font-black hover:bg-slate-900 touch-manipulation cursor-pointer"
               >
                 Cancel
               </button>

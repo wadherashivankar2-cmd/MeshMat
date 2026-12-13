@@ -590,7 +590,7 @@ export default function TrainingPage() {
             <SearchAutocomplete
               testId="training-drill-search"
               ariaLabel="Search training drills by skill, format, or focus"
-              placeholder="Search drills (e.g. Rondo, 5v5, Scanning, Counter-Press)..."
+              placeholder="Search drills (e.g. Rondo, 5v5, Scanning, Pressing)..."
               value={drillSearchQuery}
               onValueChange={setDrillSearchQuery}
               onDebouncedChange={setDebouncedDrillQuery}

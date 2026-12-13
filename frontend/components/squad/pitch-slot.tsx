@@ -205,10 +205,10 @@ export const PitchSlot = memo(function PitchSlot({
                   }
                 }}
                 className={cn(
-                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation",
+                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation pointer-events-none",
                   "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control",
                   !reducedMotion ? "fx-flip-face" : "col-start-1 row-start-1",
-                  flipped ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
+                  flipped ? "opacity-0 pointer-events-none" : "opacity-100"
                 )}
               >
                 <div className="flex flex-col items-center">
