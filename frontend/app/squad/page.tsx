@@ -1505,7 +1505,7 @@ export default function SquadPage() {
               <span className="text-xs uppercase text-muted font-bold">Formation Fit</span>
               <span
                 className={cn(
-                  "px-2 py-0.5 rounded-lg font-black text-xs",
+                  "px-2 py-0.5 rounded-control font-black text-xs tabular-metric",
                   ov.formationFitPct >= 90
                     ? "bg-surface-2 border border-primary/40 text-primary"
                     : "bg-surface-2 border border-warn/40 text-warn"
@@ -1521,7 +1521,7 @@ export default function SquadPage() {
       {/* PITCH & SIDE PANEL LAYOUT */}
       <div className="w-full flex flex-col lg:flex-row gap-3 items-stretch">
         {/* Pitch Container: zero margin inside stadium card, fills viewport height while allowing bench scroll below */}
-        <div className="dark-surface flex-1 min-h-[650px] sm:min-h-[560px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-2xl overflow-hidden relative shadow-2xl">
+        <div className="dark-surface flex-1 min-h-[650px] sm:min-h-[560px] lg:min-h-[calc(100dvh-11rem)] flex items-center justify-center p-0 rounded-card overflow-hidden relative shadow-2xl">
           <TacticalPitch
             roster={roster}
             pitchAssignments={pitchAssignments}
@@ -1549,15 +1549,15 @@ export default function SquadPage() {
         </div>
 
         {/* Side Panel: 240px wide on desktop */}
-        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-3.5 rounded-2xl bg-surface/95 backdrop-blur-md border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_rgba(0,0,0,0.4)] overflow-y-auto space-y-3">
+        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between p-4 rounded-card bg-surface/95 backdrop-blur-md border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_rgba(0,0,0,0.4)] overflow-y-auto space-y-3">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <div>
                 <h2 className="text-base font-bold text-foreground">{t["squad.controlsTitle"] || "Squad Controls"}</h2>
-                <p className="text-sm text-muted">{t["squad.formationLineup"] || "Formation & Lineup"}</p>
+                <p className="text-sm text-muted copy-clamp">{t["squad.formationLineup"] || "Formation & Lineup"}</p>
               </div>
               <span className={cn(
-                "text-xs font-mono tabular-nums font-bold px-2.5 py-1 rounded-badge border",
+                "text-xs font-mono tabular-metric font-bold px-2.5 py-1 rounded-badge border",
                 Object.keys(pitchAssignments).length === formatCfg.playerCount
                   ? "bg-surface-2 text-primary border-primary/40"
                   : "bg-surface-2 text-muted border-border"
@@ -1677,27 +1677,27 @@ export default function SquadPage() {
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-surface-2 border border-border text-sm text-muted leading-relaxed">
-              {t["squad.emptySlotHint"] || "💡 Tap any empty slot on the pitch to add or assign a player."}
+            <div className="p-3 rounded-inner bg-surface-2 border border-border text-sm text-muted leading-relaxed copy-clamp">
+              {t["squad.emptySlotHint"] || "Tap an empty slot to add or assign a player."}
             </div>
 
             {formationRecommendation && (
               <div
                 data-testid="formation-recommendation-card"
-                className="p-3 rounded-xl bg-primary/10 border border-primary/35 space-y-2"
+                className="p-3 rounded-inner bg-primary/10 border border-primary/35 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-primary">
                     {t["squad.recommendedFormation"] || "Recommended Formation"}
                   </span>
-                  <span className="text-xs font-mono font-black px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
+                  <span className="text-xs font-mono font-black tabular-metric px-2 py-0.5 rounded-badge bg-primary/20 text-primary border border-primary/40">
                     {(t["squad.fitScore"] || "{score}% Fit").replace("{score}", String(formationRecommendation.fitScore))}
                   </span>
                 </div>
                 <div className="text-sm font-black text-foreground">
                   {formationRecommendation.formationName}
                 </div>
-                <p className="text-sm text-muted leading-snug">
+                <p className="text-sm text-muted leading-snug copy-clamp">
                   {formationRecommendation.reason}
                 </p>
                 <button
@@ -1719,7 +1719,7 @@ export default function SquadPage() {
                 size="sm"
                 className="w-full gap-2 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
               >
-                <Play className="w-4 h-4 fill-current" />
+                <Play className="w-4 h-4 fill-current play-icon-optical" />
                 <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
               </Button>
             </Link>

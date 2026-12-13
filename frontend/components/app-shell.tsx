@@ -322,7 +322,7 @@ export function AppShell({ children }: AppShellProps) {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
-                className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-border rounded-t-3xl shadow-2xl flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden focus:outline-none"
+                className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-border rounded-t-modal shadow-2xl flex flex-col gap-4 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden focus:outline-none"
               >
                 <div className="flex items-center justify-between pb-2 border-b border-border">
                   <span className="text-sm font-black tracking-tight text-foreground">
@@ -399,20 +399,22 @@ export function AppShell({ children }: AppShellProps) {
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <Link
                 href="/"
-                className="flex items-center gap-2.5 group shrink-0 min-w-[44px] min-h-[44px] justify-center sm:min-w-0 sm:min-h-0"
+                className="logo-lockup group shrink-0 min-w-[44px] min-h-[44px] justify-center sm:min-w-0 sm:min-h-0"
                 title="MeshMat Home"
               >
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] shrink-0 group-hover:scale-105 transition-transform">
+                <div className="logo-lockup-mark bg-gradient-to-br from-primary via-emerald-400 to-accent text-slate-950 font-black text-sm shadow-[0_4px_14px_rgba(16,185,129,0.35)] group-hover:scale-105 transition-transform">
                   M
                 </div>
-                <span className="font-extrabold text-base tracking-tight text-foreground hidden sm:inline">
+                <span className="font-extrabold text-base leading-none tracking-tight text-foreground hidden sm:inline">
                   MeshMat
                 </span>
               </Link>
 
-              <span className="text-sm sm:text-base font-black tracking-tight text-foreground truncate min-w-0">
-                {getPageTitle(pathname)}
-              </span>
+              {getPageTitle(pathname) !== "MeshMat" && (
+                <span className="text-sm sm:text-base font-black leading-none tracking-tight text-foreground truncate min-w-0">
+                  {getPageTitle(pathname)}
+                </span>
+              )}
             </div>
 
             {/* Right Controls: Mobile Menu (< 640px) + Desktop Controls (>= 640px) + Light-switch Cord */}

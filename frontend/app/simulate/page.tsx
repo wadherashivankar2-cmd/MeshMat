@@ -491,7 +491,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
     <div
       data-testid={stacked ? "ratings-strip-panel" : "ratings-strip"}
       className={cn(
-        "w-full shrink-0 rounded-xl bg-surface/85 border border-white/10 text-xs font-mono tabular-nums",
+        "w-full shrink-0 rounded-inner bg-surface/85 border border-white/10 text-xs font-mono tabular-metric",
         stacked ? "p-2 flex flex-col gap-1.5" : "mb-1 px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-1"
       )}
     >
@@ -4108,7 +4108,7 @@ export default function SimulatePage() {
                     }}
                     className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1"
                   >
-                    {isReplayPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                    {isReplayPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current play-icon-optical" />}
                     <span>{isReplayPlaying ? "Pause" : "Play"}</span>
                   </Button>
                   <Button
@@ -4188,7 +4188,7 @@ export default function SimulatePage() {
                     }}
                     className="flex-1 accent-amber-400 cursor-pointer"
                   />
-                  <span data-testid="replay-step-label" className="text-xs font-mono font-bold text-amber-200 whitespace-nowrap">
+                  <span data-testid="replay-step-label" className="text-xs font-mono font-bold tabular-metric text-amber-200 whitespace-nowrap">
                     Step {replayCursor}/{recordedPlay.steps.length}
                   </span>
                   {activeReplayStep && (
@@ -4214,7 +4214,7 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Floating Glassmorphic Controls Dock */}
-            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 px-2 lg:px-1.5 py-1 rounded-2xl bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)] overflow-hidden">
+            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 px-2 lg:px-1.5 py-1 rounded-inner bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)] overflow-hidden">
               <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 min-w-0">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
@@ -4232,7 +4232,7 @@ export default function SimulatePage() {
                     </>
                   ) : (
                     <>
-                      <Play className="w-3.5 h-3.5 fill-current" /> {t["improve.play"] || "Play"}
+                      <Play className="w-3.5 h-3.5 fill-current play-icon-optical" /> {t["improve.play"] || "Play"}
                     </>
                   )}
                 </Button>
@@ -4265,7 +4265,7 @@ export default function SimulatePage() {
                   onClick={handleStartReplay}
                   className="text-sm font-black px-2.5 lg:px-1.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-control bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
                 >
-                  <Play className="w-3 h-3 fill-current" />
+                  <Play className="w-3 h-3 fill-current play-icon-optical" />
                   <span>Run This on Play</span>
                 </Button>
                 <Button
@@ -4412,7 +4412,7 @@ export default function SimulatePage() {
                 data-replay-step={isReplayMode ? String(replayCursor) : undefined}
                 data-replay-outcome={isReplayMode ? (activeReplayStep?.outcome ?? "initial") : undefined}
                 className={cn(
-                  "relative mx-auto rounded-2xl border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none transition-colors",
+                  "relative mx-auto rounded-inner border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none touch-none transition-colors",
                   goalPulse && !prefersReducedMotion && "animate-goal-border-pulse",
                   !simPitchSize && "w-full aspect-[68/105] sm:aspect-[105/68]"
                 )}
@@ -5192,7 +5192,7 @@ export default function SimulatePage() {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
                           data-testid="lane-tooltip-prob"
-                          className="font-mono font-black text-emerald-300 text-xs"
+                          className="font-mono font-black tabular-metric text-emerald-300 text-xs"
                         >
                           {activeTooltipInfo.pathway.success_prob}%
                         </span>
@@ -5306,14 +5306,14 @@ export default function SimulatePage() {
                         {activeZoneTooltip.position} ({activeZoneTooltip.roleGroup})
                       </span>
                     </div>
-                    <div className="space-y-0.5 text-slate-300 font-mono text-xs">
+                    <div className="space-y-0.5 text-slate-300 font-mono tabular-metric text-xs">
                       <div className="flex justify-between gap-2">
                         <span>Radius</span>
-                        <span className="text-white font-bold">{activeZoneTooltip.radiusM.toFixed(1)}m</span>
+                        <span className="text-white font-bold tabular-metric">{activeZoneTooltip.radiusM.toFixed(1)}m</span>
                       </div>
                       <div className="flex justify-between gap-2">
                         <span>Offset</span>
-                        <span className="text-white font-bold">{activeZoneTooltip.distanceM.toFixed(1)}m</span>
+                        <span className="text-white font-bold tabular-metric">{activeZoneTooltip.distanceM.toFixed(1)}m</span>
                       </div>
                       <div className="flex justify-between gap-2">
                         <span>Zone delta</span>
@@ -5793,9 +5793,9 @@ export default function SimulatePage() {
             className={cn(
               "shrink-0 transition-all duration-200 border bg-surface flex-col gap-2.5 shadow-2xl focus:outline-none",
               mobileControlsOpen
-                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-3xl max-h-[72dvh] overflow-y-auto border-white/15 p-4 pb-6"
-                : "hidden lg:flex rounded-2xl lg:h-full lg:overflow-y-auto",
-              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-10 p-1.5 items-center" : "lg:w-[236px] p-3"
+                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-modal max-h-[72dvh] overflow-y-auto border-white/15 p-4 pb-6"
+                : "hidden lg:flex rounded-card lg:h-full lg:overflow-y-auto",
+              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-10 p-1.5 items-center" : "lg:w-[236px] p-4"
             )}
           >
             <div className="w-full flex items-center justify-between pb-1.5 border-b border-white/10">
@@ -6041,7 +6041,7 @@ export default function SimulatePage() {
             data-testid="shortcuts-dialog"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-white/15 bg-surface p-5 shadow-2xl space-y-4 focus:outline-none"
+            className="w-full max-w-sm rounded-modal border border-white/15 bg-surface p-5 shadow-2xl space-y-4 focus:outline-none"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
               <h2 id="shortcuts-dialog-title" className="text-base font-black text-foreground">
@@ -6091,7 +6091,7 @@ export default function SimulatePage() {
           <div
             ref={demoConfirmRef}
             tabIndex={-1}
-            className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3 focus:outline-none"
+            className="w-full max-w-md rounded-modal border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3 focus:outline-none"
           >
             <h2 className="text-base font-bold text-foreground">Load Demo Mode?</h2>
             <p className="text-xs text-muted">
@@ -6140,7 +6140,7 @@ export default function SimulatePage() {
               <span className="text-lg font-black tracking-widest text-emerald-300 font-mono">
                 GOAL!
               </span>
-              <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
+              <span className="text-xs font-mono font-bold text-amber-300 tabular-metric">
                 {goalCelebration.chance}% xG
               </span>
             </div>

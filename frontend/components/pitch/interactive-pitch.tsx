@@ -359,7 +359,7 @@ export function InteractivePitch({
               </>
             ) : (
               <>
-                <Play className="w-3.5 h-3.5 fill-current" />
+                <Play className="w-3.5 h-3.5 fill-current play-icon-optical" />
                 <span>Play Lanes</span>
               </>
             )}
@@ -377,7 +377,7 @@ export function InteractivePitch({
 
           {/* Current Step Pill */}
           {lanes.length > 0 && (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-white/15 text-[11px] font-mono text-muted">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-surface border border-white/15 text-[11px] font-mono tabular-metric text-muted">
               <span className="text-primary font-bold">Step {currentStepIndex + 1}/{lanes.length}:</span>
               <span className="text-foreground truncate max-w-[140px] font-medium">
                 {lanes[currentStepIndex]?.label}
@@ -414,7 +414,7 @@ export function InteractivePitch({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* LEFT PANEL: Formation Chips (Desktop: 3 cols, Mobile: stacked or bottom sheet) */}
         <div className="lg:col-span-3 space-y-3 order-2 lg:order-1">
-          <div className="p-4 rounded-2xl border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
+          <div className="p-4 rounded-card border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono uppercase font-bold text-muted tracking-wider">
                 Shape Preset
@@ -567,7 +567,7 @@ export function InteractivePitch({
 
             {/* SVG FOOTBALL PITCH CONTAINER (Landscape Broadcast 16:10 Orientation) */}
             <div
-              className="relative w-full mx-auto max-w-[980px] rounded-2xl shadow-2xl overflow-hidden border-2 border-white/40"
+              className="relative w-full mx-auto max-w-[980px] rounded-inner shadow-2xl overflow-hidden border-2 border-white/40"
               style={{
                 aspectRatio: "16 / 10",
                 backgroundColor: "var(--pitch-a)",
@@ -1000,7 +1000,7 @@ export function InteractivePitch({
 
         {/* RIGHT PANEL: "What Changes" (Desktop: 3 cols, Mobile: bottom sheet/drawer) */}
         <div className="lg:col-span-3 space-y-3 order-3">
-          <div className="p-4 rounded-2xl border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
+          <div className="p-4 rounded-card border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono uppercase font-bold text-muted tracking-wider">
                 What Changes

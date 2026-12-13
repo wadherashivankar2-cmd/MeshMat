@@ -36,15 +36,13 @@ export function TopNav() {
         <div className="w-full max-w-none px-0 py-2.5 sm:py-3 h-16 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar">
           {/* Left: Brand Identity & Active Team Badge */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black text-sm sm:text-base shadow-[0_4px_16px_rgba(16,185,129,0.35)] group-hover:scale-105 group-hover:shadow-[0_8px_24px_rgba(16,185,129,0.5)] transition-all shrink-0">
+            <Link href="/" className="logo-lockup group shrink-0">
+              <div className="logo-lockup-mark bg-gradient-to-br from-primary via-emerald-400 to-accent text-slate-950 font-black text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] group-hover:scale-105 group-hover:shadow-[0_8px_24px_rgba(16,185,129,0.5)] transition-all">
                 M
               </div>
-              <div className="flex flex-col shrink-0">
-                <span className="font-extrabold text-base sm:text-lg tracking-tight text-foreground flex items-center gap-1.5 sm:gap-2">
-                  MeshMat
-                </span>
-              </div>
+              <span className="font-extrabold text-base sm:text-lg leading-none tracking-tight text-foreground">
+                MeshMat
+              </span>
             </Link>
 
             {hasActiveSession && session?.team && (

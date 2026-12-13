@@ -124,9 +124,9 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
   return (
     <div className={cn("space-y-4", className)}>
       {/* Action Board Header & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl border border-border bg-surface-2/70 backdrop-blur-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-card border border-border bg-surface-2/70 backdrop-blur-sm">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-control bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
@@ -136,19 +136,19 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                 Owned Tasks
               </Badge>
             </div>
-            <p className="text-xs text-muted">
-              Graph fragments split from tactical adjustments into small checkable player tasks.
+            <p className="text-xs text-muted copy-clamp">
+              Tactical adjustments split into checkable player tasks.
             </p>
           </div>
         </div>
 
         {/* Filter Toggle: All vs My Tasks */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-border">
+        <div className="flex items-center gap-1.5 p-1 rounded-inner bg-surface border border-border">
           <button
             type="button"
             onClick={() => setFilterMode("all")}
             className={cn(
-              "px-3 py-1 rounded-lg text-xs font-semibold transition-all",
+              "px-3 py-1 rounded-control text-xs font-semibold tabular-metric transition-all",
               filterMode === "all"
                 ? "bg-foreground text-background font-bold shadow-xs"
                 : "text-muted hover:text-foreground"

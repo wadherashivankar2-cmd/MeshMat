@@ -259,7 +259,7 @@ export function Player3DCard({
       >
         <div
           className={cn(
-            "relative w-full transition-transform duration-500 rounded-3xl",
+            "relative w-full transition-transform duration-500 rounded-modal",
             "[transform-style:preserve-3d]",
             isFlipped && "[transform:rotateY(180deg)]"
           )}
@@ -267,7 +267,7 @@ export function Player3DCard({
           {/* ==================== FRONT FACE ==================== */}
           <div
             className={cn(
-              "dark-surface w-full rounded-3xl border-2 border-white/20 bg-slate-950/95 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-7 backdrop-blur-2xl transition-all duration-300",
+              "dark-surface w-full rounded-modal border-2 border-white/20 bg-slate-950/95 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 backdrop-blur-2xl transition-all duration-300",
               "hover:border-amber-400/80 hover:shadow-[0_0_32px_rgba(251,191,36,0.28)]",
               "[backface-visibility:hidden]"
             )}
@@ -386,7 +386,7 @@ export function Player3DCard({
                   return (
                     <div
                       data-testid="card-attr-bars"
-                      className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-2.5"
+                      className="p-3 rounded-inner bg-surface-2/60 border border-white/10 space-y-2.5"
                     >
                       <div className="text-xs font-mono uppercase tracking-wider text-emerald-400 font-bold">
                         Top 6 Attributes
@@ -431,7 +431,7 @@ export function Player3DCard({
                 })()}
 
                 {/* Versatility: Can Also Play */}
-                <div className="p-3 rounded-2xl bg-surface-2/60 border border-white/10 space-y-1.5">
+                <div className="p-3 rounded-inner bg-surface-2/60 border border-white/10 space-y-1.5">
                   <div className="text-xs font-mono uppercase tracking-wider text-muted font-bold">
                     Can Also Play (Versatility)
                   </div>
@@ -759,7 +759,7 @@ export function Player3DCard({
           {/* ==================== BACK FACE (Minimal Tactical Dossier) ==================== */}
           <div
             className={cn(
-              "dark-surface absolute inset-0 w-full h-full rounded-3xl border-2 border-amber-400/60 bg-slate-950/98 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-7 backdrop-blur-2xl flex flex-col justify-between transition-all duration-300",
+              "dark-surface absolute inset-0 w-full h-full rounded-modal border-2 border-amber-400/60 bg-slate-950/98 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 backdrop-blur-2xl flex flex-col justify-between transition-all duration-300",
               "hover:border-amber-400/90 hover:shadow-[0_0_32px_rgba(251,191,36,0.28)]",
               "[backface-visibility:hidden] [transform:rotateY(180deg)]"
             )}

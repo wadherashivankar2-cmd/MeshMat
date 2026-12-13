@@ -42,21 +42,21 @@ export function EvidenceDrawer({
       <div className="space-y-4 pt-1">
         {/* Metric Summary */}
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="p-3 rounded-xl border border-border bg-surface-2">
+          <div className="p-3 rounded-inner border border-border bg-surface-2">
             <span className="text-xs font-mono uppercase text-muted block">Distinct Contributors</span>
-            <span className="text-xl font-bold text-foreground mt-0.5 block">
+            <span className="text-xl font-bold text-foreground mt-0.5 block tabular-metric">
               {distinctPlayers} Players
             </span>
-            <span className="text-xs text-muted">No single-player duplicate inflation</span>
+            <span className="text-xs text-muted copy-clamp">Unique player count only</span>
           </div>
 
-          <div className="p-3 rounded-xl border border-border bg-surface-2">
+          <div className="p-3 rounded-inner border border-border bg-surface-2">
             <span className="text-xs font-mono uppercase text-muted block">Evidence Strength</span>
             <span className={cn("text-xl font-bold uppercase mt-0.5 block", strengthColor)}>
               {evidenceStrength}
             </span>
-            <span className="text-xs text-muted">
-              {distinctPlayers >= 5 ? "&ge; 5 Players (Strong)" : "3-4 Players (Moderate)"}
+            <span className="text-xs text-muted tabular-metric">
+              {distinctPlayers >= 5 ? "≥ 5 Players (Strong)" : "3-4 Players (Moderate)"}
             </span>
           </div>
         </div>
@@ -79,10 +79,8 @@ export function EvidenceDrawer({
         </div>
 
         {/* Explicit Fact vs Interpretation Boundary */}
-        <div className="p-2.5 rounded-xl border border-primary/30 bg-primary/5 text-xs text-muted">
-          <strong className="text-foreground">Fact vs Interpretation Separation:</strong> The items below are raw
-          unaltered struggle submissions stored as graph nodes. The tactical recommendation is derived deterministically
-          by Cypher graph path traversal, never fabricated.
+        <div className="p-2.5 rounded-inner border border-primary/30 bg-primary/5 text-xs text-muted copy-clamp">
+          <strong className="text-foreground">Fact vs Interpretation:</strong> Raw player reports below; Cypher traversal derives team patterns.
         </div>
 
         {/* Contributing Reports Feed */}

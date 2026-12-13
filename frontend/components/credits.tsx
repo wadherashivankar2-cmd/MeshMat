@@ -49,18 +49,20 @@ export function Credits({ variant = "section" }: CreditsProps) {
           className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
         >
           {logoAvailable && (
-            <img
-              src="/images/statsbomb-logo.png"
-              alt="StatsBomb"
-              width={64}
-              height={16}
-              loading="lazy"
-              decoding="async"
-              className="h-4 w-auto object-contain"
-              onError={() => setLogoAvailable(false)}
-            />
+            <span className="partner-badge-box">
+              <img
+                src="/images/statsbomb-logo.png"
+                alt="StatsBomb"
+                width={20}
+                height={20}
+                loading="lazy"
+                decoding="async"
+                className="w-5 h-5 object-contain"
+                onError={() => setLogoAvailable(false)}
+              />
+            </span>
           )}
-          <span>{statement}</span>
+          <span className="copy-clamp">{statement}</span>
         </a>
         <span className="font-mono text-xs">{COMPETITIONS_SUMMARY}</span>
       </footer>
@@ -72,7 +74,7 @@ export function Credits({ variant = "section" }: CreditsProps) {
       <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted">
         {title}
       </h3>
-      <div className="p-4 rounded-2xl bg-surface-2 border border-border space-y-2 text-xs text-muted">
+      <div className="p-4 rounded-card bg-surface-2 border border-border space-y-2 text-xs text-muted">
         <a
           href={STATSBOMB_URL}
           target="_blank"
@@ -80,20 +82,22 @@ export function Credits({ variant = "section" }: CreditsProps) {
           className="inline-flex items-center gap-2.5 text-foreground hover:text-primary transition-colors font-medium"
         >
           {logoAvailable && (
-            <img
-              src="/images/statsbomb-logo.png"
-              alt="StatsBomb"
-              width={80}
-              height={20}
-              loading="lazy"
-              decoding="async"
-              className="h-5 w-auto object-contain"
-              onError={() => setLogoAvailable(false)}
-            />
+            <span className="partner-badge-box">
+              <img
+                src="/images/statsbomb-logo.png"
+                alt="StatsBomb"
+                width={20}
+                height={20}
+                loading="lazy"
+                decoding="async"
+                className="w-5 h-5 object-contain"
+                onError={() => setLogoAvailable(false)}
+              />
+            </span>
           )}
-          <span>{statement}</span>
+          <span className="copy-clamp">{statement}</span>
         </a>
-        <p className="text-sm font-mono text-muted">{COMPETITIONS_SUMMARY}</p>
+        <p className="text-sm font-mono text-muted copy-clamp">{COMPETITIONS_SUMMARY}</p>
       </div>
     </div>
   );

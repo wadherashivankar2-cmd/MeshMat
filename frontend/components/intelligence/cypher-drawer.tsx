@@ -18,7 +18,7 @@ export function CypherDrawer({
   onClose,
   cypherQuery,
   title = "Relate Cypher Query",
-  description = "The exact parameterized Cypher query executed against the Relate graph database.",
+  description = "Parameterized Cypher query run against the Relate graph.",
 }: CypherDrawerProps) {
   const [copied, setCopied] = useState(false);
 
@@ -42,7 +42,7 @@ export function CypherDrawer({
         </div>
 
         {/* Code block with syntax-like appearance */}
-        <div className="relative rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs text-slate-100 overflow-x-auto shadow-inner">
+        <div className="relative rounded-inner border border-border bg-slate-950 p-4 font-mono text-xs text-slate-100 overflow-x-auto shadow-inner">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800 text-slate-400 text-xs">
             <span className="flex items-center gap-1.5">
               <Terminal className="w-3.5 h-3.5 text-primary" />
@@ -65,7 +65,7 @@ export function CypherDrawer({
         </div>
 
         {/* Query Architecture Explanation */}
-        <div className="rounded-xl border border-border bg-surface-2/60 p-3.5 space-y-2 text-xs text-muted">
+        <div className="rounded-inner border border-border bg-surface-2/60 p-3.5 space-y-2 text-xs text-muted">
           <span className="font-semibold text-foreground block">Query Mechanics:</span>
           <ul className="space-y-1 list-disc list-inside text-xs">
             <li>

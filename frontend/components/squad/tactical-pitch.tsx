@@ -530,7 +530,7 @@ export function TacticalPitch({
     <div className="relative w-full h-full flex flex-col justify-between overflow-hidden">
       {/* 85% STADIUM PITCH CONTAINER FRAMED BY GENERATED PITCH PATTERN */}
       <div
-        className="relative w-full flex-1 min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-gradient-to-b from-[#06130b] via-emerald-950/50 to-[#06130b]"
+        className="relative w-full flex-1 min-h-0 rounded-card overflow-hidden border border-white/20 shadow-[0_25px_65px_rgba(0,0,0,0.85)] flex flex-col justify-between bg-gradient-to-b from-[#06130b] via-emerald-950/50 to-[#06130b]"
       >
         {backdropReady && (
           <PitchPatternSvg className="absolute inset-0 w-full h-full -z-10 pointer-events-none opacity-45" />
@@ -545,7 +545,7 @@ export function TacticalPitch({
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
               className={cn(
-                "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border font-mono tabular-nums font-bold text-xs backdrop-blur-xl shadow-lg flex items-center gap-1.5",
+                "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-control border font-mono tabular-metric font-bold text-xs backdrop-blur-xl shadow-lg flex items-center gap-1.5",
                 assignedCount === formatCfg.playerCount
                   ? "bg-emerald-950/85 border-emerald-400/60 text-emerald-300"
                   : "bg-slate-950/85 border-white/20 text-muted"
@@ -612,7 +612,7 @@ export function TacticalPitch({
             ref={pitchRef}
             data-drop-pitch="true"
             data-match-format={formatCfg.id}
-            className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
+            className="relative rounded-inner shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
             style={
               pitchBoxSize
                 ? {

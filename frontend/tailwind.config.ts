@@ -12,6 +12,9 @@ const config: Config = {
     extend: {
       borderRadius: {
         control: "var(--radius-control)",
+        inner: "var(--radius-inner)",
+        card: "var(--radius-card)",
+        modal: "var(--radius-modal)",
         badge: "var(--radius-badge)",
       },
       fontSize: {

@@ -192,7 +192,7 @@ export function DrillAnimator({
         </div>
 
         {/* Right Column: Large, Smooth Looping SVG Animated Tactical Pitch Drill */}
-        <div className="lg:col-span-8 flex flex-col p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl space-y-4">
+        <div className="lg:col-span-8 flex flex-col p-4 sm:p-5 rounded-card bg-surface border border-white/10 shadow-xl backdrop-blur-xl space-y-4">
           {/* Pitch Header & Controls Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div className="flex items-center gap-2">
@@ -214,7 +214,7 @@ export function DrillAnimator({
                 className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-control text-sm font-bold border border-border bg-surface-2 hover:bg-surface-hover text-foreground flex items-center justify-center gap-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 title={isPlaying ? "Pause drill loop" : "Play drill loop"}
               >
-                {isPlaying ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-primary" />}
+                {isPlaying ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-primary play-icon-optical" />}
                 <span>{isPlaying ? "Pause" : "Play"}</span>
               </button>
 

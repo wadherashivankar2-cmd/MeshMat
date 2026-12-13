@@ -246,7 +246,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
   return (
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 overflow-x-hidden">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl bg-surface/90 border border-white/10 p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-card bg-surface/90 border border-white/10 p-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
@@ -255,7 +255,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             <span
               data-testid="graph-source-badge"
               className={cn(
-                "px-2.5 py-0.5 rounded-full text-xs font-mono font-bold border",
+                "px-2.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
                 mode === "live"
                   ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
                   : "bg-sky-500/20 text-sky-300 border-sky-400/40"
@@ -266,7 +266,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                 : GRAPH_STRINGS.badgeOffline}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-muted">
+          <p className="text-xs sm:text-sm text-muted copy-clamp">
             {GRAPH_STRINGS.pageSubtitle}
           </p>
         </div>
@@ -283,7 +283,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               setExploded((prev) => !prev);
             }}
             className={cn(
-              "min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
+              "min-h-[44px] px-3 py-1.5 rounded-control border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
               exploded
                 ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/60"
                 : "bg-white/5 text-foreground border-white/15 hover:bg-white/10"
@@ -305,7 +305,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
       </div>
 
       {/* Summary & Legend + Format Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface/80 border border-white/10 px-4 py-2.5 text-xs font-mono">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface/80 border border-white/10 p-4 text-xs font-mono">
         <div className="flex flex-wrap items-center gap-2">
           {COLUMNS.map((type) => {
             const c = NODE_COLORS[type];
@@ -346,24 +346,24 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 text-muted tabular-metric">
           <span>
             {GRAPH_STRINGS.statsNodes}:{" "}
-            <strong className="text-foreground">{model.nodes.length}</strong>
+            <strong className="text-foreground tabular-metric">{model.nodes.length}</strong>
           </span>
           <span>
             {GRAPH_STRINGS.statsEdges}:{" "}
-            <strong className="text-foreground">{model.edges.length}</strong>
+            <strong className="text-foreground tabular-metric">{model.edges.length}</strong>
           </span>
           <span>
             {GRAPH_STRINGS.statsDrills}:{" "}
-            <strong className="text-foreground">
+            <strong className="text-foreground tabular-metric">
               {filteredSnapshot.drills?.drills?.length ?? 0}
             </strong>
           </span>
           <span>
             {GRAPH_STRINGS.statsReports}:{" "}
-            <strong className="text-foreground">
+            <strong className="text-foreground tabular-metric">
               {filteredSnapshot.struggles?.reports?.length ?? 0}
             </strong>
           </span>
@@ -371,7 +371,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
       </div>
 
       {/* Plain SVG Graph Canvas (scrolls internally on narrow viewports so page never overflows) */}
-      <div className="rounded-2xl bg-[#0B1117] border border-white/10 shadow-2xl overflow-x-auto">
+      <div className="rounded-card bg-[#0B1117] border border-white/10 shadow-2xl overflow-x-auto p-1">
         <svg
           data-testid="relate-graph-svg"
           data-exploded={exploded ? "true" : "false"}
@@ -534,7 +534,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
       {/* Selected Node Details: Connected Edges & Evidence */}
       <div
         data-testid="graph-node-details"
-        className="rounded-2xl bg-surface/90 border border-white/10 p-4 space-y-4"
+        className="rounded-card bg-surface/90 border border-white/10 p-4 space-y-4"
       >
         {selectedNode ? (
           <>
@@ -569,7 +569,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                   )}
                 </div>
                 {(selectedNode.subtitle || selectedNode.description) && (
-                  <p className="text-xs text-muted">
+                  <p className="text-xs text-muted copy-clamp">
                     {selectedNode.subtitle}
                     {selectedNode.subtitle && selectedNode.description ? " — " : ""}
                     {selectedNode.description}
@@ -584,7 +584,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Connected Edges */}
               <div data-testid="selected-node-edges" className="space-y-2">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 tabular-metric">
                   {GRAPH_STRINGS.connectedEdgesTitle} ({connectedEdges.length})
                 </h3>
                 <ul className="space-y-1.5 text-xs">
@@ -596,7 +596,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                     return (
                       <li
                         key={edge.key}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-2.5 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-inner bg-white/5 border border-white/10 px-2.5 py-2"
                       >
                         <span className="font-mono text-emerald-300 font-bold">
                           {isOutgoing
@@ -621,7 +621,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
 
               {/* Supporting Evidence */}
               <div data-testid="selected-node-evidence" className="space-y-2">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-amber-300">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-amber-300 tabular-metric">
                   {GRAPH_STRINGS.evidenceTitle} ({nodeEvidence.length})
                 </h3>
                 {nodeEvidence.length > 0 ? (
@@ -629,7 +629,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                     {nodeEvidence.map((rep, idx) => (
                       <li
                         key={rep.id || rep.reportId || idx}
-                        className="rounded-lg bg-white/5 border border-white/10 px-3 py-2 space-y-1"
+                        className="rounded-inner bg-white/5 border border-white/10 px-3 py-2 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2 font-mono text-foreground font-bold">
                           <span>
@@ -649,7 +649,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-muted">
+                  <p className="text-xs text-muted copy-clamp">
                     {GRAPH_STRINGS.noEvidenceForNode}
                   </p>
                 )}
@@ -657,7 +657,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             </div>
           </>
         ) : (
-          <p className="text-xs text-muted">{GRAPH_STRINGS.noNodeSelected}</p>
+          <p className="text-xs text-muted copy-clamp">{GRAPH_STRINGS.noNodeSelected}</p>
         )}
       </div>
     </div>

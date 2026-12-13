@@ -70,13 +70,13 @@ export function RosterColumn({
   };
 
   return (
-    <div className="flex flex-col h-full rounded-2xl border border-border bg-surface text-foreground shadow-md card-metallic">
+    <div className="flex flex-col h-full rounded-card border border-border bg-surface text-foreground shadow-md card-metallic">
       {/* Roster Header */}
       <div className="p-4 border-b border-border/80 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="font-bold text-sm text-foreground">Squad Roster</h2>
-            <Badge variant="outline" size="sm">
+            <Badge variant="outline" size="sm" className="tabular-metric">
               {roster.length} Players
             </Badge>
           </div>
@@ -103,7 +103,7 @@ export function RosterColumn({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, #, or position..."
-            className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
+            className="w-full h-8 pl-8 pr-3 text-xs rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
           />
         </div>
 

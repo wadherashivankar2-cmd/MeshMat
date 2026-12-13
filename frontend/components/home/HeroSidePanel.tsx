@@ -10,7 +10,7 @@ export function HeroSidePanel() {
   return (
     <div
       data-testid="hero-side-panel"
-      className="relative w-full h-full min-h-[240px] lg:min-h-0 rounded-2xl border border-white/15 bg-gradient-to-br from-[#101822] via-[#0B1118] to-[#070B10] overflow-hidden flex items-center justify-center p-8"
+      className="relative w-full h-full min-h-[240px] lg:min-h-0 rounded-card border border-white/15 bg-gradient-to-br from-[#101822] via-[#0B1118] to-[#070B10] overflow-hidden flex items-center justify-center p-8"
     >
       {/* Fine hexagon lattice */}
       <svg

@@ -144,11 +144,11 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
   return (
     <>
-      <Card className="border-primary/40 p-2 space-y-5">
+      <Card className="border-primary/40 p-4 space-y-5">
         <CardHeader className="p-0 pb-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary-subtle text-primary border border-primary/30 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-inner bg-primary-subtle text-primary border border-primary/30 flex items-center justify-center shrink-0">
                 <Compass className="w-5 h-5" />
               </div>
               <div>
@@ -166,9 +166,9 @@ export const DiagnosisCard = memo(function DiagnosisCard({
             </div>
           </div>
 
-          <CardDescription className="text-xs sm:text-sm text-muted mt-1 leading-relaxed">
+          <CardDescription className="text-xs sm:text-sm text-muted mt-1 leading-relaxed copy-clamp">
             {diagnosis.pattern_description ||
-              "Shared build-up connectivity breakdowns identified across your starting players."}
+              "Shared build-up patterns detected across starting players."}
           </CardDescription>
         </CardHeader>
 
@@ -190,9 +190,9 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
         <CardContent className="p-0 space-y-4">
           {/* Contributor Avatars & Evidence Banner */}
-          <div className="p-4 rounded-xl border border-white/15 bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-inner border border-white/15 bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1.5">
-              <span className="text-xs font-mono uppercase text-muted block flex items-center gap-1.5 font-bold">
+              <span className="text-xs font-mono uppercase text-muted block flex items-center gap-1.5 font-bold tabular-metric">
                 <Users className="w-4 h-4 text-primary" />
                 <span>Contributing Teammates ({diagnosis.distinct_players} Players)</span>
               </span>

@@ -108,13 +108,13 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         aria-modal="true"
         aria-label={t["settings.title"] || "Settings & About"}
         tabIndex={-1}
-        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface border border-border shadow-2xl backdrop-blur-2xl p-6 sm:p-8 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default focus:outline-none"
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-modal bg-surface border border-border shadow-2xl backdrop-blur-2xl p-5 sm:p-6 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-primary-subtle text-primary border border-primary/40 flex items-center justify-center shadow-sm">
+            <div className="w-10 h-10 rounded-inner bg-primary-subtle text-primary border border-primary/40 flex items-center justify-center shadow-sm">
               <Settings className="w-5 h-5" />
             </div>
             <div>

@@ -1,6 +1,6 @@
 export const GRAPH_STRINGS = {
   pageTitle: "Relate Graph Explorer",
-  pageSubtitle: "Trace player struggles through the 7-hop Relate graph into tactical adjustments and drills.",
+  pageSubtitle: "Trace player reports across 7 Relate graph hops into drills.",
   badgeLive: "Live graph",
   badgeOffline: "Offline snapshot",
   sourceLabel: "Source",
@@ -12,12 +12,12 @@ export const GRAPH_STRINGS = {
   statsReports: "Reports",
   statsDrills: "Drills",
   selectedNodeTitle: "Selected Node",
-  noNodeSelected: "Select or press Enter on any node in the Relate graph to inspect its connected edges and evidence.",
+  noNodeSelected: "Select a node to inspect connected edges and evidence.",
   connectedEdgesTitle: "Connected Edges",
   incomingEdgePrefix: "Incoming",
   outgoingEdgePrefix: "Outgoing",
   evidenceTitle: "Supporting Evidence",
-  noEvidenceForNode: "No direct struggle reports attached to this node.",
+  noEvidenceForNode: "No reports linked to this node.",
   nodeTypeLabels: {
     player: "Player",
     report: "Report",

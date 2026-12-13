@@ -107,8 +107,10 @@
   --space-page-y: 0.75rem;
   --space-section: 0.75rem;
   --space-card: 1rem;
-  --radius-card: 1rem;
-  --radius-control: 6px;
+  --radius-card: 30px;
+  --radius-modal: 34px;
+  --radius-inner: 14px;
+  --radius-control: 10px;
   --radius-badge: 4px;
   --type-page-title: clamp(1.125rem, 1.4vw, 1.5rem);
   --type-section-title: 0.9375rem;

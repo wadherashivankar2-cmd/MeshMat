@@ -350,9 +350,9 @@ export default function TrainingPage() {
     <div className="w-full max-w-none px-0 py-2 space-y-3 select-none font-sans">
       <TacticalLoader isLoading={loading} delayMs={150} label="Loading Training Sessions..." />
       {/* Top Header Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 rounded-card bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md shrink-0">
+          <div className="w-10 h-10 rounded-inner bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md shrink-0">
             <Target className="w-5 h-5 text-slate-950" />
           </div>
           <div className="min-w-0">
@@ -447,7 +447,7 @@ export default function TrainingPage() {
               {tabItem.count !== null && (
                 <span
                   className={cn(
-                    "px-1.5 py-0.2 rounded-full text-xs font-mono",
+                    "px-1.5 py-0.2 rounded-badge text-xs font-mono tabular-metric",
                     activeTab === tabItem.id ? "bg-slate-950/20 text-slate-950" : "bg-white/10 text-muted"
                   )}
                 >
@@ -652,11 +652,11 @@ export default function TrainingPage() {
                   <div
                     key={s.id}
                     data-testid={`training-card-${s.id}`}
-                    className="p-5 rounded-2xl bg-surface border border-primary/30 shadow-xl flex flex-col justify-between gap-4"
+                    className="p-4 rounded-card bg-surface border border-primary/30 shadow-xl flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-bold text-primary flex items-center gap-1.5">
+                        <span className="text-xs font-mono font-bold tabular-metric text-primary flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5" />
                           {s.time} • {s.durationMinutes || 45}m
                         </span>
@@ -672,7 +672,7 @@ export default function TrainingPage() {
                         </div>
                       </div>
                       <h3 className="text-base font-black text-foreground">{s.title}</h3>
-                      <p className="text-xs text-muted leading-relaxed">{s.focus}</p>
+                      <p className="text-xs text-muted leading-relaxed copy-clamp">{s.focus}</p>
                       {Array.isArray(s.stepCues) && s.stepCues.length > 0 && (
                         <ul className="space-y-0.5 text-xs text-foreground/85 list-disc ps-4">
                           {s.stepCues.map((cue, idx) => (
@@ -738,11 +738,11 @@ export default function TrainingPage() {
                   <div
                     key={s.id}
                     data-testid={`training-card-${s.id}`}
-                    className="p-5 rounded-2xl bg-surface border border-white/10 shadow-lg flex flex-col justify-between gap-4"
+                    className="p-4 rounded-card bg-surface border border-white/10 shadow-lg flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-bold text-muted flex items-center gap-1.5">
+                        <span className="text-xs font-mono font-bold tabular-metric text-muted flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5" />
                           {s.date} • {s.time} • {s.durationMinutes || 45}m
                         </span>
@@ -758,7 +758,7 @@ export default function TrainingPage() {
                         </div>
                       </div>
                       <h3 className="text-base font-black text-foreground">{s.title}</h3>
-                      <p className="text-xs text-muted leading-relaxed">{s.focus}</p>
+                      <p className="text-xs text-muted leading-relaxed copy-clamp">{s.focus}</p>
                       {Array.isArray(s.stepCues) && s.stepCues.length > 0 && (
                         <ul className="space-y-0.5 text-xs text-foreground/85 list-disc ps-4">
                           {s.stepCues.map((cue, idx) => (
@@ -883,7 +883,7 @@ export default function TrainingPage() {
             aria-modal="true"
             aria-label="Record Attendance"
             tabIndex={-1}
-            className="w-full max-w-lg p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-5 focus:outline-none"
+            className="w-full max-w-lg p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-5 focus:outline-none"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
@@ -907,7 +907,7 @@ export default function TrainingPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs font-bold text-muted">
                 <span>Select Players Who Attended:</span>
-                <span className="text-primary font-mono">
+                <span className="text-primary font-mono tabular-metric">
                   {selectedAttendees.length} / {squad.length || 11}
                 </span>
               </div>
@@ -997,7 +997,7 @@ export default function TrainingPage() {
             data-testid="edit-training-dialog"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-3xl bg-surface border border-white/15 shadow-2xl space-y-4 focus:outline-none"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-4 focus:outline-none"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-base font-black text-foreground">Edit Training Drill</h3>

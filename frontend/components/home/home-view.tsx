@@ -218,7 +218,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
             onClick={handleBrandLogoClick}
             title="Click to launch footballs!"
             aria-label="MeshMat — click to launch juggling footballs"
-            className="meshmat-brand-logo group inline-flex items-center justify-center gap-2.5 px-3 py-0.5 rounded-2xl cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] transition-transform"
+            className="logo-lockup meshmat-brand-logo group justify-center px-3 py-0.5 rounded-inner cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] transition-transform"
           >
             {/* Custom Pitch-Crest Emblem */}
             <svg
@@ -269,7 +269,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
               <circle cx="20" cy="20" r="1.2" fill="#f59e0b" />
             </svg>
 
-            <span className="meshmat-wordmark text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-emerald-200 to-emerald-400 bg-clip-text text-transparent">
+            <span className="meshmat-wordmark text-4xl sm:text-5xl font-black leading-none tracking-tight bg-gradient-to-r from-white via-emerald-200 to-emerald-400 bg-clip-text text-transparent">
               MeshMat
             </span>
           </button>
@@ -294,7 +294,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
             )}
           </h1>
 
-          <p className="text-sm sm:text-base text-muted font-normal leading-snug max-w-lg text-center">
+          <p className="text-sm sm:text-base text-muted font-normal leading-snug copy-clamp text-center">
             {t["home.heroSubtitle"] || "Tactical intelligence for football squads."}
           </p>
 
@@ -306,7 +306,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-30d-btn"
                   onClick={() => handleTokenSession("30d")}
-                  className="h-11 px-4 sm:px-5 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-sm sm:text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-control bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-sm sm:text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>30-Day Token</span>
@@ -318,7 +318,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-2h-btn"
                   onClick={() => handleTokenSession("2h")}
-                  className="h-11 px-4 sm:px-5 rounded-2xl border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-control border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Clock className="w-4 h-4 text-amber-400" />
                   <span>2-Hour Token</span>
@@ -329,7 +329,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="h-11 px-4 sm:px-5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm sm:text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm sm:text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
@@ -340,7 +340,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="h-11 px-4 sm:px-5 rounded-2xl border border-white/10 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="h-11 px-4 sm:px-5 rounded-control border border-white/10 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
                 >
                   <Users className="w-4 h-4 text-primary" />
                   <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
@@ -360,12 +360,12 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-2xl bg-surface border border-white/10 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
+                className="h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-control bg-surface border border-white/10 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
               />
               <button
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length < 4}
-                className={`h-11 px-5 rounded-2xl shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
+                className={`h-11 px-5 rounded-control shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
                   ? "bg-primary-subtle border-primary text-primary shadow-[0_6px_20px_rgba(16,185,129,0.22)] hover:bg-primary/20 hover:-translate-y-0.5 active:scale-[0.98]"
                   : "bg-surface-2 border-white/10 text-foreground hover:bg-surface-hover hover:border-primary/70"
                   }`}
@@ -374,7 +374,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-            <p className="text-sm text-muted">Codes work on this device.</p>
+            <p className="text-sm text-muted copy-clamp">Codes work on this device.</p>
             {joinError && (
               <p className="text-sm text-red-400 font-medium">{joinError}</p>
             )}

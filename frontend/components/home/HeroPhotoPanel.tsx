@@ -27,7 +27,7 @@ export function HeroPhotoPanel() {
   return (
     <div
       data-testid="hero-side-panel"
-      className="relative w-full h-full min-h-[240px] lg:min-h-0 aspect-square lg:aspect-auto rounded-2xl border border-border bg-surface overflow-hidden"
+      className="relative w-full h-full min-h-[240px] lg:min-h-0 aspect-square lg:aspect-auto rounded-card border border-border bg-surface overflow-hidden"
     >
       <img
         ref={imgRef}

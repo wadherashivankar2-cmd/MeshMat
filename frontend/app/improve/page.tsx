@@ -244,9 +244,9 @@ export default function ImprovePage() {
       />
 
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-surface border border-border shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-card bg-surface border border-border shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
+          <div className="w-10 h-10 rounded-inner bg-gradient-to-br from-primary via-emerald-400 to-accent flex items-center justify-center text-slate-950 font-black shadow-md">
             <Sparkles className="w-5 h-5 text-slate-950" />
           </div>
           <div>
@@ -276,7 +276,7 @@ export default function ImprovePage() {
       </div>
 
       {/* Player Selector & Custom Weakness Input Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 rounded-card bg-surface border border-white/10 shadow-lg backdrop-blur-xl">
         {/* Player Roster Dropdown */}
         <div className="md:col-span-4 space-y-1.5">
           <label className="text-sm font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
@@ -287,7 +287,7 @@ export default function ImprovePage() {
             aria-label="Select player"
             value={selectedPlayerId}
             onChange={(e) => setSelectedPlayerId(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-xl bg-surface-2 border border-white/10 text-foreground font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner"
+            className="w-full h-11 px-3.5 rounded-control bg-surface-2 border border-white/10 text-foreground font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner"
           >
             {roster.map((p) => (
               <option key={p.id} value={p.id} className="bg-surface-2 text-foreground">
@@ -311,7 +311,7 @@ export default function ImprovePage() {
                 value={customInput}
                 onChange={handleCustomChange}
                 placeholder={t["improve.searchDrillPlaceholder"] || "Search weakness..."}
-                className="w-full h-11 pl-4 pr-10 rounded-xl bg-surface-2 border border-white/10 text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/60"
+                className="w-full h-11 pl-4 pr-10 rounded-control bg-surface-2 border border-white/10 text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/60"
               />
               {customInput && (
                 <button
@@ -351,7 +351,7 @@ export default function ImprovePage() {
       <section
         data-testid="logged-weaknesses-section"
         aria-label="Logged Weaknesses"
-        className="p-4 sm:p-5 rounded-2xl bg-surface border border-white/10 shadow-lg backdrop-blur-xl space-y-3"
+        className="p-4 rounded-card bg-surface border border-white/10 shadow-lg backdrop-blur-xl space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -360,7 +360,7 @@ export default function ImprovePage() {
               <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
                 Logged Weaknesses
               </h2>
-              <p className="text-sm text-muted">
+              <p className="text-sm text-muted tabular-metric">
                 {loggedWeaknesses.filter((w) => w.status === "open").length} open •{" "}
                 {loggedWeaknesses.filter((w) => w.status === "resolved").length} resolved
               </p>
@@ -375,14 +375,14 @@ export default function ImprovePage() {
               value={weaknessSearch}
               onChange={(e) => setWeaknessSearch(e.target.value)}
               placeholder="Filter weaknesses..."
-              className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-44"
+              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-44"
             />
             <select
               aria-label="Filter by player"
               data-testid="logged-weakness-player-filter"
               value={playerFilter}
               onChange={(e) => setPlayerFilter(e.target.value)}
-              className="h-11 sm:h-9 px-3 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground"
+              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-white/10 text-xs font-bold text-foreground"
             >
               <option value="all">All Players</option>
               {roster.map((p) => (
@@ -426,7 +426,7 @@ export default function ImprovePage() {
                   key={item.id}
                   data-testid={`logged-weakness-item-${item.id}`}
                   className={cn(
-                    "p-3 sm:p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors",
+                    "p-3.5 rounded-inner border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors",
                     isResolved
                       ? "bg-surface-2/40 border-white/10 opacity-75"
                       : "bg-surface-2 border-white/15"
@@ -471,7 +471,7 @@ export default function ImprovePage() {
                       onClick={() => handleLoadDrillFromWeakness(item)}
                       className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-primary text-slate-950 text-xs font-black inline-flex items-center gap-1 hover:brightness-110 cursor-pointer"
                     >
-                      <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                      <Play className="w-3 h-3 fill-current play-icon-optical" aria-hidden="true" />
                       <span>Load Drill</span>
                     </button>
                     <button
