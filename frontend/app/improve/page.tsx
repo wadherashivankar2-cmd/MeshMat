@@ -10,6 +10,11 @@ import { getLocalizedDrill } from "@/lib/drills-translations";
 import { DrillAnimator } from "@/components/improve/drill-animator";
 import { PositionFaq } from "@/components/faq/PositionFaq";
 import { Button } from "@/components/ui/button";
+import { CardListSkeleton } from "@/components/ui/skeleton";
+import {
+  SearchAutocomplete,
+  type SearchAutocompleteOption,
+} from "@/components/ui/SearchAutocomplete";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { motion } from "framer-motion";
 import {
@@ -129,10 +134,93 @@ export default function ImprovePage() {
     return roster.find((p) => p.id === selectedPlayerId) || roster[0] || FALLBACK_ROSTER[0];
   }, [roster, selectedPlayerId]);
 
+  const improveSearchOptions = useMemo<SearchAutocompleteOption<DrillDefinition>[]>(() => {
+    const drillFormats = (drillId: string): string[] => {
+      if (drillId === "first-touch" || drillId === "dribbling-1v1" || drillId === "press-resistance") {
+        return ["5v5", "7v7"];
+      }
+      if (drillId === "scanning-vision" || drillId === "line-breaking-pass" || drillId === "counter-pressing") {
+        return ["7v7", "9v9", "11v11"];
+      }
+      return ["9v9", "11v11"];
+    };
+
+    const drillOpts: SearchAutocompleteOption<DrillDefinition>[] = DRILLS_CATALOG.map((drill) => ({
+      id: `drill:${drill.id}`,
+      label: drill.title,
+      subtitle: drill.benefitBadge,
+      category: "Drill",
+      secondaryChips: drillFormats(drill.id),
+      keywords: [drill.category, drill.setup, drill.description, ...drill.tags],
+      data: drill,
+    }));
+
+    const skillAndSymptomPresets: SearchAutocompleteOption<DrillDefinition>[] = [
+      {
+        id: "symptom:press-resistance",
+        label: "Losing ball when pressed from behind",
+        subtitle: "Symptom → Press Resistance & Shielding",
+        category: "Symptom",
+        secondaryChips: ["5v5", "7v7"],
+        keywords: ["press", "behind", "shield", "turnover"],
+        data: getDrillById("press-resistance") || DRILLS_CATALOG[0],
+      },
+      {
+        id: "symptom:scanning-vision",
+        label: "Slow head scan before receiving",
+        subtitle: "Symptom → Scanning & Vision (Half-Turn)",
+        category: "Symptom",
+        secondaryChips: ["7v7", "9v9", "11v11"],
+        keywords: ["scan", "vision", "shoulder", "half-turn"],
+        data: getDrillById("scanning-vision") || DRILLS_CATALOG[1],
+      },
+      {
+        id: "skill:first-touch",
+        label: "First-touch orientation away from pressure",
+        subtitle: "Skill → First Touch & Close Control",
+        category: "Skill",
+        secondaryChips: ["5v5", "7v7"],
+        keywords: ["touch", "control", "cushion", "trap"],
+        data: getDrillById("first-touch") || DRILLS_CATALOG[0],
+      },
+      {
+        id: "skill:line-breaking-pass",
+        label: "Line-breaking vertical pass timing",
+        subtitle: "Skill → Line-Breaking Passing",
+        category: "Skill",
+        secondaryChips: ["9v9", "11v11"],
+        keywords: ["pass", "vertical", "through", "central"],
+        data: getDrillById("line-breaking-pass") || DRILLS_CATALOG[2],
+      },
+      {
+        id: "skill:weak-foot",
+        label: "Weak-foot receiving and release",
+        subtitle: "Skill → Weak-Foot Mastery",
+        category: "Skill",
+        secondaryChips: ["5v5", "7v7"],
+        keywords: ["weak foot", "left", "right", "two-footed"],
+        data: getDrillById("weak-foot-mastery") || DRILLS_CATALOG[3],
+      },
+      {
+        id: "symptom:counter-pressing",
+        label: "Slow counter-press after possession loss",
+        subtitle: "Symptom → Counter-Pressing (6-Second Rule)",
+        category: "Symptom",
+        secondaryChips: ["7v7", "9v9", "11v11"],
+        keywords: ["transition", "counter", "press", "hunt"],
+        data: getDrillById("counter-pressing") || DRILLS_CATALOG[10],
+      },
+    ];
+
+    return [...skillAndSymptomPresets, ...drillOpts];
+  }, []);
+
   // Handle live custom weakness input & matching
-  const handleCustomChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const text = e.target.value;
+  const handleCustomValueChange = (text: string) => {
     setCustomInput(text);
+  };
+
+  const handleDebouncedLookup = (text: string) => {
     if (text.trim().length >= 3) {
       const matched = findBestDrill(text);
       setSelectedDrill(matched);
@@ -304,25 +392,25 @@ export default function ImprovePage() {
             {t["improve.weaknessLabel"] || "Weakness"}
           </label>
           <form onSubmit={handleLogWeakness} className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <input
-                type="text"
-                data-testid="improve-weakness-input"
+            <div className="flex-1 min-w-0">
+              <SearchAutocomplete
+                testId="improve-weakness-input"
+                ariaLabel={t["improve.weaknessLabel"] || "Search skill, symptom, or weakness"}
+                placeholder={t["improve.searchDrillPlaceholder"] || "Search skill, symptom, or weakness..."}
                 value={customInput}
-                onChange={handleCustomChange}
-                placeholder={t["improve.searchDrillPlaceholder"] || "Search weakness..."}
-                className="w-full h-11 pl-4 pr-10 rounded-control bg-surface-2 border border-white/10 text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/60"
+                onValueChange={handleCustomValueChange}
+                onDebouncedChange={handleDebouncedLookup}
+                options={improveSearchOptions}
+                onSelect={(opt) => {
+                  setCustomInput(opt.label);
+                  if (opt.data) {
+                    setSelectedDrill(opt.data);
+                  } else {
+                    setSelectedDrill(findBestDrill(opt.label));
+                  }
+                }}
+                inputClassName="border-white/10"
               />
-              {customInput && (
-                <button
-                  type="button"
-                  aria-label="Clear weakness input"
-                  onClick={() => setCustomInput("")}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-xs text-muted hover:text-foreground"
-                >
-                  ✕
-                </button>
-              )}
             </div>
 
             <Button
@@ -394,7 +482,14 @@ export default function ImprovePage() {
           </div>
         </div>
 
-        {filteredWeaknesses.length === 0 ? (
+        {loading && loggedWeaknesses.length === 0 ? (
+          <CardListSkeleton
+            count={3}
+            columns={1}
+            showHeader={false}
+            label="Loading logged weaknesses..."
+          />
+        ) : filteredWeaknesses.length === 0 ? (
           <div
             data-testid="logged-weaknesses-empty"
             className="p-5 text-center rounded-xl bg-surface-2/60 border border-dashed border-white/10 text-sm text-muted space-y-2"

@@ -1,4 +1,5 @@
-import { RouteLoadingSkeleton } from "@/components/route-fallbacks";
+import { PitchBoardSkeleton } from "@/components/ui/skeleton";
+
 export default function Loading() {
-  return <RouteLoadingSkeleton label="Loading Match Simulator..." />;
+  return <PitchBoardSkeleton variant="simulate" label="Loading Match Simulator..." />;
 }

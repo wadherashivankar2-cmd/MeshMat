@@ -1,4 +1,5 @@
-import { RouteLoadingSkeleton } from "@/components/route-fallbacks";
+import { CardListSkeleton } from "@/components/ui/skeleton";
+
 export default function Loading() {
-  return <RouteLoadingSkeleton label="Loading Training Ground..." />;
+  return <CardListSkeleton count={4} columns={2} label="Loading Training Ground..." />;
 }

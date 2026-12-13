@@ -1,4 +1,5 @@
-import { RouteLoadingSkeleton } from "@/components/route-fallbacks";
+import { IntelligenceGraphSkeleton } from "@/components/ui/skeleton";
+
 export default function Loading() {
-  return <RouteLoadingSkeleton label="Loading Tactical Intelligence..." />;
+  return <IntelligenceGraphSkeleton label="Loading Tactical Intelligence..." />;
 }

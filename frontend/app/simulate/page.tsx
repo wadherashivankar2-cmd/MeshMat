@@ -88,6 +88,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { TacticalLoader } from "@/components/tactical-loader";
+import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
 import { PossessionLostPopup } from "@/components/simulate/PossessionLostPopup";
@@ -4031,7 +4032,13 @@ export default function SimulatePage() {
       )}
 
       {/* Empty State when squad has 0 fielded players */}
-      {isSquadEmpty ? (
+      {loading && !simData && !isSquadEmpty ? (
+        <PitchBoardSkeleton
+          variant="simulate"
+          label={`Simulating ${scenarioMode.replace("_", " ").toUpperCase()} with Tactical Engine...`}
+          className="py-2"
+        />
+      ) : isSquadEmpty ? (
         <div className="flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-surface border border-white/10 shadow-2xl space-y-4 my-8">
           <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
             <Users className="w-8 h-8 text-emerald-400" />

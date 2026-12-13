@@ -44,7 +44,7 @@ const TeamHubDrawer = dynamic(
 );
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
 import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare } from "lucide-react";
@@ -1225,11 +1225,11 @@ export default function SquadPage() {
           <div className="absolute inset-0 bg-slate-950/45" />
           <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,transparent_35%,rgba(2,6,23,0.7)_100%)]" />
         </div>
-        <div className="w-full flex items-center justify-between py-2">
-          <Skeleton className="h-10 w-64 rounded-xl" />
-          <Skeleton className="h-10 w-32 rounded-xl" />
-        </div>
-        <Skeleton className="flex-1 w-full rounded-3xl mt-2" />
+        <PitchBoardSkeleton
+          variant="squad"
+          label="Loading Squad Roster & Pitch Coordinates..."
+          className="py-2"
+        />
       </div>
     );
   }

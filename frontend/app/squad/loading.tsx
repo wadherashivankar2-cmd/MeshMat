@@ -1,4 +1,5 @@
-import { RouteLoadingSkeleton } from "@/components/route-fallbacks";
+import { PitchBoardSkeleton } from "@/components/ui/skeleton";
+
 export default function Loading() {
-  return <RouteLoadingSkeleton label="Loading Squad Board..." />;
+  return <PitchBoardSkeleton variant="squad" label="Loading Squad Board..." />;
 }

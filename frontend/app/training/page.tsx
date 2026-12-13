@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { api, PlayerRosterItem } from "@/lib/api";
+import { DRILLS_CATALOG, DrillDefinition } from "@/lib/drills-catalog";
 import {
   TrainingSession,
   getStoredArmbands,
@@ -14,6 +15,12 @@ import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { CardListSkeleton } from "@/components/ui/skeleton";
+import {
+  SearchAutocomplete,
+  type SearchAutocompleteOption,
+} from "@/components/ui/SearchAutocomplete";
+import { DrillDiagram } from "@/components/training/drill-diagram";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -66,6 +73,12 @@ export default function TrainingPage() {
   const [squad, setSquad] = useState<PlayerRosterItem[]>([]);
   const [teamHubOpen, setTeamHubOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [drillSearchQuery, setDrillSearchQuery] = useState<string>("");
+  const [debouncedDrillQuery, setDebouncedDrillQuery] = useState<string>("");
+  const [selectedCatalogDrill, setSelectedCatalogDrill] = useState<DrillDefinition | null>(null);
+  const [graphDrills, setGraphDrills] = useState<
+    Array<{ id: string; title: string; setup?: string; durationMinutes?: number; formats?: string[]; principleTitle?: string }>
+  >([]);
   const [trainingHintHydrated, setTrainingHintHydrated] = useState(false);
   const [trainingHintDismissed, setTrainingHintDismissed] = useState(true);
 
@@ -155,6 +168,14 @@ export default function TrainingPage() {
       }
     }
     loadSquad();
+    api
+      .getTrainingDrills()
+      .then((res) => {
+        if (active && Array.isArray(res?.drills)) {
+          setGraphDrills(res.drills);
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -286,10 +307,82 @@ export default function TrainingPage() {
     setActiveTab("completed");
   };
 
-  // Categorize sessions
-  const upcomingList = sessions.filter((s) => s.status === "upcoming");
-  const todayList = sessions.filter((s) => s.status === "today");
-  const completedList = sessions.filter((s) => s.status === "completed");
+  // Categorize sessions (and apply debounced drill search filter when non-empty)
+  const matchesDrillSearch = useCallback(
+    (s: TrainingSession) => {
+      const q = debouncedDrillQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        s.title.toLowerCase().includes(q) ||
+        s.focus.toLowerCase().includes(q) ||
+        (s.targetGroup || "").toLowerCase().includes(q) ||
+        (s.notes || "").toLowerCase().includes(q)
+      );
+    },
+    [debouncedDrillQuery]
+  );
+
+  const upcomingList = sessions.filter((s) => s.status === "upcoming" && matchesDrillSearch(s));
+  const todayList = sessions.filter((s) => s.status === "today" && matchesDrillSearch(s));
+  const completedList = sessions.filter((s) => s.status === "completed" && matchesDrillSearch(s));
+
+  const drillSearchOptions = useMemo<
+    SearchAutocompleteOption<{ kind: "catalog" | "graph"; drill?: DrillDefinition; title: string; setup?: string; duration: number; cues?: string[] }>[]
+  >(() => {
+    const catalogOpts: SearchAutocompleteOption<{
+      kind: "catalog" | "graph";
+      drill?: DrillDefinition;
+      title: string;
+      setup?: string;
+      duration: number;
+      cues?: string[];
+    }>[] = DRILLS_CATALOG.map((d) => ({
+      id: `catalog:${d.id}`,
+      label: d.title,
+      subtitle: `${d.duration}m • ${d.benefitBadge}`,
+      category: "Drill",
+      secondaryChips:
+        d.category === "Technical" || d.category === "Tactical"
+          ? ["5v5", "7v7", "11v11"]
+          : ["7v7", "9v9", "11v11"],
+      keywords: [d.category, d.setup, d.description, ...d.tags, "Skill"],
+      data: {
+        kind: "catalog",
+        drill: d,
+        title: d.title,
+        setup: d.setup,
+        duration: d.duration,
+        cues: d.microCues,
+      },
+    }));
+
+    const existingIds = new Set(DRILLS_CATALOG.map((d) => d.title.toLowerCase()));
+    const graphOpts: SearchAutocompleteOption<{
+      kind: "catalog" | "graph";
+      drill?: DrillDefinition;
+      title: string;
+      setup?: string;
+      duration: number;
+      cues?: string[];
+    }>[] = graphDrills
+      .filter((gd) => gd.title && !existingIds.has(gd.title.toLowerCase()))
+      .map((gd) => ({
+        id: `graph:${gd.id}`,
+        label: gd.title,
+        subtitle: gd.principleTitle || gd.setup || "Relate Graph Drill",
+        category: "Drill",
+        secondaryChips: Array.isArray(gd.formats) && gd.formats.length > 0 ? gd.formats : ["11v11"],
+        keywords: [gd.setup || "", gd.principleTitle || ""],
+        data: {
+          kind: "graph",
+          title: gd.title,
+          setup: gd.setup,
+          duration: gd.durationMinutes || 20,
+        },
+      }));
+
+    return [...graphOpts, ...catalogOpts];
+  }, [graphDrills]);
 
   const storedArmbands = typeof window !== "undefined" ? getStoredArmbands() : { captainId: null, viceCaptainId: null };
   const resolvedCaptainId = captainId || storedArmbands.captainId;
@@ -490,6 +583,113 @@ export default function TrainingPage() {
         </div>
       )}
 
+      {/* Drill Search Autocomplete + Quick Preview */}
+      <div className="p-3 rounded-card bg-surface border border-white/10 shadow-lg space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="flex-1 min-w-0">
+            <SearchAutocomplete
+              testId="training-drill-search"
+              ariaLabel="Search training drills by skill, format, or focus"
+              placeholder="Search drills (e.g. Rondo, 5v5, Scanning, Counter-Press)..."
+              value={drillSearchQuery}
+              onValueChange={setDrillSearchQuery}
+              onDebouncedChange={setDebouncedDrillQuery}
+              options={drillSearchOptions}
+              onSelect={(opt) => {
+                setDrillSearchQuery(opt.label);
+                setDebouncedDrillQuery(opt.label);
+                if (opt.data?.drill) {
+                  setSelectedCatalogDrill(opt.data.drill);
+                } else if (opt.data) {
+                  setSelectedCatalogDrill({
+                    id: opt.id,
+                    slug: opt.id,
+                    title: opt.data.title,
+                    category: "Tactical",
+                    image: "",
+                    benefitBadge: opt.subtitle || "Graph Drill",
+                    microCues: ["Scan early", "Play forward", "Support angles"],
+                    duration: opt.data.duration,
+                    intensity: "High",
+                    setup: opt.data.setup || "Relate graph tactical setup",
+                    description: opt.data.setup || opt.data.title,
+                    steps: DRILLS_CATALOG[0].steps,
+                    tags: [],
+                  });
+                }
+              }}
+              inputClassName="h-10 text-xs"
+            />
+          </div>
+          {(drillSearchQuery || selectedCatalogDrill) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDrillSearchQuery("");
+                setDebouncedDrillQuery("");
+                setSelectedCatalogDrill(null);
+              }}
+              className="min-h-[44px] sm:min-h-[40px] shrink-0 text-xs font-bold"
+            >
+              Clear Search
+            </Button>
+          )}
+        </div>
+
+        {selectedCatalogDrill && (
+          <div
+            data-testid="training-selected-drill-preview"
+            className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 rounded-inner bg-surface-2/80 border border-primary/30"
+          >
+            <div className="md:col-span-4">
+              <DrillDiagram
+                drillId={selectedCatalogDrill.id}
+                title={selectedCatalogDrill.title}
+                setup={selectedCatalogDrill.setup}
+              />
+            </div>
+            <div className="md:col-span-8 flex flex-col justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-black text-foreground">{selectedCatalogDrill.title}</h3>
+                  <Badge variant="primary" size="sm">{selectedCatalogDrill.duration}m</Badge>
+                  <Badge variant="outline" size="sm">{selectedCatalogDrill.category}</Badge>
+                </div>
+                <p className="text-xs text-muted">{selectedCatalogDrill.setup}</p>
+                <ul className="list-disc ps-4 text-xs text-foreground/85 space-y-0.5">
+                  {selectedCatalogDrill.microCues.map((cue, idx) => (
+                    <li key={idx}>{cue}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setFormTitle(selectedCatalogDrill.title);
+                    setFormFocus(selectedCatalogDrill.description);
+                    setFormDuration(selectedCatalogDrill.duration);
+                    setFormStepCues(selectedCatalogDrill.microCues.join("\n"));
+                    if (!formDate) {
+                      setFormDate(new Date().toISOString().split("T")[0]);
+                    }
+                    setActiveTab("schedule");
+                  }}
+                  className="min-h-[44px] sm:min-h-0 text-xs font-black gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Schedule This Drill</span>
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Main Tab Content with Framer Motion */}
       <AnimatePresence mode="wait">
         {activeTab === "schedule" && (
@@ -629,7 +829,9 @@ export default function TrainingPage() {
             transition={{ duration: 0.18 }}
             className="space-y-4"
           >
-            {todayList.length === 0 ? (
+            {loading && todayList.length === 0 ? (
+              <CardListSkeleton count={4} columns={2} showHeader={false} label="Loading today's sessions..." />
+            ) : todayList.length === 0 ? (
               <div
                 data-testid="training-empty-today"
                 className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
@@ -715,7 +917,9 @@ export default function TrainingPage() {
             transition={{ duration: 0.18 }}
             className="space-y-4"
           >
-            {upcomingList.length === 0 ? (
+            {loading && upcomingList.length === 0 ? (
+              <CardListSkeleton count={4} columns={2} showHeader={false} label="Loading upcoming sessions..." />
+            ) : upcomingList.length === 0 ? (
               <div
                 data-testid="training-empty-upcoming"
                 className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
@@ -801,7 +1005,9 @@ export default function TrainingPage() {
             transition={{ duration: 0.18 }}
             className="space-y-4"
           >
-            {completedList.length === 0 ? (
+            {loading && completedList.length === 0 ? (
+              <CardListSkeleton count={2} columns={1} showHeader={false} label="Loading completed sessions..." />
+            ) : completedList.length === 0 ? (
               <div
                 data-testid="training-empty-completed"
                 className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"

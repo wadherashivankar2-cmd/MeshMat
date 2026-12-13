@@ -14,6 +14,10 @@ import { MATCH_FORMATS, type MatchFormat } from "@/lib/formats";
 import { GRAPH_STRINGS, type GraphNodeType } from "@/lib/graph/strings";
 import { cn } from "@/lib/utils";
 import { Layers } from "lucide-react";
+import {
+  SearchAutocomplete,
+  type SearchAutocompleteOption,
+} from "@/components/ui/SearchAutocomplete";
 import { computeExplodedLayout } from "@/components/fx/exploded-graph-view";
 import { FX_STRINGS } from "@/components/fx/strings";
 import { prefersReducedMotion } from "@/components/fx/reduced-motion";
@@ -149,7 +153,29 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(
     defaultSelectedKey
   );
+  const [nodeSearchQuery, setNodeSearchQuery] = useState("");
   const [exploded, setExploded] = useState(false);
+
+  const searchOptions = useMemo<SearchAutocompleteOption<GraphNode>[]>(() => {
+    const typeToCategory: Record<GraphNodeType, string> = {
+      player: "Player",
+      report: "Report",
+      symptom: "Symptom",
+      pattern: "Pattern",
+      adjustment: "Adjustment",
+      principle: "Principle",
+      drill: "Drill",
+    };
+    return model.nodes.map((node) => ({
+      id: node.key,
+      label: node.label,
+      subtitle: node.subtitle || node.description,
+      category: typeToCategory[node.type] || "Skill",
+      secondaryChips: Array.isArray(node.formats) ? node.formats : undefined,
+      keywords: [node.id, node.type, node.description || "", node.subtitle || ""],
+      data: node,
+    }));
+  }, [model.nodes]);
   const demoTimersRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -304,8 +330,8 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
         </div>
       </div>
 
-      {/* Summary & Legend + Format Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface/80 border border-white/10 p-4 text-xs font-mono">
+      {/* Summary & Legend + Format Filter Bar + Node/Symptom/Pattern Search */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-card bg-surface/80 border border-white/10 p-4 text-xs font-mono">
         <div className="flex flex-wrap items-center gap-2">
           {COLUMNS.map((type) => {
             const c = NODE_COLORS[type];
@@ -318,6 +344,21 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               </span>
             );
           })}
+        </div>
+        <div className="w-full sm:w-72">
+          <SearchAutocomplete
+            testId="intelligence-graph-search"
+            ariaLabel="Search Cypher nodes, symptoms, patterns, and drills"
+            placeholder="Search node, symptom, pattern..."
+            value={nodeSearchQuery}
+            onValueChange={setNodeSearchQuery}
+            options={searchOptions}
+            onSelect={(opt) => {
+              setSelectedKey(opt.id);
+              setNodeSearchQuery(opt.label);
+            }}
+            inputClassName="h-9 text-xs font-sans"
+          />
         </div>
         <div
           role="group"
