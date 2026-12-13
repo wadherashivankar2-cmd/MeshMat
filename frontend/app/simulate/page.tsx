@@ -77,7 +77,15 @@ import {
   RangnickAdvisorResponse,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
-import { getFormatConfig, getFormatFormationById, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
+import {
+  getDefaultOpponentShapeId,
+  getFormatConfig,
+  getFormatFormationById,
+  getFormatOpponentShapes,
+  MATCH_FORMATS,
+  normalizeMatchFormat,
+  type MatchFormat,
+} from "@/lib/formats";
 import {
   applyFormatPassCalibration,
   applyFormatShotCalibration,
@@ -143,7 +151,7 @@ import { DetailedParticleFootball } from "@/components/ui/detailed-football";
 
 type SimScenarioMode = "open_play" | "throw_in" | "free_kick";
 type SimPlaystyle = "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
-type OpponentShape = "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
+type OpponentShape = string;
 type ThrowInZone = "attacking_third" | "midfield" | "defensive_escape";
 type FreeKickType = "direct" | "indirect" | "cross" | "trick";
 
@@ -171,13 +179,6 @@ const DEFAULT_XT_GRID: number[][] = [
   [0.007, 0.009, 0.013, 0.018, 0.024, 0.034, 0.052, 0.082, 0.142, 0.215, 0.260, 0.285],
   [0.006, 0.008, 0.011, 0.014, 0.018, 0.024, 0.034, 0.049, 0.076, 0.115, 0.165, 0.210],
   [0.005, 0.007, 0.009, 0.012, 0.014, 0.018, 0.024, 0.032, 0.046, 0.065, 0.092, 0.125],
-];
-
-const OPPONENT_SHAPES: { id: OpponentShape; name: string; desc: string }[] = [
-  { id: "5_4_1", name: "5-4-1 Low Block", desc: "Dense defensive 5-man line & deep box shield" },
-  { id: "4_4_2", name: "4-4-2 Mid-Block", desc: "Two rigid 4-player banks with central congestion" },
-  { id: "4_3_3", name: "4-3-3 High Press", desc: "Aggressive front-three cutoff & midfield squeeze" },
-  { id: "3_5_2", name: "3-5-2 Compact", desc: "Wing-back overloads with congested midfield trio" },
 ];
 
 const THROW_IN_ZONES: { id: ThrowInZone; name: string; desc: string }[] = [
@@ -266,6 +267,142 @@ const OPPOSITION_SCENARIOS: OppositionScenario[] = [
     tagline: "Rest-defense 2-3 locking structure + immediate 6-second counter-press trap on turnover (Gegenpressing vs Counter-Attack).",
   },
 ];
+
+const FORMAT_OPPOSITION_SCENARIOS: Record<MatchFormat, OppositionScenario[]> = {
+  "5v5": [
+    {
+      id: "5v5_diamond_press",
+      title: "Beat 1-2-1 Diamond Press",
+      shortTitle: "1-2-1 Diamond Press",
+      opponentShape: "5v5_1_2_1",
+      playstyle: "tiki_taka",
+      targetRole: "FIXO",
+      targetFactor: "Playmaker",
+      setupCue: "Use GK sweeper-pivot to form a 2v1 base behind the Fixo.",
+      triggerCue: "Opponent Pivo curves run to screen the central Fixo.",
+      keyPassCue: "Wall pass off the wide Ala to split the diamond seam.",
+      badge: "GK Pivot",
+      tagline: "Use GK sweeper-pivot + Ala wall pass to split the 1-2-1 Diamond Press.",
+    },
+    {
+      id: "5v5_high_press",
+      title: "Break 2-2 High Press",
+      shortTitle: "2-2 High Press",
+      opponentShape: "5v5_2_2",
+      playstyle: "possession",
+      targetRole: "PIVO",
+      targetFactor: "Target Man",
+      setupCue: "Drop Pivo into central pocket between the opponent pair.",
+      triggerCue: "Front two step onto ball-side Fixo and Ala.",
+      keyPassCue: "Firm pass into Pivo feet for third-man layoff into space.",
+      badge: "Third-Man Exit",
+      tagline: "Drop Pivo between lines for a third-man layoff vs 2-2 High Press.",
+    },
+    {
+      id: "5v5_low_block",
+      title: "Unlock 3-1 Low Block",
+      shortTitle: "3-1 Low Block",
+      opponentShape: "5v5_3_1",
+      playstyle: "possession",
+      targetRole: "ALA_L",
+      targetFactor: "Dribbler",
+      setupCue: "Pin back three with high Pivo and wide touchline Alas.",
+      triggerCue: "Back three shifts tightly toward ball-side wing.",
+      keyPassCue: "Quick cross-court switch to isolate weak-side shot within 16m.",
+      badge: "Weak-Side Shot",
+      tagline: "Cross-court switch to open a 16m shooting lane vs 3-1 Low Block.",
+    },
+  ],
+  "7v7": [
+    {
+      id: "7v7_balanced",
+      title: "Break 2-3-1 Balanced",
+      shortTitle: "2-3-1 Balanced",
+      opponentShape: "7v7_2_3_1",
+      playstyle: "possession",
+      targetRole: "CM",
+      targetFactor: "Playmaker",
+      setupCue: "Twin CBs split wide around GK to stretch the lone striker.",
+      triggerCue: "Opponent midfield three shifts toward ball-side touchline.",
+      keyPassCue: "Switch through central CM into weak-side half-space.",
+      badge: "Half-Space Switch",
+      tagline: "Split CBs + central switch to exploit wide pockets vs 2-3-1 Balanced.",
+    },
+    {
+      id: "7v7_mid_block",
+      title: "Unlock 3-2-1 Mid Block",
+      shortTitle: "3-2-1 Mid Block",
+      opponentShape: "7v7_3_2_1",
+      playstyle: "tiki_taka",
+      targetRole: "ST",
+      targetFactor: "Clinical Finisher",
+      setupCue: "Pin wing defenders while midfielder drops into retreat pocket.",
+      triggerCue: "Double pivot steps forward to press the ball carrier.",
+      keyPassCue: "Vertical bounce pass into pocket behind the 2-man midfield.",
+      badge: "Pocket Penetration",
+      tagline: "Vertical bounce pass behind twin pivots vs 3-2-1 Mid Block.",
+    },
+    {
+      id: "7v7_diamond",
+      title: "Beat 2-1-2-1 Diamond",
+      shortTitle: "2-1-2-1 Diamond",
+      opponentShape: "7v7_2_1_2_1",
+      playstyle: "gegenpressing",
+      targetRole: "LM",
+      targetFactor: "Box-to-Box Engine",
+      setupCue: "Attack flanks outside the narrow diamond screen.",
+      triggerCue: "Opponent AMs pinch centrally to block holding pass.",
+      keyPassCue: "Quick wide progression + cutback across the 6-yard lane.",
+      badge: "Flank Overload",
+      tagline: "Bypass narrow diamond via wide overload + cutback vs 2-1-2-1.",
+    },
+  ],
+  "9v9": [
+    {
+      id: "9v9_high_press",
+      title: "Beat 3-2-3 High Press",
+      shortTitle: "3-2-3 High Press",
+      opponentShape: "9v9_3_2_3",
+      playstyle: "tiki_taka",
+      targetRole: "CB",
+      targetFactor: "Ball-Playing CB",
+      setupCue: "Create a 4v3 build-up base with GK and holding pivot.",
+      triggerCue: "Opponent front three presses CBs aggressively.",
+      keyPassCue: "Line-breaking pass into dropping striker to turn and release wingers.",
+      badge: "Press Break",
+      tagline: "4v3 build-up base + striker drop to beat 3-2-3 High Press.",
+    },
+    {
+      id: "9v9_mid_block",
+      title: "Control 3-3-2 Mid Block",
+      shortTitle: "3-3-2 Mid Block",
+      opponentShape: "9v9_3_3_2",
+      playstyle: "possession",
+      targetRole: "CM",
+      targetFactor: "Playmaker",
+      setupCue: "Stretch midfield three horizontally with wide wingers.",
+      triggerCue: "Opponent twin strikers screen the central #6.",
+      keyPassCue: "Diagonal ball into half-space seam behind the midfield line.",
+      badge: "Seam Control",
+      tagline: "Stretch the 3-man midfield and thread diagonal passes vs 3-3-2.",
+    },
+    {
+      id: "9v9_compact",
+      title: "Break 2-4-2 Compact",
+      shortTitle: "2-4-2 Compact",
+      opponentShape: "9v9_2_4_2",
+      playstyle: "counter_attack",
+      targetRole: "ST",
+      targetFactor: "Clinical Finisher",
+      setupCue: "Attract midfield four before attacking space behind the high CB pair.",
+      triggerCue: "Midfield bank steps high to squeeze central zones.",
+      keyPassCue: "Early angled ball into final third behind the back two.",
+      badge: "Vertical Release",
+      tagline: "Attract the midfield 4 and release runners behind the back two vs 2-4-2.",
+    },
+  ],
+  "11v11": OPPOSITION_SCENARIOS,
+};
 
 // Shared risk-tier palette used by Pitch SVG, Legend, Tooltip, and Playcard Export
 const PASS_TIER_COLORS: Record<
@@ -540,6 +677,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
 export default function SimulatePage() {
   const { session, hydrated: authHydrated, loginDemo } = useAuth();
   const currentTeamId = session?.team?.id || "team_demo";
+  const hasActiveTeam = Boolean(session?.team);
 
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
@@ -612,11 +750,6 @@ export default function SimulatePage() {
     return () => window.removeEventListener("meshmat:language_changed", handleLangChange);
   }, []);
 
-  const currentScenario = useMemo(
-    () => OPPOSITION_SCENARIOS.find((s) => s.id === selectedScenarioId) || OPPOSITION_SCENARIOS[0],
-    [selectedScenarioId]
-  );
-
   // Simulation State
   const [loading, setLoading] = useState<boolean>(false);
   const [stepLoading, setStepLoading] = useState<boolean>(false);
@@ -684,10 +817,23 @@ export default function SimulatePage() {
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const activeMatchFormat: MatchFormat = useMemo(() => {
     if (isDemoMode) return "11v11";
+    if (session?.team?.format) return normalizeMatchFormat(session.team.format);
     const storedFmt = isHydrated ? getStoredSquad()?.format : undefined;
-    return normalizeMatchFormat(storedFmt || session?.team?.format || storeMatchFormat || "11v11");
+    return normalizeMatchFormat(storedFmt || storeMatchFormat || "11v11");
   }, [isDemoMode, isHydrated, session?.team?.format, storeMatchFormat]);
   const activeFormatCfg = useMemo(() => getFormatConfig(activeMatchFormat), [activeMatchFormat]);
+  const formatOpponentShapes = useMemo(
+    () => getFormatOpponentShapes(activeMatchFormat),
+    [activeMatchFormat]
+  );
+  const formatScenarios = useMemo(
+    () => FORMAT_OPPOSITION_SCENARIOS[activeMatchFormat],
+    [activeMatchFormat]
+  );
+  const currentScenario = useMemo(
+    () => formatScenarios.find((s) => s.id === selectedScenarioId) || formatScenarios[0],
+    [formatScenarios, selectedScenarioId]
+  );
   const [firstVisitHintDismissed, setFirstVisitHintDismissed] = useState<boolean>(true);
   useIsoLayout(() => {
     setIsHydrated(true);
@@ -1067,9 +1213,13 @@ export default function SimulatePage() {
   };
 
   const handleSimulateFormatSwitch = (nextFmtRaw: string) => {
+    if (hasActiveTeam) return;
     const nextFmt = normalizeMatchFormat(nextFmtRaw);
     if (nextFmt === activeMatchFormat && !isDemoMode) return;
     const nextCfg = getFormatConfig(nextFmt);
+    const nextShapes = getFormatOpponentShapes(nextFmt);
+    const nextDefaultShape = getDefaultOpponentShapeId(nextFmt);
+    const nextDefaultScenario = FORMAT_OPPOSITION_SCENARIOS[nextFmt][0];
     const defaultForm =
       nextFmt === "11v11"
         ? FORMATIONS[DEFAULT_FORMATION_ID]
@@ -1100,6 +1250,14 @@ export default function SimulatePage() {
     setIsDemoMode(false);
     setStoreMatchFormat(nextFmt);
     setSimFormationId(defaultForm.id);
+    if (nextShapes.some((s) => s.id === nextDefaultShape)) {
+      setOpponentShape(nextDefaultShape);
+      persistSimulateSetting({ opponentShape: nextDefaultShape });
+    }
+    if (nextDefaultScenario) {
+      setSelectedScenarioId(nextDefaultScenario.id);
+      persistSimulateSetting({ selectedScenarioId: nextDefaultScenario.id });
+    }
     setSwapSourcePlayerId(null);
     setSelectedPasserId(null);
     setInteractiveStep(null);
@@ -1113,6 +1271,23 @@ export default function SimulatePage() {
       });
     }
   };
+
+  useEffect(() => {
+    const validShapes = getFormatOpponentShapes(activeMatchFormat);
+    const validScenarios = FORMAT_OPPOSITION_SCENARIOS[activeMatchFormat];
+    if (!validShapes.some((s) => s.id === opponentShape)) {
+      const nextShape = getDefaultOpponentShapeId(activeMatchFormat);
+      setOpponentShape(nextShape);
+      persistSimulateSetting({ opponentShape: nextShape });
+    }
+    if (!validScenarios.some((sc) => sc.id === selectedScenarioId)) {
+      const nextSc = validScenarios[0];
+      if (nextSc) {
+        setSelectedScenarioId(nextSc.id);
+        persistSimulateSetting({ selectedScenarioId: nextSc.id });
+      }
+    }
+  }, [activeMatchFormat, opponentShape, selectedScenarioId, persistSimulateSetting]);
 
   // Invalidate predictive prefetch cache whenever tactical parameters or team change
   useEffect(() => {
@@ -1614,7 +1789,9 @@ export default function SimulatePage() {
     }
   }, [authHydrated, session?.team, applyDemoPreset]);
 
-  // Keyboard shortcuts: Space = Play/Pause, R = Replay, N = New seed, Z = Toggle zones, ? = Help, Arrows = Step
+  const handleTakeShotRef = useRef<() => void>(() => {});
+
+  // Keyboard shortcuts: Space = Play/Pause, R = Replay, N = New seed, Z = Toggle zones, S = Shoot, ? = Help, Arrows = Step
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
@@ -1704,6 +1881,10 @@ export default function SimulatePage() {
       } else if (keyLower === "z" && !e.shiftKey) {
         e.preventDefault();
         setShowZones((prev) => !prev);
+      } else if (keyLower === "s" && !e.shiftKey) {
+        if (target instanceof HTMLInputElement) return;
+        e.preventDefault();
+        handleTakeShotRef.current();
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         handleNextStep();
@@ -2198,6 +2379,8 @@ export default function SimulatePage() {
     appendRecordedStep,
   ]);
 
+  handleTakeShotRef.current = handleTakeShot;
+
   const handleApplyScenario = useCallback(
     (sc: OppositionScenario) => {
       clearManualPass();
@@ -2298,7 +2481,10 @@ export default function SimulatePage() {
   const handleRunCoachPlay = (params?: { playstyle?: string; opponentShape?: string; ballHolderNumber?: number }) => {
     clearManualPass();
     const targetStyle = (params?.playstyle || coachResponse?.tacticalParameters?.playstyle || "possession") as SimPlaystyle;
-    const targetOpp = (params?.opponentShape || coachResponse?.tacticalParameters?.opponentShape || "5_4_1") as OpponentShape;
+    const rawTargetOpp = params?.opponentShape || coachResponse?.tacticalParameters?.opponentShape || getDefaultOpponentShapeId(activeMatchFormat);
+    const targetOpp = formatOpponentShapes.some((s) => s.id === rawTargetOpp)
+      ? rawTargetOpp
+      : getDefaultOpponentShapeId(activeMatchFormat);
     const targetNum = params?.ballHolderNumber || coachResponse?.tacticalParameters?.ballHolderNumber || 7;
 
     setPlaystyle(targetStyle);
@@ -4284,7 +4470,7 @@ export default function SimulatePage() {
                       }
                       setIsReplayPlaying((p) => !p);
                     }}
-                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1"
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1"
                   >
                     {isReplayPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current play-icon-optical" />}
                     <span>{isReplayPlaying ? "Pause" : "Play"}</span>
@@ -4298,7 +4484,7 @@ export default function SimulatePage() {
                       setReplayCursor(0);
                       setIsReplayPlaying(true);
                     }}
-                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 text-xs font-bold gap-1"
+                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 text-sm font-bold gap-1"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span className="hidden sm:inline">Restart</span>
@@ -4382,7 +4568,7 @@ export default function SimulatePage() {
                     size="sm"
                     data-testid="replay-exit"
                     onClick={handleExitReplay}
-                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1 border-amber-300/50 text-amber-100 hover:bg-amber-400/20"
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1 border-amber-300/50 text-amber-100 hover:bg-amber-400/20"
                   >
                     <Square className="w-3 h-3" />
                     <span>Exit</span>
@@ -4474,7 +4660,7 @@ export default function SimulatePage() {
                   size="sm"
                   data-testid="mobile-controls-btn"
                   onClick={() => setMobileControlsOpen(true)}
-                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-bold gap-1 text-foreground border-primary/40"
+                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1 text-foreground border-primary/40"
                 >
                   <ArrowRight className="w-3.5 h-3.5 text-primary" />
                   <span>{t["simulate.controlsTitle"] || "Controls"}</span>
@@ -4491,7 +4677,7 @@ export default function SimulatePage() {
                   }}
                   disabled={isPlaying || isReplayMode}
                   className={cn(
-                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 whitespace-nowrap touch-manipulation",
+                    "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 whitespace-nowrap touch-manipulation",
                     swapMode
                       ? "bg-cyan-400 text-slate-950 border-cyan-300 font-black"
                       : "text-muted hover:text-foreground"
@@ -4514,7 +4700,7 @@ export default function SimulatePage() {
                       data-testid="reset-demo-btn"
                       onClick={() => void applyDemoPreset()}
                       disabled={isPlaying || isReplayMode}
-                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-xs font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10 whitespace-nowrap"
+                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10 whitespace-nowrap"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Reset demo</span>
@@ -5347,7 +5533,7 @@ export default function SimulatePage() {
                               left: `${midPctX}%`,
                               top: `${midPctY}%`,
                             }}
-                            className="absolute z-[26] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 whitespace-nowrap bg-zinc-950/90 border border-rose-500/70 text-amber-300 text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full shadow-lg hover:border-amber-400 hover:text-amber-200 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                            className="absolute z-[26] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 whitespace-nowrap bg-zinc-950/90 border border-rose-500/70 text-amber-300 text-sm font-mono tabular-nums px-2.5 py-0.5 rounded-full shadow-lg hover:border-amber-400 hover:text-amber-200 hover:scale-105 active:scale-95 transition-all cursor-pointer"
                           >
                             <Crosshair className="w-3 h-3 text-rose-400 shrink-0" aria-hidden="true" />
                             <span>
@@ -5954,7 +6140,7 @@ export default function SimulatePage() {
             <div className="lg:hidden w-full shrink-0 mt-1 px-2.5 py-1 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
                 <Compass className="w-3.5 h-3.5 text-primary shrink-0" />
-                <p className="text-xs font-medium text-foreground/90 truncate">
+                <p className="text-sm font-medium text-foreground/90 truncate">
                   {displayInsight
                     .split(/\s+/)
                     .slice(0, 7)
@@ -6051,33 +6237,49 @@ export default function SimulatePage() {
                     opp={ratingsStrip.opp}
                   />
                 </div>
-                {/* 0. Match Format Pills */}
+                {/* 0. Match Format (locked badge for active team; switcher only in unassigned/sandbox mode) */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
-                    Match Format
-                  </label>
-                  <div role="group" aria-label="Match Format" className="grid grid-cols-4 gap-1.5">
-                    {MATCH_FORMATS.map((fmt) => {
-                      const active = activeMatchFormat === fmt;
-                      return (
-                        <button
-                          key={fmt}
-                          type="button"
-                          data-testid={`sim-format-pill-${fmt}`}
-                          aria-pressed={active}
-                          onClick={() => handleSimulateFormatSwitch(fmt)}
-                          className={cn(
-                            "min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-control text-xs font-mono font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
-                            active
-                              ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
-                              : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:border-primary/50"
-                          )}
-                        >
-                          {fmt}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {hasActiveTeam || isDemoMode ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black uppercase tracking-wider text-muted">
+                        Match Format
+                      </span>
+                      <span
+                        data-testid="sim-format-locked-badge"
+                        className="px-2.5 py-1 rounded-control bg-primary/15 text-primary border border-primary/40 text-sm font-mono font-black"
+                      >
+                        {activeFormatCfg.label}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <label className="text-sm font-black uppercase tracking-wider text-muted">
+                        Match Format
+                      </label>
+                      <div role="group" aria-label="Match Format" className="grid grid-cols-4 gap-1">
+                        {MATCH_FORMATS.map((fmt) => {
+                          const active = activeMatchFormat === fmt;
+                          return (
+                            <button
+                              key={fmt}
+                              type="button"
+                              data-testid={`sim-format-pill-${fmt}`}
+                              aria-pressed={active}
+                              onClick={() => handleSimulateFormatSwitch(fmt)}
+                              className={cn(
+                                "min-h-[44px] min-w-[44px] px-1 py-1 rounded-control text-sm font-sans font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
+                                active
+                                  ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
+                                  : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:border-primary/50"
+                              )}
+                            >
+                              {fmt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
                 </div>
                 {/* 1. Match Scenario */}
                 <div className="space-y-1">
@@ -6091,7 +6293,7 @@ export default function SimulatePage() {
                       const m = e.target.value as SimScenarioMode;
                       handleModeSwitch(m);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="open_play">
                       {activeMatchFormat === "11v11"
@@ -6113,7 +6315,7 @@ export default function SimulatePage() {
                       const s = e.target.value as SimPlaystyle;
                       handlePlaystyleSwitch(s);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {PLAYSTYLES.map((ps) => (
                       <option key={ps.id} value={ps.id}>
@@ -6134,9 +6336,9 @@ export default function SimulatePage() {
                     onChange={(e) => {
                       handleOpponentShapeSwitch(e.target.value as OpponentShape);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    {OPPONENT_SHAPES.map((opp) => (
+                    {formatOpponentShapes.map((opp) => (
                       <option key={opp.id} value={opp.id}>
                         {opp.name}
                       </option>
@@ -6157,7 +6359,7 @@ export default function SimulatePage() {
                       setOpponentStrength(val);
                       persistSimulateSetting({ opponentStrength: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {OPPONENT_STRENGTHS.map((str) => (
                       <option key={str} value={str}>
@@ -6183,12 +6385,12 @@ export default function SimulatePage() {
                     aria-label={t["simulate.presetLabel"] || "Preset Scenario"}
                     value={selectedScenarioId}
                     onChange={(e) => {
-                      const sc = OPPOSITION_SCENARIOS.find((s) => s.id === e.target.value);
+                      const sc = formatScenarios.find((s) => s.id === e.target.value);
                       if (sc) handleApplyScenario(sc);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
-                    {OPPOSITION_SCENARIOS.map((sc) => (
+                    {formatScenarios.map((sc) => (
                       <option key={sc.id} value={sc.id}>
                         {sc.title}
                       </option>
@@ -6209,7 +6411,7 @@ export default function SimulatePage() {
                       setPassTypeMode(val);
                       persistSimulateSetting({ passTypeMode: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="auto">{t["simulate.passDelivery.auto"] || "Auto (Calculated)"}</option>
                     <option value="feet">{t["simulate.passDelivery.feet"] || "Pass to Feet"}</option>
@@ -6230,7 +6432,7 @@ export default function SimulatePage() {
                       setPassRisk(val);
                       persistSimulateSetting({ passRisk: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="balanced">{t["simulate.passRisk.balanced"] || "Balanced Risk"}</option>
                     <option value="safe">{t["simulate.passRisk.safe"] || "Safe Circulation"}</option>
@@ -6251,7 +6453,7 @@ export default function SimulatePage() {
                       setTempo(val);
                       persistSimulateSetting({ tempo: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="normal">{t["simulate.tempo.normal"] || "Normal (90-95 BPM)"}</option>
                     <option value="high">{t["simulate.tempo.high"] || "High Tempo (Direct & Rapid)"}</option>
@@ -6294,9 +6496,10 @@ export default function SimulatePage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-sm">
               {[
                 { key: "Space", desc: "Play / Pause" },
+                { key: "S", desc: "Shoot" },
                 { key: "R", desc: "Replay sequence" },
                 { key: "N", desc: "New seed" },
                 { key: "Z", desc: "Toggle zones" },
@@ -6306,7 +6509,7 @@ export default function SimulatePage() {
               ].map((item) => (
                 <li key={item.key} className="flex items-center justify-between gap-3">
                   <span className="text-muted">{item.desc}</span>
-                  <kbd className="px-2 py-0.5 rounded-badge bg-surface-2 border border-white/15 font-mono font-bold text-foreground text-xs">
+                  <kbd className="px-2 py-0.5 rounded-badge bg-surface-2 border border-white/15 font-mono font-bold text-foreground text-sm">
                     {item.key}
                   </kbd>
                 </li>
@@ -6331,7 +6534,7 @@ export default function SimulatePage() {
             className="w-full max-w-md rounded-modal border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3 focus:outline-none"
           >
             <h2 className="text-base font-bold text-foreground">Load Demo Mode?</h2>
-            <p className="text-xs text-muted">
+            <p className="text-sm text-muted">
               Active team <span className="font-semibold text-foreground">{session?.team?.name}</span> is currently loaded. Loading demo mode will switch to the Seed XI and demo tactical settings.
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">

@@ -12,7 +12,7 @@ import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import { LanguageSelector } from "@/components/language-selector";
 import { api } from "@/lib/api";
 import { clearStoredSquad } from "@/lib/v2-store";
-import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
+import { MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 
 const COUNTRIES = [
@@ -173,7 +173,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           {error && (
-            <div className="p-3 text-xs rounded-lg border border-bad/30 bg-bad/10 text-bad">
+            <div className="p-3 text-sm rounded-lg border border-bad/30 bg-bad/10 text-bad">
               {error}
             </div>
           )}
@@ -210,7 +210,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
             <label className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.format"] || "Squad Format"}
             </label>
-            <div role="group" aria-label={t["createTeam.format"] || "Squad Format"} className="grid grid-cols-4 gap-2 mb-2">
+            <div role="group" aria-label={t["createTeam.format"] || "Squad Format"} className="grid grid-cols-4 gap-2">
               {MATCH_FORMATS.map((fmt) => {
                 const active = formatStr === fmt;
                 return (
@@ -220,7 +220,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                     data-testid={`create-format-pill-${fmt}`}
                     aria-pressed={active}
                     onClick={() => setFormatStr(fmt)}
-                    className={`min-h-[44px] min-w-[44px] px-2 rounded-xl border text-xs font-mono font-black transition-colors touch-manipulation cursor-pointer ${
+                    className={`min-h-[44px] min-w-[44px] px-2 rounded-xl border text-sm font-mono font-black transition-colors touch-manipulation cursor-pointer ${
                       active
                         ? "bg-primary text-[var(--on-primary)] border-primary"
                         : "bg-surface-2 text-muted border-white/15 hover:text-foreground"
@@ -231,21 +231,6 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                 );
               })}
             </div>
-            <select
-              aria-label={t["createTeam.format"] || "Squad Format"}
-              value={formatStr}
-              onChange={(e) => setFormatStr(normalizeMatchFormat(e.target.value))}
-              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
-            >
-              {MATCH_FORMATS.map((fmt) => {
-                const cfg = getFormatConfig(fmt);
-                return (
-                  <option key={fmt} value={fmt}>
-                    {cfg.label} ({cfg.subtitle})
-                  </option>
-                );
-              })}
-            </select>
           </div>
 
           {/* Side-by-side Country/Continent and Preferred Language Selectors */}

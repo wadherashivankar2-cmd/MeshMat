@@ -480,14 +480,14 @@ export default function ImprovePage() {
               value={weaknessSearch}
               onChange={(e) => setWeaknessSearch(e.target.value)}
               placeholder="Filter weaknesses..."
-              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-white/10 text-xs text-foreground placeholder:text-muted/70 w-full sm:w-44"
+              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-white/10 text-sm text-foreground placeholder:text-muted/70 w-full sm:w-44"
             />
             <select
               aria-label="Filter by player"
               data-testid="logged-weakness-player-filter"
               value={playerFilter}
               onChange={(e) => setPlayerFilter(e.target.value)}
-              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-white/10 text-xs font-bold text-foreground"
+              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-white/10 text-sm font-bold text-foreground"
             >
               <option value="all">All Players</option>
               {roster.map((p) => (
@@ -546,18 +546,18 @@ export default function ImprovePage() {
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-black text-foreground">
+                      <span className="text-sm font-black text-foreground">
                         {item.playerName}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded-badge text-[11px] font-mono font-bold bg-white/10 text-muted">
+                      <span className="px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold bg-white/10 text-muted">
                         {item.position}
                       </span>
-                      <span className="px-2 py-0.5 rounded-badge text-[11px] font-mono font-bold bg-primary/15 text-primary border border-primary/35">
+                      <span className="px-2 py-0.5 rounded-badge text-xs font-mono font-bold bg-primary/15 text-primary border border-primary/35">
                         {item.matchedDrillTitle}
                       </span>
                       <span
                         className={cn(
-                          "px-2 py-0.5 rounded-badge text-[11px] font-mono font-bold uppercase",
+                          "px-2 py-0.5 rounded-badge text-xs font-mono font-bold uppercase",
                           isResolved
                             ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
                             : "bg-amber-500/20 text-amber-300 border border-amber-500/35"
@@ -568,7 +568,7 @@ export default function ImprovePage() {
                     </div>
                     <p
                       className={cn(
-                        "text-xs text-muted break-words",
+                        "text-sm text-muted break-words",
                         isResolved && "line-through"
                       )}
                     >
@@ -581,7 +581,7 @@ export default function ImprovePage() {
                       type="button"
                       data-testid={`load-weakness-drill-${item.id}`}
                       onClick={() => handleLoadDrillFromWeakness(item)}
-                      className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-primary text-slate-950 text-xs font-black inline-flex items-center gap-1 hover:brightness-110 cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-primary text-slate-950 text-sm font-black inline-flex items-center gap-1 hover:brightness-110 cursor-pointer"
                     >
                       <Play className="w-3 h-3 fill-current play-icon-optical" aria-hidden="true" />
                       <span>Load Drill</span>
@@ -590,7 +590,7 @@ export default function ImprovePage() {
                       type="button"
                       data-testid={`toggle-weakness-status-${item.id}`}
                       onClick={() => handleToggleWeaknessStatus(item)}
-                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface hover:border-emerald-400/60 text-xs font-bold text-foreground inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface hover:border-emerald-400/60 text-sm font-bold text-foreground inline-flex items-center gap-1 cursor-pointer"
                     >
                       {isResolved ? (
                         <>
@@ -609,7 +609,7 @@ export default function ImprovePage() {
                       data-testid={`delete-weakness-${item.id}`}
                       aria-label={`Delete weakness for ${item.playerName}`}
                       onClick={() => handleDeleteWeakness(item.id)}
-                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface hover:border-rose-400/60 hover:text-rose-300 text-xs font-bold text-muted inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface hover:border-rose-400/60 hover:text-rose-300 text-sm font-bold text-muted inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Delete</span>

@@ -271,7 +271,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
               <h2 className="text-base font-black text-foreground">
                 {session?.team?.name || "Squad"} Hub
               </h2>
-              <p className="text-xs text-muted">Teammate chat & weekly check-ins</p>
+              <p className="text-sm text-muted">Teammate chat & weekly check-ins</p>
             </div>
             <button
               type="button"
@@ -289,7 +289,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
               data-testid="team-hub-tab-chat"
               onClick={() => setActiveTab("chat")}
               className={cn(
-                "min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors",
+                "min-h-[40px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors",
                 activeTab === "chat"
                   ? "bg-primary text-slate-950 font-black"
                   : "text-muted hover:text-foreground"
@@ -303,7 +303,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
               data-testid="team-hub-tab-weekly"
               onClick={() => setActiveTab("weekly")}
               className={cn(
-                "min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors",
+                "min-h-[40px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors",
                 activeTab === "weekly"
                   ? "bg-primary text-slate-950 font-black"
                   : "text-muted hover:text-foreground"
@@ -337,19 +337,19 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                         </span>
                         <span
                           className={cn(
-                            "px-1.5 py-0.5 rounded-badge text-[10px] font-mono font-bold border shrink-0",
+                            "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border shrink-0",
                             badge.cls
                           )}
                         >
                           {badge.label}
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono text-muted shrink-0 flex items-center gap-1">
+                      <span className="text-xs font-mono text-muted shrink-0 flex items-center gap-1">
                         <Clock className="w-3 h-3" aria-hidden="true" />
                         {formatShortTime(msg.timestamp)}
                       </span>
                     </div>
-                    <p className="text-xs text-foreground/90 leading-relaxed break-words">
+                    <p className="text-sm text-foreground/90 leading-relaxed break-words">
                       {msg.text}
                     </p>
                   </div>
@@ -368,9 +368,9 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   value={chatSender}
                   onChange={(e) => setChatSender(e.target.value)}
                   placeholder="Your name"
-                  className="w-36 px-2.5 py-1.5 rounded-lg bg-surface border border-white/10 text-xs font-bold text-foreground"
+                  className="w-36 px-2.5 py-1.5 rounded-lg bg-surface border border-white/10 text-sm font-bold text-foreground"
                 />
-                <span className="text-[11px] text-muted truncate">Posting to squad chat</span>
+                <span className="text-xs text-muted truncate">Posting to squad chat</span>
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -380,7 +380,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
                   placeholder="Share tactical note or training update..."
-                  className="flex-1 h-11 px-3 rounded-xl bg-surface border border-white/15 text-xs text-foreground placeholder:text-muted/60 focus:outline-none focus:border-primary"
+                  className="flex-1 h-11 px-3 rounded-xl bg-surface border border-white/15 text-sm text-foreground placeholder:text-muted/60 focus:outline-none focus:border-primary"
                 />
                 <Button
                   type="submit"
@@ -413,7 +413,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   value={logAuthor}
                   onChange={(e) => setLogAuthor(e.target.value)}
                   placeholder="Player name"
-                  className="px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-xs font-bold text-foreground"
+                  className="px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-sm font-bold text-foreground"
                 />
                 <select
                   aria-label="Availability"
@@ -421,7 +421,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   onChange={(e) =>
                     setLogAvailability(e.target.value as "Available" | "Limited" | "Unavailable")
                   }
-                  className="px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-xs font-bold text-foreground"
+                  className="px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-sm font-bold text-foreground"
                 >
                   <option value="Available">Available</option>
                   <option value="Limited">Limited</option>
@@ -436,7 +436,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   aria-label="Sessions completed"
                   value={logSessions}
                   onChange={(e) => setLogSessions(Number(e.target.value) || 0)}
-                  className="px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-xs font-mono font-bold text-foreground"
+                  className="px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-sm font-mono font-bold text-foreground"
                 />
                 <input
                   type="text"
@@ -446,7 +446,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   value={logFocus}
                   onChange={(e) => setLogFocus(e.target.value)}
                   placeholder="Weekly focus area..."
-                  className="col-span-2 px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-xs text-foreground"
+                  className="col-span-2 px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-sm text-foreground"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -456,7 +456,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                   value={logNotes}
                   onChange={(e) => setLogNotes(e.target.value)}
                   placeholder="Match/training readiness notes (optional)"
-                  className="flex-1 px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-xs text-foreground"
+                  className="flex-1 px-2.5 py-2 rounded-lg bg-surface border border-white/10 text-sm text-foreground"
                 />
                 <Button
                   type="submit"
@@ -487,16 +487,16 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                         </span>
                         <span
                           className={cn(
-                            "px-1.5 py-0.5 rounded-badge text-[10px] font-mono font-bold border",
-                            badge.cls
-                          )}
-                        >
-                          {badge.label}
-                        </span>
-                      </div>
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded-badge text-[10px] font-mono font-bold border",
+                          "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
+                          badge.cls
+                        )}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
+                    <span
+                      className={cn(
+                        "px-2 py-0.5 rounded-badge text-xs font-mono font-bold border",
                           entry.availability === "Available"
                             ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
                             : entry.availability === "Limited"
@@ -511,7 +511,7 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
                       {entry.sessionsCompleted} sessions • {entry.focusArea}
                     </div>
                     {entry.notes && (
-                      <p className="text-xs text-muted">{entry.notes}</p>
+                      <p className="text-sm text-muted">{entry.notes}</p>
                     )}
                   </div>
                 );

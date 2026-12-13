@@ -162,7 +162,7 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
               className="w-44 h-44 block"
             />
           </div>
-          <p className="text-[11px] font-mono text-muted break-all px-2">{joinUrl}</p>
+          <p className="text-sm font-mono text-muted break-all px-2">{joinUrl}</p>
           <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Button
               type="button"
@@ -181,7 +181,7 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
               target="_blank"
               rel="noopener noreferrer"
               data-testid="share-whatsapp-qr-btn"
-              className="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs transition-colors"
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-sm transition-colors"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />
               <span>Share on WhatsApp</span>

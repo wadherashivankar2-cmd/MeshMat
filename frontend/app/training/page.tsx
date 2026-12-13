@@ -406,7 +406,7 @@ export default function TrainingPage() {
       return (
         <span
           data-testid={`training-readonly-badge-${s.id}`}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35"
         >
           <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
           <span>Captain / Vice-Captain access only</span>
@@ -420,7 +420,7 @@ export default function TrainingPage() {
           data-testid={`edit-training-${s.id}`}
           aria-label={`Edit ${s.title}`}
           onClick={() => handleOpenEditModal(s)}
-          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-primary/60 hover:text-primary text-xs font-bold text-foreground inline-flex items-center gap-1 transition-colors cursor-pointer"
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-primary/60 hover:text-primary text-sm font-bold text-foreground inline-flex items-center gap-1 transition-colors cursor-pointer"
         >
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Edit</span>
@@ -430,7 +430,7 @@ export default function TrainingPage() {
           data-testid={`delete-training-${s.id}`}
           aria-label={`Delete ${s.title}`}
           onClick={() => handleDeleteSession(s.id)}
-          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-rose-400/60 hover:text-rose-300 text-xs font-bold text-muted inline-flex items-center gap-1 transition-colors cursor-pointer"
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-rose-400/60 hover:text-rose-300 text-sm font-bold text-muted inline-flex items-center gap-1 transition-colors cursor-pointer"
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Delete</span>
@@ -452,7 +452,7 @@ export default function TrainingPage() {
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
               {t["title.training"] || t["training.title"] || t.titleTraining || t.drillsTitle || "Training Grounds"}
             </h1>
-            <p className="text-xs text-muted truncate">
+            <p className="text-sm text-muted truncate">
               {assignedCaptain || assignedViceCaptain
                 ? `C: ${assignedCaptain?.name || "Unassigned"} • VC: ${assignedViceCaptain?.name || "Unassigned"}`
                 : "Sessions and attendance logs."}
@@ -467,7 +467,7 @@ export default function TrainingPage() {
             size="sm"
             data-testid="team-hub-open-btn"
             onClick={() => setTeamHubOpen(true)}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-xs font-bold gap-1.5 border-white/15 hover:border-primary/60"
+            className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-sm font-bold gap-1.5 border-white/15 hover:border-primary/60"
           >
             <MessageSquare className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
             <span>Team Chat & Log</span>
@@ -496,7 +496,7 @@ export default function TrainingPage() {
                   aria-pressed={active}
                   onClick={() => setLeadershipRole(roleOpt.id)}
                   className={cn(
-                    "min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1",
+                    "min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center gap-1",
                     active
                       ? roleOpt.id === "player"
                         ? "bg-amber-400 text-slate-950 font-black"
@@ -530,7 +530,7 @@ export default function TrainingPage() {
               key={tabItem.id}
               onClick={() => setActiveTab(tabItem.id)}
               className={cn(
-                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-sm font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
                 activeTab === tabItem.id
                   ? "bg-primary text-slate-950 shadow-md font-black"
                   : "text-muted hover:text-foreground"
@@ -576,7 +576,7 @@ export default function TrainingPage() {
             type="button"
             data-testid="dismiss-training-hint"
             onClick={dismissTrainingHint}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-xs shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-sm shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
           >
             {t["simulate.dismissHint"] || "Got it"}
           </button>
@@ -618,7 +618,7 @@ export default function TrainingPage() {
                   });
                 }
               }}
-              inputClassName="h-10 text-xs"
+              inputClassName="h-10 text-sm"
             />
           </div>
           {(drillSearchQuery || selectedCatalogDrill) && (
@@ -631,7 +631,7 @@ export default function TrainingPage() {
                 setDebouncedDrillQuery("");
                 setSelectedCatalogDrill(null);
               }}
-              className="min-h-[44px] sm:min-h-[40px] shrink-0 text-xs font-bold"
+              className="min-h-[44px] sm:min-h-[40px] shrink-0 text-sm font-bold"
             >
               Clear Search
             </Button>
@@ -657,8 +657,8 @@ export default function TrainingPage() {
                   <Badge variant="primary" size="sm">{selectedCatalogDrill.duration}m</Badge>
                   <Badge variant="outline" size="sm">{selectedCatalogDrill.category}</Badge>
                 </div>
-                <p className="text-xs text-muted">{selectedCatalogDrill.setup}</p>
-                <ul className="list-disc ps-4 text-xs text-foreground/85 space-y-0.5">
+                <p className="text-sm text-muted">{selectedCatalogDrill.setup}</p>
+                <ul className="list-disc ps-4 text-sm text-foreground/85 space-y-0.5">
                   {selectedCatalogDrill.microCues.map((cue, idx) => (
                     <li key={idx}>{cue}</li>
                   ))}
@@ -679,7 +679,7 @@ export default function TrainingPage() {
                     }
                     setActiveTab("schedule");
                   }}
-                  className="min-h-[44px] sm:min-h-0 text-xs font-black gap-1.5"
+                  className="min-h-[44px] sm:min-h-0 text-sm font-black gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Schedule This Drill</span>
@@ -711,69 +711,69 @@ export default function TrainingPage() {
             <form onSubmit={handleScheduleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-foreground">{t["training.formDate"] || "Date"}</label>
+                  <label className="text-sm font-bold text-foreground">{t["training.formDate"] || "Date"}</label>
                   <input
                     type="date"
                     required
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground">{t["training.formTime"] || "Time"}</label>
+                  <label className="text-sm font-bold text-foreground">{t["training.formTime"] || "Time"}</label>
                   <input
                     type="time"
                     required
                     value={formTime}
                     onChange={(e) => setFormTime(e.target.value)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">{t["training.formTitle"] || "Session Title"}</label>
+                <label className="text-sm font-bold text-foreground">{t["training.formTitle"] || "Session Title"}</label>
                 <input
                   type="text"
                   placeholder="e.g. Counter-Press Triggers & Half-Space Overloads"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">{t["training.formFocus"] || "Focus"}</label>
+                <label className="text-sm font-bold text-foreground">{t["training.formFocus"] || "Focus"}</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Counter-press in 6 seconds; Rest defense shape"
                   value={formFocus}
                   onChange={(e) => setFormFocus(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-foreground">Duration (min)</label>
+                  <label className="text-sm font-bold text-foreground">Duration (min)</label>
                   <input
                     type="number"
                     min={5}
                     max={180}
                     value={formDuration}
                     onChange={(e) => setFormDuration(Number(e.target.value) || 45)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground">Target Player / Group</label>
+                  <label className="text-sm font-bold text-foreground">Target Player / Group</label>
                   <select
                     aria-label="Target Player or Group"
                     value={formTargetGroup}
                     onChange={(e) => setFormTargetGroup(e.target.value)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
                   >
                     {targetGroupOptions.map((opt) => (
                       <option key={opt} value={opt}>
@@ -785,24 +785,24 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Step Cues (optional, one per line)</label>
+                <label className="text-sm font-bold text-foreground">Step Cues (optional, one per line)</label>
                 <textarea
                   rows={2}
                   placeholder="e.g. Scan shoulder early; Receive on back foot; Punch pass into half-space"
                   value={formStepCues}
                   onChange={(e) => setFormStepCues(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Coaching Notes (optional)</label>
+                <label className="text-sm font-bold text-foreground">Coaching Notes (optional)</label>
                 <input
                   type="text"
                   placeholder="Key tactical reminders or equipment setup"
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -810,7 +810,7 @@ export default function TrainingPage() {
                 <Button
                   type="submit"
                   variant="primary"
-                  className="px-6 py-2.5 text-xs font-black shadow-lg"
+                  className="px-6 py-2.5 text-sm font-black shadow-lg"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
                   {t["training.saveSession"] || t.btnSaveSession || "Save Session"}
@@ -874,16 +874,16 @@ export default function TrainingPage() {
                         </div>
                       </div>
                       <h3 className="text-base font-black text-foreground">{s.title}</h3>
-                      <p className="text-xs text-muted leading-relaxed copy-clamp">{s.focus}</p>
+                      <p className="text-sm text-muted leading-relaxed copy-clamp">{s.focus}</p>
                       {Array.isArray(s.stepCues) && s.stepCues.length > 0 && (
-                        <ul className="space-y-0.5 text-xs text-foreground/85 list-disc ps-4">
+                        <ul className="space-y-0.5 text-sm text-foreground/85 list-disc ps-4">
                           {s.stepCues.map((cue, idx) => (
                             <li key={idx}>{cue}</li>
                           ))}
                         </ul>
                       )}
                       {s.notes && (
-                        <p className="text-xs text-muted border-l-2 border-primary/40 pl-2">
+                        <p className="text-sm text-muted border-l-2 border-primary/40 pl-2">
                           {s.notes}
                         </p>
                       )}
@@ -895,7 +895,7 @@ export default function TrainingPage() {
                         variant="primary"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
-                        className="min-h-[44px] sm:min-h-0 text-xs font-black gap-1.5"
+                        className="min-h-[44px] sm:min-h-0 text-sm font-black gap-1.5"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>
@@ -962,16 +962,16 @@ export default function TrainingPage() {
                         </div>
                       </div>
                       <h3 className="text-base font-black text-foreground">{s.title}</h3>
-                      <p className="text-xs text-muted leading-relaxed copy-clamp">{s.focus}</p>
+                      <p className="text-sm text-muted leading-relaxed copy-clamp">{s.focus}</p>
                       {Array.isArray(s.stepCues) && s.stepCues.length > 0 && (
-                        <ul className="space-y-0.5 text-xs text-foreground/85 list-disc ps-4">
+                        <ul className="space-y-0.5 text-sm text-foreground/85 list-disc ps-4">
                           {s.stepCues.map((cue, idx) => (
                             <li key={idx}>{cue}</li>
                           ))}
                         </ul>
                       )}
                       {s.notes && (
-                        <p className="text-xs text-muted border-l-2 border-primary/40 pl-2">
+                        <p className="text-sm text-muted border-l-2 border-primary/40 pl-2">
                           {s.notes}
                         </p>
                       )}
@@ -983,7 +983,7 @@ export default function TrainingPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
-                        className="min-h-[44px] sm:min-h-0 text-xs font-bold gap-1.5"
+                        className="min-h-[44px] sm:min-h-0 text-sm font-bold gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
                         <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>
@@ -1014,7 +1014,7 @@ export default function TrainingPage() {
               >
                 <CheckCircle2 className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">{t["training.noCompletedSessions"] || "No completed sessions logged yet."}</p>
-                <p className="text-xs text-muted">
+                <p className="text-sm text-muted">
                   Record squad attendance.
                 </p>
               </div>
@@ -1030,7 +1030,7 @@ export default function TrainingPage() {
                         <th className="py-3 px-4 text-right">Status & Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5 text-xs font-mono">
+                    <tbody className="divide-y divide-white/5 text-sm font-mono">
                       {completedList.map((s) => {
                         const attendedCount = s.attendees?.length ?? 0;
                         const totalCount = s.totalSquad || squad.length || 11;
@@ -1096,7 +1096,7 @@ export default function TrainingPage() {
                 <h3 className="text-base font-black text-foreground">
                   Record Attendance
                 </h3>
-                <p className="text-xs text-muted truncate max-w-sm mt-0.5">
+                <p className="text-sm text-muted truncate max-w-sm mt-0.5">
                   {completingSession.title} ({completingSession.date} • {completingSession.time})
                 </p>
               </div>
@@ -1219,39 +1219,39 @@ export default function TrainingPage() {
 
             <form onSubmit={handleSaveEdit} className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-foreground">Title</label>
+                <label className="text-sm font-bold text-foreground">Title</label>
                 <input
                   type="text"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-foreground">Date</label>
+                  <label className="text-sm font-bold text-foreground">Date</label>
                   <input
                     type="date"
                     required
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground">Time</label>
+                  <label className="text-sm font-bold text-foreground">Time</label>
                   <input
                     type="time"
                     required
                     value={editTime}
                     onChange={(e) => setEditTime(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground">Duration (min)</label>
+                  <label className="text-sm font-bold text-foreground">Duration (min)</label>
                   <input
                     type="number"
                     min={5}
@@ -1259,18 +1259,18 @@ export default function TrainingPage() {
                     required
                     value={editDuration}
                     onChange={(e) => setEditDuration(Number(e.target.value) || 45)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Target Player / Group</label>
+                <label className="text-sm font-bold text-foreground">Target Player / Group</label>
                 <select
                   aria-label="Edit target player or group"
                   value={editTargetGroup}
                   onChange={(e) => setEditTargetGroup(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
                 >
                   {targetGroupOptions.map((opt) => (
                     <option key={opt} value={opt}>
@@ -1281,33 +1281,33 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Focus</label>
+                <label className="text-sm font-bold text-foreground">Focus</label>
                 <input
                   type="text"
                   required
                   value={editFocus}
                   onChange={(e) => setEditFocus(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Step Cues (one per line)</label>
+                <label className="text-sm font-bold text-foreground">Step Cues (one per line)</label>
                 <textarea
                   rows={3}
                   value={editStepCues}
                   onChange={(e) => setEditStepCues(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground">Notes</label>
+                <label className="text-sm font-bold text-foreground">Notes</label>
                 <textarea
                   rows={2}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
                 />
               </div>
 

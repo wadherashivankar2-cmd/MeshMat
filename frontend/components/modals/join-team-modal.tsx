@@ -54,13 +54,13 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-1">
         {error && (
-          <div className="p-3 text-xs rounded-lg border border-bad/30 bg-bad/10 text-bad">
+          <div className="p-3 text-sm rounded-lg border border-bad/30 bg-bad/10 text-bad">
             {error}
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-bold text-foreground mb-1.5">
+          <label className="block text-sm font-bold text-foreground mb-1.5">
             {t["joinTeam.teamCodeLabel"] || "Team Code"}
           </label>
           <input
@@ -74,7 +74,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-foreground mb-1.5">
+          <label className="block text-sm font-bold text-foreground mb-1.5">
             {t["joinTeam.yourNameLabel"] || "Your Name"}
           </label>
           <input
@@ -91,7 +91,7 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
           <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
             {t["joinTeam.joinBtn"] || "Join Team"}
           </Button>
-          <p className="text-xs text-muted text-center">Codes work on this device.</p>
+          <p className="text-sm text-muted text-center">Codes work on this device.</p>
         </div>
       </form>
     </BottomSheet>

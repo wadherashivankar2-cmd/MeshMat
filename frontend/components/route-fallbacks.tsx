@@ -30,7 +30,7 @@ export function RouteErrorFallback({
           <h2 className="text-lg font-black text-foreground">
             {routeLabel} hit a snag
           </h2>
-          <p className="text-xs text-muted break-words leading-relaxed">
+          <p className="text-sm text-muted break-words leading-relaxed">
             Something went wrong while loading this view. Your saved squad data is safe.
           </p>
           {error?.message && (
@@ -44,14 +44,14 @@ export function RouteErrorFallback({
             type="button"
             data-testid="route-error-retry"
             onClick={() => reset()}
-            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 font-black text-xs inline-flex items-center gap-1.5 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 font-black text-sm inline-flex items-center gap-1.5 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
             <span>Retry</span>
           </button>
           <Link
             href="/"
-            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-2 text-foreground font-bold text-xs inline-flex items-center gap-1.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-2 text-foreground font-bold text-sm inline-flex items-center gap-1.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Home className="w-4 h-4" aria-hidden="true" />
             <span>Go Home</span>
@@ -80,7 +80,7 @@ export function RouteNotFoundFallback({
           <h2 className="text-lg font-black text-foreground">
             {routeLabel} not found
           </h2>
-          <p className="text-xs text-muted">
+          <p className="text-sm text-muted">
             The requested view does not exist or has moved.
           </p>
         </div>
@@ -88,14 +88,14 @@ export function RouteNotFoundFallback({
           <button
             type="button"
             onClick={() => window.location.assign("/")}
-            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 font-black text-xs inline-flex items-center gap-1.5 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 font-black text-sm inline-flex items-center gap-1.5 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             <span>Reset</span>
           </button>
           <Link
             href="/"
-            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-2 text-foreground font-bold text-xs inline-flex items-center gap-1.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-2 text-foreground font-bold text-sm inline-flex items-center gap-1.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Home className="w-4 h-4" aria-hidden="true" />
             <span>Go Home</span>

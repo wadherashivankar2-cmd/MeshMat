@@ -292,7 +292,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                 : GRAPH_STRINGS.badgeOffline}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-muted copy-clamp">
+          <p className="text-sm text-muted copy-clamp">
             {GRAPH_STRINGS.pageSubtitle}
           </p>
         </div>
@@ -309,7 +309,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               setExploded((prev) => !prev);
             }}
             className={cn(
-              "min-h-[44px] px-3 py-1.5 rounded-control border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
+              "min-h-[44px] px-3 py-1.5 rounded-control border text-sm font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
               exploded
                 ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/60"
                 : "bg-white/5 text-foreground border-white/15 hover:bg-white/10"
@@ -357,7 +357,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               setSelectedKey(opt.id);
               setNodeSearchQuery(opt.label);
             }}
-            inputClassName="min-h-[44px] sm:min-h-0 sm:h-9 text-sm sm:text-xs font-sans"
+            inputClassName="min-h-[44px] sm:min-h-0 sm:h-9 text-sm font-sans"
           />
         </div>
         <div
@@ -610,7 +610,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                   )}
                 </div>
                 {(selectedNode.subtitle || selectedNode.description) && (
-                  <p className="text-xs text-muted copy-clamp">
+                  <p className="text-sm text-muted copy-clamp">
                     {selectedNode.subtitle}
                     {selectedNode.subtitle && selectedNode.description ? " — " : ""}
                     {selectedNode.description}
@@ -628,7 +628,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                 <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 tabular-metric">
                   {GRAPH_STRINGS.connectedEdgesTitle} ({connectedEdges.length})
                 </h3>
-                <ul className="space-y-1.5 text-xs">
+                <ul className="space-y-1.5 text-sm">
                   {connectedEdges.map((edge) => {
                     const isOutgoing = edge.fromKey === selectedNode.key;
                     const other = isOutgoing
@@ -648,7 +648,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                           <button
                             type="button"
                             onClick={() => setSelectedKey(other.key)}
-                            className="min-h-[44px] sm:min-h-0 px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-foreground font-bold text-left transition-colors motion-reduce:transition-none"
+                            className="min-h-[44px] sm:min-h-0 px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-foreground text-sm font-bold text-left transition-colors motion-reduce:transition-none"
                           >
                             {GRAPH_STRINGS.nodeTypeLabels[other.type]}:{" "}
                             {other.label}
@@ -666,7 +666,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                   {GRAPH_STRINGS.evidenceTitle} ({nodeEvidence.length})
                 </h3>
                 {nodeEvidence.length > 0 ? (
-                  <ul className="space-y-1.5 text-xs">
+                  <ul className="space-y-1.5 text-sm">
                     {nodeEvidence.map((rep, idx) => (
                       <li
                         key={rep.id || rep.reportId || idx}
@@ -682,7 +682,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                           </span>
                         </div>
                         {(rep.rawText || rep.raw_text) && (
-                          <p className="text-muted">
+                          <p className="text-sm text-muted">
                             {rep.rawText || rep.raw_text}
                           </p>
                         )}
@@ -690,7 +690,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-muted copy-clamp">
+                  <p className="text-sm text-muted copy-clamp">
                     {GRAPH_STRINGS.noEvidenceForNode}
                   </p>
                 )}
@@ -698,7 +698,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             </div>
           </>
         ) : (
-          <p className="text-xs text-muted copy-clamp">{GRAPH_STRINGS.noNodeSelected}</p>
+          <p className="text-sm text-muted copy-clamp">{GRAPH_STRINGS.noNodeSelected}</p>
         )}
       </div>
     </div>

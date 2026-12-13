@@ -204,7 +204,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
             type="button"
             data-testid="faq-topics-back"
             onClick={handleBack}
-            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface border border-white/10 text-xs font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface border border-white/10 text-sm font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180 shrink-0" aria-hidden="true" />
             <span>{t["faq.topics.back"] || "Back"}</span>
@@ -232,14 +232,14 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
             data-testid="faq-topics-load-error"
             className="p-4 rounded-xl bg-surface border border-rose-500/30 space-y-3 text-center"
           >
-            <p className="text-xs font-bold text-foreground">
+            <p className="text-sm font-bold text-foreground">
               {t["faq.topics.loadError"] || "Could not load this topic. Try again."}
             </p>
             <button
               type="button"
               data-testid="faq-topics-retry"
               onClick={() => setTopicReloadNonce((n) => n + 1)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 text-xs font-black inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 text-sm font-black inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t["faq.topics.retry"] || "Retry"}</span>
@@ -303,7 +303,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
                 type="button"
                 data-testid="faq-topics-not-here"
                 onClick={() => openSomethingElse("")}
-                className="min-h-[44px] px-2 py-1.5 text-xs font-bold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+                className="min-h-[44px] px-2 py-1.5 text-sm font-bold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
               >
                 {t["faq.topics.notHereLink"] || "Not here? Try something else"}
               </button>
@@ -322,7 +322,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
             type="button"
             data-testid="faq-topics-back"
             onClick={handleBack}
-            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface border border-white/10 text-xs font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface border border-white/10 text-sm font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180 shrink-0" aria-hidden="true" />
             <span>{t["faq.topics.back"] || "Back"}</span>
@@ -470,7 +470,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
               type="button"
               data-testid="faq-topics-empty-ask-coach"
               onClick={() => openSomethingElse(searchInput)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 text-xs font-black inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 text-sm font-black inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t["faq.topics.emptyAction"] || "Ask the coach instead"}</span>
@@ -481,7 +481,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
         <>
           {startingTopics.length > 0 && (
             <div data-testid="faq-topics-starting-points" className="space-y-1.5">
-              <p className="text-xs font-mono font-bold text-muted">
+              <p className="text-sm font-mono font-bold text-muted">
                 {t["faq.topics.startingPoints"] || "Good starting points"}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -490,7 +490,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
                     key={topicId}
                     type="button"
                     onClick={() => openTopic(topicId)}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary bg-primary/15 text-primary border-primary/30 hover:bg-primary/25"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary bg-primary/15 text-primary border-primary/30 hover:bg-primary/25"
                   >
                     <span>{getTopicName(topicId)}</span>
                   </button>

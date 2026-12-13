@@ -646,17 +646,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     // Restore team's squad layout into active v2 store
+    const targetFmt = normalizeMatchFormat(target.format || target.team.format);
+    const targetDefaultForm = getFormatConfig(targetFmt).formations[0];
     if (Array.isArray(target.players) || Array.isArray(target.roster)) {
       setStoredSquad({
-        formationId: target.formation || "4-3-3",
-        formationName: target.formation || "4-3-3",
+        format: targetFmt,
+        formationId: target.formation || targetDefaultForm.id,
+        formationName: target.formation || targetDefaultForm.name,
         captainId: target.captainId ?? null,
         viceCaptainId: target.viceCaptainId ?? null,
         players: target.players || [],
         roster: target.roster || [],
       });
     } else {
-      clearStoredSquad();
+      setStoredSquad({
+        format: targetFmt,
+        formationId: targetDefaultForm.id,
+        formationName: targetDefaultForm.name,
+        players: [],
+        roster: [],
+      });
     }
 
     setSession(nextSession);

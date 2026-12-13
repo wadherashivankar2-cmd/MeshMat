@@ -86,7 +86,7 @@ export function RosterColumn({
               variant="primary"
               size="sm"
               onClick={onOpenAddPlayerModal}
-              className="gap-1 text-xs h-8 px-2.5"
+              className="gap-1 text-sm h-8 px-2.5"
               title="Add player (up to 40 roster limit)"
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -103,7 +103,7 @@ export function RosterColumn({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, #, or position..."
-            className="w-full h-8 pl-8 pr-3 text-xs rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
+            className="w-full h-8 pl-8 pr-3 text-sm rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
           />
         </div>
 

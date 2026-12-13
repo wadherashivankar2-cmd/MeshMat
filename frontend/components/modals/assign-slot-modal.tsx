@@ -322,7 +322,7 @@ export function AssignSlotModal({
               <div className="text-center py-8 px-4 rounded-2xl border border-dashed border-white/15 bg-surface-2/40 space-y-3">
                 <AlertCircle className="w-8 h-8 text-warn mx-auto" />
                 <div className="text-sm font-semibold text-foreground">No available subs</div>
-                <p className="text-xs text-muted max-w-sm mx-auto">
+                <p className="text-sm text-muted max-w-sm mx-auto">
                   All squad players are currently fielded. Create a new player to fill this slot.
                 </p>
                 <Button variant="primary" size="sm" onClick={() => setTab("create")} className="gap-2">
@@ -372,7 +372,7 @@ export function AssignSlotModal({
                         type="button"
                         variant={isMatch ? "primary" : "secondary"}
                         size="sm"
-                        className="text-xs gap-1.5 font-bold h-8 pointer-events-none"
+                        className="text-sm gap-1.5 font-bold h-8 pointer-events-none"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Field</span>
@@ -437,7 +437,7 @@ export function AssignSlotModal({
               </div>
 
               <div className="flex-1">
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
                   Full Name *
                 </label>
                 <input
@@ -455,7 +455,7 @@ export function AssignSlotModal({
             {/* Jersey, Position, Foot */}
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
                   Jersey #
                 </label>
                 <input
@@ -470,7 +470,7 @@ export function AssignSlotModal({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
                   Position
                 </label>
                 <select
@@ -487,7 +487,7 @@ export function AssignSlotModal({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
                   Foot
                 </label>
                 <select
@@ -504,7 +504,7 @@ export function AssignSlotModal({
 
             {/* Significant Factor (Prominent Highlight Selector) */}
             <div>
-              <label className="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
+              <label className="block text-sm font-bold text-amber-400 uppercase tracking-wider mb-1">
                 Significant Factor (Tactical Identity)
               </label>
               <select
@@ -523,7 +523,7 @@ export function AssignSlotModal({
 
             {/* Secondary Positions (Clean Compact Dropdown Selector) */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-foreground uppercase tracking-wider">
+              <label className="block text-sm font-bold text-foreground uppercase tracking-wider">
                 Can Also Play (Versatility)
               </label>
               <div className="flex items-center gap-2">
@@ -534,7 +534,7 @@ export function AssignSlotModal({
                       setCanAlsoPlay([...canAlsoPlay, e.target.value]);
                     }
                   }}
-                  className="flex-1 h-10 px-3 text-xs sm:text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                  className="flex-1 h-10 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
                 >
                   <option value="">+ Add versatile position...</option>
                   {COMMON_POSITIONS.filter((p) => p !== position && !canAlsoPlay.includes(p)).map((p) => (
@@ -570,7 +570,7 @@ export function AssignSlotModal({
               <button
                 type="button"
                 onClick={() => setShowTraits(!showTraits)}
-                className="text-xs font-mono font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5"
+                className="text-sm font-mono font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5"
               >
                 <span>{showTraits ? "− Hide Player Traits" : "+ Add Strengths & Weaknesses (Optional)"}</span>
               </button>
@@ -579,7 +579,7 @@ export function AssignSlotModal({
                 <div className="mt-2.5 p-3 rounded-2xl border border-white/10 bg-slate-950/60 space-y-3">
                   {/* Tactical Strengths Dropdown */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-mono uppercase text-emerald-400 font-bold">
+                    <label className="block text-sm font-mono uppercase text-emerald-400 font-bold">
                       Tactical Strengths
                     </label>
                     <div className="flex items-center gap-2">
@@ -590,7 +590,7 @@ export function AssignSlotModal({
                             setSelectedStrengths([...selectedStrengths, e.target.value]);
                           }
                         }}
-                        className="flex-1 h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-emerald-400"
+                        className="flex-1 h-9 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-emerald-400"
                       >
                         <option value="">+ Select strength from list...</option>
                         {CURATED_STRENGTHS.filter((s) => !selectedStrengths.includes(s)).map((s) => (
@@ -607,14 +607,14 @@ export function AssignSlotModal({
                         placeholder="Or custom strength..."
                         value={customStrength}
                         onChange={(e) => setCustomStrength(e.target.value)}
-                        className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-emerald-400 flex-1"
+                        className="h-8 px-2.5 text-sm rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-emerald-400 flex-1"
                       />
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
                         onClick={handleAddCustomStrength}
-                        className="h-8 px-2.5 text-xs font-bold"
+                        className="h-8 px-2.5 text-sm font-bold"
                       >
                         Add
                       </Button>
@@ -631,7 +631,7 @@ export function AssignSlotModal({
                             <button
                               type="button"
                               onClick={() => toggleStrength(s)}
-                              className="hover:text-red-900 font-bold ml-0.5"
+                              className="hover:text-red-900 text-sm font-bold ml-0.5"
                             >
                               ×
                             </button>
@@ -643,7 +643,7 @@ export function AssignSlotModal({
 
                   {/* Focus Areas / Weaknesses Dropdown */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-mono uppercase text-amber-400 font-bold">
+                    <label className="block text-sm font-mono uppercase text-amber-400 font-bold">
                       Focus Areas / Weaknesses
                     </label>
                     <div className="flex items-center gap-2">
@@ -654,7 +654,7 @@ export function AssignSlotModal({
                             setSelectedWeaknesses([...selectedWeaknesses, e.target.value]);
                           }
                         }}
-                        className="flex-1 h-9 px-3 text-xs rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                        className="flex-1 h-9 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
                       >
                         <option value="">+ Select focus area from list...</option>
                         {CURATED_WEAKNESSES.filter((w) => !selectedWeaknesses.includes(w)).map((w) => (
@@ -671,14 +671,14 @@ export function AssignSlotModal({
                         placeholder="Or custom weakness..."
                         value={customWeakness}
                         onChange={(e) => setCustomWeakness(e.target.value)}
-                        className="h-8 px-2.5 text-xs rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-amber-400 flex-1"
+                        className="h-8 px-2.5 text-sm rounded-lg border border-white/15 bg-surface-2 text-white focus:outline-none focus:border-amber-400 flex-1"
                       />
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
                         onClick={handleAddCustomWeakness}
-                        className="h-8 px-2.5 text-xs font-bold"
+                        className="h-8 px-2.5 text-sm font-bold"
                       >
                         Add
                       </Button>

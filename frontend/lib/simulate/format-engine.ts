@@ -94,7 +94,7 @@ export function getFormatOpponents(
   }
 
   if (fmt === "5v5") {
-    if (shape === "5_4_1" || shape === "low_block") {
+    if (shape === "5v5_3_1" || shape === "5_4_1" || shape === "low_block") {
       return [
         { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
         { id: "opp_ld", number: 4, name: "LD", role: "CB", x: 76, y: 26 },
@@ -103,7 +103,7 @@ export function getFormatOpponents(
         { id: "opp_pivo", number: 9, name: "PIVO", role: "ST", x: 54, y: 50 },
       ];
     }
-    if (shape === "4_3_3") {
+    if (shape === "5v5_1_2_1" || shape === "4_3_3") {
       return [
         { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
         { id: "opp_fixo", number: 4, name: "FIXO", role: "CB", x: 72, y: 50 },
@@ -112,17 +112,18 @@ export function getFormatOpponents(
         { id: "opp_pivo", number: 9, name: "PIVO", role: "ST", x: 34, y: 50 },
       ];
     }
+    // 5v5_2_2 (default)
     return [
       { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
       { id: "opp_ld", number: 4, name: "LD", role: "CB", x: 74, y: 30 },
       { id: "opp_rd", number: 5, name: "RD", role: "CB", x: 74, y: 70 },
-      { id: "opp_lf", number: 8, name: "LF", role: "CM", x: 50, y: 32 },
-      { id: "opp_rf", number: 9, name: "RF", role: "ST", x: 50, y: 68 },
+      { id: "opp_lf", number: 8, name: "LF", role: "CM", x: 46, y: 32 },
+      { id: "opp_rf", number: 9, name: "RF", role: "ST", x: 46, y: 68 },
     ];
   }
 
   if (fmt === "7v7") {
-    if (shape === "5_4_1") {
+    if (shape === "7v7_3_2_1" || shape === "5_4_1") {
       return [
         { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
         { id: "opp_lcb", number: 4, name: "LCB", role: "CB", x: 78, y: 24 },
@@ -133,6 +134,18 @@ export function getFormatOpponents(
         { id: "opp_st", number: 9, name: "ST", role: "ST", x: 44, y: 50 },
       ];
     }
+    if (shape === "7v7_2_1_2_1" || shape === "4_3_3") {
+      return [
+        { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
+        { id: "opp_lcb", number: 4, name: "LCB", role: "CB", x: 78, y: 32 },
+        { id: "opp_rcb", number: 5, name: "RCB", role: "CB", x: 78, y: 68 },
+        { id: "opp_cdm", number: 6, name: "CDM", role: "DM", x: 64, y: 50 },
+        { id: "opp_lam", number: 7, name: "LAM", role: "AM", x: 48, y: 26 },
+        { id: "opp_ram", number: 11, name: "RAM", role: "AM", x: 48, y: 74 },
+        { id: "opp_st", number: 9, name: "ST", role: "ST", x: 36, y: 50 },
+      ];
+    }
+    // 7v7_2_3_1 (default)
     return [
       { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
       { id: "opp_lcb", number: 4, name: "LCB", role: "CB", x: 76, y: 32 },
@@ -145,16 +158,43 @@ export function getFormatOpponents(
   }
 
   // 9v9
+  if (shape === "9v9_3_2_3" || shape === "4_3_3") {
+    return [
+      { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
+      { id: "opp_lcb", number: 4, name: "LCB", role: "CB", x: 78, y: 24 },
+      { id: "opp_cb", number: 5, name: "CB", role: "CB", x: 80, y: 50 },
+      { id: "opp_rcb", number: 6, name: "RCB", role: "CB", x: 78, y: 76 },
+      { id: "opp_lcm", number: 8, name: "LCM", role: "CM", x: 60, y: 36 },
+      { id: "opp_rcm", number: 10, name: "RCM", role: "CM", x: 60, y: 64 },
+      { id: "opp_lw", number: 7, name: "LW", role: "LW", x: 40, y: 20 },
+      { id: "opp_st", number: 9, name: "ST", role: "ST", x: 36, y: 50 },
+      { id: "opp_rw", number: 11, name: "RW", role: "RW", x: 40, y: 80 },
+    ];
+  }
+  if (shape === "9v9_2_4_2" || shape === "3_5_2") {
+    return [
+      { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
+      { id: "opp_lcb", number: 4, name: "LCB", role: "CB", x: 76, y: 34 },
+      { id: "opp_rcb", number: 5, name: "RCB", role: "CB", x: 76, y: 66 },
+      { id: "opp_lm", number: 7, name: "LM", role: "LM", x: 58, y: 16 },
+      { id: "opp_lcm", number: 8, name: "LCM", role: "CM", x: 60, y: 40 },
+      { id: "opp_rcm", number: 10, name: "RCM", role: "CM", x: 60, y: 60 },
+      { id: "opp_rm", number: 11, name: "RM", role: "RM", x: 58, y: 84 },
+      { id: "opp_ls", number: 9, name: "LS", role: "ST", x: 42, y: 38 },
+      { id: "opp_rs", number: 19, name: "RS", role: "ST", x: 42, y: 62 },
+    ];
+  }
+  // 9v9_3_3_2 (default)
   return [
     { id: "opp_gk", number: 1, name: "GK", role: "GK", x: 92, y: 50 },
     { id: "opp_lcb", number: 4, name: "LCB", role: "CB", x: 78, y: 24 },
     { id: "opp_cb", number: 5, name: "CB", role: "CB", x: 80, y: 50 },
     { id: "opp_rcb", number: 6, name: "RCB", role: "CB", x: 78, y: 76 },
     { id: "opp_lm", number: 7, name: "LM", role: "LM", x: 58, y: 20 },
-    { id: "opp_lcm", number: 8, name: "LCM", role: "CM", x: 60, y: 42 },
-    { id: "opp_rcm", number: 10, name: "RCM", role: "CM", x: 60, y: 62 },
+    { id: "opp_cm", number: 8, name: "CM", role: "CM", x: 60, y: 50 },
     { id: "opp_rm", number: 11, name: "RM", role: "RM", x: 58, y: 80 },
-    { id: "opp_st", number: 9, name: "ST", role: "ST", x: 43, y: 50 },
+    { id: "opp_ls", number: 9, name: "LS", role: "ST", x: 43, y: 38 },
+    { id: "opp_rs", number: 19, name: "RS", role: "ST", x: 43, y: 62 },
   ];
 }
 

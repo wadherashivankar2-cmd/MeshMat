@@ -315,7 +315,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <div className="space-y-1.5">
                 <label
                   htmlFor="settings-team-select"
-                  className="text-[11px] text-muted block"
+                  className="text-sm text-muted block"
                 >
                   Existing Teams
                 </label>
@@ -394,7 +394,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   placeholder="Team name (e.g. Northside FC)"
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
                 <input
                   type="text"
@@ -402,7 +402,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   placeholder="Your display name"
                   value={newOwnerName}
                   onChange={(e) => setNewOwnerName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
               <div className="flex items-center justify-end gap-2">
@@ -428,7 +428,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           )}
 
           {teamError && (
-            <p className="text-xs text-red-400" role="alert">
+            <p className="text-sm text-red-400" role="alert">
               {teamError}
             </p>
           )}

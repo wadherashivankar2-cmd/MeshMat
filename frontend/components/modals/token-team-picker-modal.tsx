@@ -255,7 +255,7 @@ export function TokenTeamPickerModal({
                       <span className="font-bold text-sm text-foreground truncate">
                         {choice.name}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/10 text-[11px] font-mono tabular-nums font-bold text-emerald-300 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/10 text-xs font-mono tabular-nums font-bold text-emerald-300 shrink-0">
                         {choice.code}
                       </span>
                     </div>
@@ -308,7 +308,7 @@ export function TokenTeamPickerModal({
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="text-xs text-muted hover:text-foreground cursor-pointer"
+                  className="text-sm text-muted hover:text-foreground cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -351,7 +351,7 @@ export function TokenTeamPickerModal({
                   const cfg = getFormatConfig(fmt);
                   return (
                     <option key={fmt} value={fmt}>
-                      {cfg.label} ({cfg.subtitle} • {cfg.pitchWidthM}×{cfg.pitchLengthM}m)
+                      {cfg.label}
                     </option>
                   );
                 })}

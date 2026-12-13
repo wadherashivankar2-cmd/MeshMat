@@ -256,7 +256,7 @@ export function SearchAutocomplete<T = unknown>({
           {filteredOptions.length === 0 ? (
             <li
               role="presentation"
-              className="px-3 py-2.5 text-xs text-muted text-center"
+              className="px-3 py-2.5 text-sm text-muted text-center"
             >
               {emptyMessage}
             </li>
@@ -284,9 +284,9 @@ export function SearchAutocomplete<T = unknown>({
                   )}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold truncate">{option.label}</div>
+                    <div className="text-sm font-bold truncate">{option.label}</div>
                     {option.subtitle && (
-                      <div className="text-[11px] text-muted truncate">
+                      <div className="text-xs text-muted truncate">
                         {option.subtitle}
                       </div>
                     )}
@@ -294,7 +294,7 @@ export function SearchAutocomplete<T = unknown>({
                   <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
                     <span
                       className={cn(
-                        "px-1.5 py-0.5 rounded-badge text-[10px] font-mono font-bold border",
+                        "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
                         getChipTone(option.category)
                       )}
                     >
@@ -304,7 +304,7 @@ export function SearchAutocomplete<T = unknown>({
                       <span
                         key={chip}
                         className={cn(
-                          "px-1.5 py-0.5 rounded-badge text-[10px] font-mono font-bold border",
+                          "px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
                           getChipTone(chip)
                         )}
                       >

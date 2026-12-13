@@ -498,7 +498,7 @@ export function Player3DCard({
                       variant="outline"
                       size="sm"
                       onClick={() => setIsEditing(true)}
-                      className="text-xs h-7 border-amber-400/60 text-amber-300 hover:bg-amber-400/10 font-bold"
+                      className="text-sm h-8 border-amber-400/60 text-amber-300 hover:bg-amber-400/10 font-bold"
                     >
                       <Edit3 className="w-3.5 h-3.5 mr-1" />
                       Edit
@@ -520,7 +520,7 @@ export function Player3DCard({
                           size="sm"
                           onClick={handleDeletePlayer}
                           loading={deleting}
-                          className="text-xs h-7 px-3 font-bold"
+                          className="text-sm h-8 px-3 font-bold"
                         >
                           Confirm
                         </Button>
@@ -528,7 +528,7 @@ export function Player3DCard({
                           variant="ghost"
                           size="sm"
                           onClick={() => setConfirmDelete(false)}
-                          className="text-xs h-7 px-2.5 text-muted hover:text-white"
+                          className="text-sm h-8 px-2.5 text-muted hover:text-white"
                         >
                           Cancel
                         </Button>
@@ -540,7 +540,7 @@ export function Player3DCard({
                         variant="outline"
                         size="sm"
                         onClick={() => setIsEditing(true)}
-                        className="flex-1 gap-1.5 text-xs sm:text-sm font-bold border-white/20 hover:border-amber-400 hover:text-amber-300"
+                        className="flex-1 gap-1.5 text-sm font-bold border-white/20 hover:border-amber-400 hover:text-amber-300"
                       >
                         <Edit3 className="w-4 h-4" />
                         <span>Edit Profile</span>
@@ -550,7 +550,7 @@ export function Player3DCard({
                         variant="primary"
                         size="sm"
                         onClick={() => setIsFlipped(true)}
-                        className="flex-1 gap-1.5 text-xs sm:text-sm font-bold shadow-lg"
+                        className="flex-1 gap-1.5 text-sm font-bold shadow-lg"
                       >
                         <RotateCw className="w-4 h-4" />
                         <span>Tactical View</span>
@@ -564,7 +564,7 @@ export function Player3DCard({
                             onRemoveFromPitch();
                             onClose();
                           }}
-                          className="text-xs sm:text-sm font-bold shrink-0 px-3 border-white/20"
+                          className="text-sm font-bold shrink-0 px-3 border-white/20"
                           title="Move player to bench"
                         >
                           Bench
@@ -575,7 +575,7 @@ export function Player3DCard({
                         variant="ghost"
                         size="sm"
                         onClick={() => setConfirmDelete(true)}
-                        className="text-xs sm:text-sm font-bold shrink-0 px-2.5 text-muted hover:text-bad hover:bg-bad/10 border border-white/10"
+                        className="text-sm font-bold shrink-0 px-2.5 text-muted hover:text-bad hover:bg-bad/10 border border-white/10"
                         title="Remove player from squad"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -594,7 +594,7 @@ export function Player3DCard({
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="text-xs text-muted hover:text-white"
+                    className="text-sm text-muted hover:text-white"
                   >
                     Cancel
                   </button>
@@ -642,7 +642,7 @@ export function Player3DCard({
                   </div>
 
                   <div className="flex-1">
-                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Full Name
                     </label>
                     <input
@@ -658,7 +658,7 @@ export function Player3DCard({
                 {/* Jersey, Position, Foot */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Jersey #
                     </label>
                     <input
@@ -673,7 +673,7 @@ export function Player3DCard({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Position
                     </label>
                     <select
@@ -690,7 +690,7 @@ export function Player3DCard({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-mono uppercase text-muted mb-1 font-bold">
+                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Foot
                     </label>
                     <select
@@ -728,7 +728,7 @@ export function Player3DCard({
                     variant="primary"
                     size="sm"
                     disabled={saving}
-                    className="flex-1 gap-2 text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md"
+                    className="flex-1 gap-2 text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md"
                   >
                     {saveSuccess ? (
                       <>
@@ -747,7 +747,7 @@ export function Player3DCard({
                     variant="outline"
                     size="sm"
                     onClick={() => setIsEditing(false)}
-                    className="text-xs sm:text-sm border-white/20"
+                    className="text-sm border-white/20"
                   >
                     Cancel
                   </Button>
@@ -831,7 +831,7 @@ export function Player3DCard({
                       setIsFlipped(false);
                       setIsEditing(true);
                     }}
-                    className="text-xs border-amber-400/60 text-amber-300 hover:bg-amber-400/10 font-bold"
+                    className="text-sm border-amber-400/60 text-amber-300 hover:bg-amber-400/10 font-bold"
                   >
                     <Edit3 className="w-3.5 h-3.5 mr-1" />
                     Edit Traits
@@ -846,7 +846,7 @@ export function Player3DCard({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsFlipped(false)}
-                className="gap-2 text-xs font-bold w-full border-white/20 hover:border-amber-400 hover:text-amber-300"
+                className="gap-2 text-sm font-bold w-full border-white/20 hover:border-amber-400 hover:text-amber-300"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Return to Profile</span>

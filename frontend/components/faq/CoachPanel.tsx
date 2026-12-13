@@ -238,7 +238,7 @@ export function CoachPanel({
       </div>
 
       {mode === "gated" && (
-        <p className="text-xs text-muted">
+        <p className="text-sm text-muted">
           {t["faq.topics.privacyNote"] || "Please do not share personal details."}
         </p>
       )}
@@ -274,7 +274,7 @@ export function CoachPanel({
               data-testid="faq-coach-send"
               disabled={coachSending || cooldownActive || trimmedLen === 0}
               className={cn(
-                "min-h-[44px] px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "min-h-[44px] px-4 py-2 rounded-xl text-sm font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                 "bg-primary text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
               )}
             >
@@ -289,7 +289,7 @@ export function CoachPanel({
                 onClick={handleContinue}
                 disabled={trimmedLen < MIN_GATED_COACH_CHARS || checkingSuggestions}
                 className={cn(
-                  "min-h-[44px] px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "min-h-[44px] px-4 py-2 rounded-xl text-sm font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   "bg-primary text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
                 )}
               >
@@ -300,14 +300,14 @@ export function CoachPanel({
         </div>
 
         {mode === "gated" && !continueChecked && trimmedLen > 0 && trimmedLen < MIN_GATED_COACH_CHARS && (
-          <p className="text-xs text-muted">{minCharsHint}</p>
+          <p className="text-sm text-muted">{minCharsHint}</p>
         )}
 
         {mode === "gated" && continueChecked && (
           <div className="space-y-3 pt-1">
             {suggestions.length > 0 && (
               <div data-testid="faq-topics-suggestions" className="space-y-2">
-                <p className="text-xs font-bold text-foreground">
+                <p className="text-sm font-bold text-foreground">
                   {t["faq.topics.suggestionsTitle"] || "Is it one of these?"}
                 </p>
                 <div className="space-y-1.5">
@@ -326,7 +326,7 @@ export function CoachPanel({
                               prev === item.entry.id ? null : item.entry.id
                             )
                           }
-                          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-start text-xs font-bold text-foreground hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-start text-sm font-bold text-foreground hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           <span className="min-w-0 break-words">{item.entry.question}</span>
                           <ChevronDown
@@ -355,7 +355,7 @@ export function CoachPanel({
                 data-testid="faq-coach-send"
                 disabled={coachSending || cooldownActive || trimmedLen < MIN_GATED_COACH_CHARS}
                 className={cn(
-                  "min-h-[44px] px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "min-h-[44px] px-4 py-2 rounded-xl text-sm font-black inline-flex items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   "bg-primary text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
                 )}
               >
@@ -371,7 +371,7 @@ export function CoachPanel({
         {coachError && (
           <p
             data-testid="faq-coach-error"
-            className="p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-xs font-bold text-red-200"
+            className="p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-sm font-bold text-red-200"
           >
             {coachError}
           </p>
@@ -386,7 +386,7 @@ export function CoachPanel({
             {remainingText && (
               <p
                 data-testid="faq-coach-remaining"
-                className="text-xs font-mono text-muted pt-1 border-t border-white/10"
+                className="text-sm font-mono text-muted pt-1 border-t border-white/10"
               >
                 {remainingText}
               </p>

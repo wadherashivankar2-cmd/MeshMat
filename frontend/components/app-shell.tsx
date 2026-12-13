@@ -520,7 +520,7 @@ export function AppShell({ children }: AppShellProps) {
               type="button"
               data-testid="leave-team-undo-btn"
               onClick={() => void handleUndoLeaveTeam()}
-              className="min-h-[44px] sm:min-h-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-black hover:bg-amber-300 active:scale-95 transition-all duration-150 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-slate-950 text-sm font-black hover:bg-amber-300 active:scale-95 transition-all duration-150 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Undo</span>

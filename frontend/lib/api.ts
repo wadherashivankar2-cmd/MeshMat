@@ -1668,7 +1668,7 @@ export interface SetPieceRoleDetail {
 export interface SimulateRequest {
   mode: "open_play" | "throw_in" | "free_kick";
   style: "tiki_taka" | "gegenpressing" | "possession" | "counter_attack" | "low_block";
-  opponentShape: "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
+  opponentShape: string;
   setPieceZone?: "attacking_third" | "midfield" | "defensive_escape";
   setPieceType?: "direct" | "indirect" | "cross" | "trick";
 }

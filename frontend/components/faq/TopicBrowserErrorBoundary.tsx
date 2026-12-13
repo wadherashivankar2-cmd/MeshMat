@@ -32,7 +32,7 @@ export class TopicBrowserErrorBoundary extends React.Component<Props, State> {
           <div className="mx-auto w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
             <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           </div>
-          <p className="text-xs font-bold text-foreground">{this.props.errorText}</p>
+          <p className="text-sm font-bold text-foreground">{this.props.errorText}</p>
           <button
             type="button"
             data-testid="faq-topics-error-back"
@@ -40,7 +40,7 @@ export class TopicBrowserErrorBoundary extends React.Component<Props, State> {
               this.setState({ hasError: false });
               this.props.onBack();
             }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 text-xs font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-slate-950 text-sm font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {this.props.backLabel}
           </button>

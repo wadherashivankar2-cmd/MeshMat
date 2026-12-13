@@ -163,7 +163,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
     >
       <form onSubmit={handleSubmit} className="space-y-3.5 pt-1 max-h-[75vh] overflow-y-auto pr-1">
         {error && (
-          <div className="p-3 text-xs rounded-lg border border-bad/30 bg-bad/10 text-bad">
+          <div className="p-3 text-sm rounded-lg border border-bad/30 bg-bad/10 text-bad">
             {error}
           </div>
         )}

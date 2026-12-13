@@ -159,6 +159,7 @@ export default function SquadPage() {
   const { session, hydrated: authHydrated } = useAuth();
   const { region, setCaptainId, setViceCaptainId, t, language, matchFormat: storeMatchFormat, setMatchFormat: setStoreMatchFormat } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
+  const hasActiveTeam = Boolean(session?.team);
   const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
   const [matchFormat, setMatchFormatState] = useState<MatchFormat>(() =>
@@ -484,21 +485,26 @@ export default function SquadPage() {
     try {
       const storedSquad = getStoredSquad();
       const restoredFmt = normalizeMatchFormat(
-        storedSquad?.format || session?.team?.format || storeMatchFormat
+        session?.team?.format || storedSquad?.format || storeMatchFormat
       );
       const restoredCfg = getFormatConfig(restoredFmt);
       setMatchFormatState(restoredFmt);
       const storedRoster = (storedSquad?.roster || []).filter((p) => !isOldNeutralPlayer(p)) as unknown as PlayerRosterItem[];
       if (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0 && storedRoster.length > 0) {
-        const restoredFId = storedSquad.formationId || restoredCfg.defaultFormationId;
+        const rawFId = storedSquad.formationId || restoredCfg.defaultFormationId;
+        const isValidFId =
+          restoredFmt === "11v11"
+            ? Boolean(FORMATIONS[rawFId])
+            : restoredCfg.formations.some((f) => f.id === rawFId);
         const fallbackForm =
           restoredFmt === "11v11"
-            ? FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]
-            : getFormatFormationById(restoredFmt, restoredFId);
-        const restoredFName = storedSquad.formationName || fallbackForm.name || restoredFId;
+            ? FORMATIONS[isValidFId ? rawFId : DEFAULT_FORMATION_ID]
+            : getFormatFormationById(restoredFmt, isValidFId ? rawFId : restoredCfg.defaultFormationId);
+        const restoredFId = fallbackForm.id;
+        const restoredFName = isValidFId && storedSquad.formationName ? storedSquad.formationName : fallbackForm.name;
         const baseSlots = fallbackForm.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y }));
         const restoredSlots: FormationSlot[] =
-          storedSquad.players.length >= restoredCfg.playerCount
+          storedSquad.players.length === restoredCfg.playerCount
             ? storedSquad.players.map((p) => ({
               id: p.slotId || `pos_${p.number}`,
               label: p.slotLabel || p.position || "POS",
@@ -590,21 +596,26 @@ export default function SquadPage() {
           : getSavedLayoutFromStorage(`${targetTeamId}_${region}`) || getSavedLayoutFromStorage(targetTeamId);
 
       const activeFmt = normalizeMatchFormat(
-        storedSquad?.format || session?.team?.format || storeMatchFormat
+        session?.team?.format || storedSquad?.format || storeMatchFormat
       );
       const activeFmtCfg = getFormatConfig(activeFmt);
 
       if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0 && effectiveRoster.length > 0) {
-        const restoredFId = localLayout.formationId || activeFmtCfg.defaultFormationId;
+        const rawFId = localLayout.formationId || activeFmtCfg.defaultFormationId;
+        const isValidFId =
+          activeFmt === "11v11"
+            ? Boolean(FORMATIONS[rawFId])
+            : activeFmtCfg.formations.some((f) => f.id === rawFId);
         const fallbackForm =
           activeFmt === "11v11"
-            ? FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]
-            : getFormatFormationById(activeFmt, restoredFId);
-        const restoredFName = localLayout.formationName || fallbackForm.name || restoredFId;
+            ? FORMATIONS[isValidFId ? rawFId : DEFAULT_FORMATION_ID]
+            : getFormatFormationById(activeFmt, isValidFId ? rawFId : activeFmtCfg.defaultFormationId);
+        const restoredFId = fallbackForm.id;
+        const restoredFName = isValidFId && localLayout.formationName ? localLayout.formationName : fallbackForm.name;
         const baseSlots = fallbackForm.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y }));
 
         const restoredSlots: FormationSlot[] =
-          localLayout.slotAssignments.length >= activeFmtCfg.playerCount
+          localLayout.slotAssignments.length === activeFmtCfg.playerCount
             ? localLayout.slotAssignments.map((sa) => ({
               id: sa.slotId,
               label: sa.label || "POS",
@@ -791,6 +802,7 @@ export default function SquadPage() {
   };
 
   const handleFormatSwitch = (nextFmtRaw: string) => {
+    if (hasActiveTeam) return;
     const nextFmt = normalizeMatchFormat(nextFmtRaw);
     if (nextFmt === matchFormat) return;
     const nextCfg = getFormatConfig(nextFmt);
@@ -850,6 +862,29 @@ export default function SquadPage() {
       });
     }
   };
+
+  useEffect(() => {
+    if (!session?.team?.format) return;
+    const teamFmt = normalizeMatchFormat(session.team.format);
+    if (teamFmt === matchFormat) return;
+    const teamCfg = getFormatConfig(teamFmt);
+    const defaultForm =
+      teamFmt === "11v11"
+        ? FORMATIONS[DEFAULT_FORMATION_ID]
+        : getFormatFormationById(teamFmt, teamCfg.defaultFormationId);
+    const newSlots: FormationSlot[] = defaultForm.slots.map((s) => ({
+      id: s.id,
+      label: s.label,
+      role: s.role,
+      x: s.x,
+      y: s.y,
+    }));
+    setMatchFormatState(teamFmt);
+    setStoreMatchFormat(teamFmt);
+    setFormationId(defaultForm.id);
+    setFormationName(defaultForm.name);
+    setPlacedSlots(newSlots);
+  }, [session?.team?.format, matchFormat, setStoreMatchFormat]);
 
   useEffect(() => {
     fetchSquadData(currentTeamId);
@@ -1333,19 +1368,19 @@ export default function SquadPage() {
             </div>
           </div>
           <Link href="/">
-            <Button variant="primary" size="sm" className="gap-1 text-xs font-bold min-h-[44px] sm:min-h-0 sm:h-7 px-2.5">
+            <Button variant="primary" size="sm" className="gap-1 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-8 px-2.5">
               <span>Try Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
         </div>
       ) : error ? (
-        <div className="shrink-0 p-2.5 rounded-xl border border-bad/30 bg-bad/10 text-bad text-xs flex items-center justify-between shadow-xs">
+        <div className="shrink-0 p-2.5 rounded-xl border border-bad/30 bg-bad/10 text-bad text-sm flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={() => fetchSquadData(currentTeamId)} className="text-xs min-h-[44px] sm:min-h-0 sm:h-8 font-bold">
+          <Button variant="outline" size="sm" onClick={() => fetchSquadData(currentTeamId)} className="text-sm min-h-[44px] sm:min-h-0 sm:h-8 font-bold">
             Retry
           </Button>
         </div>
@@ -1569,54 +1604,68 @@ export default function SquadPage() {
               </span>
             </div>
 
-            {/* Match Format Switcher */}
+            {/* Match Format (locked badge for active team; switcher only in unassigned/sandbox mode) */}
             <div className="space-y-1.5">
-              <label htmlFor="squad-format-select" className="text-sm font-semibold text-muted">
-                Match Format
-              </label>
-              <div
-                role="group"
-                aria-label="Quick Match Format Pills"
-                className="grid grid-cols-4 gap-1.5"
-              >
-                {MATCH_FORMATS.map((fmt) => {
-                  const active = matchFormat === fmt;
-                  return (
-                    <button
-                      key={fmt}
-                      type="button"
-                      data-testid={`squad-format-pill-${fmt}`}
-                      aria-pressed={active}
-                      onClick={() => handleFormatSwitch(fmt)}
-                      className={cn(
-                        "min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-control text-xs font-mono font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
-                        active
-                          ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
-                          : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
-                      )}
-                    >
-                      {fmt}
-                    </button>
-                  );
-                })}
-              </div>
-              <select
-                id="squad-format-select"
-                data-testid="squad-format-select"
-                aria-label="Match Format"
-                value={matchFormat}
-                onChange={(e) => handleFormatSwitch(e.target.value)}
-                className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-              >
-                {MATCH_FORMATS.map((fmt) => {
-                  const cfg = getFormatConfig(fmt);
-                  return (
-                    <option key={fmt} value={fmt} className="bg-surface-2 text-foreground py-1">
-                      {cfg.label} ({cfg.subtitle} • {cfg.pitchWidthM}×{cfg.pitchLengthM}m)
-                    </option>
-                  );
-                })}
-              </select>
+              {hasActiveTeam ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-muted">Match Format</span>
+                  <span
+                    data-testid="squad-format-locked-badge"
+                    className="px-2.5 py-1 rounded-control bg-primary/15 text-primary border border-primary/40 text-sm font-mono font-black"
+                  >
+                    {formatCfg.label}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <label htmlFor="squad-format-select" className="text-sm font-semibold text-muted">
+                    Match Format
+                  </label>
+                  <div
+                    role="group"
+                    aria-label="Quick Match Format Pills"
+                    className="grid grid-cols-4 gap-1"
+                  >
+                    {MATCH_FORMATS.map((fmt) => {
+                      const active = matchFormat === fmt;
+                      return (
+                        <button
+                          key={fmt}
+                          type="button"
+                          data-testid={`squad-format-pill-${fmt}`}
+                          aria-pressed={active}
+                          onClick={() => handleFormatSwitch(fmt)}
+                          className={cn(
+                            "min-h-[44px] min-w-[44px] px-1 py-1 rounded-control text-sm font-sans font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
+                            active
+                              ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
+                              : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
+                          )}
+                        >
+                          {fmt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <select
+                    id="squad-format-select"
+                    data-testid="squad-format-select"
+                    aria-label="Match Format"
+                    value={matchFormat}
+                    onChange={(e) => handleFormatSwitch(e.target.value)}
+                    className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                  >
+                    {MATCH_FORMATS.map((fmt) => {
+                      const cfg = getFormatConfig(fmt);
+                      return (
+                        <option key={fmt} value={fmt} className="bg-surface-2 text-foreground py-1">
+                          {cfg.label}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </>
+              )}
             </div>
 
             {/* Formation Picker */}
@@ -1669,7 +1718,7 @@ export default function SquadPage() {
                 <p
                   role="status"
                   data-testid="auto-build-message"
-                  className="text-xs font-medium text-amber-300 px-1"
+                  className="text-sm font-medium text-amber-300 px-1"
                 >
                   {autoBuildMessage}
                 </p>
@@ -1835,7 +1884,7 @@ export default function SquadPage() {
             type="button"
             data-testid="squad-undo-btn"
             onClick={handleUndoClear}
-            className="min-h-[44px] sm:min-h-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-black hover:bg-amber-300 active:scale-95 transition-all duration-150 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-slate-950 text-sm font-black hover:bg-amber-300 active:scale-95 transition-all duration-150 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Undo</span>

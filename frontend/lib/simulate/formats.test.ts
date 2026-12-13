@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   FORMAT_REGISTRY,
   MATCH_FORMATS,
+  getDefaultOpponentShapeId,
   getFormatConfig,
+  getFormatOpponentShapes,
   normalizeMatchFormat,
 } from "@/lib/formats";
 import {
@@ -43,9 +45,11 @@ describe("Unified Multi-Format Registry & Simulation Calibration", () => {
     expect(FORMAT_REGISTRY["11v11"].formations.map((f) => f.id)).toEqual(["4-3-3", "4-2-3-1", "3-5-2"]);
   });
 
-  it("populates exact 5, 7, 9, and 11 starters and opponents per format", () => {
+  it("populates exact 5, 7, 9, and 11 starters and opponents per format and scopes opponent shapes", () => {
     for (const fmt of MATCH_FORMATS) {
       const cfg = getFormatConfig(fmt);
+      expect(cfg.label).toBe(fmt);
+      expect(cfg.subtitle).toBe(fmt);
       const seed = getFormatSeedSquad(fmt);
       const opps = getFormatOpponents(fmt, "4_4_2");
       expect(seed.starters).toHaveLength(cfg.playerCount);
@@ -53,7 +57,28 @@ describe("Unified Multi-Format Registry & Simulation Calibration", () => {
       for (const form of cfg.formations) {
         expect(form.slots).toHaveLength(cfg.playerCount);
       }
+      const shapes = getFormatOpponentShapes(fmt);
+      expect(shapes.length).toBeGreaterThanOrEqual(3);
+      expect(shapes.some((s) => s.id === getDefaultOpponentShapeId(fmt))).toBe(true);
+      for (const shape of shapes) {
+        expect(getFormatOpponents(fmt, shape.id)).toHaveLength(cfg.playerCount);
+      }
     }
+    expect(getFormatOpponentShapes("5v5").map((s) => s.name)).toEqual([
+      "1-2-1 Diamond Press",
+      "2-2 High Press",
+      "3-1 Low Block",
+    ]);
+    expect(getFormatOpponentShapes("7v7").map((s) => s.name)).toEqual([
+      "2-3-1 Balanced",
+      "3-2-1 Mid Block",
+      "2-1-2-1 Diamond",
+    ]);
+    expect(getFormatOpponentShapes("9v9").map((s) => s.name)).toEqual([
+      "3-2-3 High Press",
+      "3-3-2 Mid Block",
+      "2-4-2 Compact",
+    ]);
     expect(normalizeMatchFormat("unknown")).toBe("11v11");
   });
 

@@ -186,12 +186,25 @@ export function TacticalPitch({
   activeArmbandAssignRole,
   matchFormat = "11v11",
 }: TacticalPitchProps) {
-  const formatCfg = getFormatConfig(normalizeMatchFormat(matchFormat));
+  const normalizedFormat = normalizeMatchFormat(matchFormat);
+  const formatCfg = getFormatConfig(normalizedFormat);
+  const availableFormations = React.useMemo<Formation[]>(() => {
+    if (normalizedFormat === "11v11") {
+      return Object.values(FORMATIONS);
+    }
+    return formatCfg.formations.map((f) => ({
+      id: f.id,
+      name: f.name,
+      category: "4 at the back" as const,
+      description: f.description,
+      slots: f.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y })),
+    }));
+  }, [normalizedFormat, formatCfg.formations]);
   const pitchL = formatCfg.pitchLengthM;
   const pitchW = formatCfg.pitchWidthM;
   const { selectedManager } = useAppStore();
   const [activeFormationId, setActiveFormationId] = useState<string>(
-    externalFormationId || DEFAULT_FORMATION_ID
+    externalFormationId || (normalizedFormat === "11v11" ? DEFAULT_FORMATION_ID : formatCfg.defaultFormationId)
   );
   const [formationPickerOpen, setFormationPickerOpen] = useState(false);
 
@@ -337,13 +350,14 @@ export function TacticalPitch({
 
   const pitchRef = useRef<HTMLDivElement>(null);
 
-  const activeFormation = FORMATIONS[activeFormationId] || FORMATIONS[DEFAULT_FORMATION_ID];
+  const activeFormation =
+    availableFormations.find((f) => f.id === activeFormationId) || availableFormations[0];
   const assignedCount = Object.keys(pitchAssignments).length;
   const assignedPlayerIds = new Set(Object.values(pitchAssignments).map((p) => p.id));
   const unassignedPlayers = roster.filter((p) => !assignedPlayerIds.has(p.id));
 
   // Formations dropdown grouping
-  const formationsByCategory = Object.values(FORMATIONS).reduce<Record<string, Formation[]>>((acc, f) => {
+  const formationsByCategory = availableFormations.reduce<Record<string, Formation[]>>((acc, f) => {
     if (!acc[f.category]) acc[f.category] = [];
     acc[f.category].push(f);
     return acc;
@@ -351,7 +365,7 @@ export function TacticalPitch({
 
   // Handle formation preset switch from templates
   const handleSelectPresetFormation = (presetId: string) => {
-    const preset = FORMATIONS[presetId];
+    const preset = availableFormations.find((f) => f.id === presetId);
     if (!preset) return;
     setActiveFormationId(presetId);
     const newSlots = preset.slots.map((s) => ({ ...s }));
@@ -507,7 +521,7 @@ export function TacticalPitch({
               s.id === sourceSlotId ? { ...s, x: dropX, y: dropY, label: roleInfo.label, role: roleInfo.role } : s
             );
             const inferred = inferFormationName(next);
-            const matchingPreset = Object.values(FORMATIONS).find(
+            const matchingPreset = availableFormations.find(
               (f) => f.id === inferred || f.name.toLowerCase().startsWith(inferred.toLowerCase())
             );
             const newName = matchingPreset ? matchingPreset.name : `${inferred} Adaptive`;
@@ -970,7 +984,7 @@ export function TacticalPitch({
                         data-testid="bench-empty-state"
                         className="p-4 rounded-xl border border-dashed border-white/15 bg-slate-900/60 text-center space-y-2"
                       >
-                        <p className="text-xs font-semibold text-foreground">
+                        <p className="text-sm font-semibold text-foreground">
                           All squad players are on the pitch. Add a player or move someone to the bench.
                         </p>
                       </div>

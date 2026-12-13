@@ -74,7 +74,7 @@ export function PossessionLostPopup({
             <h3 className="text-sm font-black tracking-tight text-white">
               You lost possession
             </h3>
-            <p className="mt-1 text-xs text-slate-200 leading-snug" data-testid="possession-lost-body">
+            <p className="mt-1 text-sm text-slate-200 leading-snug" data-testid="possession-lost-body">
               {onLane === false ? (
                 formatPossessionLostBody({
                   interceptorName,
@@ -103,7 +103,7 @@ export function PossessionLostPopup({
             data-testid="possession-lost-undo"
             disabled={!canUndo}
             onClick={onUndo}
-            className="min-h-[38px] sm:min-h-0 sm:h-8 px-3 text-xs font-bold gap-1.5 border-rose-300/40 bg-rose-500/15 text-white hover:bg-rose-500/25"
+            className="min-h-[38px] sm:min-h-0 sm:h-8 px-3 text-sm font-bold gap-1.5 border-rose-300/40 bg-rose-500/15 text-white hover:bg-rose-500/25"
           >
             <Undo className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Undo pass</span>

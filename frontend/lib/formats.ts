@@ -28,6 +28,13 @@ export interface FormatFormationDef {
   slots: FormatSlotDef[];
 }
 
+export interface FormatOpponentShapeDef {
+  id: string;
+  name: string;
+  desc: string;
+  backendShape: "5_4_1" | "4_4_2" | "4_3_3" | "3_5_2";
+}
+
 export interface FormatConfig {
   id: MatchFormat;
   label: string;
@@ -75,7 +82,7 @@ export const FORMAT_REGISTRY: Record<MatchFormat, FormatConfig> = {
   "5v5": {
     id: "5v5",
     label: "5v5",
-    subtitle: "4 + 1 GK",
+    subtitle: "5v5",
     playerCount: 5,
     outfieldCount: 4,
     pitchWidthM: 25,
@@ -135,7 +142,7 @@ export const FORMAT_REGISTRY: Record<MatchFormat, FormatConfig> = {
   "7v7": {
     id: "7v7",
     label: "7v7",
-    subtitle: "6 + 1 GK",
+    subtitle: "7v7",
     playerCount: 7,
     outfieldCount: 6,
     pitchWidthM: 40,
@@ -201,7 +208,7 @@ export const FORMAT_REGISTRY: Record<MatchFormat, FormatConfig> = {
   "9v9": {
     id: "9v9",
     label: "9v9",
-    subtitle: "8 + 1 GK",
+    subtitle: "9v9",
     playerCount: 9,
     outfieldCount: 8,
     pitchWidthM: 55,
@@ -273,7 +280,7 @@ export const FORMAT_REGISTRY: Record<MatchFormat, FormatConfig> = {
   "11v11": {
     id: "11v11",
     label: "11v11",
-    subtitle: "10 + 1 GK",
+    subtitle: "11v11",
     playerCount: 11,
     outfieldCount: 10,
     pitchWidthM: 68,
@@ -385,4 +392,103 @@ export function inferFormatFromPlayerCount(count: number): MatchFormat {
   if (count <= 7) return "7v7";
   if (count <= 9) return "9v9";
   return "11v11";
+}
+
+export const FORMAT_OPPONENT_SHAPES: Record<MatchFormat, FormatOpponentShapeDef[]> = {
+  "5v5": [
+    {
+      id: "5v5_1_2_1",
+      name: "1-2-1 Diamond Press",
+      desc: "Futsal diamond press trapping wide Ala outlets",
+      backendShape: "4_3_3",
+    },
+    {
+      id: "5v5_2_2",
+      name: "2-2 High Press",
+      desc: "Aggressive front pair closing the Fixo and GK pivot",
+      backendShape: "4_4_2",
+    },
+    {
+      id: "5v5_3_1",
+      name: "3-1 Low Block",
+      desc: "Compact 3-back shield protecting the shooting lane",
+      backendShape: "5_4_1",
+    },
+  ],
+  "7v7": [
+    {
+      id: "7v7_2_3_1",
+      name: "2-3-1 Balanced",
+      desc: "Two CBs shielding a three-man midfield wave",
+      backendShape: "4_4_2",
+    },
+    {
+      id: "7v7_3_2_1",
+      name: "3-2-1 Mid Block",
+      desc: "Three-back compactness compressing central pockets",
+      backendShape: "5_4_1",
+    },
+    {
+      id: "7v7_2_1_2_1",
+      name: "2-1-2-1 Diamond",
+      desc: "Holding screen with half-space pressers",
+      backendShape: "4_3_3",
+    },
+  ],
+  "9v9": [
+    {
+      id: "9v9_3_2_3",
+      name: "3-2-3 High Press",
+      desc: "Front three pressing high with double-pivot cover",
+      backendShape: "4_3_3",
+    },
+    {
+      id: "9v9_3_3_2",
+      name: "3-3-2 Mid Block",
+      desc: "Three-line midfield control blocking central lanes",
+      backendShape: "4_4_2",
+    },
+    {
+      id: "9v9_2_4_2",
+      name: "2-4-2 Compact",
+      desc: "Four-player midfield bank behind dual strikers",
+      backendShape: "3_5_2",
+    },
+  ],
+  "11v11": [
+    {
+      id: "5_4_1",
+      name: "5-4-1 Low Block",
+      desc: "Dense defensive 5-man line & deep box shield",
+      backendShape: "5_4_1",
+    },
+    {
+      id: "4_4_2",
+      name: "4-4-2 Mid-Block",
+      desc: "Two rigid 4-player banks with central congestion",
+      backendShape: "4_4_2",
+    },
+    {
+      id: "4_3_3",
+      name: "4-3-3 High Press",
+      desc: "Aggressive front-three cutoff & midfield squeeze",
+      backendShape: "4_3_3",
+    },
+    {
+      id: "3_5_2",
+      name: "3-5-2 Compact",
+      desc: "Wing-back overloads with congested midfield trio",
+      backendShape: "3_5_2",
+    },
+  ],
+};
+
+export function getFormatOpponentShapes(format?: string | null): FormatOpponentShapeDef[] {
+  return FORMAT_OPPONENT_SHAPES[normalizeMatchFormat(format)];
+}
+
+export function getDefaultOpponentShapeId(format?: string | null): string {
+  const fmt = normalizeMatchFormat(format);
+  if (fmt === "11v11") return "4_4_2";
+  return FORMAT_OPPONENT_SHAPES[fmt][0].id;
 }
