@@ -123,7 +123,12 @@ const DEFAULT_API_BASE = "http://127.0.0.1:8000";
 const DEFAULT_TIMEOUT_MS = 3000;
 
 export function getGraphApiBaseUrl(override?: string): string {
-  const raw = override ?? process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_BASE;
+  const raw =
+    override ??
+    process.env.NEXT_PUBLIC_API_URLS?.split(",")[0] ??
+    process.env.NEXT_PUBLIC_API_BASE_URL ??
+    process.env.NEXT_PUBLIC_API_URL ??
+    DEFAULT_API_BASE;
   const trimmed = raw.trim();
   return (trimmed || DEFAULT_API_BASE).replace(/\/+$/, "");
 }

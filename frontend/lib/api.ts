@@ -362,30 +362,176 @@ export interface WeeklyLogEntry {
   timestamp: string;
 }
 
-export const hasApiBaseUrl = Boolean(
-  typeof process !== "undefined" &&
-  process.env.NEXT_PUBLIC_API_URL &&
-  process.env.NEXT_PUBLIC_API_URL.trim() !== ""
-);
+export function parseApiOrigins(raw?: string): string[] {
+  if (!raw || typeof raw !== "string") return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const cleaned = part.trim().replace(/\/+$/, "");
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
 
-export const API_BASE_URL = (hasApiBaseUrl ? process.env.NEXT_PUBLIC_API_URL! : "").replace(/\/$/, "");
+export function getConfiguredApiOrigins(): string[] {
+  if (typeof process === "undefined") return [];
+  const multi = parseApiOrigins(process.env.NEXT_PUBLIC_API_URLS);
+  if (multi.length > 0) return multi;
+  const base = parseApiOrigins(process.env.NEXT_PUBLIC_API_BASE_URL);
+  if (base.length > 0) return base;
+  return parseApiOrigins(process.env.NEXT_PUBLIC_API_URL);
+}
 
-export function resolveApiUrl(endpoint: string): string {
+export const API_ORIGINS: string[] = getConfiguredApiOrigins();
+export const hasApiBaseUrl = API_ORIGINS.length > 0;
+export const API_BASE_URL = API_ORIGINS[0] ?? "";
+
+export interface OriginHealthState {
+  origin: string;
+  ewmaLatencyMs: number;
+  currentWeight: number;
+  successCount: number;
+  failureCount: number;
+  consecutiveFailures: number;
+  circuitOpenUntil: number;
+  lastSuccessAt: number;
+  lastFailureAt: number;
+}
+
+const CIRCUIT_BREAKER_COOLDOWN_MS = 30_000;
+const DEFAULT_EWMA_LATENCY_MS = 120;
+const _originHealthMap = new Map<string, OriginHealthState>();
+const _inFlightGetRequests = new Map<string, Promise<unknown>>();
+
+function getOrCreateOriginState(origin: string): OriginHealthState {
+  let state = _originHealthMap.get(origin);
+  if (!state) {
+    state = {
+      origin,
+      ewmaLatencyMs: DEFAULT_EWMA_LATENCY_MS,
+      currentWeight: 0,
+      successCount: 0,
+      failureCount: 0,
+      consecutiveFailures: 0,
+      circuitOpenUntil: 0,
+      lastSuccessAt: 0,
+      lastFailureAt: 0,
+    };
+    _originHealthMap.set(origin, state);
+  }
+  return state;
+}
+
+function getEffectiveOriginWeight(state: OriginHealthState): number {
+  const latencyScore = 1000 / Math.max(40, state.ewmaLatencyMs);
+  const penalty = state.consecutiveFailures > 0 ? 0.25 : 1;
+  return Math.max(1, Math.round(latencyScore * penalty * 10));
+}
+
+/**
+ * Selects ordered backend origins using smooth health-weighted round-robin.
+ * Origins with an open 30s circuit breaker are moved to the back as last-resort fallbacks
+ * only if all healthy nodes are exhausted.
+ */
+export function selectOrderedOrigins(origins: string[] = getConfiguredApiOrigins()): string[] {
+  if (origins.length <= 1) return [...origins];
+  const now = Date.now();
+  const healthy: OriginHealthState[] = [];
+  const circuitOpen: OriginHealthState[] = [];
+
+  for (const origin of origins) {
+    const state = getOrCreateOriginState(origin);
+    if (now >= state.circuitOpenUntil) {
+      healthy.push(state);
+    } else {
+      circuitOpen.push(state);
+    }
+  }
+
+  let primary: OriginHealthState | null = null;
+  if (healthy.length > 0) {
+    let totalWeight = 0;
+    for (const s of healthy) {
+      const w = getEffectiveOriginWeight(s);
+      s.currentWeight += w;
+      totalWeight += w;
+      if (!primary || s.currentWeight > primary.currentWeight) {
+        primary = s;
+      }
+    }
+    if (primary) {
+      primary.currentWeight -= totalWeight;
+    }
+  }
+
+  const remainingHealthy = healthy
+    .filter((s) => s !== primary)
+    .sort((a, b) => a.ewmaLatencyMs - b.ewmaLatencyMs);
+
+  const sortedOpen = circuitOpen.sort((a, b) => a.circuitOpenUntil - b.circuitOpenUntil);
+  const ordered = [
+    ...(primary ? [primary] : []),
+    ...remainingHealthy,
+    ...sortedOpen,
+  ];
+  return ordered.map((s) => s.origin);
+}
+
+export function recordOriginSuccess(origin: string, latencyMs: number): void {
+  if (!origin) return;
+  const state = getOrCreateOriginState(origin);
+  const clamped = Math.max(1, latencyMs);
+  state.ewmaLatencyMs =
+    state.successCount === 0
+      ? clamped
+      : Math.round(state.ewmaLatencyMs * 0.7 + clamped * 0.3);
+  state.successCount += 1;
+  state.consecutiveFailures = 0;
+  state.circuitOpenUntil = 0;
+  state.lastSuccessAt = Date.now();
+}
+
+export function recordOriginFailure(origin: string): void {
+  if (!origin) return;
+  const now = Date.now();
+  const state = getOrCreateOriginState(origin);
+  state.failureCount += 1;
+  state.consecutiveFailures += 1;
+  state.lastFailureAt = now;
+  state.circuitOpenUntil = now + CIRCUIT_BREAKER_COOLDOWN_MS;
+}
+
+export function getOriginHealthSnapshot(): OriginHealthState[] {
+  return getConfiguredApiOrigins().map((o) => ({ ...getOrCreateOriginState(o) }));
+}
+
+export function resetLoadBalancerState(): void {
+  _originHealthMap.clear();
+  _inFlightGetRequests.clear();
+}
+
+export function resolveApiUrl(endpoint: string, originOverride?: string): string {
   if (endpoint.startsWith("http://") || endpoint.startsWith("https://")) {
     return endpoint;
   }
-  const base = API_BASE_URL;
+  const base = (originOverride ?? API_BASE_URL).replace(/\/+$/, "");
   const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   return base ? `${base}${path}` : path;
 }
 
 // Non-blocking wakeup ping to awaken sleeping free-tier backends (Render / Railway)
 export function wakeupPing(): void {
-  if (!hasApiBaseUrl || typeof window === "undefined") return;
-  try {
-    const url = resolveApiUrl("/health");
-    fetch(url, { method: "GET", mode: "cors", credentials: "omit" }).catch(() => {});
-  } catch {}
+  const origins = getConfiguredApiOrigins();
+  if (origins.length === 0 || typeof window === "undefined") return;
+  for (const origin of origins) {
+    try {
+      const url = resolveApiUrl("/healthz", origin);
+      fetch(url, { method: "GET", mode: "cors", credentials: "omit" }).catch(() => {});
+    } catch {}
+  }
 }
 
 let _isBackendWarmingUp = false;
@@ -902,16 +1048,20 @@ class ApiError extends Error {
   }
 }
 
-// Resilient apiFetch with 6000ms AbortController timeout & automatic offline fallback
-export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, timeoutMs = 6000): Promise<T> {
-  // If API base URL is unset, skip network calls entirely
-  if (!hasApiBaseUrl) {
+async function executeApiFetch<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  timeoutMs = 6000
+): Promise<T> {
+  const origins = getConfiguredApiOrigins();
+  // If no API origins are configured and endpoint is relative, skip network calls
+  const isAbsoluteEndpoint = endpoint.startsWith("http://") || endpoint.startsWith("https://");
+  if (origins.length === 0 && !isAbsoluteEndpoint) {
     const fallback = getLocalFallbackData<T>(endpoint, options);
     if (fallback !== null) return fallback;
     return { status: "ok" } as unknown as T;
   }
 
-  const resolvedUrl = resolveApiUrl(endpoint);
   const headers = new Headers(options.headers || {});
   if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
     headers.set("Content-Type", "application/json");
@@ -924,65 +1074,123 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, t
     }
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
+  const candidateOrigins = isAbsoluteEndpoint ? [""] : selectOrderedOrigins(origins);
+  let lastError: unknown = null;
 
-  try {
-    const res = await fetch(resolvedUrl, {
-      ...options,
-      headers,
-      signal: controller.signal,
-      credentials: "include",
-    });
+  for (let i = 0; i < candidateOrigins.length; i++) {
+    const origin = candidateOrigins[i];
+    const resolvedUrl = isAbsoluteEndpoint ? endpoint : resolveApiUrl(endpoint, origin);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, timeoutMs);
+    const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
 
-    clearTimeout(timer);
+    try {
+      const res = await fetch(resolvedUrl, {
+        ...options,
+        headers,
+        signal: options.signal ?? controller.signal,
+        credentials: "include",
+      });
 
-    if (!res.ok) {
-      if (res.status >= 502 && res.status <= 504) {
+      clearTimeout(timer);
+      const elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
+
+      if (!res.ok) {
+        // Retry next origin on 5xx server/gateway errors
+        if (res.status >= 500 && res.status <= 599) {
+          recordOriginFailure(origin);
+          lastError = new ApiError(`Server error (${res.status})`, res.status);
+          if (i < candidateOrigins.length - 1) {
+            continue;
+          }
+          setBackendWarmingUp(true);
+          const fallback = getLocalFallbackData<T>(endpoint, options);
+          if (fallback !== null) return fallback;
+          throw lastError;
+        }
+
+        // 4xx means origin responded cleanly (do not trip circuit breaker)
+        recordOriginSuccess(origin, elapsedMs);
+
+        let errorDetail = `Request failed (${res.status})`;
+        try {
+          const data = await res.json();
+          if (data && data.detail) {
+            errorDetail = data.detail;
+          }
+        } catch {}
+
+        if (res.status === 401 && typeof window !== "undefined") {
+          localStorage.removeItem("meshmat_session_token");
+        }
+
+        throw new ApiError(errorDetail, res.status);
+      }
+
+      recordOriginSuccess(origin, elapsedMs);
+      setBackendWarmingUp(false);
+      return (await res.json()) as T;
+    } catch (err: any) {
+      clearTimeout(timer);
+
+      const isNetworkOrTimeout =
+        err?.name === "AbortError" ||
+        err?.message?.includes("Failed to fetch") ||
+        err?.message?.includes("NetworkError") ||
+        err?.message?.includes("fetch failed") ||
+        err?.name === "TypeError";
+
+      if (isNetworkOrTimeout) {
+        recordOriginFailure(origin);
+        lastError = err;
+        if (i < candidateOrigins.length - 1) {
+          continue;
+        }
         setBackendWarmingUp(true);
         const fallback = getLocalFallbackData<T>(endpoint, options);
-        if (fallback !== null) return fallback;
-      }
-
-      let errorDetail = `Request failed (${res.status})`;
-      try {
-        const data = await res.json();
-        if (data && data.detail) {
-          errorDetail = data.detail;
+        if (fallback !== null) {
+          return fallback;
         }
-      } catch {}
-
-      if (res.status === 401 && typeof window !== "undefined") {
-        localStorage.removeItem("meshmat_session_token");
       }
 
-      throw new ApiError(errorDetail, res.status);
+      throw err;
     }
-
-    setBackendWarmingUp(false);
-    return res.json();
-  } catch (err: any) {
-    clearTimeout(timer);
-
-    const isNetworkOrTimeout =
-      err.name === "AbortError" ||
-      err.message?.includes("Failed to fetch") ||
-      err.message?.includes("NetworkError") ||
-      err.message?.includes("fetch failed") ||
-      err.name === "TypeError";
-
-    if (isNetworkOrTimeout) {
-      setBackendWarmingUp(true);
-      const fallback = getLocalFallbackData<T>(endpoint, options);
-      if (fallback !== null) {
-        return fallback;
-      }
-    }
-
-    throw err;
   }
+
+  throw lastError ?? new Error("All backend origins failed");
+}
+
+// Resilient apiFetch with multi-origin failover, 30s circuit breaker, and in-flight GET coalescing
+export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, timeoutMs = 6000): Promise<T> {
+  const method = (options.method || "GET").toUpperCase();
+  const canCoalesce = method === "GET" && !options.signal && !options.body;
+
+  if (!canCoalesce) {
+    return executeApiFetch<T>(endpoint, options, timeoutMs);
+  }
+
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("meshmat_session_token") || "" : "";
+  const explicitAuth =
+    options.headers instanceof Headers
+      ? options.headers.get("Authorization") || ""
+      : Array.isArray(options.headers)
+        ? ""
+        : ((options.headers as Record<string, string> | undefined)?.Authorization || "");
+  const coalesceKey = `${method}:${endpoint}:${explicitAuth || token}`;
+
+  const existing = _inFlightGetRequests.get(coalesceKey);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+
+  const promise = executeApiFetch<T>(endpoint, options, timeoutMs).finally(() => {
+    _inFlightGetRequests.delete(coalesceKey);
+  });
+  _inFlightGetRequests.set(coalesceKey, promise);
+  return promise;
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {

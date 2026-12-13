@@ -1,19 +1,142 @@
-import os
+import asyncio
+from collections import OrderedDict
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import hashlib
+import os
+import threading
+import time
+from typing import Any, Dict, Optional, Tuple
+import weakref
+
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from app.relate_client import get_relate_client
 from app.routes import auth, fragments, improve, intelligence, simulate, squad, struggles, teams, training
 
 
+class TTLCache:
+    """Thread-safe bounded in-memory TTL cache for idempotent graph and drill reads."""
+
+    def __init__(self, maxsize: int = 256, ttl: int = 60):
+        self.maxsize = maxsize
+        self.ttl = ttl
+        self._store: "OrderedDict[str, Tuple[float, Any]]" = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: str) -> Optional[Any]:
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return None
+            expires_at, value = entry
+            if now >= expires_at:
+                del self._store[key]
+                return None
+            self._store.move_to_end(key)
+            return value
+
+    def set(self, key: str, value: Any) -> None:
+        now = time.monotonic()
+        expires_at = now + self.ttl
+        with self._lock:
+            if key in self._store:
+                del self._store[key]
+            elif len(self._store) >= self.maxsize:
+                # Evict expired entries first, otherwise oldest LRU entry
+                expired_keys = [k for k, (exp, _) in self._store.items() if now >= exp]
+                for ek in expired_keys:
+                    del self._store[ek]
+                while len(self._store) >= self.maxsize:
+                    self._store.popitem(last=False)
+            self._store[key] = (expires_at, value)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._store.clear()
+
+    def __len__(self) -> int:
+        now = time.monotonic()
+        with self._lock:
+            expired_keys = [k for k, (exp, _) in self._store.items() if now >= exp]
+            for ek in expired_keys:
+                del self._store[ek]
+            return len(self._store)
+
+
+RELATE_SEMAPHORE = asyncio.Semaphore(8)
+_LOOP_SEMAPHORES: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+GRAPH_TTL_CACHE = TTLCache(maxsize=256, ttl=60)
+
+_CACHEABLE_GET_PREFIXES = (
+    "/api/intelligence/patterns",
+    "/api/training/drills",
+    "/api/training/session",
+    "/api/struggles/taxonomy",
+)
+
+_INVALIDATING_WRITE_PREFIXES = (
+    "/api/struggles",
+    "/reports",
+    "/api/reports",
+    "/api/improve/weaknesses",
+    "/weaknesses",
+    "/api/fragments",
+    "/api/squad",
+    "/api/players",
+)
+
+
+def _get_relate_semaphore() -> asyncio.Semaphore:
+    """Return an asyncio.Semaphore(8) bound safely to the active running event loop."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return RELATE_SEMAPHORE
+    sem = _LOOP_SEMAPHORES.get(loop)
+    if sem is None:
+        sem = asyncio.Semaphore(8)
+        _LOOP_SEMAPHORES[loop] = sem
+    return sem
+
+
+def _build_cache_key(request: Request) -> str:
+    auth_hdr = request.headers.get("authorization", "")
+    cookie_hdr = request.headers.get("cookie", "")
+    auth_digest = hashlib.sha256(f"{auth_hdr}|{cookie_hdr}".encode("utf-8")).hexdigest()[:16]
+    sorted_query = "&".join(f"{k}={v}" for k, v in sorted(request.query_params.multi_items()))
+    return f"{request.method}:{request.url.path}?{sorted_query}:{auth_digest}"
+
+
+def _should_cache_get(path: str) -> bool:
+    if path == "/api/training/sessions":
+        return False
+    return any(path == p or path.startswith(f"{p}/") for p in _CACHEABLE_GET_PREFIXES)
+
+
+def _should_invalidate_cache(method: str, path: str) -> bool:
+    if method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return False
+    if any(path == p or path.startswith(f"{p}/") for p in _INVALIDATING_WRITE_PREFIXES):
+        return True
+    if path.startswith("/api/teams/") and (
+        "/squad" in path or "/players" in path or "/reports" in path or "/weaknesses" in path
+    ):
+        return True
+    return False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Initialize Relate client connection
+    # Startup: Initialize Relate client connection and reset cache
+    GRAPH_TTL_CACHE.clear()
     client = get_relate_client()
     client.connect()
     yield
-    # Shutdown: Cleanly flush WAL and close Relate connection
+    # Shutdown: Cleanly flush WAL, close Relate connection, and clear cache
+    GRAPH_TTL_CACHE.clear()
     client.close()
 
 
@@ -24,6 +147,60 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+@app.middleware("http")
+async def relate_concurrency_and_cache_middleware(request: Request, call_next):
+    path = request.url.path
+    method = request.method.upper()
+
+    # Keep liveness/readiness/health probes unqueued and uncached
+    if path in ("/health", "/healthz", "/readyz", "/api/health"):
+        return await call_next(request)
+
+    is_cacheable = method == "GET" and _should_cache_get(path)
+    cache_key = _build_cache_key(request) if is_cacheable else ""
+
+    if is_cacheable:
+        cached = GRAPH_TTL_CACHE.get(cache_key)
+        if cached is not None:
+            status_code, media_type, body_bytes = cached
+            return Response(
+                content=body_bytes,
+                status_code=status_code,
+                media_type=media_type,
+                headers={"X-Cache": "HIT"},
+            )
+
+    semaphore = _get_relate_semaphore()
+    async with semaphore:
+        response = await call_next(request)
+
+    if _should_invalidate_cache(method, path) and response.status_code < 400:
+        GRAPH_TTL_CACHE.clear()
+
+    if is_cacheable and response.status_code == 200:
+        chunks = []
+        async for chunk in response.body_iterator:
+            chunks.append(chunk)
+        body_bytes = b"".join(chunks)
+        media_type = response.media_type or "application/json"
+        GRAPH_TTL_CACHE.set(cache_key, (response.status_code, media_type, body_bytes))
+        passthrough_headers = {
+            k: v
+            for k, v in response.headers.items()
+            if k.lower() not in ("content-length", "content-encoding", "x-cache")
+        }
+        passthrough_headers["X-Cache"] = "MISS"
+        return Response(
+            content=body_bytes,
+            status_code=response.status_code,
+            media_type=media_type,
+            headers=passthrough_headers,
+        )
+
+    return response
+
+
 # Configurable CORS origins supporting local development, staging, and production domains
 cors_origins_env = os.getenv("CORS_ORIGINS", "").strip()
 if not cors_origins_env or cors_origins_env == "*":
@@ -33,6 +210,8 @@ else:
     allow_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
     allow_origin_regex = None
 
+# Added after @app.middleware("http") so GZip and CORS wrap outermost
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins if not allow_origin_regex else [],
@@ -41,7 +220,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Register API routes
 app.include_router(auth.router)
@@ -54,6 +232,25 @@ app.include_router(training.router)
 app.include_router(improve.router)
 app.include_router(simulate.router)
 app.include_router(teams.router)
+
+
+@app.get("/healthz", status_code=200)
+def liveness_probe():
+    return {"status": "ok"}
+
+
+@app.get("/readyz", status_code=200)
+def readiness_probe():
+    from app.db.adapters import get_adapter_health
+    try:
+        data = get_adapter_health()
+        graph_ok = data.get("graph", {}).get("status") == "ok"
+        db_status = data.get("database", {}).get("status", "ok")
+        if graph_ok and db_status != "error":
+            return {**data, "status": "ready"}
+        return JSONResponse(status_code=503, content={**data, "status": "not_ready"})
+    except Exception as exc:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "error": str(exc)})
 
 
 @app.get("/health", status_code=200)
@@ -74,4 +271,3 @@ def api_health_check():
         return {"status": "ok", **data}
     except Exception as exc:
         return {"status": "ok", "error": str(exc)}
-
