@@ -164,7 +164,7 @@ export const PitchSlot = memo(function PitchSlot({
                 toggleFlip(e);
               }
             }}
-            className="absolute -top-2 -left-2 z-30 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-control"
+            className="absolute -top-[30px] -left-[30px] z-30 min-w-[44px] min-h-[44px] flex items-end justify-end p-0.5 cursor-pointer pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-control"
           >
             <span
               className={cn(
@@ -195,6 +195,7 @@ export const PitchSlot = memo(function PitchSlot({
                 onPointerDown={(e) => {
                   if (!flipped) onPointerStart?.(e, slot.id);
                 }}
+                onDragStart={(e) => e.preventDefault()}
                 onClick={() => {
                   if (!flipped) onClick();
                 }}
@@ -205,10 +206,10 @@ export const PitchSlot = memo(function PitchSlot({
                   }
                 }}
                 className={cn(
-                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation pointer-events-none",
+                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation",
                   "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control",
                   !reducedMotion ? "fx-flip-face" : "col-start-1 row-start-1",
-                  flipped ? "opacity-0 pointer-events-none" : "opacity-100"
+                  flipped ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
                 )}
               >
                 <div className="flex flex-col items-center">
@@ -240,6 +241,7 @@ export const PitchSlot = memo(function PitchSlot({
                           alt={assignedPlayer.name}
                           width={64}
                           height={64}
+                          draggable={false}
                           className="w-full h-full object-cover object-top"
                         />
                       ) : (

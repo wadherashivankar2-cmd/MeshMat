@@ -29,7 +29,10 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
   const baseId = useId();
   const group: FaqGroup = mapPositionToFaqGroup(position);
 
-  const [entries, setEntries] = useState<FaqEntry[]>([]);
+  const [faqState, setFaqState] = useState<{
+    group: FaqGroup;
+    entries: FaqEntry[];
+  }>({ group, entries: [] });
   const [openId, setOpenId] = useState<string | null>(null);
 
   // Reset open panel whenever position changes
@@ -42,13 +45,16 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
     let active = true;
     loadFaqGroup(group, language).then((loaded) => {
       if (active) {
-        setEntries(loaded);
+        setFaqState({ group, entries: loaded });
       }
     });
     return () => {
       active = false;
     };
   }, [group, language]);
+
+  const entries = faqState.entries;
+  const displayedGroup = faqState.entries.length > 0 ? faqState.group : group;
 
   const toggleItem = (id: string) => {
     setOpenId((prev) => (prev === id ? null : id));
@@ -71,7 +77,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
   return (
     <section
       data-testid="position-faq"
-      data-faq-group={group}
+      data-faq-group={displayedGroup}
       aria-labelledby={`${baseId}-heading`}
       className="w-full max-w-full min-w-0 p-4 sm:p-5 rounded-2xl bg-surface/95 backdrop-blur-md border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.35)] space-y-4"
     >
@@ -90,7 +96,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
           data-testid="faq-group-badge"
           className="text-xs font-mono font-bold px-2.5 py-1 rounded-badge bg-primary/15 text-primary border border-primary/30 shrink-0"
         >
-          {group}
+          {displayedGroup}
         </span>
       </div>
 

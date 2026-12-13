@@ -455,6 +455,8 @@ export function TacticalPitch({
       if (!dragging && dist > 6) {
         dragging = true;
         suppressNextClickRef.current = true;
+        onSelectSlot(null);
+        setSelectedBenchPlayer(null);
         setActiveDrag(payload);
         setDraggedPlayer(payload.player);
       }
@@ -479,9 +481,10 @@ export function TacticalPitch({
       setIsBenchDragOver(false);
       setDraggedPlayer(null);
       if (dragging) {
+        onSelectSlot(null);
         setTimeout(() => {
           suppressNextClickRef.current = false;
-        }, 60);
+        }, 120);
       }
     };
 
