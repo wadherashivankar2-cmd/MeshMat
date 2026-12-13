@@ -11,6 +11,7 @@ import {
   setStoredRegion,
   setStoredTheme,
 } from "./v2-store";
+import { normalizeMatchFormat, type MatchFormat } from "./formats";
 
 export interface ActiveManagerPlay {
   manager: string;
@@ -75,6 +76,8 @@ export interface AppStoreState {
   // Active Team & Session
   activeTeamId: string;
   setActiveTeamId: (id: string) => void;
+  matchFormat: MatchFormat;
+  setMatchFormat: (fmt: MatchFormat) => void;
 
   // Tactical Simulation & Manager
   selectedManager: string;
@@ -147,6 +150,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [region, setRegionState] = useState<string>("England");
   const [theme, setThemeState] = useState<"dark" | "light" | "vibrant">("dark");
   const [activeTeamId, setActiveTeamIdState] = useState<string>("team_demo");
+  const [matchFormat, setMatchFormatState] = useState<MatchFormat>("11v11");
   const [selectedManager, setSelectedManagerState] = useState<string>("Brian Clough");
   const [playstyle, setPlaystyleState] = useState<string>("possession");
   const [formation, setFormationState] = useState<string>("4-3-3");
@@ -175,6 +179,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         if (v2.captainId !== undefined) setCaptainIdState(v2.captainId);
         if (v2.viceCaptainId !== undefined) setViceCaptainIdState(v2.viceCaptainId);
         if (v2.activeTeamId) setActiveTeamIdState(v2.activeTeamId);
+        if (v2.matchFormat || v2.squad?.format) {
+          setMatchFormatState(normalizeMatchFormat(v2.squad?.format || v2.matchFormat));
+        }
         if (v2.activeManagerPlay) setActiveManagerPlayState(v2.activeManagerPlay);
         if (v2.squad?.formationId) setFormationState(v2.squad.formationId);
 
@@ -325,6 +332,19 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [persistStore]
   );
 
+  const setMatchFormat = useCallback(
+    (fmt: MatchFormat) => {
+      const normalized = normalizeMatchFormat(fmt);
+      setMatchFormatState(normalized);
+      const existing = readV2Store();
+      writeV2Store({
+        ...existing,
+        matchFormat: normalized,
+      });
+    },
+    []
+  );
+
   const setSelectedManager = useCallback(
     (mgr: string) => {
       setSelectedManagerState(mgr);
@@ -435,6 +455,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         t,
         activeTeamId,
         setActiveTeamId,
+        matchFormat,
+        setMatchFormat,
         selectedManager,
         setSelectedManager,
         playstyle,
@@ -475,6 +497,8 @@ export function useAppStore(): AppStoreState {
       t: getTranslations("English"),
       activeTeamId: "team_demo",
       setActiveTeamId: () => {},
+      matchFormat: "11v11",
+      setMatchFormat: () => {},
       selectedManager: "Brian Clough",
       setSelectedManager: () => {},
       playstyle: "possession",

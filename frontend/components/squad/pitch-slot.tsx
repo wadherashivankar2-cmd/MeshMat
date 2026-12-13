@@ -30,6 +30,7 @@ interface PitchSlotProps {
   isDropTarget?: boolean;
   isDraggingSource?: boolean;
   isPortrait?: boolean;
+  tokenScale?: number;
   showFlipHint?: boolean;
   onDismissFlipHint?: () => void;
   onClick: () => void;
@@ -52,6 +53,7 @@ export const PitchSlot = memo(function PitchSlot({
   isDropTarget = false,
   isDraggingSource = false,
   isPortrait,
+  tokenScale = 1,
   showFlipHint = false,
   onDismissFlipHint,
   onClick,
@@ -107,11 +109,15 @@ export const PitchSlot = memo(function PitchSlot({
       style={{
         left: `${displayPos.x}%`,
         top: `${displayPos.y}%`,
+        transform:
+          tokenScale !== 1
+            ? `translate(-50%, -50%) scale(${tokenScale})`
+            : "translate(-50%, -50%)",
       }}
       data-testid={`pitch-slot-${slot.id}`}
       data-drop-slot-id={slot.id}
       className={cn(
-        "absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none transition-opacity duration-150",
+        "absolute select-none pointer-events-none transition-opacity duration-150",
         isDraggingSource && "opacity-45",
         isOver && "z-30",
         flipped && "z-30"

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MatchFormat } from "./formats";
 
 export const V2_STORE_KEY = "meshmat:v2:store";
 export const STORE_SCHEMA_VERSION = 2;
@@ -173,11 +174,12 @@ export interface SimulateStoreData {
 }
 
 export interface SquadStoreData {
+  format?: MatchFormat;
   formationId: string;
   formationName: string;
   captainId?: string | null;
   viceCaptainId?: string | null;
-  players: Player[]; // User's active 11 players
+  players: Player[]; // User's active starters (5/7/9/11)
   roster?: Player[]; // Full team roster including bench/reserves
   timestamp?: number;
 }
@@ -188,6 +190,7 @@ export interface LocalTeamRecord {
     name: string;
     code_hash?: string;
     is_demo: boolean;
+    format?: MatchFormat;
     created_at: string;
   };
   team_code: string;
@@ -208,6 +211,7 @@ export interface LocalSessionRecord {
     name: string;
     code_hash?: string;
     is_demo: boolean;
+    format?: MatchFormat;
     created_at: string;
   };
   member: {
@@ -229,6 +233,7 @@ export interface MeshMatV2Store {
   captainId?: string | null;
   viceCaptainId?: string | null;
   activeTeamId?: string;
+  matchFormat?: MatchFormat;
   activeManagerPlay?: any;
   squad?: SquadStoreData;
   trainingSessions?: TrainingSession[];

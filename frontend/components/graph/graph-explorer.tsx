@@ -4,11 +4,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   buildGraphModel,
+  filterGraphSnapshotByFormat,
   type EvidenceReport,
   type GraphEdge,
   type GraphNode,
   type GraphSnapshot,
 } from "@/lib/graph/client";
+import { MATCH_FORMATS, type MatchFormat } from "@/lib/formats";
 import { GRAPH_STRINGS, type GraphNodeType } from "@/lib/graph/strings";
 import { cn } from "@/lib/utils";
 import { Layers } from "lucide-react";
@@ -132,7 +134,12 @@ export interface GraphExplorerProps {
 }
 
 export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
-  const model = useMemo(() => buildGraphModel(snapshot), [snapshot]);
+  const [formatFilter, setFormatFilter] = useState<MatchFormat | "all">("all");
+  const filteredSnapshot = useMemo(
+    () => filterGraphSnapshotByFormat(snapshot, formatFilter),
+    [snapshot, formatFilter]
+  );
+  const model = useMemo(() => buildGraphModel(filteredSnapshot), [filteredSnapshot]);
 
   const defaultSelectedKey = useMemo(() => {
     const pat = model.nodes.find((n) => n.type === "pattern");
@@ -230,11 +237,11 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
 
   const nodeEvidence = useMemo(() => {
     if (!selectedNode) return [];
-    return getEvidenceForNode(selectedNode, snapshot);
-  }, [selectedNode, snapshot]);
+    return getEvidenceForNode(selectedNode, filteredSnapshot);
+  }, [selectedNode, filteredSnapshot]);
 
   const patternMeta =
-    snapshot.patterns?.patterns?.[0] ?? snapshot.patterns?.candidatePatterns?.[0];
+    filteredSnapshot.patterns?.patterns?.[0] ?? filteredSnapshot.patterns?.candidatePatterns?.[0];
 
   return (
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 overflow-x-hidden">
@@ -297,7 +304,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
         </div>
       </div>
 
-      {/* Summary & Legend */}
+      {/* Summary & Legend + Format Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface/80 border border-white/10 px-4 py-2.5 text-xs font-mono">
         <div className="flex flex-wrap items-center gap-2">
           {COLUMNS.map((type) => {
@@ -312,7 +319,34 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-muted">
+        <div
+          role="group"
+          aria-label="Filter graph by match format"
+          data-testid="intelligence-format-filter"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {(["all", ...MATCH_FORMATS] as const).map((fmt) => {
+            const active = formatFilter === fmt;
+            return (
+              <button
+                key={fmt}
+                type="button"
+                data-testid={`intelligence-format-filter-${fmt}`}
+                aria-pressed={active}
+                onClick={() => setFormatFilter(fmt)}
+                className={cn(
+                  "min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-control text-sm font-mono font-bold border transition-colors cursor-pointer",
+                  active
+                    ? "bg-primary text-[var(--on-primary)] border-primary"
+                    : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
+                )}
+              >
+                {fmt === "all" ? "All" : fmt}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-muted tabular-nums">
           <span>
             {GRAPH_STRINGS.statsNodes}:{" "}
             <strong className="text-foreground">{model.nodes.length}</strong>
@@ -324,13 +358,13 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
           <span>
             {GRAPH_STRINGS.statsDrills}:{" "}
             <strong className="text-foreground">
-              {snapshot.drills?.drills?.length ?? 0}
+              {filteredSnapshot.drills?.drills?.length ?? 0}
             </strong>
           </span>
           <span>
             {GRAPH_STRINGS.statsReports}:{" "}
             <strong className="text-foreground">
-              {snapshot.struggles?.reports?.length ?? 0}
+              {filteredSnapshot.struggles?.reports?.length ?? 0}
             </strong>
           </span>
         </div>
@@ -506,7 +540,7 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
                       "px-2 py-0.5 rounded-md text-xs font-mono font-bold border",
@@ -521,6 +555,18 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                   >
                     {selectedNode.label}
                   </h2>
+                  {Array.isArray(selectedNode.formats) && selectedNode.formats.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {selectedNode.formats.map((fmt) => (
+                        <span
+                          key={fmt}
+                          className="px-1.5 py-0.5 rounded-badge text-xs font-mono font-bold bg-primary/15 text-primary border border-primary/35"
+                        >
+                          {fmt}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {(selectedNode.subtitle || selectedNode.description) && (
                   <p className="text-xs text-muted">

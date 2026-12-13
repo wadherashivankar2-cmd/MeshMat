@@ -71,7 +71,10 @@ TAXONOMY_MAPPINGS = {
     "principle_to_drill": [
         ("pri_overload_first", "drill_3v2_build"),
         ("pri_overload_first", "drill_first_phase_rondo"),
+        ("pri_overload_first", "drill_5v5_diamond_pivot"),
+        ("pri_overload_first", "drill_7v7_retreat_exit"),
         ("pri_third_man", "drill_4v3_rondo"),
+        ("pri_third_man", "drill_9v9_third_man_wide"),
         ("pri_rest_defense", "drill_rest_def_counter"),
         ("pri_rest_defense", "drill_counter_press_3s"),
         ("pri_touchline_trap", "drill_touchline_press"),
@@ -171,6 +174,7 @@ def seed_database(client: Optional[RelateClient] = None, db_path: Optional[str] 
             "teamId": pattern["teamId"],
             "name": pattern["name"],
             "description": pattern["description"],
+            "formats": pattern.get("formats", ["11v11"]),
         })
 
     # 5. Tactical Adjustments
@@ -204,6 +208,7 @@ def seed_database(client: Optional[RelateClient] = None, db_path: Optional[str] 
             "setup": drill["setup"],
             "coachingPoints": drill.get("coachingPoints", []),
             "durationMinutes": drill.get("durationMinutes", 20),
+            "formats": drill.get("formats", ["11v11"]),
         })
 
     # 8. Struggle Reports & Player/Symptom Links
@@ -316,7 +321,7 @@ def main():
     print(f"Total Relationships: {stats_second['total_relationships']}")
 
     # Pattern check
-    client = RelateClient(db_path=args.db_path)
+    client = get_relate_client(db_path=args.db_path)
     patterns = client.execute(queries.DETECT_TEAM_PATTERNS, {"teamId": "team_demo"})
     print(f"\n[*] Detected Patterns: {len(patterns)}")
     for p in patterns:

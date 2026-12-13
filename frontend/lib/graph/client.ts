@@ -1,5 +1,6 @@
 import snapshotJson from "./snapshot.json";
 import type { GraphNodeType } from "./strings";
+import type { MatchFormat } from "@/lib/formats";
 
 export interface GraphHop {
   player_id: string;
@@ -26,6 +27,7 @@ export interface GraphHop {
   drill_title: string;
   drill_setup?: string;
   drill_duration?: number;
+  drill_formats?: string[];
 }
 
 export interface EvidenceReport {
@@ -73,7 +75,7 @@ export interface GraphSnapshot {
     cypherQuery?: string | null;
   };
   drills: {
-    drills?: Array<{ id?: string; title?: string; duration?: number }>;
+    drills?: Array<{ id?: string; title?: string; duration?: number; durationMinutes?: number; formats?: string[] }>;
     total?: number;
   };
   struggles: {
@@ -94,6 +96,7 @@ export interface GraphNode {
   label: string;
   subtitle?: string;
   description?: string;
+  formats?: string[];
   column: number;
 }
 
@@ -248,6 +251,33 @@ export async function loadGraphSnapshot(
   }
 }
 
+export function filterGraphSnapshotByFormat(
+  snapshot: GraphSnapshot,
+  format: MatchFormat | "all"
+): GraphSnapshot {
+  if (format === "all") return snapshot;
+  const hops = (snapshot.path?.hops ?? []).filter((h) => {
+    const fmts = Array.isArray(h.drill_formats) && h.drill_formats.length > 0 ? h.drill_formats : ["11v11"];
+    return fmts.includes(format);
+  });
+  const drillsList = (snapshot.drills?.drills ?? []).filter((d) => {
+    const fmts = Array.isArray(d.formats) && d.formats.length > 0 ? d.formats : ["11v11"];
+    return fmts.includes(format);
+  });
+  return {
+    ...snapshot,
+    path: {
+      ...snapshot.path,
+      hops,
+    },
+    drills: {
+      ...snapshot.drills,
+      drills: drillsList,
+      total: drillsList.length,
+    },
+  };
+}
+
 export function buildGraphModel(snapshot: GraphSnapshot): GraphViewModel {
   const nodesByKey: Record<string, GraphNode> = {};
   const edgesByKey: Record<string, GraphEdge> = {};
@@ -334,6 +364,7 @@ export function buildGraphModel(snapshot: GraphSnapshot): GraphViewModel {
       label: h.drill_title,
       description: h.drill_setup,
       subtitle: h.drill_duration ? `${h.drill_duration} min` : undefined,
+      formats: h.drill_formats ?? ["11v11"],
       column: 6,
     });
 

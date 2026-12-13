@@ -77,6 +77,12 @@ import {
   RangnickAdvisorResponse,
 } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
+import { getFormatConfig, getFormatFormationById, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
+import {
+  applyFormatPassCalibration,
+  applyFormatShotCalibration,
+  getFormatOpponents,
+} from "@/lib/simulate/format-engine";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -391,7 +397,54 @@ interface SequenceStep {
 
 const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-const SimPitchMarkings = memo(function SimPitchMarkings() {
+const SimPitchMarkings = memo(function SimPitchMarkings({ format = "11v11" }: { format?: MatchFormat }) {
+  if (format === "5v5") {
+    return (
+      <>
+        <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="8" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+        {/* 5v5 Futsal D-shaped penalty arcs */}
+        <path d="M 4 28 A 14 22 0 0 1 4 72" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <path d="M 96 28 A 14 22 0 0 0 96 72" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="17" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+        <circle cx="83" cy="50" r="0.5" fill="rgba(255,255,255,0.7)" />
+      </>
+    );
+  }
+  if (format === "7v7") {
+    return (
+      <>
+        <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="9" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+        <rect x="4" y="26" width="14" height="48" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <rect x="82" y="26" width="14" height="48" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        {/* Retreat lines */}
+        <line x1="27" y1="4" x2="27" y2="96" stroke="rgba(255,255,255,0.3)" strokeWidth="0.3" strokeDasharray="1.5 1.5" />
+        <line x1="73" y1="4" x2="73" y2="96" stroke="rgba(255,255,255,0.3)" strokeWidth="0.3" strokeDasharray="1.5 1.5" />
+      </>
+    );
+  }
+  if (format === "9v9") {
+    return (
+      <>
+        <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <line x1="50" y1="4" x2="50" y2="96" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="9.5" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="0.6" fill="rgba(255,255,255,0.7)" />
+        <rect x="4" y="24" width="15" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <rect x="4" y="37" width="5" height="26" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <rect x="81" y="24" width="15" height="52" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        <rect x="91" y="37" width="5" height="26" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
+        {/* Final-third offside lines */}
+        <line x1="34.7" y1="4" x2="34.7" y2="96" stroke="rgba(255,255,255,0.3)" strokeWidth="0.3" strokeDasharray="1.5 1.5" />
+        <line x1="65.3" y1="4" x2="65.3" y2="96" stroke="rgba(255,255,255,0.3)" strokeWidth="0.3" strokeDasharray="1.5 1.5" />
+      </>
+    );
+  }
   return (
     <>
       <rect x="4" y="4" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.4" />
@@ -512,6 +565,7 @@ export default function SimulatePage() {
     setLanguage: setUserLanguage,
     playstyle,
     setPlaystyle,
+    matchFormat: storeMatchFormat,
     t,
   } = useAppStore();
 
@@ -625,6 +679,12 @@ export default function SimulatePage() {
   const laneTooltipRef = useRef<HTMLDivElement>(null);
   const [laneTooltipPos, setLaneTooltipPos] = useState<{ left: number; top: number } | null>(null);
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
+  const activeMatchFormat: MatchFormat = useMemo(() => {
+    if (isDemoMode) return "11v11";
+    const storedFmt = isHydrated ? getStoredSquad()?.format : undefined;
+    return normalizeMatchFormat(storedFmt || session?.team?.format || storeMatchFormat || "11v11");
+  }, [isDemoMode, isHydrated, session?.team?.format, storeMatchFormat]);
+  const activeFormatCfg = useMemo(() => getFormatConfig(activeMatchFormat), [activeMatchFormat]);
   const [firstVisitHintDismissed, setFirstVisitHintDismissed] = useState<boolean>(true);
   useIsoLayout(() => {
     setIsHydrated(true);
@@ -1037,15 +1097,15 @@ export default function SimulatePage() {
       const h = el.clientHeight;
       if (w <= 0) return;
       if (isPortrait) {
-        // Mobile portrait (< 640px): fill 100% of available width with exact 68:105 aspect ratio
+        const pRatio = activeFormatCfg.pitchWidthM / activeFormatCfg.pitchLengthM;
         setSimPitchSize({
           width: Math.floor(w),
-          height: Math.floor(w / (68 / 105)),
+          height: Math.floor(w / pRatio),
         });
         return;
       }
       if (h <= 0) return;
-      const ratio = 105 / 68;
+      const ratio = activeFormatCfg.pitchLengthM / activeFormatCfg.pitchWidthM;
       if (w / h > ratio) {
         setSimPitchSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
       } else {
@@ -1056,7 +1116,7 @@ export default function SimulatePage() {
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loading, steps.length, isPortrait, controlPanelCollapsed, isReplayMode, firstVisitHintDismissed]);
+  }, [loading, steps.length, isPortrait, controlPanelCollapsed, isReplayMode, firstVisitHintDismissed, activeFormatCfg.pitchLengthM, activeFormatCfg.pitchWidthM]);
 
   // Video-style Replay Playback Loop (re-uses stored 22-player & ball snapshots; never re-runs engine)
   useEffect(() => {
@@ -1649,25 +1709,35 @@ export default function SimulatePage() {
         }))
         : [];
 
-    // Ensure balanced 11v11: fill remaining home formation slots cleanly if < 11 players are placed
-    const fallbackFormationSlots = [
-      { id: "sim_gk", label: "GK", number: 1, x: 10, y: 50 },
-      { id: "sim_lb", label: "LB", number: 3, x: 28, y: 18 },
-      { id: "sim_lcb", label: "CB", number: 4, x: 24, y: 38 },
-      { id: "sim_rcb", label: "CB", number: 5, x: 24, y: 62 },
-      { id: "sim_rb", label: "RB", number: 2, x: 28, y: 82 },
-      { id: "sim_dm", label: "DM", number: 6, x: 42, y: 50 },
-      { id: "sim_lcm", label: "CM", number: 8, x: 56, y: 36 },
-      { id: "sim_rcm", label: "CM", number: 10, x: 56, y: 64 },
-      { id: "sim_lw", label: "LW", number: 11, x: 72, y: 18 },
-      { id: "sim_rw", label: "RW", number: 7, x: 72, y: 82 },
-      { id: "sim_st", label: "ST", number: 9, x: 82, y: 50 },
-    ];
-    const basePlayers = [...rawBase];
-    if (basePlayers.length < 11) {
+    const targetCount = activeFormatCfg.playerCount;
+    const formatDefaultForm = getFormatFormationById(activeMatchFormat, stored?.formationId);
+    const fallbackFormationSlots =
+      activeMatchFormat === "11v11"
+        ? [
+          { id: "sim_gk", label: "GK", number: 1, x: 10, y: 50 },
+          { id: "sim_lb", label: "LB", number: 3, x: 28, y: 18 },
+          { id: "sim_lcb", label: "CB", number: 4, x: 24, y: 38 },
+          { id: "sim_rcb", label: "CB", number: 5, x: 24, y: 62 },
+          { id: "sim_rb", label: "RB", number: 2, x: 28, y: 82 },
+          { id: "sim_dm", label: "DM", number: 6, x: 42, y: 50 },
+          { id: "sim_lcm", label: "CM", number: 8, x: 56, y: 36 },
+          { id: "sim_rcm", label: "CM", number: 10, x: 56, y: 64 },
+          { id: "sim_lw", label: "LW", number: 11, x: 72, y: 18 },
+          { id: "sim_rw", label: "RW", number: 7, x: 72, y: 82 },
+          { id: "sim_st", label: "ST", number: 9, x: 82, y: 50 },
+        ]
+        : formatDefaultForm.slots.map((s, idx) => ({
+          id: `sim_${s.id}`,
+          label: s.label,
+          number: idx + 1,
+          x: s.x,
+          y: s.y,
+        }));
+    const basePlayers = rawBase.slice(0, targetCount);
+    if (basePlayers.length < targetCount) {
       const usedNumbers = new Set(basePlayers.map((p) => p.number));
       for (const slot of fallbackFormationSlots) {
-        if (basePlayers.length >= 11) break;
+        if (basePlayers.length >= targetCount) break;
         const alreadyNear = basePlayers.some((p) => Math.hypot(p.x - slot.x, p.y - slot.y) < 8);
         if (alreadyNear) continue;
         let num = slot.number;
@@ -1718,7 +1788,7 @@ export default function SimulatePage() {
     }
 
     return stepPlayers || [];
-  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty, isHydrated, isDemoMode]);
+  }, [interactiveStep?.userPlayers, currentStep?.userPlayers, isSquadEmpty, isHydrated, isDemoMode, activeFormatCfg.playerCount, activeMatchFormat]);
 
   const opponentPlayers = useMemo(() => {
     const base =
@@ -1726,14 +1796,14 @@ export default function SimulatePage() {
         ? interactiveStep.opponentPlayers
         : currentStep?.opponentPlayers && currentStep.opponentPlayers.length > 0
           ? currentStep.opponentPlayers
-          : getOpponent11(opponentShape);
+          : getFormatOpponents(activeMatchFormat, opponentShape);
     if (!gkSaveTarget) return base;
     return base.map((opp, idx) =>
       idx === 0 || opp.position === "GK"
         ? { ...opp, x: gkSaveTarget.x, y: gkSaveTarget.y }
         : opp
     );
-  }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape, gkSaveTarget]);
+  }, [interactiveStep?.opponentPlayers, currentStep?.opponentPlayers, opponentShape, gkSaveTarget, activeMatchFormat]);
 
   const scenarioAdjusted = useMemo(() => {
     const holderId =
@@ -1841,7 +1911,7 @@ export default function SimulatePage() {
     });
   }, [showZones, ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, userSlotAnchorsPct]);
 
-  // Shot eligibility & engine evaluation (evaluateShot)
+  // Shot eligibility & engine evaluation (evaluateShot + format xG distance decay)
   const shotMetrics = useMemo(() => {
     if (!ballHolder || effectiveUserPlayers.length < 2 || effectiveOpponentPlayers.length < 1) return null;
     const res = evaluateSimulateShot({
@@ -1855,16 +1925,25 @@ export default function SimulatePage() {
       isFreeKick: scenarioMode === "free_kick",
       slotAnchors: userSlotAnchorsPct,
     });
-    if (!res.value.evaluation.unlocked) return null;
+    const calibrated = applyFormatShotCalibration(
+      res.value.evaluation,
+      ballHolder,
+      activeMatchFormat
+    );
+    if (!calibrated.evaluation.unlocked) return null;
+    const finalChance =
+      activeMatchFormat === "11v11"
+        ? res.value.chancePct
+        : Math.min(99, Math.round(calibrated.evaluation.successProbability * 100));
     return {
-      chance: res.value.chancePct,
+      chance: finalChance,
       expectedValue: res.value.expectedValue,
-      evaluation: res.value.evaluation,
+      evaluation: calibrated.evaluation,
       blockers: res.value.blockers,
-      reasons: res.value.evaluation.reasons,
-      riskTier: res.value.evaluation.riskTier,
+      reasons: calibrated.evaluation.reasons,
+      riskTier: calibrated.evaluation.riskTier,
     };
-  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, playstyle, scenarioMode, userSlotAnchorsPct]);
+  }, [ballHolder, effectiveUserPlayers, effectiveOpponentPlayers, opponentStrength, playstyle, scenarioMode, userSlotAnchorsPct, activeMatchFormat]);
 
   const handleTakeShot = useCallback(() => {
     if (isReplayMode || !ballHolder || !shotMetrics || isShooting || isPlayEnded) return;
@@ -1894,7 +1973,23 @@ export default function SimulatePage() {
       slotAnchors: userSlotAnchorsPct,
     });
 
-    const { outcome, chancePct, blocker, roll } = res;
+    const calibratedShot = applyFormatShotCalibration(res.evaluation, ballHolder, activeMatchFormat);
+    const calibratedChancePct =
+      activeMatchFormat === "11v11"
+        ? res.chancePct
+        : Math.min(99, Math.round(calibratedShot.evaluation.successProbability * 100));
+    const outcome =
+      activeMatchFormat === "11v11"
+        ? res.outcome
+        : calibratedShot.evaluation.successProbability >= 0.4 || calibratedChancePct >= 40
+          ? "goal"
+          : res.roll < calibratedShot.evaluation.successProbability
+            ? "goal"
+            : res.outcome === "goal"
+              ? "saved"
+              : res.outcome;
+    const chancePct = calibratedChancePct;
+    const { blocker, roll } = res;
     const targetGoalY = 47 + (Math.floor(roll * 7) - 3) * 0.8;
     let targetCoords = { x: 99.5, y: targetGoalY };
 
@@ -2286,6 +2381,26 @@ export default function SimulatePage() {
 
     const evalMs = typeof performance !== "undefined" ? performance.now() - t0 : 0;
 
+    if (activeMatchFormat !== "11v11") {
+      const holderSnap = settledSnapshot.userPlayers.find((u) => u.id === settledSnapshot.ballHolderId);
+      if (holderSnap) {
+        lanes = lanes.map((item) => {
+          const recvSnap = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
+          if (!recvSnap) return item;
+          return {
+            ...item,
+            evaluation: applyFormatPassCalibration(
+              item.evaluation,
+              holderSnap,
+              recvSnap,
+              settledSnapshot.opponentPlayers,
+              activeMatchFormat
+            ),
+          };
+        });
+      }
+    }
+
     const details = new Map<string, { riskTier: RiskTier; reasons: ReasonFactor[]; targetName: string; expectedValue?: number; passType?: string }>();
     const pathways: TacticalPathway[] = lanes.map((item) => {
       const target = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
@@ -2405,6 +2520,27 @@ export default function SimulatePage() {
         });
       }
     }
+    if (activeMatchFormat !== "11v11") {
+      const holderUser = effectiveUserPlayers.find((u) => u.id === fromId);
+      if (holderUser) {
+        evaluated.forEach((opt, tid) => {
+          const recvUser = effectiveUserPlayers.find((u) => u.id === tid);
+          if (!recvUser) return;
+          const cal = applyFormatPassCalibration(
+            opt.evaluation,
+            holderUser,
+            recvUser,
+            effectiveOpponentPlayers,
+            activeMatchFormat
+          );
+          evaluated.set(tid, {
+            ...opt,
+            evaluation: cal,
+            chancePct: Math.round(cal.successProbability * 100),
+          });
+        });
+      }
+    }
     return evaluated;
   }, [
     isDraggingBall,
@@ -2417,13 +2553,13 @@ export default function SimulatePage() {
     squadFormationId,
     opponentStrength,
     playstyle,
-    playstyle,
     passRisk,
     tempo,
     passTypeMode,
     scenarioMode,
     userSlotAnchorsPct,
     activePathways,
+    activeMatchFormat,
   ]);
 
   const activeTooltipLaneId = pinnedLaneId ?? hoveredLaneId;
@@ -3072,7 +3208,7 @@ export default function SimulatePage() {
       undoStackRef.current = nextUndoStack;
       setUndoStack(nextUndoStack);
 
-      const resolvedValue = resolvePassAttempt({
+      const rawResolved = resolvePassAttempt({
         userPlayers: activeUserPlayers,
         opponentPlayers,
         fromId,
@@ -3089,6 +3225,27 @@ export default function SimulatePage() {
         scenarioMode,
         slotAnchors: userSlotAnchorsPct,
       }).value;
+
+      const pFromPre = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
+      const pToCheck = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
+      const calibratedPassEval =
+        activeMatchFormat === "11v11"
+          ? rawResolved.evaluation
+          : applyFormatPassCalibration(
+              rawResolved.evaluation,
+              pFromPre,
+              pToCheck,
+              opponentPlayers,
+              activeMatchFormat
+            );
+      const resolvedValue =
+        activeMatchFormat === "11v11"
+          ? rawResolved
+          : {
+              ...rawResolved,
+              evaluation: calibratedPassEval,
+              success: rawResolved.roll < calibratedPassEval.successProbability,
+            };
 
       const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
       const pToPre = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
@@ -4246,6 +4403,7 @@ export default function SimulatePage() {
             >
               <div
                 data-testid="sim-pitch"
+                data-match-format={activeMatchFormat}
                 data-goal-pulse={goalPulse ? "true" : "false"}
                 data-last-pass-mode={sequenceHistory[sequenceHistory.length - 1]?.passMode ?? ""}
                 data-last-pass-target={sequenceHistory[sequenceHistory.length - 1]?.toPlayer?.id ?? ""}
@@ -4319,7 +4477,7 @@ export default function SimulatePage() {
 
                   {/* Pitch Border */}
                   <g transform={isPortrait ? "translate(0, 100) rotate(-90)" : undefined}>
-                    <SimPitchMarkings />
+                    <SimPitchMarkings format={activeMatchFormat} />
 
                     {/* Own-Team Dynamic Home Zones Overlay (toggled by Show zones) */}
                     {showZones && dynamicZonesOverlay.length > 0 && (
@@ -5342,7 +5500,10 @@ export default function SimulatePage() {
                       style={{
                         left: `${displayPos.x}%`,
                         top: `${displayPos.y}%`,
-                        transform: "translate3d(-50%, -50%, 0)",
+                        transform:
+                          activeFormatCfg.tokenScale !== 1
+                            ? `translate3d(-50%, -50%, 0) scale(${activeFormatCfg.tokenScale})`
+                            : "translate3d(-50%, -50%, 0)",
                         transition: prefersReducedMotion
                           ? "none"
                           : "left 600ms cubic-bezier(0.4, 0, 0.2, 1), top 600ms cubic-bezier(0.4, 0, 0.2, 1)",
@@ -5446,7 +5607,10 @@ export default function SimulatePage() {
                         style={{
                           left: `${oppDisplayPos.x}%`,
                           top: `${oppDisplayPos.y}%`,
-                          transform: "translate3d(-50%, -50%, 0)",
+                          transform:
+                          activeFormatCfg.tokenScale !== 1
+                            ? `translate3d(-50%, -50%, 0) scale(${activeFormatCfg.tokenScale})`
+                            : "translate3d(-50%, -50%, 0)",
                           transition: prefersReducedMotion
                             ? "none"
                             : "left 600ms cubic-bezier(0.4, 0, 0.2, 1), top 600ms cubic-bezier(0.4, 0, 0.2, 1)",

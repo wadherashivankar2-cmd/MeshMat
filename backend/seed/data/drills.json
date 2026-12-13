@@ -8,7 +8,8 @@
       "Commit pressing forward before passing",
       "Firm pass into front foot"
     ],
-    "durationMinutes": 15
+    "durationMinutes": 15,
+    "formats": ["5v5", "7v7", "9v9", "11v11"]
   },
   {
     "id": "drill_4v3_rondo",
@@ -19,7 +20,8 @@
       "One-touch bounce passes",
       "Quick vertical scan before receiving"
     ],
-    "durationMinutes": 20
+    "durationMinutes": 20,
+    "formats": ["7v7", "9v9", "11v11"]
   },
   {
     "id": "drill_switch_play",
@@ -30,7 +32,8 @@
       "Driven flighted pass to opposite winger",
       "Timing of winger overlapping run"
     ],
-    "durationMinutes": 20
+    "durationMinutes": 20,
+    "formats": ["9v9", "11v11"]
   },
   {
     "id": "drill_touchline_press",
@@ -41,7 +44,8 @@
       "Trigger press as ball travels wide",
       "Near-side full support lock"
     ],
-    "durationMinutes": 15
+    "durationMinutes": 15,
+    "formats": ["7v7", "9v9", "11v11"]
   },
   {
     "id": "drill_box_delivery",
@@ -52,7 +56,8 @@
       "Near post dart to clear space",
       "Cutback zone composure"
     ],
-    "durationMinutes": 20
+    "durationMinutes": 20,
+    "formats": ["9v9", "11v11"]
   },
   {
     "id": "drill_rest_def_counter",
@@ -63,7 +68,8 @@
       "Immediate counter-press within 5s",
       "Drop depth on uncontested ball"
     ],
-    "durationMinutes": 25
+    "durationMinutes": 25,
+    "formats": ["9v9", "11v11"]
   },
   {
     "id": "drill_shadow_switch",
@@ -74,7 +80,8 @@
       "Scan far side early",
       "Weight of long pass"
     ],
-    "durationMinutes": 15
+    "durationMinutes": 15,
+    "formats": ["11v11"]
   },
   {
     "id": "drill_false9_link",
@@ -85,7 +92,8 @@
       "One touch set for runner",
       "Winger blind-side diagonal run"
     ],
-    "durationMinutes": 20
+    "durationMinutes": 20,
+    "formats": ["7v7", "9v9", "11v11"]
   },
   {
     "id": "drill_first_phase_rondo",
@@ -96,7 +104,8 @@
       "Patience until pressing line commits",
       "Break first line firmly"
     ],
-    "durationMinutes": 15
+    "durationMinutes": 15,
+    "formats": ["5v5", "7v7", "11v11"]
   },
   {
     "id": "drill_midblock_slide",
@@ -107,7 +116,8 @@
       "Collective shift as unit",
       "No ball allowed between lines"
     ],
-    "durationMinutes": 20
+    "durationMinutes": 20,
+    "formats": ["9v9", "11v11"]
   },
   {
     "id": "drill_counter_press_3s",
@@ -118,6 +128,43 @@
       "Close nearest passing option",
       "Win back within 3 seconds"
     ],
-    "durationMinutes": 15
+    "durationMinutes": 15,
+    "formats": ["5v5", "7v7", "9v9"]
+  },
+  {
+    "id": "drill_5v5_diamond_pivot",
+    "title": "5v5 GK Sweeper-Pivot Rotation",
+    "setup": "25x40m court with GK stepping to halfway + Fixo/Ala/Pivo diamond",
+    "coachingPoints": [
+      "GK joins as fifth outfield outlet to break 2-player press",
+      "Ala rotates behind Pivo wall pass within 2 touches",
+      "Shot window triggered inside 16m arc"
+    ],
+    "durationMinutes": 15,
+    "formats": ["5v5"]
+  },
+  {
+    "id": "drill_7v7_retreat_exit",
+    "title": "7v7 Retreat-Line CB Outlet",
+    "setup": "40x60m pitch with 25% retreat line and 2 CBs + GK vs 2 pressers",
+    "coachingPoints": [
+      "GK distributes wide to split CBs before retreat line breaks",
+      "Central #6 checks away to open vertical seam to #9",
+      "Reset to GK safely when wide lane closes"
+    ],
+    "durationMinutes": 20,
+    "formats": ["7v7"]
+  },
+  {
+    "id": "drill_9v9_third_man_wide",
+    "title": "9v9 Final-Third Diagonal Overload",
+    "setup": "55x75m pitch with final-third offside line and 3-2-3 shape",
+    "coachingPoints": [
+      "Time winger run behind final-third offside line",
+      "Double pivot staggers depth for third-man release",
+      "Strike within 26m effective zone"
+    ],
+    "durationMinutes": 20,
+    "formats": ["9v9"]
   }
 ]

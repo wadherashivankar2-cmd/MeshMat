@@ -1,5 +1,6 @@
 import { deriveAttributes, type AttributeMap } from "@/lib/engine";
 import { FORMATIONS, type Formation, type FormationSlot } from "@/lib/formations";
+import { getFormatConfig, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import type { PlayerRosterItem } from "@/lib/api";
 
 export interface FormationRecommendation {
@@ -41,6 +42,17 @@ const LINE_FAMILY: Record<string, string> = {
   LST: "FWD",
   RST: "FWD",
   CF: "FWD",
+  FIXO: "DEF_C",
+  CD: "DEF_C",
+  LD: "DEF_W",
+  RD: "DEF_W",
+  ALA_L: "WIDE_M",
+  ALA_R: "WIDE_M",
+  PIVO: "FWD",
+  LF: "FWD",
+  RF: "FWD",
+  LS: "FWD",
+  RS: "FWD",
 };
 
 function normPos(pos?: string | null): string {
@@ -172,6 +184,51 @@ function buildFormationReason(
   de: boolean
 ): string {
   const id = formation.id;
+  if (id.startsWith("1-2-1")) {
+    return de
+      ? `Raute 1-2-1 nutzt Fixo-Absicherung und Pivo-Wandspiel (${metrics.avgPassing} Passspiel).`
+      : `1-2-1 Diamond pairs Fixo build-up (${metrics.avgPassing} passing) with wide Ala rotations around a target Pivo.`;
+  }
+  if (id.startsWith("2-2")) {
+    return de
+      ? `2-2 Box bietet symmetrische Passdreiecke (${metrics.avgPassing} Passspiel) für schnelles Umschalten.`
+      : `2-2 Box creates clean rotation triangles (${metrics.avgPassing} passing) and balanced 5v5 transitions.`;
+  }
+  if (id.startsWith("3-1")) {
+    return de
+      ? `3-1 Block sichert die Restverteidigung (${metrics.avgDefending}) vor einem klaren Pivo.`
+      : `3-1 Low Block anchors deep defending (${metrics.avgDefending}) behind a direct Pivo outlet.`;
+  }
+  if (id.startsWith("2-3-1")) {
+    return de
+      ? `2-3-1 Standard verbindet Zweier-Aufbau mit breitem Dreier-Mittelfeld (${metrics.avgPassing} Passspiel).`
+      : `2-3-1 Standard balances twin CB distribution (${metrics.avgPassing} passing) with a 3-player midfield wave.`;
+  }
+  if (id.startsWith("3-2-1")) {
+    return de
+      ? `3-2-1 Kompakt stärkt das Zentrum (${metrics.avgDefending} Abwehr) hinter der Spitze.`
+      : `3-2-1 Compact reinforces a three-defender base (${metrics.avgDefending} defence) with twin pivots.`;
+  }
+  if (id.startsWith("2-1-2-1")) {
+    return de
+      ? `2-1-2-1 Raute öffnet Halbräume (${metrics.avgPassing} Passspiel) mit tiefem Sechser.`
+      : `2-1-2-1 Diamond unlocks half-space combinations (${metrics.avgPassing} passing) ahead of a holding CDM.`;
+  }
+  if (id.startsWith("3-2-3")) {
+    return de
+      ? `3-2-3 Hybrid kombiniert Dreierkette mit Flügelbreite (${metrics.avgPace} Tempo).`
+      : `3-2-3 Hybrid pairs a back-three build-up with wide wingers (${metrics.avgPace} pace) in 9v9.`;
+  }
+  if (id.startsWith("3-3-2")) {
+    return de
+      ? `3-3-2 Kontrolle dominiert das Mittelfeld (${metrics.avgPassing} Passspiel) vor zwei Spitzen.`
+      : `3-3-2 Control gives central midfield superiority (${metrics.avgPassing} passing) behind twin strikers.`;
+  }
+  if (id.startsWith("2-4-2")) {
+    return de
+      ? `2-4-2 Pressing nutzt hohes Tempo (${metrics.avgPace}) für frühe Ballgewinne.`
+      : `2-4-2 High Press pushes four midfielders high (${metrics.avgPace} pace) to trap build-up early.`;
+  }
   if (id.startsWith("3-5-2")) {
     return de
       ? `${metrics.cbCount} starke Innenverteidiger + ${metrics.strikerCount} Spitzen mit hohem Tempo (${metrics.avgPace}) machen 3-5-2 ideal für Flügel-Überzahl.`
@@ -213,9 +270,13 @@ function buildFormationReason(
  */
 export function recommendBestFormation(
   players: PlayerRosterItem[],
-  language?: string | null
+  language?: string | null,
+  format?: MatchFormat | string | null
 ): FormationRecommendation | null {
-  if (players.length < 11) return null;
+  const fmt = normalizeMatchFormat(format);
+  const fmtCfg = getFormatConfig(fmt);
+  const requiredCount = fmt === "11v11" ? 11 : fmtCfg.playerCount;
+  if (players.length < requiredCount) return null;
 
   const de = isGerman(language);
   const profiles = players.map((p) => ({
@@ -224,10 +285,10 @@ export function recommendBestFormation(
     attrs: deriveAttributes(p).value.attributes,
   }));
 
-  const cbCount = profiles.filter((x) => ["CB", "LCB", "RCB"].includes(x.pos)).length;
-  const strikerCount = profiles.filter((x) => ["ST", "CF", "LST", "RST"].includes(x.pos)).length;
-  const wideCount = profiles.filter((x) => ["LW", "RW", "LM", "RM"].includes(x.pos)).length;
-  const amCount = profiles.filter((x) => ["AM", "CAM"].includes(x.pos)).length;
+  const cbCount = profiles.filter((x) => ["CB", "LCB", "RCB", "FIXO", "CD"].includes(x.pos)).length;
+  const strikerCount = profiles.filter((x) => ["ST", "CF", "LST", "RST", "PIVO", "LS", "RS", "LF", "RF"].includes(x.pos)).length;
+  const wideCount = profiles.filter((x) => ["LW", "RW", "LM", "RM", "ALA_L", "ALA_R"].includes(x.pos)).length;
+  const amCount = profiles.filter((x) => ["AM", "CAM", "LAM", "RAM"].includes(x.pos)).length;
   const dmCount = profiles.filter((x) => ["DM", "CDM"].includes(x.pos)).length;
   const wbCount = profiles.filter((x) => ["LB", "RB", "LWB", "RWB"].includes(x.pos)).length;
 
@@ -253,12 +314,29 @@ export function recommendBestFormation(
     avgDefending,
   };
 
+  const candidateFormations: Formation[] =
+    fmt === "11v11"
+      ? Object.values(FORMATIONS)
+      : fmtCfg.formations.map((f) => ({
+          id: f.id,
+          name: f.name,
+          category: "4 at the back" as const,
+          description: f.description,
+          slots: f.slots.map((s) => ({
+            id: s.id,
+            label: s.label,
+            role: s.role,
+            x: s.x,
+            y: s.y,
+          })),
+        }));
+
   let best: { formation: Formation; score: number } | null = null;
 
-  for (const formation of Object.values(FORMATIONS)) {
+  for (const formation of candidateFormations) {
     const { nextAssignments } = buildOptimalXIFromRoster(formation.slots, players, {});
     const assignedEntries = Object.entries(nextAssignments);
-    if (assignedEntries.length < 11) continue;
+    if (assignedEntries.length < requiredCount) continue;
 
     let slotTotal = 0;
     for (const slot of formation.slots) {
@@ -267,7 +345,7 @@ export function recommendBestFormation(
         slotTotal += scorePlayerForSlot(assigned, slot);
       }
     }
-    const baseAvg = slotTotal / 11; // typically ~60-115
+    const baseAvg = slotTotal / requiredCount; // typically ~60-115
 
     // Tactical shape alignment bonus
     let bonus = 0;

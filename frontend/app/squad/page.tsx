@@ -5,6 +5,15 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { api, PlayerRosterItem, PlayerStatus, SlotAssignment } from "@/lib/api";
 import { FORMATIONS, DEFAULT_FORMATION_ID, FormationSlot } from "@/lib/formations";
+import {
+  getFormatConfig,
+  getFormatFormationById,
+  getFormatFormations,
+  MATCH_FORMATS,
+  normalizeMatchFormat,
+  type MatchFormat,
+} from "@/lib/formats";
+import { getFormatSeedSquad } from "@/lib/simulate/format-engine";
 import { TacticalPitch, inferTacticalRole, inferFormationName } from "@/components/squad/tactical-pitch";
 import { useAppStore } from "@/lib/app-store";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
@@ -148,9 +157,26 @@ function mapPlayersToSlotsByPosition(
 export default function SquadPage() {
   const router = useRouter();
   const { session, hydrated: authHydrated } = useAuth();
-  const { region, setCaptainId, setViceCaptainId, t, language } = useAppStore();
+  const { region, setCaptainId, setViceCaptainId, t, language, matchFormat: storeMatchFormat, setMatchFormat: setStoreMatchFormat } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
   const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  const [matchFormat, setMatchFormatState] = useState<MatchFormat>(() =>
+    normalizeMatchFormat(session?.team?.format || storeMatchFormat)
+  );
+  const formatCfg = useMemo(() => getFormatConfig(matchFormat), [matchFormat]);
+  const formatFormations = useMemo(() => {
+    if (matchFormat === "11v11") {
+      return Object.values(FORMATIONS);
+    }
+    return getFormatFormations(matchFormat).map((f) => ({
+      id: f.id,
+      name: f.name,
+      category: f.category as any,
+      description: f.description,
+      slots: f.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y })),
+    }));
+  }, [matchFormat]);
 
   const [roster, setRoster] = useState<PlayerRosterItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -390,8 +416,10 @@ export default function SquadPage() {
       fName: string,
       slots: FormationSlot[],
       assignments: Record<string, PlayerRosterItem>,
-      rosterOverride?: PlayerRosterItem[]
+      rosterOverride?: PlayerRosterItem[],
+      formatOverride?: MatchFormat
     ) => {
+      const effectiveFmt = formatOverride ?? matchFormat;
       const slotAssignments: SlotAssignment[] = slots.map((s) => ({
         slotId: s.id,
         playerId: assignments[s.id]?.id || "",
@@ -416,6 +444,7 @@ export default function SquadPage() {
           localStorage.setItem(`meshmat:squad-roster:${tId}`, JSON.stringify(effectiveRoster));
           // Shared v2 store sync
           setStoredSquad({
+            format: effectiveFmt,
             formationId: fId,
             formationName: fName,
             captainId: currentCaptain?.id || null,
@@ -447,20 +476,29 @@ export default function SquadPage() {
           setSyncing(false);
         });
     },
-    [region, roster, currentCaptain?.id, currentViceCaptain?.id]
+    [region, roster, currentCaptain?.id, currentViceCaptain?.id, matchFormat]
   );
 
   // Hydrate immediately from local squad store before first paint if available (avoids Skeleton LCP delay)
   useIsoLayout(() => {
     try {
       const storedSquad = getStoredSquad();
+      const restoredFmt = normalizeMatchFormat(
+        storedSquad?.format || session?.team?.format || storeMatchFormat
+      );
+      const restoredCfg = getFormatConfig(restoredFmt);
+      setMatchFormatState(restoredFmt);
       const storedRoster = (storedSquad?.roster || []).filter((p) => !isOldNeutralPlayer(p)) as unknown as PlayerRosterItem[];
       if (storedSquad && Array.isArray(storedSquad.players) && storedSquad.players.length > 0 && storedRoster.length > 0) {
-        const restoredFId = storedSquad.formationId || DEFAULT_FORMATION_ID;
-        const restoredFName = storedSquad.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
-        const baseSlots = (FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]).slots.map((s) => ({ ...s }));
+        const restoredFId = storedSquad.formationId || restoredCfg.defaultFormationId;
+        const fallbackForm =
+          restoredFmt === "11v11"
+            ? FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]
+            : getFormatFormationById(restoredFmt, restoredFId);
+        const restoredFName = storedSquad.formationName || fallbackForm.name || restoredFId;
+        const baseSlots = fallbackForm.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y }));
         const restoredSlots: FormationSlot[] =
-          storedSquad.players.length >= 11
+          storedSquad.players.length >= restoredCfg.playerCount
             ? storedSquad.players.map((p) => ({
               id: p.slotId || `pos_${p.number}`,
               label: p.slotLabel || p.position || "POS",
@@ -551,14 +589,22 @@ export default function SquadPage() {
           }
           : getSavedLayoutFromStorage(`${targetTeamId}_${region}`) || getSavedLayoutFromStorage(targetTeamId);
 
+      const activeFmt = normalizeMatchFormat(
+        storedSquad?.format || session?.team?.format || storeMatchFormat
+      );
+      const activeFmtCfg = getFormatConfig(activeFmt);
+
       if (localLayout && localLayout.slotAssignments && localLayout.slotAssignments.length > 0 && effectiveRoster.length > 0) {
-        const restoredFId = localLayout.formationId || DEFAULT_FORMATION_ID;
-        const restoredFName =
-          localLayout.formationName || FORMATIONS[restoredFId]?.name || restoredFId;
-        const baseSlots = (FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]).slots.map((s) => ({ ...s }));
+        const restoredFId = localLayout.formationId || activeFmtCfg.defaultFormationId;
+        const fallbackForm =
+          activeFmt === "11v11"
+            ? FORMATIONS[restoredFId] || FORMATIONS[DEFAULT_FORMATION_ID]
+            : getFormatFormationById(activeFmt, restoredFId);
+        const restoredFName = localLayout.formationName || fallbackForm.name || restoredFId;
+        const baseSlots = fallbackForm.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y }));
 
         const restoredSlots: FormationSlot[] =
-          localLayout.slotAssignments.length >= 11
+          localLayout.slotAssignments.length >= activeFmtCfg.playerCount
             ? localLayout.slotAssignments.map((sa) => ({
               id: sa.slotId,
               label: sa.label || "POS",
@@ -589,6 +635,7 @@ export default function SquadPage() {
           }
         }
 
+        setMatchFormatState(activeFmt);
         setRoster(effectiveRoster);
         setPlacedSlots(restoredSlots);
         setFormationId(restoredFId);
@@ -599,11 +646,16 @@ export default function SquadPage() {
       }
 
       // 2. Priority B: Empty start on team creation (never auto-seed without explicit Seed XI / Launch Demo XI)
-      const defaultSlots = FORMATIONS[DEFAULT_FORMATION_ID].slots.map((s) => ({ ...s }));
+      const defaultForm =
+        activeFmt === "11v11"
+          ? FORMATIONS[DEFAULT_FORMATION_ID]
+          : getFormatFormationById(activeFmt, activeFmtCfg.defaultFormationId);
+      const defaultSlots = defaultForm.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y }));
+      setMatchFormatState(activeFmt);
       setRoster(effectiveRoster);
       setPlacedSlots(defaultSlots);
-      setFormationId(DEFAULT_FORMATION_ID);
-      setFormationName(FORMATIONS[DEFAULT_FORMATION_ID].name);
+      setFormationId(defaultForm.id);
+      setFormationName(defaultForm.name);
       setPitchAssignments({});
     } catch (err: any) {
       setError(err.message || "Failed to load squad.");
@@ -612,17 +664,18 @@ export default function SquadPage() {
     }
   };
 
-  // Seed XI: ADDS seed players only into EMPTY pitch slots and bench; never removes or replaces user-placed players
+  // Seed Squad: ADDS format-exact seed players (5/7/9/11) only into EMPTY pitch slots and bench
   const handleSeedXI = () => {
     const existingIds = new Set<string>(roster.map((p) => p.id));
     Object.values(pitchAssignments).forEach((p) => {
       if (p) existingIds.add(p.id);
     });
 
-    const newStarterSeeds = SAMPLE_NEUTRAL_XI.filter((p) => !existingIds.has(p.id)).map((p) => ({
+    const seedPack = getFormatSeedSquad(matchFormat);
+    const newStarterSeeds = seedPack.starters.filter((p) => !existingIds.has(p.id)).map((p) => ({
       ...p,
     }));
-    const newBenchSeeds = SAMPLE_BENCH_RESERVES.filter((p) => !existingIds.has(p.id)).map((p) => ({
+    const newBenchSeeds = seedPack.bench.filter((p) => !existingIds.has(p.id)).map((p) => ({
       ...p,
     }));
 
@@ -649,7 +702,7 @@ export default function SquadPage() {
 
     setRoster(nextRoster);
     setPitchAssignments(nextAssignments);
-    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster, matchFormat);
     return {
       filledSlotIds: Object.keys(addedMap),
       addedBenchCount: addedRosterEntries.length,
@@ -670,8 +723,8 @@ export default function SquadPage() {
     );
     if (newlyAssignedSlotIds.length === 0) {
       setAutoBuildMessage(
-        Object.keys(pitchAssignments).length >= 11
-          ? "Starting XI is already full."
+        Object.keys(pitchAssignments).length >= formatCfg.playerCount
+          ? `Starting ${formatCfg.label} lineup is already full.`
           : "No bench players available to assign."
       );
       if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
@@ -687,7 +740,7 @@ export default function SquadPage() {
 
     setRoster(nextRoster);
     setPitchAssignments(nextAssignments);
-    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
+    persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster, matchFormat);
     setAutoBuildMessage(null);
     if (!prefersReducedMotion()) {
       void import("@/components/fx/auto-build-cursors").then(({ captureAutoBuildTargets }) => {
@@ -705,14 +758,17 @@ export default function SquadPage() {
     Object.values(pitchAssignments).forEach((p) => {
       if (p) byId.set(p.id, p);
     });
-    return recommendBestFormation(Array.from(byId.values()), language);
-  }, [roster, pitchAssignments, language]);
+    return recommendBestFormation(Array.from(byId.values()), language, matchFormat);
+  }, [roster, pitchAssignments, language, matchFormat]);
 
   const handleApplyRecommendedFormation = () => {
     if (!formationRecommendation) return;
-    const f = FORMATIONS[formationRecommendation.formationId];
+    const f =
+      matchFormat === "11v11"
+        ? FORMATIONS[formationRecommendation.formationId]
+        : getFormatFormationById(matchFormat, formationRecommendation.formationId);
     if (!f) return;
-    const newSlots = f.slots.map((s) => ({ ...s }));
+    const newSlots = f.slots.map((s) => ({ id: s.id, label: s.label, role: s.role, x: s.x, y: s.y }));
     const byId = new Map<string, PlayerRosterItem>();
     roster.forEach((p) => byId.set(p.id, p));
     Object.values(pitchAssignments).forEach((p) => {
@@ -731,7 +787,49 @@ export default function SquadPage() {
     setPlacedSlots(newSlots);
     setPitchAssignments(nextAssignments);
     setRoster(nextRoster);
-    persistSquadLayout(currentTeamId, f.id, f.name, newSlots, nextAssignments, nextRoster);
+    persistSquadLayout(currentTeamId, f.id, f.name, newSlots, nextAssignments, nextRoster, matchFormat);
+  };
+
+  const handleFormatSwitch = (nextFmtRaw: string) => {
+    const nextFmt = normalizeMatchFormat(nextFmtRaw);
+    if (nextFmt === matchFormat) return;
+    const nextCfg = getFormatConfig(nextFmt);
+    const defaultForm =
+      nextFmt === "11v11"
+        ? FORMATIONS[DEFAULT_FORMATION_ID]
+        : getFormatFormationById(nextFmt, nextCfg.defaultFormationId);
+    const newSlots: FormationSlot[] = defaultForm.slots.map((s) => ({
+      id: s.id,
+      label: s.label,
+      role: s.role,
+      x: s.x,
+      y: s.y,
+    }));
+
+    const byId = new Map<string, PlayerRosterItem>();
+    roster.forEach((p) => byId.set(p.id, p));
+    Object.values(pitchAssignments).forEach((p) => {
+      if (p) byId.set(p.id, p);
+    });
+    const allPlayers = Array.from(byId.values());
+    const { nextAssignments } =
+      allPlayers.length > 0
+        ? buildOptimalXIFromRoster(newSlots, allPlayers, {})
+        : { nextAssignments: {} as Record<string, PlayerRosterItem> };
+    const assignedIds = new Set(Object.values(nextAssignments).map((p) => p.id));
+    const nextRoster = allPlayers.map((p) => ({
+      ...p,
+      status: (assignedIds.has(p.id) ? "starter" : "bench") as PlayerStatus,
+    }));
+
+    setMatchFormatState(nextFmt);
+    setStoreMatchFormat(nextFmt);
+    setFormationId(defaultForm.id);
+    setFormationName(defaultForm.name);
+    setPlacedSlots(newSlots);
+    setPitchAssignments(nextAssignments);
+    setRoster(nextRoster);
+    persistSquadLayout(currentTeamId, defaultForm.id, defaultForm.name, newSlots, nextAssignments, nextRoster, nextFmt);
   };
 
   const handleAutoBuild = () => {
@@ -763,7 +861,10 @@ export default function SquadPage() {
 
   // Handle formation preset selection: re-slot current fielded players by position
   const handleFormationSelect = (newFormationId: string, newSlots: FormationSlot[]) => {
-    const fName = FORMATIONS[newFormationId]?.name || newFormationId;
+    const fName =
+      formatFormations.find((f) => f.id === newFormationId)?.name ||
+      FORMATIONS[newFormationId]?.name ||
+      newFormationId;
     setFormationId(newFormationId);
     setFormationName(fName);
     setPlacedSlots(newSlots);
@@ -775,7 +876,7 @@ export default function SquadPage() {
         : {};
 
     setPitchAssignments(nextAssignments);
-    persistSquadLayout(currentTeamId, newFormationId, fName, newSlots, nextAssignments);
+    persistSquadLayout(currentTeamId, newFormationId, fName, newSlots, nextAssignments, undefined, matchFormat);
   };
 
   // Handle free-form drag coordinate change of pitch slots
@@ -1427,6 +1528,7 @@ export default function SquadPage() {
             selectedSlotId={selectedSlotId}
             formationId={formationId}
             placedSlots={placedSlots}
+            matchFormat={matchFormat}
             dynamicFormationName={formationName}
             onFormationSelect={handleFormationSelect}
             onSlotsChange={handleSlotsChange}
@@ -1455,13 +1557,37 @@ export default function SquadPage() {
                 <p className="text-sm text-muted">{t["squad.formationLineup"] || "Formation & Lineup"}</p>
               </div>
               <span className={cn(
-                "text-xs font-mono font-bold px-2.5 py-1 rounded-badge border",
-                Object.keys(pitchAssignments).length === 11
+                "text-xs font-mono tabular-nums font-bold px-2.5 py-1 rounded-badge border",
+                Object.keys(pitchAssignments).length === formatCfg.playerCount
                   ? "bg-surface-2 text-primary border-primary/40"
                   : "bg-surface-2 text-muted border-border"
               )}>
-                {Object.keys(pitchAssignments).length}/11 {t["squad.fielded"] || "Fielded"}
+                {Object.keys(pitchAssignments).length}/{formatCfg.playerCount} {t["squad.fielded"] || "Fielded"}
               </span>
+            </div>
+
+            {/* Match Format Switcher */}
+            <div className="space-y-1.5">
+              <label htmlFor="squad-format-select" className="text-sm font-semibold text-muted">
+                Match Format
+              </label>
+              <select
+                id="squad-format-select"
+                data-testid="squad-format-select"
+                aria-label="Match Format"
+                value={matchFormat}
+                onChange={(e) => handleFormatSwitch(e.target.value)}
+                className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+              >
+                {MATCH_FORMATS.map((fmt) => {
+                  const cfg = getFormatConfig(fmt);
+                  return (
+                    <option key={fmt} value={fmt} className="bg-surface-2 text-foreground py-1">
+                      {cfg.label} ({cfg.subtitle} • {cfg.pitchWidthM}×{cfg.pitchLengthM}m)
+                    </option>
+                  );
+                })}
+              </select>
             </div>
 
             {/* Formation Picker */}
@@ -1472,12 +1598,12 @@ export default function SquadPage() {
                 value={formationId}
                 onChange={(e) => {
                   const fId = e.target.value;
-                  const f = FORMATIONS[fId];
+                  const f = formatFormations.find((item) => item.id === fId);
                   if (f) handleFormationSelect(fId, f.slots.map((s) => ({ ...s })));
                 }}
                 className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer text-ellipsis whitespace-nowrap overflow-hidden"
               >
-                {Object.values(FORMATIONS).map((f) => (
+                {formatFormations.map((f) => (
                   <option key={f.id} value={f.id} className="bg-surface-2 text-foreground py-1">
                     {f.name}
                   </option>
@@ -1485,7 +1611,7 @@ export default function SquadPage() {
               </select>
             </div>
 
-            {/* Action Buttons: Seed XI, Bench All & Clear */}
+            {/* Action Buttons: Seed Squad, Bench All & Clear */}
             <div className="space-y-2 pt-1">
               <ClickMomentum className="w-full">
                 <button
@@ -1495,7 +1621,7 @@ export default function SquadPage() {
                   className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Sparkles className="w-4 h-4 fill-slate-950" />
-                  <span>{t["squad.seedXi"] || "Seed XI"}</span>
+                  <span>{matchFormat === "11v11" ? (t["squad.seedXi"] || "Seed XI") : `Seed ${formatCfg.label}`}</span>
                 </button>
               </ClickMomentum>
 

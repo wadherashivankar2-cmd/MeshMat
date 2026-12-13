@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from app import queries
+from app.formats import normalize_match_format
 from app.relate_client import RelateClient, get_relate_client
 from app.schema import (
     MemberInfo,
@@ -149,6 +150,7 @@ class AccessStore:
                     name TEXT NOT NULL,
                     code_hash TEXT NOT NULL,
                     recovery_key_hash TEXT NOT NULL,
+                    format TEXT NOT NULL DEFAULT '11v11',
                     is_demo INTEGER DEFAULT 0,
                     created_at TEXT NOT NULL
                 );
@@ -202,7 +204,10 @@ class AccessStore:
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_ip ON llm_usage(ip_address, created_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_daily ON llm_usage(created_at);
             """)
-            # Migrate existing sessions table if window_tier column is missing
+            # Migrate existing teams/sessions tables if format or window_tier columns are missing
+            team_cols = [r["name"] for r in conn.execute("PRAGMA table_info(teams)").fetchall()]
+            if "format" not in team_cols:
+                conn.execute("ALTER TABLE teams ADD COLUMN format TEXT NOT NULL DEFAULT '11v11'")
             cols = [r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()]
             if "window_tier" not in cols:
                 conn.execute("ALTER TABLE sessions ADD COLUMN window_tier TEXT NOT NULL DEFAULT '30d'")
@@ -381,13 +386,14 @@ class AccessService:
         now = datetime.now(timezone.utc).isoformat()
         team_id = f"team_{secrets.token_hex(4)}"
         member_id = f"mem_{secrets.token_hex(4)}"
+        normalized_format = normalize_match_format(format_str)
 
         # 1. Insert into SQLite
         with self.store.get_connection() as conn:
             conn.execute("""
-                INSERT INTO teams (id, name, code_hash, recovery_key_hash, is_demo, created_at)
-                VALUES (?, ?, ?, ?, 0, ?)
-            """, (team_id, team_name, code_hash, recovery_key_hash, now))
+                INSERT INTO teams (id, name, code_hash, recovery_key_hash, format, is_demo, created_at)
+                VALUES (?, ?, ?, ?, ?, 0, ?)
+            """, (team_id, team_name, code_hash, recovery_key_hash, normalized_format, now))
 
             conn.execute("""
                 INSERT INTO members (id, team_id, display_name, role, player_id, created_at)
@@ -400,7 +406,7 @@ class AccessService:
                 "id": team_id,
                 "name": team_name,
                 "code": normalize_code(raw_code),
-                "format": format_str,
+                "format": normalized_format,
                 "createdAt": now,
             })
         except Exception:
@@ -415,6 +421,7 @@ class AccessService:
             code=raw_code,
             recovery_key=raw_recovery_key,
             is_demo=False,
+            format=normalized_format,
             created_at=now,
         )
         member_info = MemberInfo(
@@ -864,7 +871,7 @@ class AccessService:
                 row = conn.execute("""
                     SELECT s.token_hash, s.member_id, s.team_id, s.window_tier, s.expires_at,
                            m.display_name, m.role, m.player_id,
-                           t.is_demo
+                           t.is_demo, t.format
                     FROM sessions s
                     JOIN members m ON s.member_id = m.id
                     JOIN teams t ON s.team_id = t.id
@@ -874,7 +881,7 @@ class AccessService:
                 row = conn.execute("""
                     SELECT s.token_hash, s.member_id, s.team_id, s.window_tier, s.expires_at,
                            m.display_name, m.role, m.player_id,
-                           t.is_demo
+                           t.is_demo, t.format
                     FROM sessions s
                     JOIN members m ON s.member_id = m.id
                     JOIN teams t ON s.team_id = t.id
@@ -892,6 +899,7 @@ class AccessService:
                 role=PlayerRole(row["role"]),
                 player_id=row["player_id"],
                 is_demo=bool(row["is_demo"]),
+                format=normalize_match_format(row["format"] if "format" in row.keys() else "11v11"),
             )
 
     def revoke_session(self, token: str) -> None:

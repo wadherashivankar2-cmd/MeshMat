@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 class CreateTeamRequest(BaseModel):
     team_name: str = Field(min_length=2, max_length=50)
     owner_display_name: str = Field(min_length=2, max_length=50)
-    format_str: str = Field(default="11v11")
+    format_str: str = Field(default="11v11", pattern="^(5v5|7v7|9v9|11v11)$")
 
 
 class JoinTeamRequest(BaseModel):

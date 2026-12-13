@@ -242,6 +242,7 @@ def get_pattern_full_path(
                 drill_title=row.get("drill_title", ""),
                 drill_setup=row.get("drill_setup", ""),
                 drill_duration=row.get("drill_duration", 20),
+                drill_formats=row.get("drill_formats") or ["11v11"],
             )
         )
         if row.get("player_id"):

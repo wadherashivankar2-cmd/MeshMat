@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, MemberInfo, PlayerRole, SessionData, TeamInfo } from "./api";
+import { getFormatConfig, normalizeMatchFormat, type MatchFormat } from "./formats";
 import {
   getStoredSession,
   setStoredSession,
@@ -179,7 +180,12 @@ interface AuthContextType {
   loading: boolean;
   hydrated: boolean;
   error: string | null;
-  createTeam: (teamName: string, ownerDisplayName: string, duration?: TokenDuration) => Promise<{ team_code: string; recovery_key: string }>;
+  createTeam: (
+    teamName: string,
+    ownerDisplayName: string,
+    duration?: TokenDuration,
+    format?: MatchFormat
+  ) => Promise<{ team_code: string; recovery_key: string }>;
   joinTeam: (code: string, displayName: string) => Promise<void>;
   loginDemo: (displayName?: string) => Promise<void>;
   activateTokenSession: (duration: TokenDuration, teamId?: string) => Promise<void>;
@@ -364,28 +370,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrated, pathname, router]);
 
-  const createTeam = async (teamName: string, ownerDisplayName: string, duration: TokenDuration = "30d") => {
+  const createTeam = async (
+    teamName: string,
+    ownerDisplayName: string,
+    duration: TokenDuration = "30d",
+    format: MatchFormat = "11v11"
+  ) => {
     setError(null);
+    const normalizedFormat = normalizeMatchFormat(format);
+    const fmtConfig = getFormatConfig(normalizedFormat);
+    const defaultFormation = fmtConfig.formations[0];
     try {
-      const res = await api.createTeam(teamName, ownerDisplayName);
+      const res = await api.createTeam(teamName, ownerDisplayName, normalizedFormat);
+      const teamWithFormat: TeamInfo = {
+        ...res.team,
+        format: normalizeMatchFormat(res.team?.format || normalizedFormat),
+      };
       const nextSession: SessionData = {
-        team: res.team,
+        team: teamWithFormat,
         member: res.member,
         token: res.token,
       };
       saveStoredTeam({
-        team: res.team,
+        team: teamWithFormat,
         team_code: res.team_code,
         recovery_key: res.recovery_key,
         owner_name: ownerDisplayName,
-        format: "11v11",
-        formation: "4-3-3",
+        format: normalizedFormat,
+        formation: defaultFormation.id,
         players: [],
         roster: [],
         updatedAt: new Date().toISOString(),
       });
+      setStoredSquad({
+        format: normalizedFormat,
+        formationId: defaultFormation.id,
+        formationName: defaultFormation.name,
+        players: [],
+        roster: [],
+      });
       setStoredSession({
-        team: res.team,
+        team: teamWithFormat,
         member: res.member,
         token: res.token,
       });
@@ -494,17 +519,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         member: nextMember,
         token: meta.token,
       };
+      const targetFmt = normalizeMatchFormat(targetTeam.format || targetTeam.team.format);
+      const targetFmtCfg = getFormatConfig(targetFmt);
+      const defaultFormation = targetFmtCfg.formations[0];
       if (Array.isArray(targetTeam.players) || Array.isArray(targetTeam.roster)) {
         setStoredSquad({
-          formationId: targetTeam.formation || "4-3-3",
-          formationName: targetTeam.formation || "4-3-3",
+          format: targetFmt,
+          formationId: targetTeam.formation || defaultFormation.id,
+          formationName: targetTeam.formation || defaultFormation.name,
           captainId: targetTeam.captainId ?? null,
           viceCaptainId: targetTeam.viceCaptainId ?? null,
           players: targetTeam.players || [],
           roster: targetTeam.roster || [],
         });
       } else {
-        clearStoredSquad();
+        setStoredSquad({
+          format: targetFmt,
+          formationId: defaultFormation.id,
+          formationName: defaultFormation.name,
+          players: [],
+          roster: [],
+        });
       }
       setStoredSession({
         team: targetTeam.team,

@@ -12,6 +12,7 @@ import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import { LanguageSelector } from "@/components/language-selector";
 import { api } from "@/lib/api";
 import { clearStoredSquad } from "@/lib/v2-store";
+import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 
 const COUNTRIES = [
@@ -36,11 +37,11 @@ interface CreateTeamModalProps {
 export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamModalProps) {
   const router = useRouter();
   const { createTeam } = useAuth();
-  const { language, setLanguage, t } = useAppStore();
+  const { language, setLanguage, setMatchFormat, t } = useAppStore();
 
   const [teamName, setTeamName] = useState("");
   const [ownerName, setOwnerName] = useState("");
-  const [formatStr, setFormatStr] = useState("11v11");
+  const [formatStr, setFormatStr] = useState<MatchFormat>("11v11");
   const [country, setCountry] = useState<string>("England");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +72,9 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
       }
       api.setTeamRegion(country).catch(() => { });
       clearStoredSquad();
-      const res = await createTeam(teamName.trim(), ownerName.trim());
+      const fmt = normalizeMatchFormat(formatStr);
+      setMatchFormat(fmt);
+      const res = await createTeam(teamName.trim(), ownerName.trim(), "30d", fmt);
       setCreatedInfo(res);
     } catch (err: any) {
       setError(err.message || t["createTeam.errorRequired"] || "Failed to create team");
@@ -208,11 +211,19 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               {t["createTeam.format"] || "Squad Format"}
             </label>
             <select
+              aria-label={t["createTeam.format"] || "Squad Format"}
               value={formatStr}
-              onChange={(e) => setFormatStr(e.target.value)}
+              onChange={(e) => setFormatStr(normalizeMatchFormat(e.target.value))}
               className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
             >
-              <option value="11v11">11v11</option>
+              {MATCH_FORMATS.map((fmt) => {
+                const cfg = getFormatConfig(fmt);
+                return (
+                  <option key={fmt} value={fmt}>
+                    {cfg.label} ({cfg.subtitle})
+                  </option>
+                );
+              })}
             </select>
           </div>
 

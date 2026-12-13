@@ -6,10 +6,11 @@ Per BLUEPRINT.md Section 4 & Section 10:
 - Session timeline bar (warm-up, tactical progression, match application).
 """
 
-from typing import Any, Dict, List
-from fastapi import APIRouter, Depends
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, Query
 
 from app import queries
+from app.formats import normalize_match_format
 from app.relate_client import RelateClient, get_relate_client
 from app.routes.deps import get_current_session
 from app.schema import SessionData
@@ -20,12 +21,14 @@ router = APIRouter(prefix="/api/training", tags=["training"])
 
 @router.get("/drills")
 def get_training_drills(
+    format: Optional[str] = Query(default=None, description="Optional MatchFormat filter: 5v5, 7v7, 9v9, 11v11"),
     session: SessionData = Depends(get_current_session),
     relate_client: RelateClient = Depends(get_relate_client),
 ):
     """
     Retrieves training drills connected to the team's detected patterns and principles.
     Falls back to the full drill taxonomy if no patterns are currently active.
+    Supports optional ?format= filtering (5v5, 7v7, 9v9, 11v11).
     """
     team_id = session.team_id
     pattern_drills = relate_client.execute(queries.GET_TEAM_DRILLS, {"teamId": team_id})
@@ -37,10 +40,15 @@ def get_training_drills(
         drills = relate_client.execute(queries.GET_ALL_DRILLS)
         source = "general_taxonomy"
 
+    if format:
+        target_fmt = normalize_match_format(format)
+        drills = [d for d in drills if target_fmt in (d.get("formats") or ["11v11"])]
+
     return {
         "status": "ok",
         "teamId": team_id,
         "source": source,
+        "format": format,
         "drills": drills,
         "total": len(drills),
     }

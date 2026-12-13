@@ -59,7 +59,7 @@ def test_seed_runs_twice_with_no_duplicates(tmp_path):
 
     assert nodes_1 == nodes_2, f"Node count changed on rerun: {nodes_1} -> {nodes_2}"
     assert rels_1 == rels_2, f"Relationship count changed on rerun: {rels_1} -> {rels_2}"
-    assert nodes_1 == 73, f"Expected 73 nodes, got {nodes_1}"
+    assert nodes_1 == 76, f"Expected 76 nodes, got {nodes_1}"
 
     client.close()
 
@@ -85,9 +85,13 @@ def test_entity_counts_match_json_data(seeded_db):
     assert counts["TeamPattern"] == len(patterns) == 5
     assert counts["TacticalAdjustment"] == len(adjustments) == 6
     assert counts["TacticalPrinciple"] == len(principles) == 7
-    assert counts["Drill"] == len(drills) == 11
+    assert counts["Drill"] == len(drills) == 14
     assert counts["StruggleReport"] == len(reports) == 10
     assert counts["ActionFragment"] == len(fragments) == 4
+
+    all_drills = client.execute(queries.GET_ALL_DRILLS)
+    tagged_formats = {fmt for d in all_drills for fmt in (d.get("formats") or [])}
+    assert {"5v5", "7v7", "9v9", "11v11"}.issubset(tagged_formats)
 
 
 def test_roster_can_grow_past_15_players(seeded_db):

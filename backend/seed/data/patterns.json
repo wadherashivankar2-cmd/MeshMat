@@ -3,30 +3,35 @@
     "id": "pat_buildup",
     "name": "Build-up connectivity breakdown",
     "teamId": "team_demo",
-    "description": "Deep progression breaks down due to static double pivot and disconnected wide options under pressure."
+    "description": "Deep progression breaks down due to static double pivot and disconnected wide options under pressure.",
+    "formats": ["5v5", "7v7", "9v9", "11v11"]
   },
   {
     "id": "pat_box_creation",
     "name": "Lack of central box creation",
     "teamId": "team_demo",
-    "description": "Midfielders fail to penetrate the half-spaces, leaving the lone striker stranded."
+    "description": "Midfielders fail to penetrate the half-spaces, leaving the lone striker stranded.",
+    "formats": ["7v7", "9v9", "11v11"]
   },
   {
     "id": "pat_wide_iso",
     "name": "Defensive wide overloads conceded",
     "teamId": "team_demo",
-    "description": "Fullbacks left isolated without winger tracking or central midfield shifting."
+    "description": "Fullbacks left isolated without winger tracking or central midfield shifting.",
+    "formats": ["9v9", "11v11"]
   },
   {
     "id": "pat_press_gaps",
     "name": "Gaps in mid-block pressing structure",
     "teamId": "team_demo",
-    "description": "First line of pressure is easily bypassed through unchecked central passing lanes."
+    "description": "First line of pressure is easily bypassed through unchecked central passing lanes.",
+    "formats": ["5v5", "7v7", "9v9", "11v11"]
   },
   {
     "id": "pat_rest_defense",
     "name": "Fragile rest defense on transitions",
     "teamId": "team_demo",
-    "description": "Center backs left exposed to direct counter-attacks due to missing midfield screening."
+    "description": "Center backs left exposed to direct counter-attacks due to missing midfield screening.",
+    "formats": ["7v7", "9v9", "11v11"]
   }
 ]

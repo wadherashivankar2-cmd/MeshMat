@@ -159,6 +159,8 @@ class RelateClient:
         exec_params = params or {}
         if query == queries.MERGE_PLAYER:
             exec_params = queries.build_player_params(exec_params)
+        elif query in (queries.MERGE_DRILL, queries.MERGE_TEAM_PATTERN) and "formats" not in exec_params:
+            exec_params = {**exec_params, "formats": ["11v11"]}
 
         try:
             return self._executor.submit(self._do_execute, query, exec_params).result()

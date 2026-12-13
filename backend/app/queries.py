@@ -81,8 +81,8 @@ RETURN s.id AS id
 
 MERGE_TEAM_PATTERN = """
 MERGE (pat:TeamPattern {id: $id})
-ON CREATE SET pat.teamId = $teamId, pat.name = $name, pat.description = $description
-ON MATCH SET pat.teamId = $teamId, pat.name = $name, pat.description = $description
+ON CREATE SET pat.teamId = $teamId, pat.name = $name, pat.description = $description, pat.formats = $formats
+ON MATCH SET pat.teamId = $teamId, pat.name = $name, pat.description = $description, pat.formats = $formats
 RETURN pat.id AS id
 """
 
@@ -107,9 +107,11 @@ RETURN pri.id AS id
 MERGE_DRILL = """
 MERGE (d:Drill {id: $id})
 ON CREATE SET d.title = $title, d.setup = $setup,
-              d.coachingPoints = $coachingPoints, d.durationMinutes = $durationMinutes
+              d.coachingPoints = $coachingPoints, d.durationMinutes = $durationMinutes,
+              d.formats = $formats
 ON MATCH SET d.title = $title, d.setup = $setup,
-             d.coachingPoints = $coachingPoints, d.durationMinutes = $durationMinutes
+             d.coachingPoints = $coachingPoints, d.durationMinutes = $durationMinutes,
+             d.formats = $formats
 RETURN d.id AS id
 """
 
@@ -413,7 +415,8 @@ RETURN p.id AS player_id,
        d.id AS drill_id,
        d.title AS drill_title,
        d.setup AS drill_setup,
-       d.durationMinutes AS drill_duration
+       d.durationMinutes AS drill_duration,
+       coalesce(d.formats, ['11v11']) AS drill_formats
 """
 
 # --- Action Fragment Queries ---
@@ -572,6 +575,7 @@ RETURN DISTINCT d.id AS id,
        d.setup AS setup,
        d.coachingPoints AS coachingPoints,
        d.durationMinutes AS durationMinutes,
+       coalesce(d.formats, ['11v11']) AS formats,
        pri.title AS principleTitle,
        adj.title AS adjustmentTitle,
        pat.name AS patternName
@@ -584,7 +588,8 @@ RETURN d.id AS id,
        d.title AS title,
        d.setup AS setup,
        d.coachingPoints AS coachingPoints,
-       d.durationMinutes AS durationMinutes
+       d.durationMinutes AS durationMinutes,
+       coalesce(d.formats, ['11v11']) AS formats
 ORDER BY d.title ASC
 """
 

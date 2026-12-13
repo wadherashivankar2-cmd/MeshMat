@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { Formation, FormationSlot, FORMATIONS, DEFAULT_FORMATION_ID } from "@/lib/formations";
+import { getFormatConfig, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { PlayerRosterItem, PlayerStatus } from "@/lib/api";
 import dynamic from "next/dynamic";
 import { PitchSlot } from "./pitch-slot";
@@ -88,6 +89,7 @@ export interface TacticalPitchProps {
   onSlotsChange?: (slots: FormationSlot[], formationName: string) => void;
   onAssignArmband?: (playerId: string, role: "captain" | "vice_captain") => void;
   activeArmbandAssignRole?: "captain" | "vice_captain" | null;
+  matchFormat?: MatchFormat;
 }
 
 /**
@@ -182,7 +184,11 @@ export function TacticalPitch({
   onSlotsChange,
   onAssignArmband,
   activeArmbandAssignRole,
+  matchFormat = "11v11",
 }: TacticalPitchProps) {
+  const formatCfg = getFormatConfig(normalizeMatchFormat(matchFormat));
+  const pitchL = formatCfg.pitchLengthM;
+  const pitchW = formatCfg.pitchWidthM;
   const { selectedManager } = useAppStore();
   const [activeFormationId, setActiveFormationId] = useState<string>(
     externalFormationId || DEFAULT_FORMATION_ID
@@ -248,7 +254,7 @@ export function TacticalPitch({
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (w <= 0 || h <= 0) return;
-      const ratio = isPortrait ? 68 / 105 : 105 / 68;
+      const ratio = isPortrait ? pitchW / pitchL : pitchL / pitchW;
       if (w / h > ratio) {
         setPitchBoxSize({ width: Math.floor(h * ratio), height: Math.floor(h) });
       } else {
@@ -259,7 +265,7 @@ export function TacticalPitch({
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isPortrait]);
+  }, [isPortrait, pitchL, pitchW]);
 
   useEffect(() => {
     if (externalFormationId) {
@@ -535,20 +541,22 @@ export function TacticalPitch({
 
         {/* COMPACT FLOATING GLASS HUD TOP BAR (Single formation control lives in side panel) */}
         <div className="relative z-20 p-2 sm:p-3 flex items-center justify-end gap-2.5">
-          {/* Right HUD: XI Counter, Clear, Add Player */}
+          {/* Right HUD: Squad Counter, Clear, Add Player */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
               className={cn(
-                "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border font-mono font-bold text-xs backdrop-blur-xl shadow-lg flex items-center gap-1.5",
-                assignedCount === 11
+                "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border font-mono tabular-nums font-bold text-xs backdrop-blur-xl shadow-lg flex items-center gap-1.5",
+                assignedCount === formatCfg.playerCount
                   ? "bg-emerald-950/85 border-emerald-400/60 text-emerald-300"
                   : "bg-slate-950/85 border-white/20 text-muted"
               )}
             >
-              <span className={assignedCount === 11 ? "text-emerald-400 font-black" : "text-white font-black"}>
-                {assignedCount}/11
+              <span className={assignedCount === formatCfg.playerCount ? "text-emerald-400 font-black" : "text-white font-black"}>
+                {assignedCount}/{formatCfg.playerCount}
               </span>
-              <span className="hidden sm:inline">Fielded XI</span>
+              <span className="hidden sm:inline">
+                {formatCfg.id === "11v11" ? "Fielded XI" : `${formatCfg.label} Fielded`}
+              </span>
             </div>
 
             <Button
@@ -603,7 +611,8 @@ export function TacticalPitch({
           <div
             ref={pitchRef}
             data-drop-pitch="true"
-            className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30 aspect-[68/105] sm:aspect-[105/68]"
+            data-match-format={formatCfg.id}
+            className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden border border-white/30"
             style={
               pitchBoxSize
                 ? {
@@ -615,32 +624,35 @@ export function TacticalPitch({
                 : {
                   width: "100%",
                   maxHeight: "100%",
+                  aspectRatio: isPortrait ? `${pitchW} / ${pitchL}` : `${pitchL} / ${pitchW}`,
                   backgroundColor: "var(--pitch-a)",
                   containerType: "inline-size",
                 }
             }
           >
-            {/* SVG Pitch Markings - FIFA Standard 105 x 68 Coordinate Box */}
+            {/* Format-Accurate SVG Pitch Markings */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox={isPortrait ? "0 0 68 105" : "0 0 105 68"}
+              viewBox={isPortrait ? `0 0 ${pitchW} ${pitchL}` : `0 0 ${pitchL} ${pitchW}`}
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
-              <g transform={isPortrait ? "translate(0, 105) rotate(-90)" : undefined}>
-                {/* 10 Vertical Turf Stripes */}
-                {[0, 10.5, 21, 31.5, 42, 52.5, 63, 73.5, 84, 94.5].map((x, i) => (
-                  <rect
-                    key={i}
-                    x={x}
-                    y="0"
-                    width="10.5"
-                    height="68"
-                    fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
-                  />
-                ))}
+              <g transform={isPortrait ? `translate(0, ${pitchL}) rotate(-90)` : undefined}>
+                {/* Vertical Turf Stripes */}
+                {Array.from({ length: formatCfg.id === "5v5" || formatCfg.id === "7v7" ? 8 : 10 }).map((_, i, arr) => {
+                  const stripeW = pitchL / arr.length;
+                  return (
+                    <rect
+                      key={i}
+                      x={i * stripeW}
+                      y="0"
+                      width={stripeW}
+                      height={pitchW}
+                      fill={i % 2 === 0 ? "var(--pitch-a)" : "var(--pitch-b)"}
+                    />
+                  );
+                })}
 
-                {/* Pitch Outer Boundary Line (fills the 105 x 68 container with 0 margin) */}
                 <g
                   data-testid="pitch-blueprint-lines"
                   className={blueprintActive ? "fx-blueprint-active" : undefined}
@@ -648,96 +660,98 @@ export function TacticalPitch({
                   <rect
                     x="0"
                     y="0"
-                    width="105"
-                    height="68"
+                    width={pitchL}
+                    height={pitchW}
                     stroke="var(--pitch-line)"
-                    strokeWidth="0.5"
+                    strokeWidth="0.45"
                     pathLength={blueprintActive ? 1 : undefined}
                   />
 
                   {/* Halfway Line */}
                   <line
-                    x1="52.5"
+                    x1={pitchL / 2}
                     y1="0"
-                    x2="52.5"
-                    y2="68"
+                    x2={pitchL / 2}
+                    y2={pitchW}
                     stroke="var(--pitch-line)"
-                    strokeWidth="0.35"
+                    strokeWidth="0.32"
                     pathLength={blueprintActive ? 1 : undefined}
                   />
 
                   {/* Center Circle & Spot */}
                   <circle
-                    cx="52.5"
-                    cy="34"
-                    r="9.15"
+                    cx={pitchL / 2}
+                    cy={pitchW / 2}
+                    r={formatCfg.id === "5v5" ? 3 : formatCfg.id === "7v7" ? 5.5 : formatCfg.id === "9v9" ? 7.5 : 9.15}
                     stroke="var(--pitch-line)"
-                    strokeWidth="0.35"
+                    strokeWidth="0.32"
                     pathLength={blueprintActive ? 1 : undefined}
                   />
-                  <circle cx="52.5" cy="34" r="0.5" fill="var(--pitch-line)" />
+                  <circle cx={pitchL / 2} cy={pitchW / 2} r={formatCfg.id === "5v5" ? 0.35 : 0.5} fill="var(--pitch-line)" />
 
-                  {/* LEFT (GK / Defence) Goal & Penalty Area */}
-                  <rect
-                    x="0"
-                    y="13.8"
-                    width="16.5"
-                    height="40.4"
-                    stroke="var(--pitch-line)"
-                    strokeWidth="0.35"
-                    pathLength={blueprintActive ? 1 : undefined}
-                  />
-                  <rect
-                    x="0"
-                    y="24.8"
-                    width="5.5"
-                    height="18.4"
-                    stroke="var(--pitch-line)"
-                    strokeWidth="0.3"
-                    pathLength={blueprintActive ? 1 : undefined}
-                  />
-                  <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
-                  <path
-                    d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5"
-                    stroke="var(--pitch-line)"
-                    strokeWidth="0.3"
-                    fill="none"
-                    pathLength={blueprintActive ? 1 : undefined}
-                  />
+                  {formatCfg.id === "5v5" ? (
+                    <>
+                      {/* 5v5 Futsal D-shaped penalty arcs (6m) */}
+                      <path
+                        d={`M 0 ${pitchW / 2 - 6} A 6 6 0 0 1 0 ${pitchW / 2 + 6}`}
+                        stroke="var(--pitch-line)"
+                        strokeWidth="0.3"
+                        fill="none"
+                      />
+                      <path
+                        d={`M ${pitchL} ${pitchW / 2 - 6} A 6 6 0 0 0 ${pitchL} ${pitchW / 2 + 6}`}
+                        stroke="var(--pitch-line)"
+                        strokeWidth="0.3"
+                        fill="none"
+                      />
+                      <circle cx="6" cy={pitchW / 2} r="0.3" fill="var(--pitch-line)" />
+                      <circle cx={pitchL - 6} cy={pitchW / 2} r="0.3" fill="var(--pitch-line)" />
+                      <circle cx="10" cy={pitchW / 2} r="0.25" fill="var(--pitch-line)" />
+                      <circle cx={pitchL - 10} cy={pitchW / 2} r="0.25" fill="var(--pitch-line)" />
+                    </>
+                  ) : formatCfg.id === "7v7" ? (
+                    <>
+                      {/* 7v7 Penalty Areas + Dashed Retreat Lines */}
+                      <rect x="0" y={pitchW / 2 - 11} width="10" height="22" stroke="var(--pitch-line)" strokeWidth="0.3" />
+                      <rect x={pitchL - 10} y={pitchW / 2 - 11} width="10" height="22" stroke="var(--pitch-line)" strokeWidth="0.3" />
+                      <line x1={pitchL * 0.25} y1="0" x2={pitchL * 0.25} y2={pitchW} stroke="var(--pitch-line)" strokeWidth="0.25" strokeDasharray="1.2 1.2" strokeOpacity="0.65" />
+                      <line x1={pitchL * 0.75} y1="0" x2={pitchL * 0.75} y2={pitchW} stroke="var(--pitch-line)" strokeWidth="0.25" strokeDasharray="1.2 1.2" strokeOpacity="0.65" />
+                      <circle cx="7.5" cy={pitchW / 2} r="0.35" fill="var(--pitch-line)" />
+                      <circle cx={pitchL - 7.5} cy={pitchW / 2} r="0.35" fill="var(--pitch-line)" />
+                    </>
+                  ) : formatCfg.id === "9v9" ? (
+                    <>
+                      {/* 9v9 Penalty Areas + Dashed Final-Third Offside Lines */}
+                      <rect x="0" y={pitchW / 2 - 16} width="13" height="32" stroke="var(--pitch-line)" strokeWidth="0.32" />
+                      <rect x={pitchL - 13} y={pitchW / 2 - 16} width="13" height="32" stroke="var(--pitch-line)" strokeWidth="0.32" />
+                      <rect x="0" y={pitchW / 2 - 7} width="4.5" height="14" stroke="var(--pitch-line)" strokeWidth="0.28" />
+                      <rect x={pitchL - 4.5} y={pitchW / 2 - 7} width="4.5" height="14" stroke="var(--pitch-line)" strokeWidth="0.28" />
+                      <line x1={pitchL / 3} y1="0" x2={pitchL / 3} y2={pitchW} stroke="var(--pitch-line)" strokeWidth="0.25" strokeDasharray="1.4 1.4" strokeOpacity="0.65" />
+                      <line x1={(pitchL * 2) / 3} y1="0" x2={(pitchL * 2) / 3} y2={pitchW} stroke="var(--pitch-line)" strokeWidth="0.25" strokeDasharray="1.4 1.4" strokeOpacity="0.65" />
+                      <circle cx="9.5" cy={pitchW / 2} r="0.38" fill="var(--pitch-line)" />
+                      <circle cx={pitchL - 9.5} cy={pitchW / 2} r="0.38" fill="var(--pitch-line)" />
+                    </>
+                  ) : (
+                    <>
+                      {/* 11v11 LEFT (GK / Defence) Goal & Penalty Area */}
+                      <rect x="0" y="13.8" width="16.5" height="40.4" stroke="var(--pitch-line)" strokeWidth="0.35" pathLength={blueprintActive ? 1 : undefined} />
+                      <rect x="0" y="24.8" width="5.5" height="18.4" stroke="var(--pitch-line)" strokeWidth="0.3" pathLength={blueprintActive ? 1 : undefined} />
+                      <circle cx="11" cy="34" r="0.4" fill="var(--pitch-line)" />
+                      <path d="M 16.5 27.5 A 9.15 9.15 0 0 1 16.5 40.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
 
-                  {/* RIGHT (Opponent / Attack) Goal & Penalty Area */}
-                  <rect
-                    x="88.5"
-                    y="13.8"
-                    width="16.5"
-                    height="40.4"
-                    stroke="var(--pitch-line)"
-                    strokeWidth="0.35"
-                    pathLength={blueprintActive ? 1 : undefined}
-                  />
-                  <rect
-                    x="99.5"
-                    y="24.8"
-                    width="5.5"
-                    height="18.4"
-                    stroke="var(--pitch-line)"
-                    strokeWidth="0.3"
-                    pathLength={blueprintActive ? 1 : undefined}
-                  />
-                  <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
-                  <path
-                    d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5"
-                    stroke="var(--pitch-line)"
-                    strokeWidth="0.3"
-                    fill="none"
-                    pathLength={blueprintActive ? 1 : undefined}
-                  />
+                      {/* 11v11 RIGHT (Opponent / Attack) Goal & Penalty Area */}
+                      <rect x="88.5" y="13.8" width="16.5" height="40.4" stroke="var(--pitch-line)" strokeWidth="0.35" pathLength={blueprintActive ? 1 : undefined} />
+                      <rect x="99.5" y="24.8" width="5.5" height="18.4" stroke="var(--pitch-line)" strokeWidth="0.3" pathLength={blueprintActive ? 1 : undefined} />
+                      <circle cx="94" cy="34" r="0.4" fill="var(--pitch-line)" />
+                      <path d="M 88.5 27.5 A 9.15 9.15 0 0 0 88.5 40.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                    </>
+                  )}
 
                   {/* Corner Arcs */}
-                  <path d="M 0 2.5 A 2.5 2.5 0 0 0 2.5 0" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
-                  <path d="M 102.5 0 A 2.5 2.5 0 0 0 105 2.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
-                  <path d="M 0 65.5 A 2.5 2.5 0 0 1 2.5 68" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
-                  <path d="M 102.5 68 A 2.5 2.5 0 0 1 105 65.5" stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" pathLength={blueprintActive ? 1 : undefined} />
+                  <path d={`M 0 2 A 2 2 0 0 0 2 0`} stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                  <path d={`M ${pitchL - 2} 0 A 2 2 0 0 0 ${pitchL} 2`} stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                  <path d={`M 0 ${pitchW - 2} A 2 2 0 0 1 2 ${pitchW}`} stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
+                  <path d={`M ${pitchL - 2} ${pitchW} A 2 2 0 0 1 ${pitchL} ${pitchW - 2}`} stroke="var(--pitch-line)" strokeWidth="0.3" fill="none" />
                 </g>
               </g>
             </svg>
@@ -759,6 +773,7 @@ export function TacticalPitch({
                     isDropTarget={hoveredDropSlotId === slot.id && !(activeDrag?.kind === "pitch_slot" && activeDrag.sourceSlotId === slot.id)}
                     isDraggingSource={activeDrag?.kind === "pitch_slot" && activeDrag.sourceSlotId === slot.id}
                     isPortrait={isPortrait}
+                    tokenScale={formatCfg.tokenScale}
                     showFlipHint={flipHintVisible && slot.id === firstAssignedSlotId}
                     onDismissFlipHint={dismissFlipHint}
                     onClick={() => handleSlotClick(slot)}

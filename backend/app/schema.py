@@ -32,6 +32,7 @@ class SessionData(BaseModel):
     role: PlayerRole
     player_id: Optional[str] = None
     is_demo: bool = False
+    format: str = "11v11"
 
 
 class MemberInfo(BaseModel):
@@ -53,6 +54,7 @@ class TeamAccessInfo(BaseModel):
     code: Optional[str] = None
     recovery_key: Optional[str] = None
     is_demo: bool = False
+    format: str = "11v11"
     created_at: str
 
 
@@ -283,6 +285,7 @@ class GraphPathHop(BaseModel):
     drill_title: str
     drill_setup: str
     drill_duration: int
+    drill_formats: List[str] = Field(default_factory=lambda: ["11v11"])
 
 
 class GraphExplorerData(BaseModel):

@@ -8,6 +8,7 @@ export interface TeamInfo {
   name: string;
   code_hash?: string;
   is_demo: boolean;
+  format?: "5v5" | "7v7" | "9v9" | "11v11";
   created_at: string;
 }
 
@@ -481,6 +482,7 @@ function getLocalFallbackData<T>(endpoint: string, options: RequestInit = {}): T
       name: teamName,
       code_hash: teamCode,
       is_demo: false,
+      format: formatStr,
       created_at: now,
     };
     const member = {

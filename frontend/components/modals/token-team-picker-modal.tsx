@@ -7,6 +7,7 @@ import { useAppStore } from "@/lib/app-store";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecord } from "@/lib/v2-store";
+import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 import { Users, Plus, ArrowRight, KeyRound, Clock, Shield, Check } from "lucide-react";
 import { TeamQrPass } from "@/components/modals/team-qr-pass";
@@ -23,6 +24,7 @@ interface TeamChoice {
   code: string;
   playerCount: number;
   formation: string;
+  format: MatchFormat;
   isDemo: boolean;
 }
 
@@ -33,11 +35,12 @@ export function TokenTeamPickerModal({
 }: TokenTeamPickerModalProps) {
   const router = useRouter();
   const { session, teams, activateTokenSession, createTeam } = useAuth();
-  const { setActiveTeamId } = useAppStore();
+  const { setActiveTeamId, setMatchFormat } = useAppStore();
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [ownerName, setOwnerName] = useState("");
+  const [selectedFormat, setSelectedFormat] = useState<MatchFormat>("11v11");
   const [busyTeamId, setBusyTeamId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createdTeam, setCreatedTeam] = useState<{ name: string; code: string } | null>(null);
@@ -60,7 +63,8 @@ export function TokenTeamPickerModal({
           ? Math.max(activeSquad.roster?.length || 0, activeSquad.players?.length || 0)
           : 0;
       const playerCount = Math.max(storedPlayers, activePlayers);
-      const formation = rec.formation || (isActive && activeSquad?.formationId) || "4-3-3";
+      const fmt = normalizeMatchFormat(rec.format || rec.team.format);
+      const formation = rec.formation || (isActive && activeSquad?.formationId) || getFormatConfig(fmt).defaultFormationId;
       const rawCode = (rec.team_code || rec.team.code_hash || (rec.team.is_demo ? "DEMO" : "TEAM"))
         .trim()
         .toUpperCase();
@@ -71,6 +75,7 @@ export function TokenTeamPickerModal({
         code: rawCode.slice(0, 6) || "TEAM",
         playerCount,
         formation,
+        format: fmt,
         isDemo: Boolean(rec.team.is_demo),
       });
     };
@@ -87,12 +92,14 @@ export function TokenTeamPickerModal({
       const rawCode = (activeTeam.code_hash || (activeTeam.is_demo ? "DEMO" : "TEAM"))
         .trim()
         .toUpperCase();
+      const fmt = normalizeMatchFormat(activeTeam.format || activeSquad?.format);
       map.set(activeTeam.id, {
         id: activeTeam.id,
         name: activeTeam.name,
         code: rawCode.slice(0, 6) || "TEAM",
         playerCount: activePlayers,
-        formation: activeSquad?.formationId || "4-3-3",
+        formation: activeSquad?.formationId || getFormatConfig(fmt).defaultFormationId,
+        format: fmt,
         isDemo: Boolean(activeTeam.is_demo),
       });
     }
@@ -117,6 +124,7 @@ export function TokenTeamPickerModal({
     try {
       await activateTokenSession(duration, choice.id);
       setActiveTeamId(choice.id);
+      setMatchFormat(choice.format);
       onClose();
       triggerBlueprintReveal();
       router.push("/squad");
@@ -139,7 +147,8 @@ export function TokenTeamPickerModal({
     setCreating(true);
     try {
       clearStoredSquad();
-      const res = await createTeam(trimmedTeam, trimmedOwner, duration);
+      setMatchFormat(selectedFormat);
+      const res = await createTeam(trimmedTeam, trimmedOwner, duration, selectedFormat);
       setTeamName("");
       setOwnerName("");
       setCreating(false);
@@ -251,6 +260,8 @@ export function TokenTeamPickerModal({
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted font-mono tabular-nums pl-6">
+                      <span>{choice.format}</span>
+                      <span>•</span>
                       <span>{choice.playerCount} players</span>
                       <span>•</span>
                       <span>{choice.formation}</span>
@@ -321,6 +332,30 @@ export function TokenTeamPickerModal({
                 onChange={(e) => setOwnerName(e.target.value)}
                 className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
               />
+            </div>
+            <div>
+              <label
+                htmlFor="token-modal-format-select"
+                className="block text-sm font-bold text-foreground mb-1"
+              >
+                Match Format
+              </label>
+              <select
+                id="token-modal-format-select"
+                data-testid="token-modal-format-select"
+                value={selectedFormat}
+                onChange={(e) => setSelectedFormat(normalizeMatchFormat(e.target.value))}
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+              >
+                {MATCH_FORMATS.map((fmt) => {
+                  const cfg = getFormatConfig(fmt);
+                  return (
+                    <option key={fmt} value={fmt}>
+                      {cfg.label} ({cfg.subtitle} • {cfg.pitchWidthM}×{cfg.pitchLengthM}m)
+                    </option>
+                  );
+                })}
+              </select>
             </div>
             <Button
               type="submit"
