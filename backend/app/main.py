@@ -245,7 +245,7 @@ def readiness_probe():
     try:
         data = get_adapter_health()
         graph_ok = data.get("graph", {}).get("status") == "ok"
-        db_status = data.get("database", {}).get("status", "ok")
+        db_status = data.get("relational", {}).get("status") or data.get("database", {}).get("status", "ok")
         if graph_ok and db_status != "error":
             return {**data, "status": "ready"}
         return JSONResponse(status_code=503, content={**data, "status": "not_ready"})

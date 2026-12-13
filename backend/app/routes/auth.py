@@ -134,8 +134,10 @@ def join_team(
             new_player_data=payload.new_player_data,
         )
         set_session_cookie(response, token)
+        team_info = service.get_team_info(member_info.team_id)
         return {
             "status": "ok",
+            "team": team_info,
             "member": member_info.model_dump(),
             "token": token,
         }
@@ -171,12 +173,16 @@ def try_demo(
             token = service._create_session(member_info.id, member_info.team_id, window_tier="2h")
         updated_session = service.switch_demo_role(token, PlayerRole.COACH)
         set_session_cookie(response, token)
+        team_info = service.get_team_info(updated_session.team_id)
         return {
             "status": "ok",
+            "team": team_info,
             "member": member_info.model_copy(update={"role": updated_session.role}).model_dump(),
+            "team_code": DEMO_TEAM_CODE,
             "token": token,
             "window_tier": "2h" if token.startswith("mm_2h_") else "30d",
             "is_demo": True,
+            "role": updated_session.role.value,
         }
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
@@ -205,11 +211,17 @@ def switch_demo_role(
 @router.get("/me")
 def get_current_user_session(
     session: SessionData = Depends(get_current_session),
+    service: AccessService = Depends(get_access_service),
 ):
-    """Returns the validated session details and role."""
+    """Returns the validated session details, team format, and role."""
+    team_info = service.get_team_info(session.team_id)
+    member_info = service.get_member_info(session.member_id)
     return {
         "status": "ok",
         "session": session.model_dump(),
+        "team": team_info,
+        "member": member_info,
+        "token": session.token,
     }
 
 

@@ -6,14 +6,19 @@ Per BLUEPRINT.md Section 4 & Section 10:
 - Session timeline bar (warm-up, tactical progression, match application).
 """
 
+from datetime import datetime, timezone
+import json
+import secrets
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 
 from app import queries
 from app.formats import normalize_match_format
 from app.relate_client import RelateClient, get_relate_client
-from app.routes.deps import get_current_session
+from app.routes.deps import get_access_service, get_current_session
 from app.schema import SessionData
+from app.services.access import AccessService
 
 
 router = APIRouter(prefix="/api/training", tags=["training"])
@@ -228,24 +233,70 @@ PRACTICE_SESSIONS_STORE: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
 }
 
 
+def _seed_default_sessions_if_empty(conn: Any, team_id: str) -> None:
+    existing = conn.execute(
+        "SELECT count(*) FROM training_sessions WHERE team_id = ?",
+        (team_id,),
+    ).fetchone()[0]
+    if existing > 0:
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    defaults = PRACTICE_SESSIONS_STORE["team_demo"]
+    for idx, item in enumerate(defaults["upcoming"]):
+        row_id = f"{team_id}__{item['id']}" if team_id != "team_demo" else item["id"]
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
+            VALUES (?, ?, 'upcoming', ?, ?, ?)
+            """,
+            (row_id, team_id, json.dumps({**item, "id": row_id}), now, f"{now}_{idx:02d}"),
+        )
+    for idx, item in enumerate(defaults["completed"]):
+        row_id = f"{team_id}__{item['id']}" if team_id != "team_demo" else item["id"]
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
+            VALUES (?, ?, 'completed', ?, ?, ?)
+            """,
+            (row_id, team_id, json.dumps({**item, "id": row_id}), now, f"{now}_{idx:02d}"),
+        )
+
+
 @router.get("/sessions")
 def get_practice_sessions_and_logs(
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
 ):
     """Retrieves structured upcoming practice sessions and completed practice logs."""
     team_id = session.team_id
-    team_store = PRACTICE_SESSIONS_STORE.setdefault(team_id, {
-        "upcoming": list(PRACTICE_SESSIONS_STORE["team_demo"]["upcoming"]),
-        "completed": list(PRACTICE_SESSIONS_STORE["team_demo"]["completed"])
-    })
+    with access_service.store.get_connection() as conn:
+        _seed_default_sessions_if_empty(conn, team_id)
+        rows = conn.execute(
+            """
+            SELECT id, kind, payload_json
+            FROM training_sessions
+            WHERE team_id = ?
+            ORDER BY updated_at DESC
+            """,
+            (team_id,),
+        ).fetchall()
+
+    upcoming: List[Dict[str, Any]] = []
+    completed: List[Dict[str, Any]] = []
+    for r in rows:
+        item = json.loads(r["payload_json"])
+        if r["kind"] == "upcoming":
+            upcoming.append(item)
+        else:
+            completed.append(item)
 
     return {
         "status": "ok",
         "teamId": team_id,
-        "upcoming": team_store.get("upcoming", []),
-        "completed": team_store.get("completed", []),
-        "totalUpcoming": len(team_store.get("upcoming", [])),
-        "totalCompleted": len(team_store.get("completed", [])),
+        "upcoming": upcoming,
+        "completed": completed,
+        "totalUpcoming": len(upcoming),
+        "totalCompleted": len(completed),
     }
 
 
@@ -253,13 +304,15 @@ def get_practice_sessions_and_logs(
 def log_practice_session(
     payload: LogPracticeSessionRequest,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
 ):
     """Creates a completed practice log entry with reflection notes and adherence."""
     team_id = session.team_id
-    team_store = PRACTICE_SESSIONS_STORE.setdefault(team_id, {"upcoming": [], "completed": []})
+    now = datetime.now(timezone.utc).isoformat()
+    log_id = f"session_log_{int(datetime.now(timezone.utc).timestamp())}_{secrets.token_hex(2)}"
 
     new_log = {
-        "id": f"session_log_{int(datetime.now(timezone.utc).timestamp())}",
+        "id": log_id,
         "title": payload.title,
         "date": payload.date or "Today, Just Now",
         "theme": payload.theme,
@@ -271,7 +324,15 @@ def log_practice_session(
         "attendance": payload.attendance or 16,
     }
 
-    team_store["completed"].insert(0, new_log)
+    with access_service.store.get_connection() as conn:
+        _seed_default_sessions_if_empty(conn, team_id)
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
+            VALUES (?, ?, 'completed', ?, ?, ?)
+            """,
+            (log_id, team_id, json.dumps(new_log), now, now),
+        )
     return {"status": "ok", "message": "Practice session logged successfully", "log": new_log}
 
 
@@ -279,13 +340,15 @@ def log_practice_session(
 def plan_practice_session(
     payload: PlanPracticeSessionRequest,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
 ):
     """Schedules a new upcoming practice session with key emphasis points."""
     team_id = session.team_id
-    team_store = PRACTICE_SESSIONS_STORE.setdefault(team_id, {"upcoming": [], "completed": []})
+    now = datetime.now(timezone.utc).isoformat()
+    plan_id = f"session_plan_{int(datetime.now(timezone.utc).timestamp())}_{secrets.token_hex(2)}"
 
     new_plan = {
-        "id": f"session_plan_{int(datetime.now(timezone.utc).timestamp())}",
+        "id": plan_id,
         "title": payload.title,
         "targetDate": payload.targetDate,
         "theme": payload.theme,
@@ -300,7 +363,15 @@ def plan_practice_session(
         "status": "scheduled",
     }
 
-    team_store["upcoming"].append(new_plan)
+    with access_service.store.get_connection() as conn:
+        _seed_default_sessions_if_empty(conn, team_id)
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
+            VALUES (?, ?, 'upcoming', ?, ?, ?)
+            """,
+            (plan_id, team_id, json.dumps(new_plan), now, now),
+        )
     return {"status": "ok", "message": "Upcoming session scheduled", "plan": new_plan}
 
 
@@ -308,40 +379,54 @@ def plan_practice_session(
 def complete_and_log_session(
     session_id: str,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
 ):
     """1-Click 'Mark Completed & Log' endpoint converting an upcoming session into a practice log."""
     team_id = session.team_id
-    team_store = PRACTICE_SESSIONS_STORE.setdefault(team_id, {"upcoming": [], "completed": []})
-
-    upcoming = team_store.get("upcoming", [])
-    matching_idx = next((i for i, s in enumerate(upcoming) if s["id"] == session_id), -1)
-
-    if matching_idx != -1:
-        target = upcoming.pop(matching_idx)
-    else:
-        target = {
-            "title": "Tactical Practice Session",
-            "theme": "Positional Play & Gegenpressing",
-            "keyEmphasisPoints": ["6-second counter-press triggers", "Weak-side switch tempo"],
-        }
-
-    completed_entry = {
-        "id": f"session_log_{int(datetime.now(timezone.utc).timestamp())}",
-        "title": target.get("title", "Tactical Session"),
-        "date": "Today, Completed",
-        "theme": target.get("theme", "Tactical Training Phase"),
-        "drillsCompleted": [
-            "Targeted Phase Progression Rondo",
-            "Full-Squad Tactical Overload Conditioned Game"
-        ],
-        "whatWasEmphasized": target.get("keyEmphasisPoints", ["Body orientation on half-turn", "6-second counter-press triggers"]),
-        "adherenceRating": 92,
-        "intensityRating": "High • Match Intensity (8.8/10)",
-        "coachReflectionNotes": f"Successfully completed planned session '{target.get('title')}'. Squad demonstrated sharp adherence to tactical emphasis points.",
-        "attendance": 18,
+    now = datetime.now(timezone.utc).isoformat()
+    target: Dict[str, Any] = {
+        "title": "Tactical Practice Session",
+        "theme": "Positional Play & Gegenpressing",
+        "keyEmphasisPoints": ["6-second counter-press triggers", "Weak-side switch tempo"],
     }
 
-    team_store.setdefault("completed", []).insert(0, completed_entry)
+    with access_service.store.get_connection() as conn:
+        _seed_default_sessions_if_empty(conn, team_id)
+        row = conn.execute(
+            "SELECT payload_json FROM training_sessions WHERE id = ? AND team_id = ? AND kind = 'upcoming'",
+            (session_id, team_id),
+        ).fetchone()
+        if row is not None:
+            target = json.loads(row["payload_json"])
+            conn.execute(
+                "DELETE FROM training_sessions WHERE id = ? AND team_id = ?",
+                (session_id, team_id),
+            )
+
+        log_id = f"session_log_{int(datetime.now(timezone.utc).timestamp())}_{secrets.token_hex(2)}"
+        completed_entry = {
+            "id": log_id,
+            "title": target.get("title", "Tactical Session"),
+            "date": "Today, Completed",
+            "theme": target.get("theme", "Tactical Training Phase"),
+            "drillsCompleted": [
+                "Targeted Phase Progression Rondo",
+                "Full-Squad Tactical Overload Conditioned Game"
+            ],
+            "whatWasEmphasized": target.get("keyEmphasisPoints", ["Body orientation on half-turn", "6-second counter-press triggers"]),
+            "adherenceRating": 92,
+            "intensityRating": "High • Match Intensity (8.8/10)",
+            "coachReflectionNotes": f"Successfully completed planned session '{target.get('title')}'. Squad demonstrated sharp adherence to tactical emphasis points.",
+            "attendance": 18,
+        }
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
+            VALUES (?, ?, 'completed', ?, ?, ?)
+            """,
+            (log_id, team_id, json.dumps(completed_entry), now, now),
+        )
+
     return {
         "status": "ok",
         "message": f"Session '{target.get('title')}' marked completed and archived in practice logs.",

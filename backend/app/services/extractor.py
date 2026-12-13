@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 
-from app.services.access import AccessStore, DEFAULT_DB_PATH
+from app.services.access import AccessStore, DEFAULT_DB_PATH, get_access_store
 
 # Attempt to load .env from backend directory
 try:
@@ -161,7 +161,7 @@ class LLMExtractorService:
         session_hourly_cap: Optional[int] = None,
         ip_hourly_cap: Optional[int] = None,
     ):
-        self.access_store = access_store or AccessStore()
+        self.access_store = access_store or get_access_store()
 
         # Parse Groq keys (comma-separated support)
         if groq_keys is not None:

@@ -9,6 +9,7 @@ def test_health():
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "ok"
+        assert data["db_mode"] in ("local_sqlite", "turso")
         assert data["graph"]["backend"] == "relate_local"
         assert data["graph"]["connected"] is True
         assert isinstance(data["graph"]["node_count_check"], int)
@@ -21,6 +22,7 @@ def test_api_health():
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "ok"
+        assert data["db_mode"] in ("local_sqlite", "turso")
         assert data["graph"]["backend"] == "relate_local"
         assert data["graph"]["connected"] is True
         assert isinstance(data["graph"]["node_count_check"], int)
@@ -37,6 +39,7 @@ def test_healthz_and_readyz_probes():
         assert rz.status_code == 200
         rz_data = rz.json()
         assert rz_data["status"] == "ready"
+        assert rz_data["db_mode"] in ("local_sqlite", "turso")
         assert rz_data["graph"]["connected"] is True
 
 

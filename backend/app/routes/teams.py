@@ -106,10 +106,41 @@ class CreateWeeklyLogRequest(BaseModel):
 def get_team_chat(
     team_id: str,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
-    rows = relate_client.execute(queries.GET_TEAM_MESSAGES, {"teamId": session.team_id})
-    return {"status": "ok", "teamId": session.team_id, "messages": rows}
+    by_id: Dict[str, Dict[str, Any]] = {}
+    with access_service.store.get_connection() as conn:
+        sql_rows = conn.execute(
+            """
+            SELECT id, team_id, sender_name, sender_role, text, timestamp
+            FROM team_chat_messages
+            WHERE team_id = ?
+            ORDER BY timestamp ASC
+            """,
+            (session.team_id,),
+        ).fetchall()
+        for r in sql_rows:
+            by_id[r["id"]] = {
+                "id": r["id"],
+                "teamId": r["team_id"],
+                "senderName": r["sender_name"],
+                "senderRole": r["sender_role"],
+                "text": r["text"],
+                "timestamp": r["timestamp"],
+            }
+
+    try:
+        graph_rows = relate_client.execute(queries.GET_TEAM_MESSAGES, {"teamId": session.team_id})
+        for gr in graph_rows:
+            gid = gr.get("id")
+            if gid and gid not in by_id:
+                by_id[gid] = gr
+    except Exception:
+        pass
+
+    messages = sorted(by_id.values(), key=lambda m: str(m.get("timestamp") or ""))
+    return {"status": "ok", "teamId": session.team_id, "messages": messages}
 
 
 @router.post("/{team_id}/chat")
@@ -117,29 +148,47 @@ def post_team_chat(
     team_id: str,
     payload: CreateTeamMessageRequest,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
     msg_id = payload.id or f"msg_{secrets.token_hex(4)}"
     ts = payload.timestamp or datetime.now(timezone.utc).isoformat()
-    relate_client.execute(
-        queries.MERGE_TEAM_MESSAGE,
-        {
-            "id": msg_id,
-            "teamId": session.team_id,
-            "senderName": payload.senderName.strip(),
-            "senderRole": payload.senderRole.strip().lower(),
-            "text": payload.text.strip(),
-            "timestamp": ts,
-        },
-    )
+    sender_name = payload.senderName.strip()
+    sender_role = payload.senderRole.strip().lower()
+    text = payload.text.strip()
+
+    with access_service.store.get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO team_chat_messages (id, team_id, sender_name, sender_role, text, timestamp)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (msg_id, session.team_id, sender_name, sender_role, text, ts),
+        )
+
+    try:
+        relate_client.execute(
+            queries.MERGE_TEAM_MESSAGE,
+            {
+                "id": msg_id,
+                "teamId": session.team_id,
+                "senderName": sender_name,
+                "senderRole": sender_role,
+                "text": text,
+                "timestamp": ts,
+            },
+        )
+    except Exception:
+        pass
+
     return {
         "status": "ok",
         "message": {
             "id": msg_id,
             "teamId": session.team_id,
-            "senderName": payload.senderName.strip(),
-            "senderRole": payload.senderRole.strip().lower(),
-            "text": payload.text.strip(),
+            "senderName": sender_name,
+            "senderRole": sender_role,
+            "text": text,
             "timestamp": ts,
         },
     }
@@ -149,10 +198,46 @@ def post_team_chat(
 def get_team_weekly_logs(
     team_id: str,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
-    rows = relate_client.execute(queries.GET_WEEKLY_LOGS, {"teamId": session.team_id})
-    return {"status": "ok", "teamId": session.team_id, "logs": rows}
+    by_id: Dict[str, Dict[str, Any]] = {}
+    with access_service.store.get_connection() as conn:
+        sql_rows = conn.execute(
+            """
+            SELECT id, team_id, author_name, author_role, week_label,
+                   sessions_completed, focus_area, availability, notes, timestamp
+            FROM team_weekly_logs
+            WHERE team_id = ?
+            ORDER BY timestamp DESC
+            """,
+            (session.team_id,),
+        ).fetchall()
+        for r in sql_rows:
+            by_id[r["id"]] = {
+                "id": r["id"],
+                "teamId": r["team_id"],
+                "authorName": r["author_name"],
+                "authorRole": r["author_role"],
+                "weekLabel": r["week_label"],
+                "sessionsCompleted": r["sessions_completed"],
+                "focusArea": r["focus_area"],
+                "availability": r["availability"],
+                "notes": r["notes"],
+                "timestamp": r["timestamp"],
+            }
+
+    try:
+        graph_rows = relate_client.execute(queries.GET_WEEKLY_LOGS, {"teamId": session.team_id})
+        for gr in graph_rows:
+            gid = gr.get("id")
+            if gid and gid not in by_id:
+                by_id[gid] = gr
+    except Exception:
+        pass
+
+    logs = sorted(by_id.values(), key=lambda l: str(l.get("timestamp") or ""), reverse=True)
+    return {"status": "ok", "teamId": session.team_id, "logs": logs}
 
 
 @router.post("/{team_id}/weekly-logs")
@@ -160,37 +245,72 @@ def post_team_weekly_log(
     team_id: str,
     payload: CreateWeeklyLogRequest,
     session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
     log_id = payload.id or f"wlog_{secrets.token_hex(4)}"
     ts = payload.timestamp or datetime.now(timezone.utc).isoformat()
-    relate_client.execute(
-        queries.MERGE_WEEKLY_LOG,
-        {
-            "id": log_id,
-            "teamId": session.team_id,
-            "authorName": payload.authorName.strip(),
-            "authorRole": payload.authorRole.strip().lower(),
-            "weekLabel": payload.weekLabel.strip(),
-            "sessionsCompleted": payload.sessionsCompleted,
-            "focusArea": payload.focusArea.strip(),
-            "availability": payload.availability.strip(),
-            "notes": payload.notes.strip(),
-            "timestamp": ts,
-        },
-    )
+    author_name = payload.authorName.strip()
+    author_role = payload.authorRole.strip().lower()
+    week_label = payload.weekLabel.strip()
+    focus_area = payload.focusArea.strip()
+    availability = payload.availability.strip()
+    notes = payload.notes.strip()
+
+    with access_service.store.get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO team_weekly_logs (
+                id, team_id, author_name, author_role, week_label,
+                sessions_completed, focus_area, availability, notes, timestamp
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                log_id,
+                session.team_id,
+                author_name,
+                author_role,
+                week_label,
+                payload.sessionsCompleted,
+                focus_area,
+                availability,
+                notes,
+                ts,
+            ),
+        )
+
+    try:
+        relate_client.execute(
+            queries.MERGE_WEEKLY_LOG,
+            {
+                "id": log_id,
+                "teamId": session.team_id,
+                "authorName": author_name,
+                "authorRole": author_role,
+                "weekLabel": week_label,
+                "sessionsCompleted": payload.sessionsCompleted,
+                "focusArea": focus_area,
+                "availability": availability,
+                "notes": notes,
+                "timestamp": ts,
+            },
+        )
+    except Exception:
+        pass
+
     return {
         "status": "ok",
         "log": {
             "id": log_id,
             "teamId": session.team_id,
-            "authorName": payload.authorName.strip(),
-            "authorRole": payload.authorRole.strip().lower(),
-            "weekLabel": payload.weekLabel.strip(),
+            "authorName": author_name,
+            "authorRole": author_role,
+            "weekLabel": week_label,
             "sessionsCompleted": payload.sessionsCompleted,
-            "focusArea": payload.focusArea.strip(),
-            "availability": payload.availability.strip(),
-            "notes": payload.notes.strip(),
+            "focusArea": focus_area,
+            "availability": availability,
+            "notes": notes,
             "timestamp": ts,
         },
     }

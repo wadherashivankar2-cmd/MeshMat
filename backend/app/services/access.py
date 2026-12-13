@@ -24,6 +24,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from app import queries
+from app.db.adapters import (
+    DEFAULT_SQLITE_PATH,
+    TursoConnection,
+    is_turso_configured,
+    resolve_sqlite_path,
+)
 from app.formats import normalize_match_format
 from app.relate_client import RelateClient, get_relate_client
 from app.schema import (
@@ -37,7 +43,7 @@ from app.schema import (
 )
 
 
-DEFAULT_DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data/access.db"))
+DEFAULT_DB_PATH = str(DEFAULT_SQLITE_PATH)
 
 # Unambiguous alphabet (no 0, 1, I, O)
 UNAMBIGUOUS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -128,16 +134,36 @@ def generate_recovery_key() -> str:
 # --- Access Store Database Manager ---
 
 class AccessStore:
-    """Manages the SQLite access database."""
+    """Manages the relational access database (Turso/libSQL in prod, local SQLite fallback)."""
 
     def __init__(self, db_path: Optional[str] = None):
-        self.db_path = db_path or DEFAULT_DB_PATH
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        if db_path is not None:
+            self.db_mode = "local_sqlite"
+            self.db_path: Optional[str] = str(db_path)
+            self._turso_url: Optional[str] = None
+            self._turso_token: Optional[str] = None
+        elif is_turso_configured():
+            self.db_mode = "turso"
+            self.db_path = None
+            self._turso_url = os.getenv("TURSO_DATABASE_URL", "").strip()
+            self._turso_token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+        else:
+            self.db_mode = "local_sqlite"
+            self.db_path = resolve_sqlite_path(None)
+            self._turso_url = None
+            self._turso_token = None
+
+        if self.db_mode == "local_sqlite" and self.db_path and self.db_path != ":memory:":
+            parent = os.path.dirname(self.db_path)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
         self._init_tables()
         self._ensure_demo_team()
 
-    def get_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
+    def get_connection(self) -> Any:
+        if self.db_mode == "turso" and self._turso_url and self._turso_token:
+            return TursoConnection(self._turso_url, self._turso_token)
+        conn = sqlite3.connect(self.db_path or DEFAULT_DB_PATH, timeout=10)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         return conn
@@ -197,12 +223,60 @@ class AccessStore:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS team_chat_messages (
+                    id TEXT PRIMARY KEY,
+                    team_id TEXT NOT NULL,
+                    sender_name TEXT NOT NULL,
+                    sender_role TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS team_weekly_logs (
+                    id TEXT PRIMARY KEY,
+                    team_id TEXT NOT NULL,
+                    author_name TEXT NOT NULL,
+                    author_role TEXT NOT NULL,
+                    week_label TEXT NOT NULL,
+                    sessions_completed INTEGER NOT NULL DEFAULT 1,
+                    focus_area TEXT NOT NULL,
+                    availability TEXT NOT NULL DEFAULT 'Available',
+                    notes TEXT NOT NULL DEFAULT '',
+                    timestamp TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS training_sessions (
+                    id TEXT PRIMARY KEY,
+                    team_id TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS player_weaknesses (
+                    id TEXT PRIMARY KEY,
+                    team_id TEXT NOT NULL,
+                    player_id TEXT NOT NULL,
+                    player_name TEXT NOT NULL,
+                    position TEXT NOT NULL DEFAULT 'CM',
+                    weakness_text TEXT NOT NULL,
+                    matched_drill_id TEXT NOT NULL,
+                    matched_drill_title TEXT NOT NULL,
+                    timestamp TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'open'
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_join_ip ON join_attempts(ip_address, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_join_code ON join_attempts(code_hash, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_members_team ON members(team_id);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_session ON llm_usage(session_id, created_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_ip ON llm_usage(ip_address, created_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_daily ON llm_usage(created_at);
+                CREATE INDEX IF NOT EXISTS idx_team_chat_team_ts ON team_chat_messages(team_id, timestamp);
+                CREATE INDEX IF NOT EXISTS idx_weekly_logs_team_ts ON team_weekly_logs(team_id, timestamp);
+                CREATE INDEX IF NOT EXISTS idx_training_sessions_team ON training_sessions(team_id, kind, updated_at);
+                CREATE INDEX IF NOT EXISTS idx_player_weaknesses_team ON player_weaknesses(team_id, timestamp);
             """)
             # Migrate existing teams/sessions tables if format or window_tier columns are missing
             team_cols = [r["name"] for r in conn.execute("PRAGMA table_info(teams)").fetchall()]
@@ -260,6 +334,12 @@ def get_access_store(db_path: Optional[str] = None) -> AccessStore:
     if _default_store is None:
         _default_store = AccessStore()
     return _default_store
+
+
+def reset_access_store() -> None:
+    """Reset the global AccessStore singleton (primarily for tests)."""
+    global _default_store
+    _default_store = None
 
 
 # --- Permissions & Role Hierarchy Service ---
@@ -336,9 +416,45 @@ class AccessService:
 
         return True
 
+    def get_team_info(self, team_id: str) -> Optional[Dict[str, Any]]:
+        """Fetch team record including format from the relational store."""
+        with self.store.get_connection() as conn:
+            row = conn.execute(
+                "SELECT id, name, code_hash, format, is_demo, created_at FROM teams WHERE id = ?",
+                (team_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            return {
+                "id": row["id"],
+                "name": row["name"],
+                "code_hash": row["code_hash"],
+                "is_demo": bool(row["is_demo"]),
+                "format": normalize_match_format(row["format"] if "format" in row.keys() else "11v11"),
+                "created_at": row["created_at"],
+            }
+
+    def get_member_info(self, member_id: str) -> Optional[Dict[str, Any]]:
+        """Fetch member record from the relational store."""
+        with self.store.get_connection() as conn:
+            row = conn.execute(
+                "SELECT id, team_id, display_name, role, player_id, created_at FROM members WHERE id = ?",
+                (member_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            return {
+                "id": row["id"],
+                "team_id": row["team_id"],
+                "display_name": row["display_name"],
+                "role": row["role"],
+                "player_id": row["player_id"],
+                "created_at": row["created_at"],
+            }
+
     # --- Rate Limiting ---
 
-    def _check_rate_limit(self, conn: sqlite3.Connection, ip_address: str, code_hash: str) -> None:
+    def _check_rate_limit(self, conn: Any, ip_address: str, code_hash: str) -> None:
         """Enforces join rate limits: max 5 failed attempts per IP, max 10 per code in 15 mins."""
         cutoff = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
 
@@ -358,7 +474,7 @@ class AccessService:
         if code_fails >= 10:
             raise RateLimitExceededError("Too many failed attempts for this team code. Rate limit enforced.")
 
-    def _record_join_attempt(self, conn: sqlite3.Connection, ip_address: str, code_hash: str, success: bool) -> None:
+    def _record_join_attempt(self, conn: Any, ip_address: str, code_hash: str, success: bool) -> None:
         now = datetime.now(timezone.utc).isoformat()
         conn.execute("""
             INSERT INTO join_attempts (ip_address, code_hash, success, attempted_at)
