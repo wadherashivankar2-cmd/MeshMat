@@ -62,7 +62,7 @@ def consume_coach_quota(
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS coach_query_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY,
                 client_ip TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )

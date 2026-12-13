@@ -305,3 +305,115 @@ def test_shared_persistence_across_store_restart_and_replicas(tmp_path, monkeypa
         deps._access_service = orig_service
         reset_access_store()
         relate_client.close()
+
+
+def test_all_relational_tables_execute_over_turso_hrana(tmp_path, monkeypatch):
+    """Confirm teams(format), sessions, chat, weekly_logs, training_sessions, weaknesses, and coach_quota run on Turso Hrana."""
+    remote_sqlite = sqlite3.connect(":memory:", check_same_thread=False)
+    transport = _make_mock_turso_transport(remote_sqlite)
+    mock_http = httpx.Client(
+        base_url="https://meshmat-test.turso.io",
+        headers={"Authorization": "Bearer test-turso-token"},
+        transport=transport,
+    )
+
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://meshmat-test.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "test-turso-token")
+    monkeypatch.setattr("app.db.adapters._get_turso_http_client", lambda _u, _t: mock_http)
+    reset_db_adapter()
+
+    graph_file = str(tmp_path / "turso_graph.rl")
+    relate_client = RelateClient(db_path=graph_file)
+    seed_database(client=relate_client, db_path=graph_file)
+
+    store = AccessStore()
+    assert store.db_mode == "turso"
+    service = AccessService(store=store, relate_client=relate_client)
+
+    orig_service = deps._access_service
+    deps._access_service = service
+    try:
+        team_info, _, _, _, token = service.create_team(
+            team_name="Turso 7s",
+            owner_display_name="Coach Sam",
+            format_str="7v7",
+        )
+        assert team_info.format == "7v7"
+
+        with TestClient(app) as client:
+            headers = {"Authorization": f"Bearer {token}"}
+            assert client.post(
+                f"/api/teams/{team_info.id}/chat",
+                headers=headers,
+                json={"senderName": "Coach Sam", "senderRole": "owner", "text": "Hold diamond shape"},
+            ).status_code == 200
+            assert client.post(
+                f"/api/teams/{team_info.id}/weekly-logs",
+                headers=headers,
+                json={"authorName": "Coach Sam", "authorRole": "owner", "weekLabel": "W1", "focusArea": "Pressing"},
+            ).status_code == 200
+            assert client.post(
+                "/api/training/sessions/plan",
+                headers=headers,
+                json={"title": "7v7 Build", "targetDate": "Saturday 09:00", "theme": "Width"},
+            ).status_code == 200
+            assert client.post(
+                "/api/improve/weaknesses",
+                headers=headers,
+                json={
+                    "playerId": "ply_7_1",
+                    "playerName": "Leo",
+                    "position": "CM",
+                    "weaknessText": "Scanning before receiving",
+                    "matchedDrillId": "rondo-scan",
+                    "matchedDrillTitle": "Rondo Scan",
+                },
+            ).status_code == 200
+
+            from app.services.coach_quota import consume_coach_quota
+
+            remaining, limit = consume_coach_quota("10.0.0.1", service)
+            assert limit == 5
+            assert remaining == 4
+    finally:
+        deps._access_service = orig_service
+        reset_access_store()
+        reset_db_adapter()
+        relate_client.close()
+        mock_http.close()
+        remote_sqlite.close()
+
+
+def test_render_startup_warning_when_local_sqlite(monkeypatch, caplog):
+    """Log clear startup warning when RENDER=true and db_mode == 'local_sqlite'."""
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TURSO_AUTH_TOKEN", raising=False)
+    reset_db_adapter()
+
+    with caplog.at_level("WARNING", logger="meshmat"):
+        with TestClient(app):
+            pass
+
+    assert any("RENDER=true" in rec.message and "local_sqlite" in rec.message for rec in caplog.records)
+
+    caplog.clear()
+    remote_sqlite = sqlite3.connect(":memory:", check_same_thread=False)
+    mock_http = httpx.Client(
+        base_url="https://meshmat-test.turso.io",
+        headers={"Authorization": "Bearer test-turso-token"},
+        transport=_make_mock_turso_transport(remote_sqlite),
+    )
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://meshmat-test.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "test-turso-token")
+    monkeypatch.setattr("app.db.adapters._get_turso_http_client", lambda _u, _t: mock_http)
+    reset_db_adapter()
+    try:
+        with caplog.at_level("WARNING", logger="meshmat"):
+            with TestClient(app):
+                pass
+        assert not any("local_sqlite" in rec.message for rec in caplog.records)
+    finally:
+        reset_db_adapter()
+        mock_http.close()
+        remote_sqlite.close()

@@ -16,10 +16,7 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
   const [downloading, setDownloading] = useState(false);
 
   const normalizedCode = teamCode.trim().toUpperCase();
-  const joinUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/squad?join=${encodeURIComponent(normalizedCode)}`
-      : `/squad?join=${encodeURIComponent(normalizedCode)}`;
+  const joinUrl = `https://mesh-mat.vercel.app/?join=${encodeURIComponent(normalizedCode)}`;
   const whatsappMessage = `You've been called up to ${teamName} on MeshMat. Less group-chat guesswork, more actual tactics. Join the squad directly here: ${joinUrl} (Code: ${normalizedCode})`;
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
 

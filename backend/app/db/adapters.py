@@ -345,7 +345,17 @@ class TursoConnection:
             return self._parse_execute_result(results[0])
 
     def executescript(self, script: str) -> None:
-        stmts = _split_sql_script(script)
+        stmts = [
+            s
+            for s in _split_sql_script(script)
+            if not (
+                s.upper().startswith("PRAGMA ")
+                and any(
+                    kw in s.upper()
+                    for kw in ("BUSY_TIMEOUT", "JOURNAL_MODE", "FOREIGN_KEYS", "SYNCHRONOUS")
+                )
+            )
+        ]
         if not stmts:
             return
         reqs = [{"type": "execute", "stmt": {"sql": s, "args": []}} for s in stmts]

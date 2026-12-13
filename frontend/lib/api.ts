@@ -570,6 +570,88 @@ export function useBackendWarmingUp(): boolean {
   return warming;
 }
 
+export const SLOW_REQUEST_THRESHOLD_MS = 3000;
+
+interface ActiveRequestEntry {
+  startedAt: number;
+  slow: boolean;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+let _nextRequestId = 0;
+let _slowRequestSince: number | null = null;
+const _activeRequests = new Map<number, ActiveRequestEntry>();
+const _slowListeners = new Set<(sinceMs: number | null) => void>();
+
+function syncSlowRequestState(): void {
+  let earliestSlowStart: number | null = null;
+  _activeRequests.forEach((entry) => {
+    if (entry.slow && (earliestSlowStart === null || entry.startedAt < earliestSlowStart)) {
+      earliestSlowStart = entry.startedAt;
+    }
+  });
+  if (_slowRequestSince !== earliestSlowStart) {
+    _slowRequestSince = earliestSlowStart;
+    _slowListeners.forEach((fn) => {
+      try {
+        fn(earliestSlowStart);
+      } catch {}
+    });
+  }
+}
+
+function beginSlowRequestTracking(): number {
+  const reqId = ++_nextRequestId;
+  const startedAt = Date.now();
+  const entry: ActiveRequestEntry = {
+    startedAt,
+    slow: false,
+    timer: setTimeout(() => {
+      const current = _activeRequests.get(reqId);
+      if (current) {
+        current.slow = true;
+        syncSlowRequestState();
+      }
+    }, SLOW_REQUEST_THRESHOLD_MS),
+  };
+  _activeRequests.set(reqId, entry);
+  return reqId;
+}
+
+function endSlowRequestTracking(reqId: number): void {
+  const entry = _activeRequests.get(reqId);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  _activeRequests.delete(reqId);
+  syncSlowRequestState();
+}
+
+export function getSlowRequestSince(): number | null {
+  return _slowRequestSince;
+}
+
+export function subscribeSlowRequest(fn: (sinceMs: number | null) => void): () => void {
+  _slowListeners.add(fn);
+  return () => _slowListeners.delete(fn);
+}
+
+export function useSlowRequestSince(): number | null {
+  const [sinceMs, setSinceMs] = useReactState<number | null>(_slowRequestSince);
+  useReactEffect(() => {
+    setSinceMs(_slowRequestSince);
+    return subscribeSlowRequest(setSinceMs);
+  }, []);
+  return sinceMs;
+}
+
+export function resetSlowRequestTracker(): void {
+  _activeRequests.forEach((entry) => {
+    clearTimeout(entry.timer);
+  });
+  _activeRequests.clear();
+  syncSlowRequestState();
+}
+
 import { SAMPLE_NEUTRAL_XI } from "./neutral-squad";
 import {
   getStoredSquad,
@@ -1082,90 +1164,95 @@ async function executeApiFetch<T>(
 
   const candidateOrigins = isAbsoluteEndpoint ? [""] : selectOrderedOrigins(origins);
   let lastError: unknown = null;
+  const slowTrackId = beginSlowRequestTracking();
 
-  for (let i = 0; i < candidateOrigins.length; i++) {
-    const origin = candidateOrigins[i];
-    const resolvedUrl = isAbsoluteEndpoint ? endpoint : resolveApiUrl(endpoint, origin);
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      controller.abort();
-    }, timeoutMs);
-    const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+  try {
+    for (let i = 0; i < candidateOrigins.length; i++) {
+      const origin = candidateOrigins[i];
+      const resolvedUrl = isAbsoluteEndpoint ? endpoint : resolveApiUrl(endpoint, origin);
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        controller.abort();
+      }, timeoutMs);
+      const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
 
-    try {
-      const res = await fetch(resolvedUrl, {
-        ...options,
-        headers,
-        signal: options.signal ?? controller.signal,
-        credentials: "include",
-      });
+      try {
+        const res = await fetch(resolvedUrl, {
+          ...options,
+          headers,
+          signal: options.signal ?? controller.signal,
+          credentials: "include",
+        });
 
-      clearTimeout(timer);
-      const elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
+        clearTimeout(timer);
+        const elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
 
-      if (!res.ok) {
-        // Retry next origin on 5xx server/gateway errors
-        if (res.status >= 500 && res.status <= 599) {
+        if (!res.ok) {
+          // Retry next origin on 5xx server/gateway errors
+          if (res.status >= 500 && res.status <= 599) {
+            recordOriginFailure(origin);
+            lastError = new ApiError(`Server error (${res.status})`, res.status);
+            if (i < candidateOrigins.length - 1) {
+              continue;
+            }
+            setBackendWarmingUp(true);
+            const fallback = getLocalFallbackData<T>(endpoint, options);
+            if (fallback !== null) return fallback;
+            throw lastError;
+          }
+
+          // 4xx means origin responded cleanly (do not trip circuit breaker)
+          recordOriginSuccess(origin, elapsedMs);
+
+          let errorDetail = `Request failed (${res.status})`;
+          try {
+            const data = await res.json();
+            if (data && data.detail) {
+              errorDetail = data.detail;
+            }
+          } catch {}
+
+          if (res.status === 401 && typeof window !== "undefined") {
+            localStorage.removeItem("meshmat_session_token");
+          }
+
+          throw new ApiError(errorDetail, res.status);
+        }
+
+        recordOriginSuccess(origin, elapsedMs);
+        setBackendWarmingUp(false);
+        return (await res.json()) as T;
+      } catch (err: any) {
+        clearTimeout(timer);
+
+        const isNetworkOrTimeout =
+          err?.name === "AbortError" ||
+          err?.message?.includes("Failed to fetch") ||
+          err?.message?.includes("NetworkError") ||
+          err?.message?.includes("fetch failed") ||
+          err?.name === "TypeError";
+
+        if (isNetworkOrTimeout) {
           recordOriginFailure(origin);
-          lastError = new ApiError(`Server error (${res.status})`, res.status);
+          lastError = err;
           if (i < candidateOrigins.length - 1) {
             continue;
           }
           setBackendWarmingUp(true);
           const fallback = getLocalFallbackData<T>(endpoint, options);
-          if (fallback !== null) return fallback;
-          throw lastError;
-        }
-
-        // 4xx means origin responded cleanly (do not trip circuit breaker)
-        recordOriginSuccess(origin, elapsedMs);
-
-        let errorDetail = `Request failed (${res.status})`;
-        try {
-          const data = await res.json();
-          if (data && data.detail) {
-            errorDetail = data.detail;
+          if (fallback !== null) {
+            return fallback;
           }
-        } catch {}
-
-        if (res.status === 401 && typeof window !== "undefined") {
-          localStorage.removeItem("meshmat_session_token");
         }
 
-        throw new ApiError(errorDetail, res.status);
+        throw err;
       }
-
-      recordOriginSuccess(origin, elapsedMs);
-      setBackendWarmingUp(false);
-      return (await res.json()) as T;
-    } catch (err: any) {
-      clearTimeout(timer);
-
-      const isNetworkOrTimeout =
-        err?.name === "AbortError" ||
-        err?.message?.includes("Failed to fetch") ||
-        err?.message?.includes("NetworkError") ||
-        err?.message?.includes("fetch failed") ||
-        err?.name === "TypeError";
-
-      if (isNetworkOrTimeout) {
-        recordOriginFailure(origin);
-        lastError = err;
-        if (i < candidateOrigins.length - 1) {
-          continue;
-        }
-        setBackendWarmingUp(true);
-        const fallback = getLocalFallbackData<T>(endpoint, options);
-        if (fallback !== null) {
-          return fallback;
-        }
-      }
-
-      throw err;
     }
-  }
 
-  throw lastError ?? new Error("All backend origins failed");
+    throw lastError ?? new Error("All backend origins failed");
+  } finally {
+    endSlowRequestTracking(slowTrackId);
+  }
 }
 
 // Resilient apiFetch with multi-origin failover, 30s circuit breaker, and in-flight GET coalescing

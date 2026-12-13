@@ -6,7 +6,14 @@ import { useAuth } from "@/lib/auth-context";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { MessageSquare, CalendarCheck2, Send, X, Plus, Clock } from "lucide-react";
+import { MessageSquare, CalendarCheck2, Send, X, Plus, Clock, MessageCircle } from "lucide-react";
+import {
+  buildWhatsAppLineupShareUrl,
+  extractStartersFromStoredSquad,
+  resolveShareJoinCode,
+  type WhatsAppLineupStarter,
+} from "@/lib/whatsapp-share";
+import type { MatchFormat } from "@/lib/formats";
 
 const CHAT_KEY_PREFIX = "meshmat:team-chat:";
 const WEEKLY_KEY_PREFIX = "meshmat:weekly-log:";
@@ -117,10 +124,21 @@ export interface TeamHubDrawerProps {
   onClose: () => void;
   teamId: string;
   roster?: PlayerRosterItem[];
+  formationName?: string;
+  matchFormat?: MatchFormat;
+  starters?: WhatsAppLineupStarter[];
 }
 
-export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubDrawerProps) {
-  const { session } = useAuth();
+export function TeamHubDrawer({
+  isOpen,
+  onClose,
+  teamId,
+  roster = [],
+  formationName,
+  matchFormat,
+  starters,
+}: TeamHubDrawerProps) {
+  const { session, teams } = useAuth();
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocusTrap(isOpen, dialogRef, onClose);
 
@@ -197,6 +215,17 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
 
   if (!isOpen) return null;
 
+  const storedLineup = extractStartersFromStoredSquad();
+  const shareHref = session?.team
+    ? buildWhatsAppLineupShareUrl({
+        teamName: session.team.name,
+        matchFormat: matchFormat || session.team.format || storedLineup.format || "11v11",
+        formationName: formationName || storedLineup.formationName || "4-3-3",
+        starters: starters && starters.length > 0 ? starters : storedLineup.starters,
+        teamCode: resolveShareJoinCode({ team: session.team, teamsList: teams }),
+      })
+    : "";
+
   const resolveSenderRole = (name: string): string => {
     const matched = roster.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
     if (matched?.leadershipRole === "captain") return "captain";
@@ -267,8 +296,8 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
         {/* Header & Tabs */}
         <div className="p-4 border-b border-white/10 space-y-3 shrink-0">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-black text-foreground">
+            <div className="min-w-0">
+              <h2 className="text-base font-black text-foreground truncate">
                 {session?.team?.name || "Squad"} Hub
               </h2>
               <p className="text-sm text-muted">Teammate chat & weekly check-ins</p>
@@ -277,11 +306,24 @@ export function TeamHubDrawer({ isOpen, onClose, teamId, roster = [] }: TeamHubD
               type="button"
               aria-label="Close team hub"
               onClick={onClose}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-white/10"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-white/10 shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          {session?.team && shareHref && (
+            <a
+              href={shareHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="team-hub-whatsapp-share-btn"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Share on WhatsApp</span>
+            </a>
+          )}
 
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-2 border border-white/10">
             <button

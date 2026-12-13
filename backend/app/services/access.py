@@ -202,7 +202,7 @@ class AccessStore:
                 );
 
                 CREATE TABLE IF NOT EXISTS join_attempts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id INTEGER PRIMARY KEY,
                     ip_address TEXT NOT NULL,
                     code_hash TEXT NOT NULL,
                     success INTEGER NOT NULL,
@@ -216,7 +216,7 @@ class AccessStore:
                 );
 
                 CREATE TABLE IF NOT EXISTS llm_usage (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id INTEGER PRIMARY KEY,
                     session_id TEXT,
                     ip_address TEXT,
                     provider TEXT NOT NULL,
@@ -279,10 +279,10 @@ class AccessStore:
                 CREATE INDEX IF NOT EXISTS idx_player_weaknesses_team ON player_weaknesses(team_id, timestamp);
             """)
             # Migrate existing teams/sessions tables if format or window_tier columns are missing
-            team_cols = [r["name"] for r in conn.execute("PRAGMA table_info(teams)").fetchall()]
+            team_cols = [r["name"] for r in conn.execute("SELECT name FROM pragma_table_info('teams')").fetchall()]
             if "format" not in team_cols:
                 conn.execute("ALTER TABLE teams ADD COLUMN format TEXT NOT NULL DEFAULT '11v11'")
-            cols = [r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()]
+            cols = [r["name"] for r in conn.execute("SELECT name FROM pragma_table_info('sessions')").fetchall()]
             if "window_tier" not in cols:
                 conn.execute("ALTER TABLE sessions ADD COLUMN window_tier TEXT NOT NULL DEFAULT '30d'")
             conn.execute(

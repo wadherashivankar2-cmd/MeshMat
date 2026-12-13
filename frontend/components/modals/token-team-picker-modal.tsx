@@ -9,8 +9,13 @@ import { Button } from "@/components/ui/button";
 import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecord } from "@/lib/v2-store";
 import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
-import { Users, Plus, ArrowRight, KeyRound, Clock, Shield, Check } from "lucide-react";
+import { Users, Plus, ArrowRight, KeyRound, Clock, Shield, Check, Copy, MessageCircle } from "lucide-react";
 import { TeamQrPass } from "@/components/modals/team-qr-pass";
+import {
+  buildWhatsAppLineupShareUrl,
+  extractStartersFromStoredSquad,
+  resolveShareJoinCode,
+} from "@/lib/whatsapp-share";
 
 interface TokenTeamPickerModalProps {
   duration: TokenDuration | null;
@@ -43,7 +48,8 @@ export function TokenTeamPickerModal({
   const [selectedFormat, setSelectedFormat] = useState<MatchFormat>("11v11");
   const [busyTeamId, setBusyTeamId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [createdTeam, setCreatedTeam] = useState<{ name: string; code: string } | null>(null);
+  const [createdTeam, setCreatedTeam] = useState<{ name: string; code: string; format: MatchFormat } | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const teamChoices = useMemo<TeamChoice[]>(() => {
@@ -152,7 +158,7 @@ export function TokenTeamPickerModal({
       setTeamName("");
       setOwnerName("");
       setCreating(false);
-      setCreatedTeam({ name: trimmedTeam, code: res.team_code });
+      setCreatedTeam({ name: trimmedTeam, code: res.team_code, format: selectedFormat });
     } catch (err: any) {
       setError(err?.message || "Could not create team.");
       setCreating(false);
@@ -165,6 +171,23 @@ export function TokenTeamPickerModal({
     onClose();
     triggerBlueprintReveal();
     router.push("/squad");
+  };
+
+  const activeShareChoice = useMemo(() => {
+    const activeId = session?.team?.id;
+    if (activeId) {
+      const matched = teamChoices.find((c) => c.id === activeId);
+      if (matched) return matched;
+    }
+    return null;
+  }, [session?.team?.id, teamChoices]);
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+    } catch {}
   };
 
   const is2h = duration === "2h";
@@ -209,16 +232,50 @@ export function TokenTeamPickerModal({
                 <Check className="w-4 h-4" />
                 <span>Team Created • {createdTeam.name}</span>
               </div>
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="text-xs font-mono text-muted">Team Access Code</span>
-                <span
-                  data-testid="token-modal-created-code"
-                  className="text-2xl font-mono font-black tracking-widest text-emerald-300"
-                >
-                  {createdTeam.code}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    data-testid="token-modal-created-code"
+                    className="text-2xl font-mono font-black tracking-widest text-emerald-300"
+                  >
+                    {createdTeam.code}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="token-modal-copy-code-btn"
+                    onClick={() => void handleCopyCode(createdTeam.code)}
+                    className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                  >
+                    {copiedCode === createdTeam.code ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode === createdTeam.code ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
               </div>
             </div>
+
+            {(() => {
+              const storedLineup = extractStartersFromStoredSquad();
+              const shareUrl = buildWhatsAppLineupShareUrl({
+                teamName: createdTeam.name,
+                matchFormat: createdTeam.format,
+                formationName: storedLineup.formationName || getFormatConfig(createdTeam.format).defaultFormationId,
+                starters: storedLineup.starters,
+                teamCode: createdTeam.code,
+              });
+              return (
+                <a
+                  href={shareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="token-modal-whatsapp-share-btn"
+                  className="w-full min-h-[44px] px-4 rounded-xl border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors touch-manipulation"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Share on WhatsApp</span>
+                </a>
+              );
+            })()}
 
             <TeamQrPass teamName={createdTeam.name} teamCode={createdTeam.code} />
 
@@ -235,7 +292,57 @@ export function TokenTeamPickerModal({
           </div>
         ) : (
           <>
-            {/* Saved teams list */}
+        {activeShareChoice && session?.team && (() => {
+          const shareCode = resolveShareJoinCode({
+            team: session.team,
+            teamsList: teams,
+          });
+          const storedLineup = extractStartersFromStoredSquad();
+          const shareUrl = buildWhatsAppLineupShareUrl({
+            teamName: activeShareChoice.name,
+            matchFormat: activeShareChoice.format,
+            formationName: storedLineup.formationName || activeShareChoice.formation,
+            starters: storedLineup.starters,
+            teamCode: shareCode,
+          });
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-emerald-300 truncate">
+                  Active: {activeShareChoice.name}
+                </div>
+                <div className="text-xs font-mono text-muted">
+                  {activeShareChoice.format} • {activeShareChoice.formation}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {shareCode && (
+                  <button
+                    type="button"
+                    data-testid="token-modal-active-copy-btn"
+                    onClick={() => void handleCopyCode(shareCode)}
+                    className="min-h-[44px] px-2.5 rounded-lg border border-white/15 bg-surface-2 hover:bg-surface-hover text-xs font-mono font-bold text-foreground inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                  >
+                    {copiedCode === shareCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode === shareCode ? "Copied" : shareCode}</span>
+                  </button>
+                )}
+                <a
+                  href={shareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="token-modal-active-whatsapp-btn"
+                  className="min-h-[44px] px-3 rounded-lg border border-emerald-500/45 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Share on WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Saved teams list */}
         {teamChoices.length > 0 ? (
           <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
             {teamChoices.map((choice) => {

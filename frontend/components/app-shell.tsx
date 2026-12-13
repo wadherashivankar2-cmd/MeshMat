@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
+import { useSlowRequestSince } from "@/lib/api";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -66,6 +67,8 @@ export function AppShell({ children }: AppShellProps) {
   const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
+  const slowRequestSince = useSlowRequestSince();
+  const [slowElapsedSec, setSlowElapsedSec] = useState<number>(3);
   const [leaveTeamUndo, setLeaveTeamUndo] = useState<{
     teamName: string;
     prevSession: any;
@@ -76,6 +79,19 @@ export function AppShell({ children }: AppShellProps) {
   const leaveTeamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   useDialogFocusTrap(mobileOpen, mobileMenuRef, () => setMobileOpen(false));
+
+  useEffect(() => {
+    if (slowRequestSince === null) {
+      setSlowElapsedSec(3);
+      return;
+    }
+    const updateElapsed = () => {
+      setSlowElapsedSec(Math.max(3, Math.floor((Date.now() - slowRequestSince) / 1000)));
+    };
+    updateElapsed();
+    const id = setInterval(updateElapsed, 500);
+    return () => clearInterval(id);
+  }, [slowRequestSince]);
 
   useEffect(() => {
     const onTeamLeft = (ev: Event) => {
@@ -507,6 +523,27 @@ export function AppShell({ children }: AppShellProps) {
         {/* Global Settings & Join Team Modals */}
         <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
+
+        {/* 3s Cold-Start "Waking Engine" Pill Toast */}
+        {slowRequestSince !== null && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="waking-engine-toast"
+            className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-slate-100 animate-in fade-in duration-200"
+          >
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+            <span className="font-semibold truncate">
+              Waking tactical server (~30s on first visit)...
+            </span>
+            <span
+              data-testid="waking-engine-elapsed"
+              className="font-mono font-black tabular-nums text-amber-300 shrink-0"
+            >
+              {slowElapsedSec}s
+            </span>
+          </div>
+        )}
 
         {/* Leave Team Undo Toast */}
         {leaveTeamUndo && (

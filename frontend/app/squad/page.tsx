@@ -47,8 +47,13 @@ import { Button } from "@/components/ui/button";
 import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare } from "lucide-react";
+import { AlertCircle, RefreshCw, UserPlus, ArrowRight, Play, Sparkles, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare, MessageCircle } from "lucide-react";
 import { downloadSquadReceipt } from "@/lib/receipt";
+import {
+  buildWhatsAppLineupShareUrl,
+  resolveShareJoinCode,
+  type WhatsAppLineupStarter,
+} from "@/lib/whatsapp-share";
 import { cn } from "@/lib/utils";
 import type { GravityCloneItem } from "@/components/fx/gravity-overlay";
 import type { AutoBuildCursorTarget } from "@/components/fx/auto-build-cursors";
@@ -156,7 +161,7 @@ function mapPlayersToSlotsByPosition(
 
 export default function SquadPage() {
   const router = useRouter();
-  const { session, hydrated: authHydrated } = useAuth();
+  const { session, hydrated: authHydrated, teams } = useAuth();
   const { region, setCaptainId, setViceCaptainId, t, language, matchFormat: storeMatchFormat, setMatchFormat: setStoreMatchFormat } = useAppStore();
   const currentTeamId = session?.team?.id || "team_demo";
   const hasActiveTeam = Boolean(session?.team);
@@ -306,6 +311,32 @@ export default function SquadPage() {
       bench,
     });
   };
+
+  const squadStartersForShare = useMemo<WhatsAppLineupStarter[]>(() => {
+    return placedSlots
+      .filter((slot) => Boolean(pitchAssignments[slot.id]))
+      .map((slot) => {
+        const p = pitchAssignments[slot.id];
+        return {
+          slotLabel: slot.label,
+          name: p.name,
+          number: p.number,
+          position: p.position,
+        };
+      });
+  }, [placedSlots, pitchAssignments]);
+
+  const squadWhatsAppHref = useMemo(() => {
+    if (!session?.team) return "";
+    const shareCode = resolveShareJoinCode({ team: session.team, teamsList: teams });
+    return buildWhatsAppLineupShareUrl({
+      teamName: session.team.name,
+      matchFormat,
+      formationName,
+      starters: squadStartersForShare,
+      teamCode: shareCode,
+    });
+  }, [session?.team, teams, matchFormat, formationName, squadStartersForShare]);
 
   // First-visit hint (dismissible & remembered; read before paint to prevent CLS)
   const [squadHintHydrated, setSquadHintHydrated] = useState(false);
@@ -1293,19 +1324,19 @@ export default function SquadPage() {
       </div>
 
       {/* COMPACT FLOATING TOP HUD STRIP */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-2xl border border-border bg-surface shadow-lg">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-primary flex items-center justify-center text-slate-950 font-black text-xs shadow-md">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-2xl border border-border bg-surface shadow-lg">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-primary flex items-center justify-center text-slate-950 font-black text-xs shadow-md shrink-0">
             M
           </div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground truncate">
               {t["title.squad"] || t["squad.title"] || t.squadTitle || "Tactical Squad Board"}
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {/* SIMULATE PLAY CTA BUTTON */}
           <Link href="/simulate">
             <Button
@@ -1343,6 +1374,21 @@ export default function SquadPage() {
             <MessageSquare className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Team Chat</span>
           </Button>
+
+          {hasActiveTeam && squadWhatsAppHref && (
+            <a
+              href={squadWhatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="squad-whatsapp-share-btn"
+              aria-label="Share on WhatsApp"
+              title="Share lineup on WhatsApp"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 rounded-control border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-bold transition-colors touch-manipulation"
+            >
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Share on WhatsApp</span>
+            </a>
+          )}
 
           <Button
             variant="ghost"
@@ -1877,7 +1923,7 @@ export default function SquadPage() {
         <div
           role="status"
           data-testid="squad-undo-toast"
-          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
         >
           <span className="font-medium">{undoSnapshot.message}</span>
           <button
@@ -1909,6 +1955,9 @@ export default function SquadPage() {
         onClose={() => setTeamHubOpen(false)}
         teamId={currentTeamId}
         roster={roster}
+        formationName={formationName}
+        matchFormat={matchFormat}
+        starters={squadStartersForShare}
       />
     </div>
   );

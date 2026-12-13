@@ -2,26 +2,24 @@ name: Render Peak-Hour Keep-Alive
 
 on:
   schedule:
-    # 16:00 - 23:30 IST daily (UTC+05:30 => 10:30 - 18:00 UTC), every 14 minutes
+    # Daily evening match hours: 16:00 - 23:30 IST (10:30 - 18:00 UTC), every 14 minutes
     - cron: "30,44,58 10 * * *"
     - cron: "*/14 11-17 * * *"
     - cron: "0 18 * * *"
+    # Weekend daytime match hours: 07:00 - 16:00 IST (01:30 - 10:30 UTC Sat & Sun), every 14 minutes
+    - cron: "30,44,58 1 * * 0,6"
+    - cron: "*/14 2-9 * * 0,6"
+    - cron: "0,14,28 10 * * 0,6"
   workflow_dispatch:
 
 jobs:
   ping-healthz:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping backend /healthz endpoints
+      - name: Ping backend /healthz endpoint
         env:
-          KEEPALIVE_URLS: ${{ vars.RENDER_KEEPALIVE_URLS || 'https://meshmat-api.onrender.com' }}
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL || 'https://meshmat-api.onrender.com/healthz' }}
         run: |
-          IFS=',' read -ra ORIGINS <<< "$KEEPALIVE_URLS"
-          for raw in "${ORIGINS[@]}"; do
-            origin="$(echo "$raw" | xargs | sed 's:/*$::')"
-            if [ -n "$origin" ]; then
-              echo "Pinging ${origin}/healthz ..."
-              curl -fsS --max-time 25 --retry 2 "${origin}/healthz" || echo "Warning: ${origin}/healthz returned non-2xx"
-              echo ""
-            fi
-          done
+          echo "Pinging ${API_HEALTH_URL} ..."
+          curl -fsS --max-time 25 --retry 2 "$API_HEALTH_URL" || echo "Warning: ${API_HEALTH_URL} returned non-2xx"
+          echo ""

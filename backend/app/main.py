@@ -2,6 +2,7 @@ import asyncio
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 import hashlib
+import logging
 import os
 import threading
 import time
@@ -12,8 +13,11 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from app.db.adapters import get_db_mode
 from app.relate_client import get_relate_client
 from app.routes import auth, fragments, improve, intelligence, simulate, squad, struggles, teams, training
+
+logger = logging.getLogger("meshmat")
 
 
 class TTLCache:
@@ -130,6 +134,13 @@ def _should_invalidate_cache(method: str, path: str) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Startup: Warn if running on Render with ephemeral local SQLite
+    render_env = os.getenv("RENDER", "").strip().lower() in ("true", "1", "yes")
+    if render_env and get_db_mode() == "local_sqlite":
+        logger.warning(
+            "RENDER=true detected with db_mode=local_sqlite (ephemeral storage). "
+            "Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for persistent shared storage."
+        )
     # Startup: Initialize Relate client connection and reset cache
     GRAPH_TTL_CACHE.clear()
     client = get_relate_client()

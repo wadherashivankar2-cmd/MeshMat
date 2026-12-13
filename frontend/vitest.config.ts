@@ -14,6 +14,7 @@ export default defineConfig({
       "lib/languages.test.ts",
       "lib/faq/**/*.test.ts",
       "lib/squad/**/*.test.ts",
+      "lib/hardening.test.ts",
     ],
     testTimeout: 30000,
   },

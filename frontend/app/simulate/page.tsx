@@ -6138,7 +6138,7 @@ export default function SimulatePage() {
 
             {/* Coaching Insight Strip + Team Ring Legend (mobile/tablet; condensed into panel + legend on desktop) */}
             <div className="lg:hidden w-full shrink-0 mt-1 px-2.5 py-1 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 overflow-hidden">
+              <div className="flex items-center gap-2 overflow-hidden min-w-0">
                 <Compass className="w-3.5 h-3.5 text-primary shrink-0" />
                 <p className="text-sm font-medium text-foreground/90 truncate">
                   {displayInsight
