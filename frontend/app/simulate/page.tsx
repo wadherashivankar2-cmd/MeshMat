@@ -4431,14 +4431,14 @@ export default function SimulatePage() {
               <div
                 data-testid="replay-empty-msg"
                 role="status"
-                className="w-full mb-1 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs flex items-center justify-between gap-2"
+                className="w-full mb-1 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-foreground text-sm flex items-center justify-between gap-2"
               >
                 <span>{replayEmptyMsg}</span>
                 <button
                   type="button"
                   onClick={() => setReplayEmptyMsg(null)}
                   aria-label="Dismiss replay notice"
-                  className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-lg hover:bg-white/10 text-amber-200 flex items-center justify-center"
+                  className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-lg hover:bg-surface-hover text-muted hover:text-foreground flex items-center justify-center touch-manipulation"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -4449,12 +4449,13 @@ export default function SimulatePage() {
             {isReplayMode && (
               <div
                 data-testid="replay-controls"
-                className="w-full shrink-0 mb-1 px-2.5 py-1.5 rounded-2xl bg-amber-950/70 border border-amber-400/45 shadow-lg flex flex-wrap items-center justify-between gap-2"
+                className="w-full shrink-0 mb-1 px-2.5 py-1.5 rounded-xl bg-surface-2/80 border border-border flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge
                     data-testid="replay-badge"
-                    className="bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider px-2 py-0.5"
+                    variant="warn"
+                    className="font-bold text-xs px-2 py-0.5"
                   >
                     Replay
                   </Badge>
@@ -4468,13 +4469,13 @@ export default function SimulatePage() {
                       }
                       setIsReplayPlaying((p) => !p);
                     }}
-                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1"
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-semibold gap-1"
                   >
                     {isReplayPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current play-icon-optical" />}
                     <span>{isReplayPlaying ? "Pause" : "Play"}</span>
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     data-testid="replay-restart"
                     aria-label="Restart replay"
@@ -4488,7 +4489,7 @@ export default function SimulatePage() {
                     <span className="hidden sm:inline">Restart</span>
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     data-testid="replay-step-back"
                     aria-label="Step back"
@@ -4502,7 +4503,7 @@ export default function SimulatePage() {
                     <SkipBack className="w-3.5 h-3.5" />
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     data-testid="replay-step-forward"
                     aria-label="Step forward"
@@ -4523,10 +4524,10 @@ export default function SimulatePage() {
                         data-testid={`replay-speed-${spd}`}
                         onClick={() => setReplaySpeed(spd)}
                         className={cn(
-                          "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded-control text-sm font-mono font-bold border",
+                          "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-0.5 rounded-control text-sm font-mono font-bold border touch-manipulation cursor-pointer",
                           replaySpeed === spd
-                            ? "bg-amber-400 text-slate-950 border-amber-300"
-                            : "border-white/15 text-amber-100/80 hover:text-white"
+                            ? "bg-emerald-700 text-white border-emerald-600"
+                            : "bg-surface border-border text-muted hover:text-foreground"
                         )}
                       >
                         {spd}x
@@ -4548,25 +4549,26 @@ export default function SimulatePage() {
                       setIsReplayPlaying(false);
                       setReplayCursor(Number(e.target.value));
                     }}
-                    className="flex-1 accent-amber-400 cursor-pointer"
+                    className="flex-1 accent-primary cursor-pointer"
                   />
-                  <span data-testid="replay-step-label" className="text-xs font-mono font-bold tabular-metric text-amber-200 whitespace-nowrap">
+                  <span data-testid="replay-step-label" className="text-xs font-mono font-bold tabular-metric text-foreground whitespace-nowrap">
                     Step {replayCursor}/{recordedPlay.steps.length}
                   </span>
                   {activeReplayStep && (
                     <Badge
                       data-testid="replay-outcome-badge"
-                      className="bg-amber-950 text-amber-200 border border-amber-400/40 text-xs font-mono uppercase px-1.5 py-0.5 whitespace-nowrap"
+                      variant="outline"
+                      className="text-xs font-mono uppercase px-1.5 py-0.5 whitespace-nowrap"
                     >
                       {activeReplayStep.outcome}
                     </Badge>
                   )}
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     data-testid="replay-exit"
                     onClick={handleExitReplay}
-                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1 border-amber-300/50 text-amber-100 hover:bg-amber-400/20"
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1"
                   >
                     <Square className="w-3 h-3" />
                     <span>Exit</span>
@@ -4579,13 +4581,15 @@ export default function SimulatePage() {
             <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 py-1.5 border-b border-border/60 overflow-hidden">
               <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 min-w-0">
                 <Button
-                  variant={isPlaying ? "danger" : "primary"}
+                  variant={isPlaying ? "secondary" : "primary"}
                   size="sm"
                   disabled={isReplayMode}
                   onClick={() => setIsPlaying(!isPlaying)}
                   className={cn(
-                    "min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-black min-w-[68px] lg:min-w-0 sm:px-2 lg:px-1.5 gap-1 rounded-control shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]",
-                    isPlaying && "ring-2 ring-emerald-400/50 bg-emerald-500/20 text-white border-emerald-400/70"
+                    "min-h-[44px] sm:min-h-0 sm:h-7 text-sm min-w-[68px] lg:min-w-0 sm:px-2 lg:px-1.5 gap-1 rounded-control transition-colors duration-150 touch-manipulation",
+                    isPlaying
+                      ? "bg-surface-2 hover:bg-surface-hover text-foreground border border-primary font-bold"
+                      : "bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm border border-emerald-600/80"
                   )}
                 >
                   {isPlaying ? (
@@ -4599,72 +4603,72 @@ export default function SimulatePage() {
                   )}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={handleReset}
                   disabled={isPlaying || isReplayMode}
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 text-muted hover:text-foreground"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 touch-manipulation"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Replay</span>
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   data-testid="undo-pass"
                   onClick={handleUndoPass}
                   disabled={undoStack.length === 0 || isPlaying || isReplayMode}
                   title="Undo pass (Ctrl+Z)"
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-1.5 text-sm font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-1.5 text-sm font-bold gap-1 whitespace-nowrap touch-manipulation"
                 >
                   <Undo className="w-3 h-3" />
                   <span>Undo pass</span>
                 </Button>
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   data-testid="run-this-on-play-btn"
                   onClick={handleStartReplay}
-                  className="text-sm font-black px-2.5 lg:px-1.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-control bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-md hover:scale-[1.02] transition-all gap-1 whitespace-nowrap"
+                  className="text-sm font-bold px-2.5 lg:px-1.5 py-1 min-h-[44px] sm:min-h-0 sm:h-7 rounded-control bg-surface-2 hover:bg-surface-hover text-foreground border border-border gap-1 whitespace-nowrap touch-manipulation"
                 >
-                  <Play className="w-3 h-3 fill-current play-icon-optical" />
+                  <Play className="w-3 h-3 text-primary play-icon-optical" />
                   <span>Run This on Play</span>
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={handleNewSeed}
                   disabled={isPlaying || isReplayMode}
                   data-testid="new-seed-btn"
                   title={`Seed: ${playSeed}`}
-                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 text-muted hover:text-foreground whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 whitespace-nowrap touch-manipulation"
                 >
                   <span>{t["simulate.newSeed"] || "New seed"}</span>
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   data-testid="shortcuts-help-btn"
                   aria-label="Keyboard shortcuts"
                   title="Keyboard shortcuts (?)"
                   onClick={() => setShortcutsOpen(true)}
-                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-1.5 text-sm font-black text-muted hover:text-foreground"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-1.5 text-sm font-bold touch-manipulation"
                 >
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="sr-only sm:not-sr-only sm:ml-0.5">?</span>
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   data-testid="mobile-controls-btn"
                   onClick={() => setMobileControlsOpen(true)}
-                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1 text-foreground border-primary/40"
+                  className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1 touch-manipulation"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
                   <span>{t["simulate.controlsTitle"] || "Controls"}</span>
                 </Button>
                 <Button
-                  variant={swapMode ? "primary" : "outline"}
+                  variant="secondary"
                   size="sm"
                   data-testid="sim-swap-mode-btn"
                   aria-pressed={swapMode}
@@ -4677,8 +4681,8 @@ export default function SimulatePage() {
                   className={cn(
                     "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 whitespace-nowrap touch-manipulation",
                     swapMode
-                      ? "bg-cyan-400 text-slate-950 border-cyan-300 font-black"
-                      : "text-muted hover:text-foreground"
+                      ? "bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-600 font-semibold"
+                      : "bg-surface-2 hover:bg-surface-hover text-foreground border-border"
                   )}
                   title="Tap two players to swap positions"
                 >
@@ -4688,17 +4692,18 @@ export default function SimulatePage() {
                   <>
                     <Badge
                       data-testid="demo-mode-badge"
-                      className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-xs font-bold px-1.5 py-0.5 whitespace-nowrap"
+                      variant="warn"
+                      className="text-xs font-bold px-1.5 py-0.5 whitespace-nowrap"
                     >
                       Demo
                     </Badge>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       data-testid="reset-demo-btn"
                       onClick={() => void applyDemoPreset()}
                       disabled={isPlaying || isReplayMode}
-                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 border-amber-400/40 text-amber-300 hover:bg-amber-500/10 whitespace-nowrap"
+                      className="min-h-[44px] sm:min-h-0 sm:h-7 sm:px-2 lg:px-1.5 text-sm font-bold gap-1 whitespace-nowrap touch-manipulation"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Reset demo</span>
@@ -4730,7 +4735,7 @@ export default function SimulatePage() {
                     undoStackRef.current = emptyUndo;
                     setUndoStack(emptyUndo);
                   }}
-                  className="min-h-[44px] sm:min-h-0 px-2 lg:px-1.5 py-0.5 rounded-control bg-surface-2 border border-white/10 text-sm font-bold text-muted hover:text-foreground transition-colors whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 px-2 lg:px-1.5 py-0.5 rounded-control bg-transparent border border-transparent text-sm font-semibold text-muted hover:text-foreground transition-colors whitespace-nowrap touch-manipulation cursor-pointer"
                 >
                   {t["simulate.resetScore"] || "Reset score"}
                 </button>
@@ -6117,7 +6122,7 @@ export default function SimulatePage() {
             {isHydrated && !firstVisitHintDismissed && (
               <div
                 data-testid="simulate-first-visit-hint"
-                className="w-full shrink-0 mt-1 px-3 py-1.5 rounded-xl bg-emerald-950/75 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+                className="w-full shrink-0 mt-1 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-sm text-foreground flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
               >
                 <span className="leading-snug">
                   {t["simulate.firstVisitHint"] ||
@@ -6127,7 +6132,7 @@ export default function SimulatePage() {
                   type="button"
                   data-testid="dismiss-simulate-hint"
                   onClick={dismissFirstVisitHint}
-                  className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control bg-emerald-400 text-slate-950 font-black text-sm shrink-0 hover:bg-emerald-300 transition-colors"
+                  className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control bg-surface border border-border hover:bg-surface-hover text-foreground font-bold text-sm shrink-0 transition-colors cursor-pointer touch-manipulation"
                 >
                   {t["simulate.dismissHint"] || "Got it"}
                 </button>

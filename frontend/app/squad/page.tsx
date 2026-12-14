@@ -290,9 +290,26 @@ export default function SquadPage() {
   };
 
   const [exportingCard, setExportingCard] = useState(false);
+  const [matchdayShared, setMatchdayShared] = useState(false);
+
+  useEffect(() => {
+    try {
+      setMatchdayShared(sessionStorage.getItem(`meshmat:matchday-shared:${currentTeamId}`) === "1");
+    } catch {
+      setMatchdayShared(false);
+    }
+  }, [currentTeamId]);
+
+  const markMatchdayShared = useCallback(() => {
+    setMatchdayShared(true);
+    try {
+      sessionStorage.setItem(`meshmat:matchday-shared:${currentTeamId}`, "1");
+    } catch { }
+  }, [currentTeamId]);
 
   const handleExportLineupCard = async () => {
     if (exportingCard) return;
+    markMatchdayShared();
     const assignedIds = new Set(Object.values(pitchAssignments).map((p) => p.id));
     const cardPlayers: LineupCardPlayer[] = placedSlots
       .filter((slot) => Boolean(pitchAssignments[slot.id]))
@@ -1479,43 +1496,53 @@ export default function SquadPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {/* SIMULATE PLAY CTA BUTTON */}
+          {/* SIMULATE PLAY SECONDARY CTA */}
           <Link href="/simulate">
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
-              className="gap-1.5 text-sm font-black min-h-[44px] sm:min-h-0 sm:h-8 px-3 bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(16,185,129,0.4)] hover:shadow-[0_0_22px_rgba(251,191,36,0.6)] hover:scale-105 transition-all"
+              className="gap-1.5 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-9 px-3 touch-manipulation"
             >
-              <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
+              <Play className="w-3.5 h-3.5 text-primary" />
               <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
             </Button>
           </Link>
 
           {canManageRoster && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               aria-label="Add Player"
               onClick={() => setAddModalOpen(true)}
-              className="gap-1.5 text-sm font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 border-white/20 hover:border-amber-400"
+              className="gap-1.5 text-sm font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 touch-manipulation"
             >
-              <UserPlus className="w-3.5 h-3.5 text-amber-400" />
+              <UserPlus className="w-3.5 h-3.5 text-primary" />
               <span className="hidden sm:inline">{t["squad.addPlayer"] || t.addPlayer || "Add Player"}</span>
             </Button>
           )}
 
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-testid="team-hub-open-btn"
             aria-label="Open Team Chat and Weekly Log"
             onClick={() => setTeamHubOpen(true)}
-            className="gap-1.5 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 border-white/20 hover:border-primary/70"
+            className="gap-1.5 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 touch-manipulation"
           >
             <MessageSquare className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Team Chat</span>
           </Button>
+
+          {hasActiveTeam && squadWhatsAppHref && Object.keys(pitchAssignments).length >= formatCfg.playerCount && !matchdayShared && (
+            <span
+              data-testid="squad-lineup-ready-cue"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control bg-surface-2/80 border border-primary/40 text-sm font-semibold text-foreground"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+              <span>Lineup Ready — Share to WhatsApp</span>
+            </span>
+          )}
 
           {hasActiveTeam && squadWhatsAppHref && (
             <a
@@ -1525,7 +1552,8 @@ export default function SquadPage() {
               data-testid="squad-whatsapp-share-btn"
               aria-label="Share on WhatsApp"
               title="Share lineup on WhatsApp"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 rounded-control border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors touch-manipulation"
+              onClick={markMatchdayShared}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-3 rounded-control border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition-colors touch-manipulation"
             >
               <MessageCircle className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Share on WhatsApp</span>
@@ -1539,7 +1567,7 @@ export default function SquadPage() {
             title="Download 1080×1350 matchday lineup PNG"
             disabled={exportingCard}
             onClick={() => void handleExportLineupCard()}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground text-sm font-bold transition-colors touch-manipulation cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 px-3 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground text-sm font-bold transition-colors touch-manipulation cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>{exportingCard ? "Exporting..." : "Download Card"}</span>
@@ -1550,7 +1578,7 @@ export default function SquadPage() {
             size="sm"
             aria-label="Sync team roster"
             onClick={() => fetchSquadData(currentTeamId)}
-            className="gap-1 text-sm text-muted hover:text-foreground min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2"
+            className="gap-1 text-sm text-muted hover:text-foreground min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2 border-transparent hover:bg-transparent"
             title="Sync team roster & layout"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -1697,7 +1725,7 @@ export default function SquadPage() {
 
       {/* Tap-to-Assign Armband Active Indicator */}
       {activeArmbandRole && (
-        <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-surface-2 border border-warn/50 text-foreground text-sm font-bold flex items-center justify-between">
+        <div className="shrink-0 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-foreground text-sm font-bold flex items-center justify-between gap-2">
           <span>
             Tap player to assign{" "}
             <strong>{activeArmbandRole === "captain" ? "Captain (C)" : "Vice-Captain (VC)"}</strong>
@@ -1705,7 +1733,7 @@ export default function SquadPage() {
           <button
             type="button"
             onClick={() => setActiveArmbandRole(null)}
-            className="text-sm font-bold text-warn hover:text-foreground min-h-[44px] sm:min-h-0 px-3 py-1 sm:px-2 sm:py-0.5 rounded-control bg-surface border border-border transition-colors touch-manipulation cursor-pointer"
+            className="text-sm font-bold text-muted hover:text-foreground min-h-[44px] sm:min-h-0 px-2 py-1 transition-colors touch-manipulation cursor-pointer"
           >
             Cancel
           </button>
@@ -1715,6 +1743,8 @@ export default function SquadPage() {
       {/* Compact Squad Overview Strip */}
       {(() => {
         const ov = computeSquadOverview(placedSlots, pitchAssignments);
+        const filledCount = Object.keys(pitchAssignments).length;
+        const totalCount = formatCfg.playerCount;
         return (
           <div
             data-testid="squad-overview-panel"
@@ -1754,17 +1784,46 @@ export default function SquadPage() {
             </div>
             <div
               data-testid="squad-headcount-pill"
-              className={cn(
-                "px-3 py-1 rounded-control border text-sm font-bold tabular-metric inline-flex items-center gap-2",
-                availabilityCounts.playing >= formatCfg.playerCount
-                  ? "bg-emerald-700 text-white border-emerald-600"
-                  : "bg-surface-2 text-foreground border-border"
-              )}
+              className="px-3 py-1 rounded-control border bg-surface-2 text-foreground border-border text-sm font-bold tabular-metric inline-flex items-center gap-2"
             >
               <span>{availabilityCounts.playing}/{formatCfg.playerCount} Playing</span>
               <span>{availabilityCounts.sub} {availabilityCounts.sub === 1 ? "Sub" : "Subs"}</span>
               {availabilityCounts.out > 0 && <span>{availabilityCounts.out} Out</span>}
             </div>
+            {filledCount < totalCount && (
+              <div
+                data-testid="squad-pitch-progress-pill"
+                className="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-surface-2/80 border border-border text-sm font-sans font-semibold text-foreground"
+              >
+                <span className="tabular-metric">
+                  {filledCount}/{totalCount} Pitch Slots Filled
+                </span>
+                <span className="w-16 h-1 rounded-full bg-border overflow-hidden shrink-0" aria-hidden="true">
+                  <span
+                    className="block h-full bg-emerald-700 rounded-full transition-all duration-300"
+                    style={{ width: `${Math.round((filledCount / totalCount) * 100)}%` }}
+                  />
+                </span>
+              </div>
+            )}
+            {squadHintHydrated && !squadHintDismissed && (
+              <div
+                data-testid="squad-first-visit-hint"
+                className="inline-flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-sm font-sans text-foreground"
+              >
+                <span className="leading-snug">
+                  Tap or drag players to fill pitch slots, and drag C or VC to assign armbands.
+                </span>
+                <button
+                  type="button"
+                  data-testid="dismiss-squad-hint"
+                  onClick={dismissSquadHint}
+                  className="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-control bg-surface border border-border hover:bg-surface-hover text-foreground font-bold text-sm shrink-0 transition-colors cursor-pointer touch-manipulation"
+                >
+                  {t["simulate.dismissHint"] || "Got it"}
+                </button>
+              </div>
+            )}
           </div>
         );
       })()}
@@ -1909,7 +1968,12 @@ export default function SquadPage() {
                   type="button"
                   data-testid="seed-xi-btn"
                   onClick={handleAutoBuild}
-                  className="w-full min-h-[44px] h-11 px-4 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className={cn(
+                    "w-full min-h-[44px] h-11 px-4 rounded-control text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    hasActiveTeam && squadWhatsAppHref
+                      ? "bg-surface-2 hover:bg-surface-hover text-foreground border border-border font-bold"
+                      : "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-600/80 font-semibold shadow-sm"
+                  )}
                 >
                   <Users className="w-4 h-4" />
                   <span>{matchFormat === "11v11" ? (t["squad.seedXi"] || "Seed XI") : `Seed ${formatCfg.label}`}</span>
@@ -1951,7 +2015,7 @@ export default function SquadPage() {
                 type="button"
                 onClick={handleClearPitch}
                 disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-transparent hover:bg-surface-2 text-muted hover:text-bad font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-transparent bg-transparent text-muted hover:text-rose-500 font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{t["squad.clear"] || "Clear"}</span>
@@ -2006,11 +2070,11 @@ export default function SquadPage() {
           <div className="pt-3 border-t border-border/60 space-y-2">
             <Link href="/simulate" className="block w-full">
               <Button
-                variant="primary"
+                variant="secondary"
                 size="sm"
-                className="w-full gap-2 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-10 bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950"
+                className="w-full gap-2 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-10"
               >
-                <Play className="w-4 h-4 fill-current play-icon-optical" />
+                <Play className="w-4 h-4 text-primary play-icon-optical" />
                 <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
               </Button>
             </Link>
@@ -2080,26 +2144,6 @@ export default function SquadPage() {
             })}
           </div>
         </section>
-      )}
-
-      {/* First-visit Squad Hint (below pitch so it never shifts pitch CLS) */}
-      {squadHintHydrated && !squadHintDismissed && (
-        <div
-          data-testid="squad-first-visit-hint"
-          className="w-full shrink-0 px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
-        >
-          <span className="leading-snug">
-            Tap or drag players to fill pitch slots, and drag C or VC to assign armbands.
-          </span>
-          <button
-            type="button"
-            data-testid="dismiss-squad-hint"
-            onClick={dismissSquadHint}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-control bg-emerald-400 text-slate-950 font-black text-sm shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
-          >
-            {t["simulate.dismissHint"] || "Got it"}
-          </button>
-        </div>
       )}
 
       {/* Add Player Modal */}

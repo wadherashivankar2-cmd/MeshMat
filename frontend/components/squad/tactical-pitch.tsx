@@ -602,7 +602,7 @@ export function TacticalPitch({
               aria-label="Clear pitch"
               onClick={onClearPitch}
               disabled={assignedCount === 0}
-              className="text-sm text-muted hover:text-bad bg-slate-950/65 border border-white/10 hover:border-bad/40 backdrop-blur-xl min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
+              className="text-sm text-muted hover:text-rose-500 bg-transparent border-transparent min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
               title="Clear all assigned players from pitch"
             >
               <Trash2 className="w-3.5 h-3.5 md:mr-1" />
@@ -610,11 +610,11 @@ export function TacticalPitch({
             </Button>
 
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               aria-label="Add Player"
               onClick={onOpenAddPlayerModal}
-              className="gap-1.5 text-sm font-bold shadow-lg min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
+              className="gap-1.5 text-sm font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 sm:px-3"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Add Player</span>

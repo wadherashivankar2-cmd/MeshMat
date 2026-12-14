@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth, type TokenDuration } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
@@ -34,7 +35,8 @@ import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { api } from "@/lib/api";
 import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
-import { setStoredSquad, normalizePlayer } from "@/lib/v2-store";
+import { setStoredSquad, getStoredSquad, normalizePlayer } from "@/lib/v2-store";
+import { getFormatConfig, normalizeMatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 
 const containerVariants = {
@@ -77,6 +79,23 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
 
   const brandLogoRef = useRef<HTMLButtonElement>(null);
   const keepyUppyRef = useRef<KeepyUppyHandle>(null);
+
+  // Zeigarnik loop: show unfilled pitch slot progress when a team exists with open positions
+  const [pitchProgress, setPitchProgress] = useState<{ filled: number; total: number } | null>(null);
+  useEffect(() => {
+    if (!hydrated || !session?.team) {
+      setPitchProgress(null);
+      return;
+    }
+    const storedSquad = getStoredSquad();
+    const fmt = normalizeMatchFormat(session.team.format || storedSquad?.format);
+    const total = getFormatConfig(fmt).playerCount;
+    const filled = Math.min(
+      total,
+      storedSquad?.players?.filter((p) => Boolean(p?.id && p?.name))?.length ?? 0
+    );
+    setPitchProgress(filled < total ? { filled, total } : null);
+  }, [hydrated, session?.team]);
 
   // Inline Join with Code state
   const [joinCode, setJoinCode] = useState("");
@@ -330,23 +349,46 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm border border-emerald-600/80 shadow-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
-                  <Play className="w-4 h-4 fill-current" />
+                  <Play className="w-4 h-4 text-primary" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
                 </button>
               </ClickMomentum>
 
-              <ClickMomentum className="inline-flex">
-                <button
-                  type="button"
-                  onClick={() => setCreateModalOpen(true)}
-                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
-                >
-                  <Users className="w-4 h-4 text-primary" />
-                  <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
-                </button>
-              </ClickMomentum>
+              {hydrated && session?.team ? (
+                <>
+                  <Link
+                    href="/squad"
+                    data-testid="home-open-squad-btn"
+                    className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm border border-emerald-600/80 shadow-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>Open Squad Board</span>
+                  </Link>
+                  <ClickMomentum className="inline-flex">
+                    <button
+                      type="button"
+                      onClick={() => setCreateModalOpen(true)}
+                      className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                    >
+                      <Users className="w-4 h-4 text-primary" />
+                      <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
+                    </button>
+                  </ClickMomentum>
+                </>
+              ) : (
+                <ClickMomentum className="inline-flex">
+                  <button
+                    type="button"
+                    onClick={() => setCreateModalOpen(true)}
+                    className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm border border-emerald-600/80 shadow-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
+                  </button>
+                </ClickMomentum>
+              )}
             </div>
 
             {/* Join with Code: centered row with uppercase monospace input and Join button */}
@@ -374,9 +416,28 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
               </button>
             </form>
-            <p className="text-sm text-muted copy-clamp">Codes work on this device.</p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <p className="text-sm text-muted copy-clamp">Codes work on this device.</p>
+              {pitchProgress && (
+                <Link
+                  href="/squad"
+                  data-testid="home-pitch-progress-pill"
+                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-surface-2/80 border border-border hover:border-primary/60 text-sm font-semibold text-foreground transition-colors touch-manipulation"
+                >
+                  <span className="tabular-metric">
+                    {pitchProgress.filled}/{pitchProgress.total} Pitch Slots Filled
+                  </span>
+                  <span className="w-16 h-1 rounded-full bg-border overflow-hidden shrink-0" aria-hidden="true">
+                    <span
+                      className="block h-full bg-emerald-700 rounded-full transition-all duration-300"
+                      style={{ width: `${Math.round((pitchProgress.filled / pitchProgress.total) * 100)}%` }}
+                    />
+                  </span>
+                </Link>
+              )}
+            </div>
             {joinError && (
-              <p className="text-sm text-red-400 font-medium">{joinError}</p>
+              <p className="text-sm text-bad font-medium">{joinError}</p>
             )}
           </div>
         </motion.section>

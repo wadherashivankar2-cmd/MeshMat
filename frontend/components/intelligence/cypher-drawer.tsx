@@ -32,7 +32,7 @@ export function CypherDrawer({
     <BottomSheet isOpen={isOpen} onClose={onClose} title={title} description={description}>
       <div className="space-y-4 pt-1">
         {/* Transparency callout */}
-        <div className="p-3 rounded-xl border border-primary/30 bg-primary/10 text-xs flex items-center justify-between">
+        <div className="p-3 rounded-xl border border-border bg-surface-2/80 text-sm flex items-center justify-between">
           <div className="flex items-center gap-2 text-foreground">
             <Database className="w-4 h-4 text-primary shrink-0" />
             <span>

@@ -164,7 +164,7 @@ export function DrillAnimator({
           {/* Action Button: 1-Click "Add Drill to Practice Plan" */}
           <div className="pt-3 border-t border-border/60">
             <Button
-              variant={addedSuccess ? "secondary" : "outline"}
+              variant="secondary"
               size="md"
               onClick={handleAddDrillToPlan}
               disabled={isAdding}

@@ -647,3 +647,68 @@ export function setStoredSession(session: LocalSessionRecord | null): void {
 export function clearStoredSession(): void {
   writeV2Store({ activeSession: null });
 }
+
+export interface StoredWeaknessSummary {
+  id: string;
+  playerName: string;
+  weaknessText: string;
+  matchedDrillId: string;
+  matchedDrillTitle: string;
+  status: "open" | "resolved";
+}
+
+export function getUnaddressedWeaknesses(
+  teamId: string,
+  overrideWeaknesses?: StoredWeaknessSummary[],
+  overrideSessions?: TrainingSession[]
+): StoredWeaknessSummary[] {
+  if (typeof window === "undefined") return [];
+  try {
+    let weaknesses: StoredWeaknessSummary[] = overrideWeaknesses || [];
+    if (!overrideWeaknesses) {
+      const rawWk = localStorage.getItem(`meshmat:logged-weaknesses:${teamId}`);
+      const parsedWk = rawWk ? JSON.parse(rawWk) : [];
+      weaknesses = Array.isArray(parsedWk) ? parsedWk : [];
+    }
+    const openWeaknesses = weaknesses.filter((w) => w && w.status === "open");
+    if (openWeaknesses.length === 0) return [];
+
+    const sessions = overrideSessions || getStoredTrainingSessions();
+    const rawPlanned = localStorage.getItem("meshmat_planned_drills");
+    const parsedPlanned = rawPlanned ? JSON.parse(rawPlanned) : [];
+    const plannedList: Array<{ title?: string; theme?: string; struggleLink?: string }> =
+      Array.isArray(parsedPlanned) ? parsedPlanned : [];
+
+    return openWeaknesses.filter((w) => {
+      const drillTitle = (w.matchedDrillTitle || "").trim().toLowerCase();
+      const player = (w.playerName || "").trim().toLowerCase();
+      const wkText = (w.weaknessText || "").trim().toLowerCase();
+
+      const hasPlannedMatch = plannedList.some((d) => {
+        const title = (d.title || "").toLowerCase();
+        const theme = (d.theme || "").toLowerCase();
+        const link = (d.struggleLink || "").toLowerCase();
+        return (
+          (drillTitle && (title.includes(drillTitle) || link.includes(drillTitle) || theme.includes(drillTitle))) ||
+          (player && title.includes(player))
+        );
+      });
+      if (hasPlannedMatch) return false;
+
+      const hasSessionMatch = sessions.some((s) => {
+        const title = (s.title || "").toLowerCase();
+        const focus = (s.focus || "").toLowerCase();
+        const notes = (s.notes || "").toLowerCase();
+        const target = (s.targetGroup || "").toLowerCase();
+        return (
+          (drillTitle && (title.includes(drillTitle) || focus.includes(drillTitle) || notes.includes(drillTitle))) ||
+          (wkText && (focus.includes(wkText) || title.includes(wkText))) ||
+          (player && target.includes(player))
+        );
+      });
+      return !hasSessionMatch;
+    });
+  } catch {
+    return [];
+  }
+}

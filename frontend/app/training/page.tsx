@@ -7,8 +7,10 @@ import { api, PlayerRosterItem } from "@/lib/api";
 import { DRILLS_CATALOG, DrillDefinition } from "@/lib/drills-catalog";
 import {
   TrainingSession,
+  StoredWeaknessSummary,
   getStoredArmbands,
   getStoredTrainingSessions,
+  getUnaddressedWeaknesses,
   setStoredTrainingSessions,
 } from "@/lib/v2-store";
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
@@ -76,6 +78,7 @@ export default function TrainingPage() {
   const [drillSearchQuery, setDrillSearchQuery] = useState<string>("");
   const [debouncedDrillQuery, setDebouncedDrillQuery] = useState<string>("");
   const [selectedCatalogDrill, setSelectedCatalogDrill] = useState<DrillDefinition | null>(null);
+  const [unaddressedWeaknesses, setUnaddressedWeaknesses] = useState<StoredWeaknessSummary[]>([]);
   const [graphDrills, setGraphDrills] = useState<
     Array<{ id: string; title: string; setup?: string; durationMinutes?: number; formats?: string[]; principleTitle?: string }>
   >([]);
@@ -86,10 +89,24 @@ export default function TrainingPage() {
     setTrainingHintHydrated(true);
     try {
       setTrainingHintDismissed(localStorage.getItem("meshmat:training-hint-dismissed") === "1");
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam === "schedule" || tabParam === "today" || tabParam === "upcoming" || tabParam === "completed") {
+        setActiveTab(tabParam);
+      }
     } catch {
       setTrainingHintDismissed(false);
     }
   }, []);
+
+  useEffect(() => {
+    const primary = getUnaddressedWeaknesses(currentTeamId, undefined, sessions);
+    if (primary.length > 0 || session?.team?.id) {
+      setUnaddressedWeaknesses(primary);
+    } else {
+      setUnaddressedWeaknesses(getUnaddressedWeaknesses("team_demo", undefined, sessions));
+    }
+  }, [currentTeamId, session?.team?.id, sessions]);
 
   const dismissTrainingHint = useCallback(() => {
     setTrainingHintDismissed(true);
@@ -430,7 +447,7 @@ export default function TrainingPage() {
           data-testid={`delete-training-${s.id}`}
           aria-label={`Delete ${s.title}`}
           onClick={() => handleDeleteSession(s.id)}
-          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-transparent hover:text-bad text-sm font-bold text-muted inline-flex items-center gap-1 transition-colors cursor-pointer touch-manipulation"
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl bg-transparent border border-transparent text-muted hover:text-rose-500 text-sm font-bold inline-flex items-center gap-1 transition-colors cursor-pointer touch-manipulation"
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Delete</span>
@@ -463,7 +480,7 @@ export default function TrainingPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-testid="team-hub-open-btn"
             onClick={() => setTeamHubOpen(true)}
@@ -472,6 +489,16 @@ export default function TrainingPage() {
             <MessageSquare className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
             <span>Team Chat &amp; Log</span>
           </Button>
+
+          {!canEditTraining && (
+            <span
+              data-testid="training-readonly-banner"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-sm font-semibold text-foreground"
+            >
+              <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span>Captain / Vice-Captain access only — switch role to edit or delete.</span>
+            </span>
+          )}
 
           {/* Quick Leadership Role Toggle for Permissions Testing */}
           <div
@@ -553,39 +580,11 @@ export default function TrainingPage() {
       </div>
       </div>
 
-      {!canEditTraining && (
-        <div
-          data-testid="training-readonly-banner"
-          className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-amber-200 flex items-center gap-2"
-        >
-          <Lock className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-          <span>Captain / Vice-Captain access only — switch role above to edit or delete training drills.</span>
-        </div>
-      )}
+      {/* First-visit Training Hint (handled inline below) */}
 
-      {/* First-visit Training Hint */}
-      {trainingHintHydrated && !trainingHintDismissed && (
-        <div
-          data-testid="training-first-visit-hint"
-          className="w-full px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/35 text-xs text-emerald-100 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
-        >
-          <span className="leading-snug">
-            Schedule a session under Schedule, then log player attendance under Today or Upcoming.
-          </span>
-          <button
-            type="button"
-            data-testid="dismiss-training-hint"
-            onClick={dismissTrainingHint}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-sm shrink-0 hover:bg-emerald-300 active:scale-95 transition-all duration-150 cursor-pointer"
-          >
-            {t["simulate.dismissHint"] || "Got it"}
-          </button>
-        </div>
-      )}
-
-      {/* Drill Search Autocomplete + Quick Preview */}
+      {/* Drill Search Autocomplete + Inline Contextual Cues + Quick Preview */}
       <div className="py-2 border-b border-border/60 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-wrap">
           <div className="flex-1 min-w-0">
             <SearchAutocomplete
               testId="training-drill-search"
@@ -624,7 +623,7 @@ export default function TrainingPage() {
           {(drillSearchQuery || selectedCatalogDrill) && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 setDrillSearchQuery("");
@@ -635,6 +634,47 @@ export default function TrainingPage() {
             >
               Clear Search
             </Button>
+          )}
+          {unaddressedWeaknesses.length > 0 && (
+            <button
+              type="button"
+              data-testid="training-unaddressed-cue"
+              onClick={() => {
+                const first = unaddressedWeaknesses[0];
+                setFormTitle(first.matchedDrillTitle || `${first.playerName} Focus Drill`);
+                setFormFocus(`Target ${first.playerName}: ${first.weaknessText}`);
+                setFormTargetGroup(first.playerName || "Full Squad");
+                if (!formDate) {
+                  setFormDate(new Date().toISOString().split("T")[0]);
+                }
+                setActiveTab("schedule");
+              }}
+              className="min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-sm font-semibold text-foreground hover:border-emerald-700/60 transition-colors cursor-pointer touch-manipulation"
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+              <span>
+                {unaddressedWeaknesses.length} unaddressed{" "}
+                {unaddressedWeaknesses.length === 1 ? "weakness" : "weaknesses"} — Log a targeted drill
+              </span>
+            </button>
+          )}
+          {trainingHintHydrated && !trainingHintDismissed && (
+            <div
+              data-testid="training-first-visit-hint"
+              className="px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-sm text-foreground flex flex-wrap sm:flex-nowrap items-center gap-2"
+            >
+              <span className="leading-snug">
+                Schedule a session under Schedule, then log player attendance under Today or Upcoming.
+              </span>
+              <button
+                type="button"
+                data-testid="dismiss-training-hint"
+                onClick={dismissTrainingHint}
+                className="min-h-[44px] sm:min-h-0 px-3 py-1 rounded-lg bg-surface-2 hover:bg-surface-hover border border-border text-foreground font-semibold text-sm shrink-0 transition-colors cursor-pointer touch-manipulation"
+              >
+                {t["simulate.dismissHint"] || "Got it"}
+              </button>
+            </div>
           )}
         </div>
 
@@ -667,7 +707,7 @@ export default function TrainingPage() {
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   onClick={() => {
                     setFormTitle(selectedCatalogDrill.title);
@@ -840,9 +880,9 @@ export default function TrainingPage() {
                 <p className="text-sm font-bold text-foreground">{t["training.noSessionsToday"] || "No sessions scheduled for today."}</p>
                 <Button
                   onClick={() => setActiveTab("schedule")}
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
-                  className="min-h-[44px] gap-2 font-black"
+                  className="min-h-[44px] gap-2 font-semibold"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Schedule One Now</span>
@@ -893,7 +933,7 @@ export default function TrainingPage() {
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                       {renderRoleActions(s)}
                       <Button
-                        variant="primary"
+                        variant="secondary"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
                         className="min-h-[44px] sm:min-h-0 text-sm font-semibold gap-1.5"
@@ -929,9 +969,9 @@ export default function TrainingPage() {
                 <p className="text-sm font-bold text-foreground">{t["training.noUpcomingSessions"] || "No upcoming sessions scheduled."}</p>
                 <Button
                   onClick={() => setActiveTab("schedule")}
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
-                  className="min-h-[44px] gap-2 font-black"
+                  className="min-h-[44px] gap-2 font-semibold"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Schedule First Session</span>
@@ -983,7 +1023,7 @@ export default function TrainingPage() {
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                       {renderRoleActions(s)}
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
                         className="min-h-[44px] sm:min-h-0 text-sm font-bold gap-1.5"

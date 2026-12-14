@@ -98,7 +98,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
           <CardFooter className="p-0 pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
             <Link href="/struggles">
-              <Button variant="primary" size="sm" className="gap-1.5 text-xs font-bold">
+              <Button variant="primary" size="sm" className="gap-1.5 text-sm font-semibold">
                 <PlusCircle className="w-4 h-4" />
                 <span>Submit More Reports to Unlock Pattern</span>
               </Button>
@@ -106,10 +106,10 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
             {insufficientInfo?.cypherQuery && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => setCypherOpen(true)}
-                className="gap-1.5 text-xs text-muted hover:text-foreground"
+                className="gap-1.5 text-sm font-semibold"
               >
                 <Code2 className="w-3.5 h-3.5 text-amber-400" />
                 <span>Judge Cypher Inspection</span>
@@ -217,7 +217,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
             {/* "Why?" Button */}
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setEvidenceOpen(true)}
               className="gap-1.5 text-sm min-h-[44px] sm:min-h-0 sm:h-10 self-start sm:self-auto font-bold"
@@ -276,10 +276,10 @@ export const DiagnosisCard = memo(function DiagnosisCard({
 
         <CardFooter className="p-0 pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => setCypherOpen(true)}
-            className="gap-1.5 text-sm text-muted hover:text-foreground font-semibold"
+            className="gap-1.5 text-sm font-semibold"
             title="Inspect graph traversal Cypher"
           >
             <Code2 className="w-3.5 h-3.5 text-warn" />

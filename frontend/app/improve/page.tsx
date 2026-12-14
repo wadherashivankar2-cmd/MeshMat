@@ -33,7 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
-import { getStoredSquad } from "@/lib/v2-store";
+import { getStoredSquad, getUnaddressedWeaknesses } from "@/lib/v2-store";
 import { getFormatSeedSquad } from "@/lib/simulate/format-engine";
 import { normalizeMatchFormat } from "@/lib/formats";
 
@@ -75,6 +75,12 @@ export default function ImprovePage() {
   const [loggedWeaknesses, setLoggedWeaknesses] = useState<LoggedWeaknessItem[]>([]);
   const [playerFilter, setPlayerFilter] = useState<string>("all");
   const [weaknessSearch, setWeaknessSearch] = useState<string>("");
+  const [drillRevision, setDrillRevision] = useState<number>(0);
+
+  const unaddressedWeaknesses = useMemo(
+    () => getUnaddressedWeaknesses(currentTeamId, loggedWeaknesses),
+    [currentTeamId, loggedWeaknesses, drillRevision]
+  );
 
   // Hydrate persisted logged weaknesses & merge with Relate backend
   useEffect(() => {
@@ -441,9 +447,9 @@ export default function ImprovePage() {
           </form>
         </div>
 
-        {/* Live Notification Toast */}
+        {/* Live Inline Confirmation Cue */}
         {loggedNotification && (
-          <div className="md:col-span-12 p-2.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary text-sm font-bold flex items-center gap-2 animate-in fade-in">
+          <div className="md:col-span-12 px-3 py-2 rounded-xl bg-surface-2/80 border border-border text-foreground text-sm font-semibold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
             <span>{loggedNotification}</span>
           </div>
@@ -457,7 +463,7 @@ export default function ImprovePage() {
         className="py-3 border-b border-border/60 space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <ClipboardList className="w-5 h-5 text-warn shrink-0" aria-hidden="true" />
             <div>
               <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
@@ -468,6 +474,19 @@ export default function ImprovePage() {
                 <span>{loggedWeaknesses.filter((w) => w.status === "resolved").length} resolved</span>
               </p>
             </div>
+            {unaddressedWeaknesses.length > 0 && (
+              <Link
+                href="/training?tab=schedule"
+                data-testid="improve-unaddressed-cue"
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-2/80 border border-border hover:border-primary/60 text-sm font-semibold text-foreground transition-colors touch-manipulation"
+              >
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                <span>
+                  {unaddressedWeaknesses.length} unaddressed{" "}
+                  {unaddressedWeaknesses.length === 1 ? "weakness" : "weaknesses"} — Log a targeted drill
+                </span>
+              </Link>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -577,9 +596,9 @@ export default function ImprovePage() {
                       type="button"
                       data-testid={`load-weakness-drill-${item.id}`}
                       onClick={() => handleLoadDrillFromWeakness(item)}
-                      className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                      className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-hover text-foreground text-sm font-bold inline-flex items-center gap-1 cursor-pointer touch-manipulation"
                     >
-                      <Play className="w-3 h-3 fill-current play-icon-optical" aria-hidden="true" />
+                      <Play className="w-3 h-3 text-primary play-icon-optical" aria-hidden="true" />
                       <span>Load Drill</span>
                     </button>
                     <button
@@ -605,7 +624,7 @@ export default function ImprovePage() {
                       data-testid={`delete-weakness-${item.id}`}
                       aria-label={`Delete weakness for ${item.playerName}`}
                       onClick={() => handleDeleteWeakness(item.id)}
-                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-transparent hover:text-bad text-sm font-bold text-muted inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                      className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-transparent bg-transparent hover:text-rose-500 text-sm font-bold text-muted inline-flex items-center gap-1 cursor-pointer touch-manipulation"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Delete</span>
@@ -623,6 +642,7 @@ export default function ImprovePage() {
         drill={localizedSelectedDrill}
         selectedPlayerName={selectedPlayer?.name}
         selectedPlayerNumber={selectedPlayer?.number}
+        onAddedToPlan={() => setDrillRevision((r) => r + 1)}
       />
 
       {/* Position FAQ Accordion & Coach Entry */}
