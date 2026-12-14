@@ -41,6 +41,10 @@ const TeamHubDrawer = dynamic(
   () => import("@/components/team/team-hub-drawer").then((m) => m.TeamHubDrawer),
   { ssr: false }
 );
+const KnowYourTeamModal = dynamic(
+  () => import("@/components/squad/know-your-team-modal").then((m) => m.KnowYourTeamModal),
+  { ssr: false, loading: () => <ModalSpinner /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PitchBoardSkeleton } from "@/components/ui/skeleton";
@@ -206,6 +210,7 @@ export default function SquadPage() {
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [teamHubOpen, setTeamHubOpen] = useState(false);
+  const [knowYourTeamOpen, setKnowYourTeamOpen] = useState(false);
   const [gravityItems, setGravityItems] = useState<GravityCloneItem[]>([]);
 
   // Prefetch AddPlayerModal chunk and likely next routes during idle after render
@@ -1534,6 +1539,16 @@ export default function SquadPage() {
             <span className="hidden sm:inline">Team Chat</span>
           </Button>
 
+          <button
+            type="button"
+            data-testid="know-your-team-btn"
+            onClick={() => setKnowYourTeamOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-control text-sm font-semibold touch-manipulation bg-surface-2 hover:bg-surface-hover text-foreground border border-border transition-colors cursor-pointer"
+          >
+            <Users className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <span>Know Your Team</span>
+          </button>
+
           {hasActiveTeam && squadWhatsAppHref && Object.keys(pitchAssignments).length >= formatCfg.playerCount && !matchdayShared && (
             <span
               data-testid="squad-lineup-ready-cue"
@@ -2234,6 +2249,18 @@ export default function SquadPage() {
         matchFormat={matchFormat}
         starters={squadStartersForShare}
       />
+      {knowYourTeamOpen && (
+        <KnowYourTeamModal
+          isOpen={knowYourTeamOpen}
+          onClose={() => setKnowYourTeamOpen(false)}
+          placedSlots={placedSlots}
+          pitchAssignments={pitchAssignments}
+          matchFormat={matchFormat}
+          formationName={formationName}
+          teamName={session?.team?.name || "Squad"}
+          availabilityMap={availabilityMap}
+        />
+      )}
     </div>
   );
 }

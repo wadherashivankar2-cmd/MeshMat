@@ -17,6 +17,7 @@ export default defineConfig({
       "lib/hardening.test.ts",
       "lib/lineup-card-export.test.ts",
       "lib/availability.test.ts",
+      "lib/know-your-team.test.ts",
     ],
     testTimeout: 30000,
   },
