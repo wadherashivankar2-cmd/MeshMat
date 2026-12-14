@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useState } from "react";
+import React, { memo, useRef, useState } from "react";
 import { FormationSlot } from "@/lib/formations";
 import { PlayerRosterItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -63,6 +63,7 @@ export const PitchSlot = memo(function PitchSlot({
 }: PitchSlotProps) {
   const { selectedManager } = useAppStore();
   const [flipped, setFlipped] = useState(false);
+  const flipPointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const managerFitDelta = assignedPlayer
     ? computeManagerFit(assignedPlayer as unknown as Record<string, unknown>, selectedManager)
     : 0;
@@ -156,15 +157,26 @@ export const PitchSlot = memo(function PitchSlot({
             aria-pressed={flipped}
             aria-label={FX_STRINGS.flipCard.flipAriaLabel(assignedPlayer.name, flipped)}
             title={flipped ? FX_STRINGS.flipCard.flipToFront : FX_STRINGS.flipCard.flipToBack}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={toggleFlip}
+            onPointerDown={(e) => {
+              flipPointerStartRef.current = { x: e.clientX, y: e.clientY };
+              if (!flipped) onPointerStart?.(e, slot.id);
+            }}
+            onClick={(e) => {
+              const start = flipPointerStartRef.current;
+              flipPointerStartRef.current = null;
+              if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) {
+                e.stopPropagation();
+                return;
+              }
+              toggleFlip(e);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 toggleFlip(e);
               }
             }}
-            className="absolute -top-[30px] -left-[30px] z-30 min-w-[44px] min-h-[44px] flex items-end justify-end p-0.5 cursor-pointer pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-control"
+            className="absolute -top-2 -left-2 z-30 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-control"
           >
             <span
               className={cn(
@@ -206,10 +218,10 @@ export const PitchSlot = memo(function PitchSlot({
                   }
                 }}
                 className={cn(
-                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation",
+                  "group min-w-[44px] min-h-[44px] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 ease-out touch-manipulation pointer-events-none",
                   "hover:-translate-y-1.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control",
                   !reducedMotion ? "fx-flip-face" : "col-start-1 row-start-1",
-                  flipped ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
+                  flipped ? "opacity-0 pointer-events-none" : "opacity-100"
                 )}
               >
                 <div className="flex flex-col items-center">
