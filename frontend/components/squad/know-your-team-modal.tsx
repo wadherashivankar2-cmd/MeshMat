@@ -10,10 +10,11 @@ import { prefersReducedMotion } from "@/components/fx/reduced-motion";
 import {
   buildKnowYourTeamLineup,
   computeDiamondCardPose,
+  getPositionalCardTheme,
   type KnowYourTeamEntry,
 } from "@/lib/know-your-team";
 import { cn } from "@/lib/utils";
-import { RotateCw, X } from "lucide-react";
+import { RotateCw } from "lucide-react";
 
 export interface KnowYourTeamModalProps {
   isOpen: boolean;
@@ -26,18 +27,11 @@ export interface KnowYourTeamModalProps {
   availabilityMap?: Record<string, AvailabilityStatus>;
 }
 
-const DRAG_PX_PER_STEP = 140;
+const DRAG_PX_PER_STEP = 120;
 const DRAG_DEADZONE_PX = 8;
 const WHEEL_STEP_THRESHOLD = 75;
 const WHEEL_COOLDOWN_MS = 220;
-const CAROUSEL_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-function getSignedCyclicDelta(index: number, centerPos: number, total: number): number {
-  if (total <= 1) return 0;
-  let d = (((index - centerPos) % total) + total) % total;
-  if (d > total / 2) d -= total;
-  return d;
-}
+const DECK_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 function getShortestStepDelta(fromIndex: number, toIndex: number, total: number): number {
   if (total <= 1) return 0;
@@ -49,18 +43,12 @@ function getShortestStepDelta(fromIndex: number, toIndex: number, total: number)
 
 function getReadinessBadgeClasses(readiness: "Playing" | "Sub" | "Out"): string {
   if (readiness === "Playing") {
-    return "bg-emerald-700 text-white border border-emerald-500/70";
+    return "bg-emerald-800 text-white border border-emerald-400/70";
   }
   if (readiness === "Sub") {
-    return "bg-amber-800 text-white border border-amber-500/70";
+    return "bg-amber-800 text-white border border-amber-400/70";
   }
-  return "bg-rose-800 text-white border border-rose-500/70";
-}
-
-function getStatBarColor(value: number): string {
-  if (value >= 82) return "bg-emerald-400";
-  if (value >= 70) return "bg-cyan-400";
-  return "bg-amber-400";
+  return "bg-rose-800 text-white border border-rose-400/70";
 }
 
 export function KnowYourTeamModal({
@@ -74,7 +62,6 @@ export function KnowYourTeamModal({
   availabilityMap,
 }: KnowYourTeamModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   useDialogFocusTrap(isOpen, dialogRef, onClose);
 
   const lineup = useMemo<KnowYourTeamEntry[]>(
@@ -93,10 +80,8 @@ export function KnowYourTeamModal({
   const [dragOffsetSteps, setDragOffsetSteps] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [flippedCardIndex, setFlippedCardIndex] = useState<number | null>(null);
-  const [stageWidth, setStageWidth] = useState(1200);
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  const prevDeltasRef = useRef<Record<string, number>>({});
   const pointerStateRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -121,7 +106,6 @@ export function KnowYourTeamModal({
     setIsDragging(false);
     setFlippedCardIndex(null);
     setReducedMotion(prefersReducedMotion());
-    prevDeltasRef.current = {};
   }, [isOpen, total]);
 
   // Body scroll lock while open
@@ -132,18 +116,6 @@ export function KnowYourTeamModal({
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [isOpen]);
-
-  // Track stage width for strict symmetrical diamond radii
-  useEffect(() => {
-    if (!isOpen) return;
-    const updateWidth = () => {
-      const w = stageRef.current?.clientWidth || window.innerWidth;
-      setStageWidth(w);
-    };
-    updateWidth();
-    window.addEventListener("resize", updateWidth);
-    return () => window.removeEventListener("resize", updateWidth);
   }, [isOpen]);
 
   useEffect(() => {
@@ -190,7 +162,7 @@ export function KnowYourTeamModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, stepBy]);
 
-  // Calibrated pointer/touch drag with 8px deadzone & 140px/step sensitivity
+  // Calibrated pointer/touch swipe with 8px deadzone
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (total <= 1) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -300,8 +272,8 @@ export function KnowYourTeamModal({
 
   if (!isOpen || total === 0) return null;
 
-  const continuousCenter = virtualIndex + dragOffsetSteps;
   const activeEntry = lineup[activeIndex];
+  const activeTheme = getPositionalCardTheme(activeEntry.displaySlotLabel);
 
   return (
     <div
@@ -313,32 +285,30 @@ export function KnowYourTeamModal({
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#060B14] text-white select-none focus:outline-none"
     >
-      {/* Pure CSS Symmetrical Radial Studio Lights & Geometric Diamond Rings (zero noise/dither) */}
+      {/* Pure CSS Symmetrical Radial Glow Lights & Diamond Geometry (zero dithering/noise) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
         <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[520px] blur-3xl opacity-75"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[740px] h-[520px] blur-3xl opacity-85 transition-colors duration-500"
           style={{
-            background:
-              "radial-gradient(ellipse at 50% 50%, rgba(16, 185, 129, 0.34) 0%, rgba(6, 182, 212, 0.18) 42%, rgba(6, 11, 20, 0) 74%)",
+            background: `radial-gradient(ellipse at 50% 48%, ${activeTheme.accentGlow} 0%, rgba(14, 165, 233, 0.16) 44%, rgba(6, 11, 20, 0) 74%)`,
           }}
         />
         <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] blur-2xl opacity-60"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] blur-2xl opacity-70"
           style={{
             background:
-              "radial-gradient(circle at 50% 45%, rgba(52, 211, 153, 0.24) 0%, rgba(6, 182, 212, 0.12) 48%, rgba(6, 11, 20, 0) 75%)",
+              "radial-gradient(circle at 50% 45%, rgba(52, 211, 153, 0.2) 0%, rgba(6, 182, 212, 0.1) 50%, rgba(6, 11, 20, 0) 76%)",
           }}
         />
-        {/* Symmetrical geometric diamond pitch-line rings */}
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] sm:w-[540px] sm:h-[540px] rotate-45 border border-emerald-400/20 rounded-inner" />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] sm:w-[740px] sm:h-[740px] rotate-45 border border-cyan-400/12 rounded-inner" />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] sm:w-[480px] sm:h-[480px] rotate-45 border border-emerald-400/20 rounded-inner" />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] sm:w-[680px] sm:h-[680px] rotate-45 border border-cyan-400/12 rounded-inner" />
       </div>
 
       {/* Top Modal Bar */}
-      <header className="relative z-20 shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 pt-4 pb-2 border-b border-white/10 bg-[#070D18]">
+      <header className="relative z-20 shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 pt-3.5 pb-2.5 border-b border-white/10 bg-[#070D18]">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <h2 className="text-lg sm:text-xl font-black tracking-tight text-white">
             Know Your Team
@@ -362,16 +332,14 @@ export function KnowYourTeamModal({
           data-testid="kyt-close-btn"
           aria-label="Close Know Your Team"
           onClick={onClose}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 rounded-control bg-[#131E33] hover:bg-[#1C2C49] text-white border border-white/25 text-sm font-semibold transition-colors touch-manipulation cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-4 rounded-control bg-[#131E33] hover:bg-[#1C2C49] text-white border border-white/25 text-sm font-semibold transition-colors touch-manipulation cursor-pointer shrink-0"
         >
-          <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Close</span>
+          Close
         </button>
       </header>
 
-      {/* Symmetrical 3D Diamond Carousel Stage */}
+      {/* Symmetrical Cascading Diamond Deck Stage */}
       <div
-        ref={stageRef}
         data-testid="kyt-carousel-stage"
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
@@ -379,47 +347,45 @@ export function KnowYourTeamModal({
         onPointerCancel={finishPointerDrag}
         onWheel={handleStageWheel}
         style={{
-          perspective: "1400px",
           touchAction: "pan-y",
         }}
         className="relative z-10 flex-1 w-full flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing"
       >
-        <div
-          className="relative flex items-center justify-center w-full h-full"
-          style={{ transformStyle: "preserve-3d" }}
-        >
+        <div className="relative flex items-center justify-center w-full h-full">
           {lineup.map((entry, idx) => {
-            const delta = getSignedCyclicDelta(idx, continuousCenter, total);
-            const prevDelta = prevDeltasRef.current[entry.slot.id];
-            const wrappedRearSeam =
-              prevDelta !== undefined && Math.abs(delta - prevDelta) > total * 0.55;
-            prevDeltasRef.current[entry.slot.id] = delta;
+            const pose = computeDiamondCardPose(idx, activeIndex, total);
+            const isHero = pose.offset === 0;
+            const isFlipped = isHero && flippedCardIndex === idx;
+            const theme = getPositionalCardTheme(entry.displaySlotLabel);
 
-            const pose = computeDiamondCardPose(delta, total, stageWidth);
-            const isActive = idx === activeIndex && Math.abs(dragOffsetSteps) < 0.25;
-            const isCardFlipped = isActive && flippedCardIndex === idx;
+            const dragShiftX =
+              isHero && isDragging
+                ? Math.max(-44, Math.min(44, -dragOffsetSteps * 40))
+                : 0;
+            const cardTransform = `translate3d(${pose.translateX + dragShiftX}px, ${pose.translateY}px, 0px) rotateZ(${pose.rotateZ}deg) scale(${pose.scale})`;
             const transitionStyle =
-              isDragging || reducedMotion || wrappedRearSeam
+              isDragging || reducedMotion
                 ? "none"
-                : `transform 480ms ${CAROUSEL_EASE}, opacity 420ms ease`;
-
-            const cardTransform = `translate3d(${pose.translateX}px, ${pose.translateY}px, ${pose.translateZ}px) rotateY(${pose.rotateY}deg) scale(${pose.scale})`;
+                : `transform 460ms ${DECK_EASE}, opacity 380ms ease`;
 
             return (
               <div
                 key={`${entry.slot.id}-${entry.player.id}`}
-                data-testid={isActive ? "kyt-active-card" : `kyt-flank-card-${idx}`}
+                data-testid={isHero ? "kyt-active-card" : `kyt-flank-card-${idx}`}
+                aria-hidden={!pose.isVisible || undefined}
                 style={{
                   position: "absolute",
                   transform: cardTransform,
                   opacity: pose.opacity,
                   zIndex: pose.zIndex,
                   transition: transitionStyle,
-                  transformStyle: "preserve-3d",
                 }}
-                className="w-[310px] sm:w-[370px] md:w-[410px] h-[440px] sm:h-[500px]"
+                className={cn(
+                  "w-[272px] sm:w-[304px] h-[372px] sm:h-[404px]",
+                  !pose.isVisible && "pointer-events-none"
+                )}
               >
-                {isActive ? (
+                {isHero ? (
                   /* ==================== ACTIVE HERO 3D FLIP CARD ==================== */
                   <div
                     className="relative w-full h-full"
@@ -429,43 +395,49 @@ export function KnowYourTeamModal({
                       className={cn(
                         "relative w-full h-full [transform-style:preserve-3d]",
                         reducedMotion ? "" : "transition-transform duration-500 ease-out",
-                        isCardFlipped && "[transform:rotateY(180deg)]"
+                        isFlipped && "[transform:rotateY(180deg)]"
                       )}
                     >
                       {/* ---------- CARD FRONT: MAIN PLAYER PROFILE ---------- */}
                       <section
-                        aria-hidden={isCardFlipped}
+                        aria-hidden={isFlipped}
                         aria-label={`${entry.player.name} Profile`}
-                        className="absolute inset-0 rounded-[24px] bg-[#0B1220] border-2 border-emerald-400/65 shadow-[0_24px_70px_rgba(0,0,0,0.8)] p-5 sm:p-6 flex flex-col justify-between [backface-visibility:hidden]"
+                        style={{
+                          backgroundImage: theme.surface,
+                          borderColor: theme.ringBorder,
+                        }}
+                        className={cn(
+                          "absolute inset-0 rounded-[22px] border-2 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-3.5 sm:p-4 flex flex-col justify-between [backface-visibility:hidden]",
+                          isHero && isFlipped ? "pointer-events-none" : "pointer-events-auto"
+                        )}
                       >
-                        {/* Subtle radial highlight layer behind text */}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-[22px]"
-                          style={{
-                            background:
-                              "radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.16) 0%, rgba(6, 182, 212, 0.06) 45%, rgba(11, 18, 32, 0) 75%)",
-                          }}
-                        />
-
-                        {/* Top Row: Tactical Slot, Jersey Number, OVR */}
-                        <div className="relative z-10 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-1 rounded-badge bg-emerald-700 text-white text-sm font-mono font-bold">
+                        {/* Top Portrait Band: Position/Number left, Circular Portrait top-center, OVR/Armband right */}
+                        <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-start gap-1">
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              style={{
+                                backgroundColor: theme.badgeBg,
+                                borderColor: theme.ringBorder,
+                              }}
+                              className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold whitespace-nowrap"
+                            >
                               {entry.displaySlotLabel}
                             </span>
-                            <span className="px-2.5 py-1 rounded-badge bg-[#142036] border border-white/20 text-slate-100 text-sm font-mono font-bold tabular-nums">
+                            <span
+                              style={{
+                                backgroundColor: theme.badgeBg,
+                                borderColor: theme.ringBorder,
+                              }}
+                              className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
+                            >
                               #{entry.player.number}
                             </span>
                           </div>
-                          <span className="px-3 py-1 rounded-badge bg-[#122638] border border-cyan-400/50 text-cyan-200 text-sm font-mono font-bold tabular-nums">
-                            OVR {entry.overall}
-                          </span>
-                        </div>
 
-                        {/* Center: Large Portrait / Jersey Badge */}
-                        <div className="relative z-10 flex flex-col items-center text-center my-auto py-2 gap-3.5">
-                          <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl border-2 border-emerald-400/70 bg-[#111C30] overflow-hidden shadow-[0_0_32px_rgba(16,185,129,0.28)] flex items-center justify-center">
+                          <div
+                            style={{ borderColor: theme.ringBorder }}
+                            className="w-[76px] h-[76px] sm:w-24 sm:h-24 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
+                          >
                             {!isGeneratedAvatarUrl(entry.player.avatarUrl) ? (
                               <img
                                 src={entry.player.avatarUrl}
@@ -475,49 +447,90 @@ export function KnowYourTeamModal({
                             ) : (
                               <InitialsAvatar
                                 name={entry.player.name}
-                                size={128}
+                                size={96}
                                 className="w-full h-full"
                               />
                             )}
                           </div>
 
-                          <div className="space-y-1.5 w-full px-1">
-                            <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug break-words">
-                              {entry.player.name}
-                            </h3>
-                            <p className="text-sm font-semibold text-emerald-300 leading-snug">
-                              {entry.roleSummary}
-                            </p>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-badge bg-[#142036] border border-white/20 text-slate-100 text-sm font-semibold">
-                              Pos: {entry.player.position}
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-badge bg-[#142036] border border-white/20 text-slate-100 text-sm font-semibold">
-                              {entry.player.preferredFoot || "Right"} Foot
+                          <div className="flex flex-col items-end gap-1">
+                            <span
+                              style={{
+                                backgroundColor: theme.badgeBg,
+                                borderColor: theme.ringBorder,
+                              }}
+                              className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
+                            >
+                              OVR {entry.overall}
                             </span>
                             {entry.player.leadershipRole === "captain" && (
-                              <span className="px-2.5 py-0.5 rounded-badge bg-amber-700 border border-amber-400/70 text-white text-sm font-bold">
-                                Captain (C)
+                              <span className="px-2 py-0.5 rounded-badge bg-amber-800 border border-amber-300/80 text-white text-sm font-bold whitespace-nowrap">
+                                C
                               </span>
                             )}
                             {entry.player.leadershipRole === "vice_captain" && (
-                              <span className="px-2.5 py-0.5 rounded-badge bg-slate-700 border border-slate-300/60 text-white text-sm font-bold">
-                                Vice-Captain (VC)
+                              <span className="px-2 py-0.5 rounded-badge bg-slate-800 border border-slate-300/80 text-white text-sm font-bold whitespace-nowrap">
+                                VC
                               </span>
                             )}
                           </div>
                         </div>
 
+                        {/* Player Identity & Role */}
+                        <div
+                          style={{ borderColor: theme.divider }}
+                          className="relative z-10 border-t pt-2.5 text-center space-y-1"
+                        >
+                          <h3 className="text-lg sm:text-xl font-black text-white tracking-tight leading-snug break-words">
+                            {entry.player.name}
+                          </h3>
+                          <p className="text-sm font-semibold text-white leading-snug">
+                            {entry.roleSummary}
+                          </p>
+                        </div>
+
+                        {/* Compact Meta Row */}
+                        <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5">
+                          <span
+                            style={{
+                              backgroundColor: theme.badgeBg,
+                              borderColor: theme.ringBorder,
+                            }}
+                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-semibold"
+                          >
+                            Pos: {entry.player.position}
+                          </span>
+                          <span
+                            style={{
+                              backgroundColor: theme.badgeBg,
+                              borderColor: theme.ringBorder,
+                            }}
+                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-semibold"
+                          >
+                            {entry.player.preferredFoot || "Right"} Foot
+                          </span>
+                          <span
+                            className={cn(
+                              "px-2 py-0.5 rounded-badge text-sm font-bold",
+                              getReadinessBadgeClasses(entry.readiness)
+                            )}
+                          >
+                            {entry.readiness}
+                          </span>
+                        </div>
+
                         {/* Bottom Action: Flip for Attributes */}
-                        <div className="relative z-10 pt-2">
+                        <div className="relative z-10 pt-1">
                           <button
                             type="button"
                             data-testid="kyt-flip-card-btn"
-                            tabIndex={isCardFlipped ? -1 : 0}
-                            onClick={() => setFlippedCardIndex(idx)}
-                            className="w-full min-h-[44px] px-4 rounded-control bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-400/70 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
+                            tabIndex={isFlipped ? -1 : 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFlippedCardIndex(idx);
+                            }}
+                            style={{ borderColor: theme.ringBorder }}
+                            className="w-full min-h-[44px] px-4 rounded-control bg-[#0B1324] hover:bg-[#13203B] text-white border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
                           >
                             <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>Flip for Attributes</span>
@@ -527,32 +540,33 @@ export function KnowYourTeamModal({
 
                       {/* ---------- CARD BACK: PLAYER ATTRIBUTES ---------- */}
                       <section
-                        aria-hidden={!isCardFlipped}
+                        aria-hidden={!isFlipped}
                         aria-label={`${entry.player.name} Attributes`}
-                        className="absolute inset-0 rounded-[24px] bg-[#0B1220] border-2 border-cyan-400/65 shadow-[0_24px_70px_rgba(0,0,0,0.8)] p-5 sm:p-6 flex flex-col justify-between [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                        style={{
+                          backgroundImage: theme.surface,
+                          borderColor: theme.ringBorder,
+                        }}
+                        className={cn(
+                          "absolute inset-0 rounded-[22px] border-2 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-3.5 sm:p-4 flex flex-col justify-between [backface-visibility:hidden] [transform:rotateY(180deg)]",
+                          isHero && isFlipped ? "pointer-events-auto" : "pointer-events-none"
+                        )}
                       >
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-[22px]"
-                          style={{
-                            background:
-                              "radial-gradient(circle at 50% 15%, rgba(6, 182, 212, 0.16) 0%, rgba(16, 185, 129, 0.06) 45%, rgba(11, 18, 32, 0) 75%)",
-                          }}
-                        />
-
                         {/* Back Header */}
-                        <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-white/15">
+                        <div
+                          style={{ borderColor: theme.divider }}
+                          className="relative z-10 flex items-start justify-between gap-2 pb-2 border-b"
+                        >
                           <div className="min-w-0">
                             <h3 className="text-base sm:text-lg font-black text-white leading-tight break-words">
                               #{entry.player.number} {entry.player.name}
                             </h3>
-                            <p className="text-sm text-cyan-200 font-semibold">
-                              {entry.displaySlotLabel} — {entry.roleSummary}
+                            <p className="text-sm text-white font-semibold">
+                              {entry.displaySlotLabel} — OVR {entry.overall}
                             </p>
                           </div>
                           <span
                             className={cn(
-                              "px-2.5 py-1 rounded-badge text-sm font-mono font-bold shrink-0",
+                              "px-2 py-0.5 rounded-badge text-sm font-mono font-bold shrink-0",
                               getReadinessBadgeClasses(entry.readiness)
                             )}
                           >
@@ -563,21 +577,21 @@ export function KnowYourTeamModal({
                         {/* Core 6 Attribute Bars */}
                         <div
                           data-testid="kyt-attr-bars"
-                          className="relative z-10 grid grid-cols-2 gap-x-4 gap-y-2.5 my-auto py-2"
+                          className="relative z-10 grid grid-cols-2 gap-x-3 gap-y-2 my-auto py-1"
                         >
                           {entry.coreAttributes.map((stat) => (
                             <div key={stat.key} className="space-y-1">
-                              <div className="flex items-center justify-between gap-2 text-sm">
-                                <span className="text-slate-200 font-semibold">
+                              <div className="flex items-center justify-between gap-1 text-sm">
+                                <span className="text-white font-semibold">
                                   {stat.label}
                                 </span>
                                 <span className="text-white font-mono font-bold tabular-nums">
                                   {stat.value}
                                 </span>
                               </div>
-                              <div className="h-2 w-full rounded-badge bg-[#18253C] overflow-hidden">
+                              <div className="h-2 w-full rounded-badge bg-[#0B1324]/70 overflow-hidden">
                                 <div
-                                  className={cn("h-full rounded-badge", getStatBarColor(stat.value))}
+                                  className="h-full rounded-badge bg-white"
                                   style={{ width: `${stat.value}%` }}
                                 />
                               </div>
@@ -586,39 +600,47 @@ export function KnowYourTeamModal({
                         </div>
 
                         {/* Secondary / Extra Playable Positions */}
-                        <div className="relative z-10 p-3 rounded-inner bg-[#111C30] border border-white/15 space-y-1.5">
-                          <div className="text-sm font-semibold text-slate-200">
-                            Also Plays &amp; Readiness
+                        <div
+                          style={{
+                            backgroundColor: theme.badgeBg,
+                            borderColor: theme.divider,
+                          }}
+                          className="relative z-10 p-2.5 rounded-inner border space-y-1"
+                        >
+                          <div className="text-sm font-semibold text-white">
+                            Also Plays
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {entry.secondaryPositions.length > 0 ? (
                               entry.secondaryPositions.map((pos) => (
                                 <span
                                   key={pos}
-                                  className="px-2 py-0.5 rounded-badge bg-[#182842] border border-cyan-400/40 text-cyan-200 text-sm font-mono font-bold"
+                                  style={{ borderColor: theme.ringBorder }}
+                                  className="px-2 py-0.5 rounded-badge bg-[#0B1324] border text-white text-sm font-mono font-bold"
                                 >
                                   {pos}
                                 </span>
                               ))
                             ) : (
-                              <span className="text-sm text-slate-300">
+                              <span className="text-sm text-white font-medium">
                                 Specialist {entry.player.position}
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded-badge bg-[#182842] border border-white/20 text-slate-100 text-sm font-semibold">
-                              OVR {entry.overall}
-                            </span>
                           </div>
                         </div>
 
                         {/* Back to Profile Button */}
-                        <div className="relative z-10 pt-2">
+                        <div className="relative z-10 pt-1">
                           <button
                             type="button"
                             data-testid="kyt-flip-back-btn"
-                            tabIndex={isCardFlipped ? 0 : -1}
-                            onClick={() => setFlippedCardIndex(null)}
-                            className="w-full min-h-[44px] px-4 rounded-control bg-[#131E33] hover:bg-[#1C2C49] text-white border border-white/25 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
+                            tabIndex={isFlipped ? 0 : -1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFlippedCardIndex(null);
+                            }}
+                            style={{ borderColor: theme.ringBorder }}
+                            className="w-full min-h-[44px] px-4 rounded-control bg-[#0B1324] hover:bg-[#13203B] text-white border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
                           >
                             <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>Back to Profile</span>
@@ -628,29 +650,49 @@ export function KnowYourTeamModal({
                     </div>
                   </div>
                 ) : (
-                  /* ==================== FLANKING / REAR CARD (CLICK TO FOCUS) ==================== */
+                  /* ==================== TRAILING CASCADING CARD (CLICK TO FOCUS) ==================== */
                   <button
                     type="button"
                     tabIndex={-1}
                     aria-label={`Focus ${entry.player.name} (${entry.displaySlotLabel})`}
                     onClick={() => goToIndex(idx)}
-                    className="w-full h-full min-h-[44px] text-sm text-left rounded-[24px] bg-[#0B1220] border border-white/20 hover:border-emerald-400/60 shadow-[0_18px_48px_rgba(0,0,0,0.65)] transition-colors touch-manipulation cursor-pointer overflow-visible"
+                    style={{
+                      backgroundImage: theme.surface,
+                      borderColor: theme.ringBorder,
+                    }}
+                    className="w-full h-full min-h-[44px] text-sm text-left rounded-[22px] border-2 shadow-[0_18px_44px_rgba(0,0,0,0.6)] transition-transform touch-manipulation cursor-pointer overflow-hidden"
                   >
                     <div
                       aria-hidden="true"
-                      className="w-full h-full p-5 sm:p-6 rounded-[24px] overflow-hidden flex flex-col justify-between"
+                      className="w-full h-full p-3.5 sm:p-4 flex flex-col justify-between"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-1 rounded-badge bg-emerald-800 text-white text-sm font-mono font-bold">
-                          {entry.displaySlotLabel}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-badge bg-[#142036] border border-white/20 text-slate-100 text-sm font-mono font-bold tabular-nums">
-                          #{entry.player.number}
-                        </span>
-                      </div>
+                      {/* Identical Top Portrait Band so Circular Portrait Peeks Cleanly Above Card Ahead */}
+                      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1">
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            style={{
+                              backgroundColor: theme.badgeBg,
+                              borderColor: theme.ringBorder,
+                            }}
+                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold whitespace-nowrap"
+                          >
+                            {entry.displaySlotLabel}
+                          </span>
+                          <span
+                            style={{
+                              backgroundColor: theme.badgeBg,
+                              borderColor: theme.ringBorder,
+                            }}
+                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
+                          >
+                            #{entry.player.number}
+                          </span>
+                        </div>
 
-                      <div className="flex flex-col items-center text-center my-auto gap-3">
-                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-white/25 bg-[#111C30] overflow-hidden flex items-center justify-center">
+                        <div
+                          style={{ borderColor: theme.ringBorder }}
+                          className="w-[76px] h-[76px] sm:w-24 sm:h-24 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
+                        >
                           {!isGeneratedAvatarUrl(entry.player.avatarUrl) ? (
                             <img
                               src={entry.player.avatarUrl}
@@ -660,20 +702,35 @@ export function KnowYourTeamModal({
                           ) : (
                             <InitialsAvatar
                               name={entry.player.name}
-                              size={112}
+                              size={96}
                               className="w-full h-full"
                             />
                           )}
                         </div>
-                        <div className="text-lg sm:text-xl font-black text-white leading-snug">
-                          {entry.player.name}
-                        </div>
-                        <div className="text-sm font-semibold text-emerald-300">
-                          OVR {entry.overall}
+
+                        <div className="flex flex-col items-end gap-1">
+                          <span
+                            style={{
+                              backgroundColor: theme.badgeBg,
+                              borderColor: theme.ringBorder,
+                            }}
+                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
+                          >
+                            OVR {entry.overall}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="text-center text-sm font-semibold text-slate-300">
+                      <div className="text-center space-y-1 my-auto">
+                        <div className="text-lg sm:text-xl font-black text-white leading-snug">
+                          {entry.player.name}
+                        </div>
+                        <div className="text-sm font-semibold text-white">
+                          {entry.roleSummary}
+                        </div>
+                      </div>
+
+                      <div className="text-center text-sm font-semibold text-white">
                         Select to Focus
                       </div>
                     </div>

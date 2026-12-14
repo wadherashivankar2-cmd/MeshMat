@@ -6,6 +6,7 @@ import {
   buildKnowYourTeamLineup,
   computeDiamondCardPose,
   getDisplaySlotLabel,
+  getPositionalCardTheme,
   sortSlotsTactically,
 } from "./know-your-team";
 
@@ -211,29 +212,61 @@ describe("Know Your Team lineup builder & diamond symmetry", () => {
     }
   });
 
-  it("maintains exact horizontal symmetry around the center axis on the 3D diamond ring", () => {
-    const hero = computeDiamondCardPose(0, 11, 1366);
+  it("computes the cascading diamond stack pose with upward-peeking trailing cards", () => {
+    const hero = computeDiamondCardPose(0, 0, 11);
     expect(hero).toEqual({
+      offset: 0,
       translateX: 0,
-      translateY: 0,
-      translateZ: 0,
-      rotateY: 0,
+      translateY: 26,
+      rotateZ: 0,
       scale: 1,
       opacity: 1,
-      zIndex: 200,
+      zIndex: 40,
+      isVisible: true,
     });
 
-    for (const offset of [1, 2, 3, 4, 5]) {
-      const right = computeDiamondCardPose(offset, 11, 1366);
-      const left = computeDiamondCardPose(-offset, 11, 1366);
-
-      expect(left.translateX).toBe(-right.translateX);
-      expect(left.rotateY).toBe(-right.rotateY);
-      expect(left.translateY).toBe(right.translateY);
-      expect(left.translateZ).toBe(right.translateZ);
-      expect(left.scale).toBe(right.scale);
-      expect(left.opacity).toBe(right.opacity);
-      expect(left.zIndex).toBe(right.zIndex);
+    // Trailing cards 1..6 fan upward behind the hero card with decreasing zIndex, scale, and opacity
+    let prevY = hero.translateY;
+    let prevZ = hero.zIndex;
+    for (let idx = 1; idx <= 6; idx++) {
+      const pose = computeDiamondCardPose(idx, 0, 11);
+      expect(pose.offset).toBe(idx);
+      expect(pose.isVisible).toBe(true);
+      expect(pose.translateY).toBeLessThan(prevY);
+      expect(pose.zIndex).toBeLessThan(prevZ);
+      expect(pose.translateX).toBeLessThan(0);
+      expect(pose.rotateZ).toBeLessThan(0);
+      prevY = pose.translateY;
+      prevZ = pose.zIndex;
     }
+
+    // Cards beyond the 6 visible trailing cards are hidden
+    for (let idx = 7; idx < 11; idx++) {
+      const hidden = computeDiamondCardPose(idx, 0, 11);
+      expect(hidden.isVisible).toBe(false);
+      expect(hidden.opacity).toBe(0);
+    }
+
+    // Wraps cyclically when activeIndex advances near the end of the lineup
+    const wrappedNext = computeDiamondCardPose(0, 10, 11);
+    expect(wrappedNext.offset).toBe(1);
+    expect(wrappedNext.isVisible).toBe(true);
+    expect(wrappedNext.zIndex).toBe(39);
+  });
+
+  it("provides distinct high-contrast positional themes across GK, DEF, MID, and FWD", () => {
+    const gk = getPositionalCardTheme("gk");
+    const def = getPositionalCardTheme("RCB");
+    const mid = getPositionalCardTheme("CM");
+    const fwd = getPositionalCardTheme("ST");
+
+    expect(gk.surface).toContain("#b45309");
+    expect(def.surface).toContain("#0369a1");
+    expect(mid.surface).toContain("#047857");
+    expect(fwd.surface).toContain("#be123c");
+
+    const themes = [gk, def, mid, fwd];
+    expect(new Set(themes.map((t) => t.surface)).size).toBe(4);
+    expect(new Set(themes.map((t) => t.accentGlow)).size).toBe(4);
   });
 });

@@ -26,14 +26,26 @@ export interface KnowYourTeamEntry {
   roleSummary: string;
 }
 
-export interface DiamondCardPose {
+export type KnowYourTeamCardData = KnowYourTeamEntry;
+
+export interface CascadingCardPose {
+  /** 0 = front active hero card, 1..N = cards fanned behind in sequence */
+  offset: number;
   translateX: number;
   translateY: number;
-  translateZ: number;
-  rotateY: number;
+  rotateZ: number;
   scale: number;
   opacity: number;
   zIndex: number;
+  isVisible: boolean;
+}
+
+export interface PositionalCardTheme {
+  surface: string;
+  ringBorder: string;
+  badgeBg: string;
+  divider: string;
+  accentGlow: string;
 }
 
 const DEFAULT_SECONDARY_MAP: Record<string, string[]> = {
@@ -326,65 +338,114 @@ export function buildKnowYourTeamLineup(params: {
 }
 
 /**
- * Computes symmetrical 3D diamond ring coordinates for a card at signed cyclic offset `delta`.
- * Left (-delta) and right (+delta) flanks strictly mirror translateX, translateZ, rotateY, scale, and opacity.
+ * High-contrast (>= 4.5:1 with #FFFFFF text) positional card palettes
+ * for the cascading stacked player deck.
+ */
+export function getPositionalCardTheme(position: string): PositionalCardTheme {
+  const pos = position.toUpperCase();
+  if (pos === "GK") {
+    return {
+      surface: "linear-gradient(160deg, #b45309 0%, #92400e 100%)",
+      ringBorder: "rgba(254, 243, 199, 0.85)",
+      badgeBg: "rgba(69, 26, 3, 0.55)",
+      divider: "rgba(254, 243, 199, 0.35)",
+      accentGlow: "rgba(245, 158, 11, 0.34)",
+    };
+  }
+  if (["RB", "RWB", "RCB", "CB", "LCB", "LB", "LWB", "FIXO", "RD", "LD", "CD"].includes(pos)) {
+    return {
+      surface: "linear-gradient(160deg, #0369a1 0%, #075985 100%)",
+      ringBorder: "rgba(224, 242, 254, 0.85)",
+      badgeBg: "rgba(8, 47, 73, 0.55)",
+      divider: "rgba(224, 242, 254, 0.35)",
+      accentGlow: "rgba(14, 165, 233, 0.34)",
+    };
+  }
+  if (["RW", "RF", "CF", "ST", "LF", "LW", "RST", "LST", "RS", "LS", "PIVO"].includes(pos)) {
+    return {
+      surface: "linear-gradient(160deg, #be123c 0%, #9f1239 100%)",
+      ringBorder: "rgba(255, 228, 230, 0.85)",
+      badgeBg: "rgba(76, 5, 25, 0.55)",
+      divider: "rgba(255, 228, 230, 0.35)",
+      accentGlow: "rgba(244, 63, 94, 0.34)",
+    };
+  }
+  // Midfielders (CDM, CM, CAM, RM, LM, etc.)
+  return {
+    surface: "linear-gradient(160deg, #047857 0%, #065f46 100%)",
+    ringBorder: "rgba(209, 250, 229, 0.85)",
+    badgeBg: "rgba(2, 44, 34, 0.55)",
+    divider: "rgba(209, 250, 229, 0.35)",
+    accentGlow: "rgba(16, 185, 129, 0.34)",
+  };
+}
+
+/**
+ * Symmetrical diamond-arc cascading stack pose: active card sits front-and-center
+ * while upcoming cards fan upward behind it so each trailing portrait peeks cleanly.
  */
 export function computeDiamondCardPose(
-  delta: number,
-  total: number,
-  stageWidth: number
-): DiamondCardPose {
-  if (total <= 1 || Math.abs(delta) < 0.0001) {
+  index: number,
+  activeIndex: number,
+  total: number
+): CascadingCardPose {
+  if (total <= 0) {
     return {
+      offset: 0,
       translateX: 0,
       translateY: 0,
-      translateZ: 0,
-      rotateY: 0,
+      rotateZ: 0,
       scale: 1,
       opacity: 1,
-      zIndex: 200,
+      zIndex: 40,
+      isVisible: true,
     };
   }
 
-  const theta = (delta / total) * Math.PI * 2;
-  const absTheta = Math.abs(theta);
-  const sign = delta >= 0 ? 1 : -1;
-  const u = Math.min(2, absTheta / (Math.PI / 2));
+  const forwardOffset = (index - activeIndex + total) % total;
+  const maxVisible = Math.min(total - 1, 6);
 
-  // Responsive horizontal & depth diamond radii
-  const radiusX = stageWidth >= 1024 ? 590 : stageWidth >= 640 ? 420 : 230;
-  const radiusZ = stageWidth >= 1024 ? 320 : stageWidth >= 640 ? 240 : 150;
-
-  let xNorm: number;
-  let zNorm: number;
-
-  if (u <= 1) {
-    const uShaped = Math.pow(u, 0.7);
-    xNorm = sign * uShaped;
-    zNorm = 1 - uShaped;
-  } else {
-    const v = u - 1;
-    const vShaped = Math.pow(v, 1.25);
-    xNorm = sign * (1 - vShaped);
-    zNorm = -vShaped;
+  if (forwardOffset === 0) {
+    return {
+      offset: 0,
+      translateX: 0,
+      translateY: 26,
+      rotateZ: 0,
+      scale: 1,
+      opacity: 1,
+      zIndex: 40,
+      isVisible: true,
+    };
   }
 
-  const depthT = (1 - zNorm) / 2; // 0 at front apex, 0.5 at flanks, 1 at rear apex
-  const scale = Math.max(0.5, 1 - 0.48 * Math.pow(depthT, 0.72));
-  const opacity = Math.max(0.24, 1 - 0.76 * Math.pow(depthT, 0.85));
-  const translateX = Math.round(xNorm * radiusX * 10) / 10;
-  const translateZ = Math.round((zNorm - 1) * radiusZ * 10) / 10;
-  const translateY = Math.round(-depthT * 26 * 10) / 10;
-  const rotateY = Math.round(-sign * Math.sin(absTheta * 0.5) * 24 * 10) / 10;
-  const zIndex = Math.round((zNorm + 1) * 95);
+  if (forwardOffset > maxVisible) {
+    return {
+      offset: forwardOffset,
+      translateX: -56,
+      translateY: -135,
+      rotateZ: -12,
+      scale: 0.72,
+      opacity: 0,
+      zIndex: 1,
+      isVisible: false,
+    };
+  }
+
+  const step = forwardOffset;
+  const arcX = -Math.sin((step / (maxVisible + 1)) * Math.PI) * 34;
+  const translateY = 26 - step * 24;
+  const rotateZ = -step * 2.4;
+  const scale = Math.max(0.76, 1 - step * 0.042);
+  const opacity = Math.max(0.45, 1 - step * 0.09);
 
   return {
-    translateX,
+    offset: forwardOffset,
+    translateX: Math.round(arcX * 10) / 10,
     translateY,
-    translateZ,
-    rotateY,
-    scale,
-    opacity,
-    zIndex,
+    rotateZ: Math.round(rotateZ * 10) / 10,
+    scale: Math.round(scale * 1000) / 1000,
+    opacity: Math.round(opacity * 100) / 100,
+    zIndex: 40 - step,
+    isVisible: true,
   };
 }
