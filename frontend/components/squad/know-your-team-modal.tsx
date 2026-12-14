@@ -9,9 +9,11 @@ import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initi
 import { prefersReducedMotion } from "@/components/fx/reduced-motion";
 import {
   buildKnowYourTeamLineup,
-  computeDiamondCardPose,
+  computeCardProximityGlow,
   getPositionalCardTheme,
+  groupLineupIntoTacticalLines,
   type KnowYourTeamEntry,
+  type TacticalLineUnit,
 } from "@/lib/know-your-team";
 import { cn } from "@/lib/utils";
 import { RotateCw } from "lucide-react";
@@ -27,19 +29,11 @@ export interface KnowYourTeamModalProps {
   availabilityMap?: Record<string, AvailabilityStatus>;
 }
 
-const DRAG_PX_PER_STEP = 120;
+const DRAG_SWIPE_THRESHOLD_PX = 56;
 const DRAG_DEADZONE_PX = 8;
 const WHEEL_STEP_THRESHOLD = 75;
-const WHEEL_COOLDOWN_MS = 220;
-const DECK_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-function getShortestStepDelta(fromIndex: number, toIndex: number, total: number): number {
-  if (total <= 1) return 0;
-  let d = (toIndex - fromIndex) % total;
-  if (d > total / 2) d -= total;
-  if (d < -total / 2) d += total;
-  return d;
-}
+const WHEEL_COOLDOWN_MS = 240;
+const GLOW_PROXIMITY_PX = 260;
 
 function getReadinessBadgeClasses(readiness: "Playing" | "Sub" | "Out"): string {
   if (readiness === "Playing") {
@@ -75,12 +69,21 @@ export function KnowYourTeamModal({
     [placedSlots, pitchAssignments, matchFormat, availabilityMap]
   );
 
-  const total = lineup.length;
-  const [virtualIndex, setVirtualIndex] = useState(0);
-  const [dragOffsetSteps, setDragOffsetSteps] = useState(0);
+  const lines = useMemo<TacticalLineUnit[]>(
+    () => groupLineupIntoTacticalLines(lineup),
+    [lineup]
+  );
+
+  const totalLines = lines.length;
+  const [lineIndex, setLineIndex] = useState(0);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [flippedCardIndex, setFlippedCardIndex] = useState<number | null>(null);
+  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [reducedMotion, setReducedMotion] = useState(false);
+
+  const cardWrapperRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const glowRafRef = useRef<number | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const pointerStateRef = useRef<{
     active: boolean;
@@ -96,17 +99,19 @@ export function KnowYourTeamModal({
   const lastWheelStepTimeRef = useRef(0);
   const wheelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const activeIndex = total > 0 ? ((virtualIndex % total) + total) % total : 0;
+  const activeLineIndex =
+    totalLines > 0 ? ((lineIndex % totalLines) + totalLines) % totalLines : 0;
+  const activeLine = lines[activeLineIndex];
 
-  // Reset to Index 0 (GK) whenever modal opens
+  // Reset to Goalkeeper slide (index 0) and unflipped cards whenever modal opens
   useEffect(() => {
     if (!isOpen) return;
-    setVirtualIndex(0);
-    setDragOffsetSteps(0);
+    setLineIndex(0);
+    setDragOffsetPx(0);
     setIsDragging(false);
-    setFlippedCardIndex(null);
+    setFlippedCards({});
     setReducedMotion(prefersReducedMotion());
-  }, [isOpen, total]);
+  }, [isOpen, totalLines]);
 
   // Body scroll lock while open
   useEffect(() => {
@@ -121,50 +126,100 @@ export function KnowYourTeamModal({
   useEffect(() => {
     return () => {
       if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+      if (glowRafRef.current !== null) cancelAnimationFrame(glowRafRef.current);
     };
   }, []);
 
-  const stepBy = useCallback(
-    (steps: number) => {
-      if (total <= 1 || steps === 0) return;
-      setFlippedCardIndex(null);
-      setVirtualIndex((prev) => prev + steps);
+  const clearCardGlows = useCallback(() => {
+    if (glowRafRef.current !== null) {
+      cancelAnimationFrame(glowRafRef.current);
+      glowRafRef.current = null;
+    }
+    lastPointerRef.current = null;
+    Object.values(cardWrapperRefs.current).forEach((el) => {
+      if (!el) return;
+      el.style.setProperty("--glow-alpha", "0");
+    });
+  }, []);
+
+  const updateCardGlows = useCallback(
+    (clientX: number, clientY: number) => {
+      if (reducedMotion) return;
+      lastPointerRef.current = { x: clientX, y: clientY };
+      if (glowRafRef.current !== null) return;
+
+      glowRafRef.current = requestAnimationFrame(() => {
+        glowRafRef.current = null;
+        const pt = lastPointerRef.current;
+        if (!pt) return;
+
+        Object.values(cardWrapperRefs.current).forEach((el) => {
+          if (!el) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const glow = computeCardProximityGlow(
+            pt.x,
+            pt.y,
+            rect,
+            GLOW_PROXIMITY_PX
+          );
+          el.style.setProperty("--glow-x", `${glow.localX}px`);
+          el.style.setProperty("--glow-y", `${glow.localY}px`);
+          el.style.setProperty("--glow-alpha", String(glow.intensity));
+        });
+      });
     },
-    [total]
+    [reducedMotion]
   );
 
-  const goToIndex = useCallback(
+  // Clear stale glow values when switching tactical lines
+  useEffect(() => {
+    clearCardGlows();
+  }, [activeLineIndex, clearCardGlows]);
+
+  const stepLine = useCallback(
+    (delta: number) => {
+      if (totalLines <= 1 || delta === 0) return;
+      setLineIndex((prev) => ((prev + delta) % totalLines + totalLines) % totalLines);
+    },
+    [totalLines]
+  );
+
+  const goToLine = useCallback(
     (targetIdx: number) => {
-      if (total <= 1) return;
-      const clamped = ((targetIdx % total) + total) % total;
-      const current = ((virtualIndex % total) + total) % total;
-      const shortest = getShortestStepDelta(current, clamped, total);
-      if (shortest === 0) return;
-      setFlippedCardIndex(null);
-      setVirtualIndex((prev) => prev + shortest);
+      if (totalLines <= 1) return;
+      const clamped = ((targetIdx % totalLines) + totalLines) % totalLines;
+      setLineIndex(clamped);
     },
-    [total, virtualIndex]
+    [totalLines]
   );
 
-  // Left / Right keyboard arrow navigation
+  const toggleCardFlip = useCallback((cardKey: string, nextFlipped?: boolean) => {
+    setFlippedCards((prev) => ({
+      ...prev,
+      [cardKey]: nextFlipped !== undefined ? nextFlipped : !prev[cardKey],
+    }));
+  }, []);
+
+  // Left / Right keyboard arrow navigation across tactical lines
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") {
         e.preventDefault();
-        stepBy(1);
+        stepLine(1);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        stepBy(-1);
+        stepLine(-1);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, stepBy]);
+  }, [isOpen, stepLine]);
 
-  // Calibrated pointer/touch swipe with 8px deadzone
+  // Calibrated pointer/touch swipe across tactical lines + cursor proximity glow
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (total <= 1) return;
+    if (totalLines <= 1) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, a, input, select")) return;
@@ -181,6 +236,10 @@ export function KnowYourTeamModal({
   };
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "touch") {
+      updateCardGlows(e.clientX, e.clientY);
+    }
+
     const ps = pointerStateRef.current;
     if (!ps || !ps.active || ps.pointerId !== e.pointerId) return;
 
@@ -203,10 +262,8 @@ export function KnowYourTeamModal({
     ps.lastX = e.clientX;
     ps.lastTime = now;
 
-    // Dragging left (-dx) advances forward (+steps)
-    const effectiveDx =
-      dxTotal > 0 ? dxTotal - DRAG_DEADZONE_PX : dxTotal + DRAG_DEADZONE_PX;
-    setDragOffsetSteps(-effectiveDx / DRAG_PX_PER_STEP);
+    const clampedShift = Math.max(-72, Math.min(72, dxTotal * 0.45));
+    setDragOffsetPx(clampedShift);
   };
 
   const finishPointerDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -215,7 +272,7 @@ export function KnowYourTeamModal({
     pointerStateRef.current = null;
 
     if (!ps.movedPastDeadzone) {
-      setDragOffsetSteps(0);
+      setDragOffsetPx(0);
       setIsDragging(false);
       return;
     }
@@ -229,30 +286,26 @@ export function KnowYourTeamModal({
     }
 
     const dxTotal = e.clientX - ps.startX;
-    const effectiveDx =
-      dxTotal > 0 ? dxTotal - DRAG_DEADZONE_PX : dxTotal + DRAG_DEADZONE_PX;
-    const baseSteps = -effectiveDx / DRAG_PX_PER_STEP;
-    const velocityBonus = Math.max(
-      -0.65,
-      Math.min(0.65, (-ps.velocityPxPerMs * 110) / DRAG_PX_PER_STEP)
-    );
-    const snappedSteps = Math.round(baseSteps + velocityBonus);
+    const projectedDx = dxTotal + ps.velocityPxPerMs * 110;
 
     setIsDragging(false);
-    setDragOffsetSteps(0);
-    if (snappedSteps !== 0) {
-      stepBy(snappedSteps);
+    setDragOffsetPx(0);
+
+    if (projectedDx <= -DRAG_SWIPE_THRESHOLD_PX) {
+      stepLine(1);
+    } else if (projectedDx >= DRAG_SWIPE_THRESHOLD_PX) {
+      stepLine(-1);
     }
   };
 
-  // Debounced wheel / trackpad scroll
+  // Debounced horizontal/vertical wheel step
   const handleStageWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (total <= 1) return;
-    const dominantDelta =
-      Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(dominantDelta) < 2) return;
+    if (totalLines <= 1) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    const delta = e.deltaX;
+    if (Math.abs(delta) < 2) return;
 
-    wheelAccumRef.current += dominantDelta;
+    wheelAccumRef.current += delta;
 
     if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
     wheelResetTimerRef.current = setTimeout(() => {
@@ -266,14 +319,14 @@ export function KnowYourTeamModal({
       const dir = wheelAccumRef.current > 0 ? 1 : -1;
       wheelAccumRef.current = 0;
       lastWheelStepTimeRef.current = now;
-      stepBy(dir);
+      stepLine(dir);
     }
   };
 
-  if (!isOpen || total === 0) return null;
+  if (!isOpen || totalLines === 0 || !activeLine) return null;
 
-  const activeEntry = lineup[activeIndex];
-  const activeTheme = getPositionalCardTheme(activeEntry.displaySlotLabel);
+  const lineAnchorEntry = activeLine.entries[0];
+  const lineTheme = getPositionalCardTheme(lineAnchorEntry.displaySlotLabel);
 
   return (
     <div
@@ -285,26 +338,19 @@ export function KnowYourTeamModal({
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#060B14] text-white select-none focus:outline-none"
     >
-      {/* Pure CSS Symmetrical Radial Glow Lights & Diamond Geometry (zero dithering/noise) */}
+      {/* Pure CSS Symmetrical Radial Glow Backdrop (zero dithering/noise) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
         <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[740px] h-[520px] blur-3xl opacity-85 transition-colors duration-500"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[540px] blur-3xl opacity-85 transition-colors duration-500"
           style={{
-            background: `radial-gradient(ellipse at 50% 48%, ${activeTheme.accentGlow} 0%, rgba(14, 165, 233, 0.16) 44%, rgba(6, 11, 20, 0) 74%)`,
+            background: `radial-gradient(ellipse at 50% 48%, ${lineTheme.accentGlow} 0%, rgba(250, 204, 21, 0.14) 44%, rgba(6, 11, 20, 0) 75%)`,
           }}
         />
-        <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] blur-2xl opacity-70"
-          style={{
-            background:
-              "radial-gradient(circle at 50% 45%, rgba(52, 211, 153, 0.2) 0%, rgba(6, 182, 212, 0.1) 50%, rgba(6, 11, 20, 0) 76%)",
-          }}
-        />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] sm:w-[480px] sm:h-[480px] rotate-45 border border-emerald-400/20 rounded-inner" />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] sm:w-[680px] sm:h-[680px] rotate-45 border border-cyan-400/12 rounded-inner" />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] sm:w-[540px] sm:h-[540px] rotate-45 border border-yellow-400/15 rounded-inner" />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[580px] h-[580px] sm:w-[720px] sm:h-[720px] rotate-45 border border-emerald-400/12 rounded-inner" />
       </div>
 
       {/* Top Modal Bar */}
@@ -320,7 +366,7 @@ export function KnowYourTeamModal({
             {formationName}
           </span>
           <span className="text-sm font-mono font-bold text-slate-200 tabular-nums">
-            {activeIndex + 1} / {total}
+            Line {activeLineIndex + 1} / {totalLines}
           </span>
           <span className="text-sm text-slate-300 hidden md:inline">
             {teamName}
@@ -338,336 +384,132 @@ export function KnowYourTeamModal({
         </button>
       </header>
 
-      {/* Symmetrical Cascading Diamond Deck Stage */}
+      {/* Active Tactical Line Stage */}
       <div
         data-testid="kyt-carousel-stage"
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
         onPointerUp={finishPointerDrag}
         onPointerCancel={finishPointerDrag}
+        onPointerLeave={clearCardGlows}
         onWheel={handleStageWheel}
         style={{
           touchAction: "pan-y",
         }}
-        className="relative z-10 flex-1 w-full flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing"
+        className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto flex flex-col items-center justify-start sm:justify-center px-3 sm:px-6 py-4 cursor-grab active:cursor-grabbing"
       >
-        <div className="relative flex items-center justify-center w-full h-full">
-          {lineup.map((entry, idx) => {
-            const pose = computeDiamondCardPose(idx, activeIndex, total);
-            const isHero = pose.offset === 0;
-            const isFlipped = isHero && flippedCardIndex === idx;
-            const theme = getPositionalCardTheme(entry.displaySlotLabel);
+        {/* Tactical Line Banner */}
+        <div
+          data-testid="kyt-line-header"
+          className="mb-4 flex flex-wrap items-center justify-center gap-2.5 text-center"
+        >
+          <h3
+            data-testid="kyt-line-title"
+            className="text-xl sm:text-2xl font-black tracking-tight text-white"
+          >
+            {activeLine.title}
+          </h3>
+          <span className="px-2.5 py-0.5 rounded-badge bg-[#131E33] border border-yellow-300/60 text-yellow-200 text-sm font-mono font-bold tabular-nums">
+            {activeLine.entries.length}{" "}
+            {activeLine.entries.length === 1 ? "Player" : "Players"}
+          </span>
+        </div>
 
-            const dragShiftX =
-              isHero && isDragging
-                ? Math.max(-44, Math.min(44, -dragOffsetSteps * 40))
-                : 0;
-            const cardTransform = `translate3d(${pose.translateX + dragShiftX}px, ${pose.translateY}px, 0px) rotateZ(${pose.rotateZ}deg) scale(${pose.scale})`;
-            const transitionStyle =
+        {/* Tactical Line Cards Grid / Row */}
+        <div
+          key={activeLine.id}
+          data-testid={`kyt-line-slide-${activeLine.id}`}
+          style={{
+            transform: `translate3d(${dragOffsetPx}px, 0px, 0px)`,
+            transition:
               isDragging || reducedMotion
                 ? "none"
-                : `transform 460ms ${DECK_EASE}, opacity 380ms ease`;
+                : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+          className="w-full max-w-7xl flex flex-wrap items-center justify-center gap-4 sm:gap-5 my-auto"
+        >
+          {activeLine.entries.map((entry) => {
+            const cardKey = `${entry.slot.id}-${entry.player.id}`;
+            const isFlipped = Boolean(flippedCards[cardKey]);
+            const theme = getPositionalCardTheme(entry.displaySlotLabel);
 
             return (
               <div
-                key={`${entry.slot.id}-${entry.player.id}`}
-                data-testid={isHero ? "kyt-active-card" : `kyt-flank-card-${idx}`}
-                aria-hidden={!pose.isVisible || undefined}
+                key={cardKey}
+                ref={(el) => {
+                  cardWrapperRefs.current[cardKey] = el;
+                }}
+                data-testid={`kyt-player-card-${entry.slot.id}`}
                 style={{
-                  position: "absolute",
-                  transform: cardTransform,
-                  opacity: pose.opacity,
-                  zIndex: pose.zIndex,
-                  transition: transitionStyle,
+                  boxShadow:
+                    "0 0 28px rgba(250, 204, 21, calc(var(--glow-alpha, 0) * 0.45)), 0 22px 48px rgba(0, 0, 0, 0.68)",
                 }}
                 className={cn(
-                  "w-[272px] sm:w-[304px] h-[372px] sm:h-[404px]",
-                  !pose.isVisible && "pointer-events-none"
+                  "group relative rounded-[24px] p-[2.5px] bg-white/15 focus-within:ring-2 focus-within:ring-yellow-300 transition-shadow duration-200",
+                  activeLine.entries.length === 1
+                    ? "w-[292px] sm:w-[320px] h-[384px] sm:h-[404px]"
+                    : "w-[276px] sm:w-[280px] h-[376px] sm:h-[396px]"
                 )}
               >
-                {isHero ? (
-                  /* ==================== ACTIVE HERO 3D FLIP CARD ==================== */
+                {/* Cursor-Proximity Golden-Yellow Glowing Border Layer */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    background:
+                      "radial-gradient(240px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(253, 224, 71, 1) 0%, rgba(250, 204, 21, 0.88) 34%, rgba(234, 179, 8, 0.25) 64%, transparent 86%)",
+                    opacity: "var(--glow-alpha, 0)",
+                  }}
+                  className="pointer-events-none absolute inset-0 rounded-[24px] transition-opacity duration-150"
+                />
+
+                {/* Static Hover/Focus Fallback Golden Border for Reduced Motion */}
+                {reducedMotion && (
                   <div
-                    className="relative w-full h-full"
-                    style={{ perspective: "1200px" }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-[24px] border-2 border-yellow-300/0 group-hover:border-yellow-300/90 group-focus-within:border-yellow-300/90 transition-colors"
+                  />
+                )}
+
+                {/* 3D Independent Flip Card */}
+                <div
+                  className="relative z-10 w-full h-full"
+                  style={{ perspective: "1200px" }}
+                >
+                  <div
+                    className={cn(
+                      "relative w-full h-full [transform-style:preserve-3d]",
+                      reducedMotion
+                        ? ""
+                        : "transition-transform duration-500 ease-out",
+                      isFlipped && "[transform:rotateY(180deg)]"
+                    )}
                   >
-                    <div
+                    {/* ---------- CARD FRONT: PLAYER PROFILE ---------- */}
+                    <section
+                      aria-hidden={isFlipped}
+                      aria-label={`${entry.player.name} Profile`}
+                      style={{
+                        backgroundImage: theme.surface,
+                        borderColor: theme.ringBorder,
+                      }}
                       className={cn(
-                        "relative w-full h-full [transform-style:preserve-3d]",
-                        reducedMotion ? "" : "transition-transform duration-500 ease-out",
-                        isFlipped && "[transform:rotateY(180deg)]"
+                        "absolute inset-0 rounded-[21.5px] border p-3.5 sm:p-4 flex flex-col justify-between overflow-hidden [backface-visibility:hidden]",
+                        isFlipped ? "pointer-events-none" : "pointer-events-auto"
                       )}
                     >
-                      {/* ---------- CARD FRONT: MAIN PLAYER PROFILE ---------- */}
-                      <section
-                        aria-hidden={isFlipped}
-                        aria-label={`${entry.player.name} Profile`}
+                      {/* Subtle Interior Golden Cursor Sheen */}
+                      <div
+                        aria-hidden="true"
                         style={{
-                          backgroundImage: theme.surface,
-                          borderColor: theme.ringBorder,
+                          background:
+                            "radial-gradient(240px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(254, 240, 138, 0.16) 0%, transparent 65%)",
+                          opacity: "var(--glow-alpha, 0)",
                         }}
-                        className={cn(
-                          "absolute inset-0 rounded-[22px] border-2 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-3.5 sm:p-4 flex flex-col justify-between [backface-visibility:hidden]",
-                          isHero && isFlipped ? "pointer-events-none" : "pointer-events-auto"
-                        )}
-                      >
-                        {/* Top Portrait Band: Position/Number left, Circular Portrait top-center, OVR/Armband right */}
-                        <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-start gap-1">
-                          <div className="flex flex-col items-start gap-1">
-                            <span
-                              style={{
-                                backgroundColor: theme.badgeBg,
-                                borderColor: theme.ringBorder,
-                              }}
-                              className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold whitespace-nowrap"
-                            >
-                              {entry.displaySlotLabel}
-                            </span>
-                            <span
-                              style={{
-                                backgroundColor: theme.badgeBg,
-                                borderColor: theme.ringBorder,
-                              }}
-                              className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
-                            >
-                              #{entry.player.number}
-                            </span>
-                          </div>
+                        className="pointer-events-none absolute inset-0 rounded-[21.5px]"
+                      />
 
-                          <div
-                            style={{ borderColor: theme.ringBorder }}
-                            className="w-[76px] h-[76px] sm:w-24 sm:h-24 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
-                          >
-                            {!isGeneratedAvatarUrl(entry.player.avatarUrl) ? (
-                              <img
-                                src={entry.player.avatarUrl}
-                                alt={entry.player.name}
-                                className="w-full h-full object-cover object-top"
-                              />
-                            ) : (
-                              <InitialsAvatar
-                                name={entry.player.name}
-                                size={96}
-                                className="w-full h-full"
-                              />
-                            )}
-                          </div>
-
-                          <div className="flex flex-col items-end gap-1">
-                            <span
-                              style={{
-                                backgroundColor: theme.badgeBg,
-                                borderColor: theme.ringBorder,
-                              }}
-                              className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
-                            >
-                              OVR {entry.overall}
-                            </span>
-                            {entry.player.leadershipRole === "captain" && (
-                              <span className="px-2 py-0.5 rounded-badge bg-amber-800 border border-amber-300/80 text-white text-sm font-bold whitespace-nowrap">
-                                C
-                              </span>
-                            )}
-                            {entry.player.leadershipRole === "vice_captain" && (
-                              <span className="px-2 py-0.5 rounded-badge bg-slate-800 border border-slate-300/80 text-white text-sm font-bold whitespace-nowrap">
-                                VC
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Player Identity & Role */}
-                        <div
-                          style={{ borderColor: theme.divider }}
-                          className="relative z-10 border-t pt-2.5 text-center space-y-1"
-                        >
-                          <h3 className="text-lg sm:text-xl font-black text-white tracking-tight leading-snug break-words">
-                            {entry.player.name}
-                          </h3>
-                          <p className="text-sm font-semibold text-white leading-snug">
-                            {entry.roleSummary}
-                          </p>
-                        </div>
-
-                        {/* Compact Meta Row */}
-                        <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5">
-                          <span
-                            style={{
-                              backgroundColor: theme.badgeBg,
-                              borderColor: theme.ringBorder,
-                            }}
-                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-semibold"
-                          >
-                            Pos: {entry.player.position}
-                          </span>
-                          <span
-                            style={{
-                              backgroundColor: theme.badgeBg,
-                              borderColor: theme.ringBorder,
-                            }}
-                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-semibold"
-                          >
-                            {entry.player.preferredFoot || "Right"} Foot
-                          </span>
-                          <span
-                            className={cn(
-                              "px-2 py-0.5 rounded-badge text-sm font-bold",
-                              getReadinessBadgeClasses(entry.readiness)
-                            )}
-                          >
-                            {entry.readiness}
-                          </span>
-                        </div>
-
-                        {/* Bottom Action: Flip for Attributes */}
-                        <div className="relative z-10 pt-1">
-                          <button
-                            type="button"
-                            data-testid="kyt-flip-card-btn"
-                            tabIndex={isFlipped ? -1 : 0}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setFlippedCardIndex(idx);
-                            }}
-                            style={{ borderColor: theme.ringBorder }}
-                            className="w-full min-h-[44px] px-4 rounded-control bg-[#0B1324] hover:bg-[#13203B] text-white border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
-                          >
-                            <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Flip for Attributes</span>
-                          </button>
-                        </div>
-                      </section>
-
-                      {/* ---------- CARD BACK: PLAYER ATTRIBUTES ---------- */}
-                      <section
-                        aria-hidden={!isFlipped}
-                        aria-label={`${entry.player.name} Attributes`}
-                        style={{
-                          backgroundImage: theme.surface,
-                          borderColor: theme.ringBorder,
-                        }}
-                        className={cn(
-                          "absolute inset-0 rounded-[22px] border-2 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-3.5 sm:p-4 flex flex-col justify-between [backface-visibility:hidden] [transform:rotateY(180deg)]",
-                          isHero && isFlipped ? "pointer-events-auto" : "pointer-events-none"
-                        )}
-                      >
-                        {/* Back Header */}
-                        <div
-                          style={{ borderColor: theme.divider }}
-                          className="relative z-10 flex items-start justify-between gap-2 pb-2 border-b"
-                        >
-                          <div className="min-w-0">
-                            <h3 className="text-base sm:text-lg font-black text-white leading-tight break-words">
-                              #{entry.player.number} {entry.player.name}
-                            </h3>
-                            <p className="text-sm text-white font-semibold">
-                              {entry.displaySlotLabel} — OVR {entry.overall}
-                            </p>
-                          </div>
-                          <span
-                            className={cn(
-                              "px-2 py-0.5 rounded-badge text-sm font-mono font-bold shrink-0",
-                              getReadinessBadgeClasses(entry.readiness)
-                            )}
-                          >
-                            {entry.readiness}
-                          </span>
-                        </div>
-
-                        {/* Core 6 Attribute Bars */}
-                        <div
-                          data-testid="kyt-attr-bars"
-                          className="relative z-10 grid grid-cols-2 gap-x-3 gap-y-2 my-auto py-1"
-                        >
-                          {entry.coreAttributes.map((stat) => (
-                            <div key={stat.key} className="space-y-1">
-                              <div className="flex items-center justify-between gap-1 text-sm">
-                                <span className="text-white font-semibold">
-                                  {stat.label}
-                                </span>
-                                <span className="text-white font-mono font-bold tabular-nums">
-                                  {stat.value}
-                                </span>
-                              </div>
-                              <div className="h-2 w-full rounded-badge bg-[#0B1324]/70 overflow-hidden">
-                                <div
-                                  className="h-full rounded-badge bg-white"
-                                  style={{ width: `${stat.value}%` }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Secondary / Extra Playable Positions */}
-                        <div
-                          style={{
-                            backgroundColor: theme.badgeBg,
-                            borderColor: theme.divider,
-                          }}
-                          className="relative z-10 p-2.5 rounded-inner border space-y-1"
-                        >
-                          <div className="text-sm font-semibold text-white">
-                            Also Plays
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {entry.secondaryPositions.length > 0 ? (
-                              entry.secondaryPositions.map((pos) => (
-                                <span
-                                  key={pos}
-                                  style={{ borderColor: theme.ringBorder }}
-                                  className="px-2 py-0.5 rounded-badge bg-[#0B1324] border text-white text-sm font-mono font-bold"
-                                >
-                                  {pos}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-sm text-white font-medium">
-                                Specialist {entry.player.position}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Back to Profile Button */}
-                        <div className="relative z-10 pt-1">
-                          <button
-                            type="button"
-                            data-testid="kyt-flip-back-btn"
-                            tabIndex={isFlipped ? 0 : -1}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setFlippedCardIndex(null);
-                            }}
-                            style={{ borderColor: theme.ringBorder }}
-                            className="w-full min-h-[44px] px-4 rounded-control bg-[#0B1324] hover:bg-[#13203B] text-white border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
-                          >
-                            <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Back to Profile</span>
-                          </button>
-                        </div>
-                      </section>
-                    </div>
-                  </div>
-                ) : (
-                  /* ==================== TRAILING CASCADING CARD (CLICK TO FOCUS) ==================== */
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-label={`Focus ${entry.player.name} (${entry.displaySlotLabel})`}
-                    onClick={() => goToIndex(idx)}
-                    style={{
-                      backgroundImage: theme.surface,
-                      borderColor: theme.ringBorder,
-                    }}
-                    className="w-full h-full min-h-[44px] text-sm text-left rounded-[22px] border-2 shadow-[0_18px_44px_rgba(0,0,0,0.6)] transition-transform touch-manipulation cursor-pointer overflow-hidden"
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="w-full h-full p-3.5 sm:p-4 flex flex-col justify-between"
-                    >
-                      {/* Identical Top Portrait Band so Circular Portrait Peeks Cleanly Above Card Ahead */}
-                      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1">
+                      {/* Top Portrait Band */}
+                      <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-start gap-1">
                         <div className="flex flex-col items-start gap-1">
                           <span
                             style={{
@@ -691,18 +533,18 @@ export function KnowYourTeamModal({
 
                         <div
                           style={{ borderColor: theme.ringBorder }}
-                          className="w-[76px] h-[76px] sm:w-24 sm:h-24 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
+                          className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
                         >
                           {!isGeneratedAvatarUrl(entry.player.avatarUrl) ? (
                             <img
                               src={entry.player.avatarUrl}
-                              alt=""
+                              alt={entry.player.name}
                               className="w-full h-full object-cover object-top"
                             />
                           ) : (
                             <InitialsAvatar
                               name={entry.player.name}
-                              size={96}
+                              size={80}
                               className="w-full h-full"
                             />
                           )}
@@ -718,86 +560,271 @@ export function KnowYourTeamModal({
                           >
                             OVR {entry.overall}
                           </span>
+                          {entry.player.leadershipRole === "captain" && (
+                            <span className="px-2 py-0.5 rounded-badge bg-amber-800 border border-amber-300/80 text-white text-sm font-bold whitespace-nowrap">
+                              C
+                            </span>
+                          )}
+                          {entry.player.leadershipRole === "vice_captain" && (
+                            <span className="px-2 py-0.5 rounded-badge bg-slate-800 border border-slate-300/80 text-white text-sm font-bold whitespace-nowrap">
+                              VC
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="text-center space-y-1 my-auto">
-                        <div className="text-lg sm:text-xl font-black text-white leading-snug">
+                      {/* Player Identity & Role */}
+                      <div
+                        style={{ borderColor: theme.divider }}
+                        className="relative z-10 border-t pt-2.5 text-center space-y-1"
+                      >
+                        <h4 className="text-lg font-black text-white tracking-tight leading-snug break-words">
                           {entry.player.name}
-                        </div>
-                        <div className="text-sm font-semibold text-white">
+                        </h4>
+                        <p className="text-sm font-semibold text-white leading-snug break-words">
                           {entry.roleSummary}
+                        </p>
+                      </div>
+
+                      {/* Compact Meta Row */}
+                      <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5">
+                        <span
+                          style={{
+                            backgroundColor: theme.badgeBg,
+                            borderColor: theme.ringBorder,
+                          }}
+                          className="px-2 py-0.5 rounded-badge border text-white text-sm font-semibold whitespace-nowrap"
+                        >
+                          Pos: {entry.player.position}
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: theme.badgeBg,
+                            borderColor: theme.ringBorder,
+                          }}
+                          className="px-2 py-0.5 rounded-badge border text-white text-sm font-semibold whitespace-nowrap"
+                        >
+                          {entry.player.preferredFoot || "Right"} Foot
+                        </span>
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded-badge text-sm font-bold whitespace-nowrap",
+                            getReadinessBadgeClasses(entry.readiness)
+                          )}
+                        >
+                          {entry.readiness}
+                        </span>
+                      </div>
+
+                      {/* Bottom Action: Flip for Attributes */}
+                      <div className="relative z-10 pt-1">
+                        <button
+                          type="button"
+                          data-testid="kyt-flip-card-btn"
+                          tabIndex={isFlipped ? -1 : 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCardFlip(cardKey, true);
+                          }}
+                          style={{ borderColor: theme.ringBorder }}
+                          className="w-full min-h-[44px] px-4 rounded-control bg-[#0B1324] hover:bg-[#13203B] text-white border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
+                        >
+                          <RotateCw
+                            className="w-4 h-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Flip for Attributes</span>
+                        </button>
+                      </div>
+                    </section>
+
+                    {/* ---------- CARD BACK: PLAYER ATTRIBUTES ---------- */}
+                    <section
+                      aria-hidden={!isFlipped}
+                      aria-label={`${entry.player.name} Attributes`}
+                      style={{
+                        backgroundImage: theme.surface,
+                        borderColor: theme.ringBorder,
+                      }}
+                      className={cn(
+                        "absolute inset-0 rounded-[21.5px] border p-3.5 sm:p-4 flex flex-col justify-between overflow-hidden [backface-visibility:hidden] [transform:rotateY(180deg)]",
+                        isFlipped ? "pointer-events-auto" : "pointer-events-none"
+                      )}
+                    >
+                      {/* Subtle Interior Golden Cursor Sheen */}
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          background:
+                            "radial-gradient(240px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(254, 240, 138, 0.16) 0%, transparent 65%)",
+                          opacity: "var(--glow-alpha, 0)",
+                        }}
+                        className="pointer-events-none absolute inset-0 rounded-[21.5px]"
+                      />
+
+                      {/* Back Header */}
+                      <div
+                        style={{ borderColor: theme.divider }}
+                        className="relative z-10 flex items-start justify-between gap-2 pb-2 border-b"
+                      >
+                        <div className="min-w-0">
+                          <h4 className="text-base font-black text-white leading-tight break-words">
+                            #{entry.player.number} {entry.player.name}
+                          </h4>
+                          <p className="text-sm text-white font-semibold">
+                            {entry.displaySlotLabel} — OVR {entry.overall}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded-badge text-sm font-mono font-bold shrink-0 whitespace-nowrap",
+                            getReadinessBadgeClasses(entry.readiness)
+                          )}
+                        >
+                          {entry.readiness}
+                        </span>
+                      </div>
+
+                      {/* Core 6 Attribute Bars */}
+                      <div
+                        data-testid="kyt-attr-bars"
+                        className="relative z-10 grid grid-cols-2 gap-x-2.5 gap-y-2 my-auto py-1"
+                      >
+                        {entry.coreAttributes.map((stat) => (
+                          <div key={stat.key} className="space-y-1">
+                            <div className="flex items-center justify-between gap-1 text-sm">
+                              <span className="text-white font-semibold">
+                                {stat.label}
+                              </span>
+                              <span className="text-white font-mono font-bold tabular-nums">
+                                {stat.value}
+                              </span>
+                            </div>
+                            <div className="h-2 w-full rounded-badge bg-[#0B1324]/70 overflow-hidden">
+                              <div
+                                className="h-full rounded-badge bg-white"
+                                style={{ width: `${stat.value}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Secondary / Extra Playable Positions */}
+                      <div
+                        style={{
+                          backgroundColor: theme.badgeBg,
+                          borderColor: theme.divider,
+                        }}
+                        className="relative z-10 p-2.5 rounded-inner border space-y-1"
+                      >
+                        <div className="text-sm font-semibold text-white">
+                          Also Plays
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {entry.secondaryPositions.length > 0 ? (
+                            entry.secondaryPositions.map((pos) => (
+                              <span
+                                key={pos}
+                                style={{ borderColor: theme.ringBorder }}
+                                className="px-2 py-0.5 rounded-badge bg-[#0B1324] border text-white text-sm font-mono font-bold whitespace-nowrap"
+                              >
+                                {pos}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-sm text-white font-medium">
+                              Specialist {entry.player.position}
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="text-center text-sm font-semibold text-white">
-                        Select to Focus
+                      {/* Back to Profile Button */}
+                      <div className="relative z-10 pt-1">
+                        <button
+                          type="button"
+                          data-testid="kyt-flip-back-btn"
+                          tabIndex={isFlipped ? 0 : -1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCardFlip(cardKey, false);
+                          }}
+                          style={{ borderColor: theme.ringBorder }}
+                          className="w-full min-h-[44px] px-4 rounded-control bg-[#0B1324] hover:bg-[#13203B] text-white border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
+                        >
+                          <RotateCw
+                            className="w-4 h-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Back to Profile</span>
+                        </button>
                       </div>
-                    </div>
-                  </button>
-                )}
+                    </section>
+                  </div>
+                </div>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Bottom Controls & Position-Sequence Scrubber Bar */}
+      {/* Bottom Controls & Tactical Line Scrubber Bar */}
       <footer className="relative z-20 shrink-0 px-3 sm:px-6 py-3 border-t border-white/10 bg-[#070D18] space-y-2.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <button
             type="button"
             data-testid="kyt-prev-btn"
-            onClick={() => stepBy(-1)}
-            disabled={total <= 1}
+            onClick={() => stepLine(-1)}
+            disabled={totalLines <= 1}
             className="min-h-[44px] min-w-[44px] px-4 rounded-control bg-[#131E33] hover:bg-[#1C2C49] text-white border border-white/25 text-sm font-semibold transition-colors touch-manipulation cursor-pointer disabled:opacity-40 shrink-0"
           >
             Prev
           </button>
 
           <div className="text-center text-sm font-semibold text-slate-200">
-            <span>{activeEntry.displaySlotLabel}</span>
+            <span>{activeLine.title}</span>
             <span className="mx-2 text-slate-400" aria-hidden="true">
               /
             </span>
-            <span>{activeEntry.player.name}</span>
+            <span className="font-mono">{activeLine.shortLabel}</span>
           </div>
 
           <button
             type="button"
             data-testid="kyt-next-btn"
-            onClick={() => stepBy(1)}
-            disabled={total <= 1}
+            onClick={() => stepLine(1)}
+            disabled={totalLines <= 1}
             className="min-h-[44px] min-w-[44px] px-4 rounded-control bg-[#131E33] hover:bg-[#1C2C49] text-white border border-white/25 text-sm font-semibold transition-colors touch-manipulation cursor-pointer disabled:opacity-40 shrink-0"
           >
             Next
           </button>
         </div>
 
-        {/* Tactical Position-Sequence Scrubber Bar */}
+        {/* Tactical Line Scrubber Bar */}
         <nav
-          aria-label="Position sequence scrubber"
+          aria-label="Tactical line scrubber"
           data-testid="kyt-position-scrubber"
           className="max-w-5xl mx-auto flex items-center sm:justify-center gap-1.5 overflow-x-auto pb-1"
         >
-          {lineup.map((entry, idx) => {
-            const isCurrent = idx === activeIndex;
+          {lines.map((line, idx) => {
+            const isCurrent = idx === activeLineIndex;
             return (
               <button
-                key={`scrubber-${entry.slot.id}`}
+                key={line.id}
                 type="button"
                 data-testid={`kyt-scrubber-btn-${idx}`}
                 aria-current={isCurrent ? "true" : undefined}
-                aria-label={`Jump to ${entry.displaySlotLabel}: ${entry.player.name}`}
-                onClick={() => goToIndex(idx)}
+                aria-label={`Show ${line.title}: ${line.shortLabel}`}
+                onClick={() => goToLine(idx)}
                 className={cn(
-                  "min-h-[44px] min-w-[44px] px-3 rounded-control text-sm font-mono font-bold transition-colors touch-manipulation cursor-pointer shrink-0",
+                  "min-h-[44px] min-w-[44px] px-3 rounded-control text-sm font-mono font-bold transition-colors touch-manipulation cursor-pointer shrink-0 whitespace-nowrap",
                   isCurrent
-                    ? "bg-emerald-700 text-white border border-emerald-400"
+                    ? "bg-emerald-700 text-white border border-yellow-300"
                     : "bg-[#121D30] hover:bg-[#1B2B46] text-slate-200 border border-white/20"
                 )}
               >
-                {entry.displaySlotLabel}
+                {line.shortLabel}
               </button>
             );
           })}

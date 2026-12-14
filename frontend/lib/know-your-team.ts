@@ -449,3 +449,135 @@ export function computeDiamondCardPose(
     isVisible: true,
   };
 }
+
+export interface TacticalLineUnit {
+  id: string;
+  title: string;
+  shortLabel: string;
+  entries: KnowYourTeamEntry[];
+}
+
+/**
+ * Groups a back-to-front ordered lineup (GK -> Defenders -> Midfielders -> Attackers)
+ * by clustering outfielders along slot.x (depth 0..100):
+ * - 4 units for 4-3-3, 4-4-2, 5-2-3, 3-5-2, etc. (GK, Defenders, Midfielders, Attackers)
+ * - 5 units for 4-2-3-1, 4-2-2-2, 4-3-1-2, 3-4-2-1, etc. (GK, Defenders, Defensive Midfield, Attacking Midfield, Attackers)
+ */
+export function groupLineupIntoTacticalLines(
+  entries: KnowYourTeamEntry[]
+): TacticalLineUnit[] {
+  if (entries.length === 0) return [];
+
+  const gkEntries = entries.filter(
+    (e) => e.displaySlotLabel.toUpperCase() === "GK"
+  );
+  const outfieldEntries = entries.filter(
+    (e) => e.displaySlotLabel.toUpperCase() !== "GK"
+  );
+
+  const depthTolerance = 8.5;
+  const rawBands: KnowYourTeamEntry[][] = [];
+
+  for (const entry of outfieldEntries) {
+    const depth = entry.slot.x;
+    const currentBand = rawBands[rawBands.length - 1];
+    if (!currentBand) {
+      rawBands.push([entry]);
+      continue;
+    }
+    const anchorDepth = currentBand[0].slot.x;
+    if (Math.abs(depth - anchorDepth) <= depthTolerance) {
+      currentBand.push(entry);
+    } else {
+      rawBands.push([entry]);
+    }
+  }
+
+  const units: TacticalLineUnit[] = [];
+  if (gkEntries.length > 0) {
+    units.push({
+      id: "line-gk",
+      title: "Goalkeeper",
+      shortLabel: `GK (${gkEntries.length})`,
+      entries: gkEntries,
+    });
+  }
+
+  const bandCount = rawBands.length;
+  rawBands.forEach((band, idx) => {
+    let title = "Midfielders";
+    let shortPrefix = "MID";
+
+    if (bandCount === 1) {
+      title = "Outfield Unit";
+      shortPrefix = "XI";
+    } else if (idx === 0) {
+      title = "Defenders";
+      shortPrefix = "DEF";
+    } else if (idx === bandCount - 1) {
+      title = band.length === 1 ? "Striker" : "Attackers";
+      shortPrefix = "ATT";
+    } else if (bandCount === 4) {
+      if (idx === 1) {
+        title = "Defensive Midfield";
+        shortPrefix = "DM";
+      } else {
+        title = "Attacking Midfield";
+        shortPrefix = "AM";
+      }
+    } else if (bandCount >= 5) {
+      title =
+        idx === 1
+          ? "Defensive Midfield"
+          : idx === bandCount - 2
+            ? "Attacking Midfield"
+            : "Central Midfield";
+      shortPrefix = idx === 1 ? "DM" : idx === bandCount - 2 ? "AM" : "CM";
+    }
+
+    units.push({
+      id: `line-${idx}-${shortPrefix.toLowerCase()}`,
+      title,
+      shortLabel: `${shortPrefix} (${band.length})`,
+      entries: band,
+    });
+  });
+
+  return units;
+}
+
+export interface CardProximityGlow {
+  /** Local X inside the card bounding box (px) */
+  localX: number;
+  /** Local Y inside the card bounding box (px) */
+  localY: number;
+  /** Proximity intensity in [0, 1] */
+  intensity: number;
+}
+
+/**
+ * Computes local cursor coordinates and proximity glow intensity (0..1)
+ * relative to a player card's bounding rectangle.
+ */
+export function computeCardProximityGlow(
+  pointerX: number,
+  pointerY: number,
+  rect: { left: number; top: number; width: number; height: number },
+  thresholdPx = 240
+): CardProximityGlow {
+  const right = rect.left + rect.width;
+  const bottom = rect.top + rect.height;
+  const clampedX = Math.max(rect.left, Math.min(pointerX, right));
+  const clampedY = Math.max(rect.top, Math.min(pointerY, bottom));
+  const edgeDistance = Math.hypot(pointerX - clampedX, pointerY - clampedY);
+  const intensity =
+    edgeDistance >= thresholdPx
+      ? 0
+      : Math.round((1 - edgeDistance / thresholdPx) * 1000) / 1000;
+
+  return {
+    localX: Math.round((pointerX - rect.left) * 10) / 10,
+    localY: Math.round((pointerY - rect.top) * 10) / 10,
+    intensity,
+  };
+}
