@@ -9,19 +9,19 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 export function Badge({ className, variant = "default", size = "sm", children, ...props }: BadgeProps) {
   const variantStyles = {
     default:
-      "bg-surface-2 text-foreground border-white/20 shadow-sm hover:border-white/40",
+      "bg-surface-2 text-foreground border-border shadow-sm",
     primary:
-      "bg-primary-subtle text-primary border-primary/50 shadow-[0_0_14px_rgba(16,185,129,0.25)] hover:border-primary/80",
+      "bg-primary-subtle text-primary border-primary/40",
     accent:
-      "bg-accent-subtle text-accent border-accent/50 shadow-[0_0_14px_rgba(59,130,246,0.25)] hover:border-accent/80",
+      "bg-accent-subtle text-accent border-accent/40",
     good:
-      "bg-good/20 text-good border-good/50 shadow-[0_0_14px_rgba(16,185,129,0.25)] hover:border-good/80",
+      "bg-good/15 text-good border-good/40",
     warn:
-      "bg-warn/20 text-warn border-warn/50 shadow-[0_0_14px_rgba(245,158,11,0.25)] hover:border-warn/80",
+      "bg-warn/15 text-warn border-warn/40",
     bad:
-      "bg-bad/20 text-bad border-bad/50 shadow-[0_0_14px_rgba(239,68,68,0.25)] hover:border-bad/80",
+      "bg-bad/15 text-bad border-bad/40",
     outline:
-      "bg-surface/70 backdrop-blur-md text-foreground border-white/25 hover:border-primary/60",
+      "bg-surface text-foreground border-border",
   }[variant];
 
   const sizeStyles = {

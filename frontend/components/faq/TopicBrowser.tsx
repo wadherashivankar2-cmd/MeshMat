@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Search,
   Shield,
-  Sparkles,
   Target,
   Users,
   Wind,
@@ -51,7 +50,7 @@ const TOPIC_ICONS: Record<TopicId, LucideIcon> = {
   "ball-winning": Hand,
   positioning: Target,
   "first-touch": Footprints,
-  dribbling: Sparkles,
+  dribbling: Zap,
   shooting: Crosshair,
   pressing: Users,
   transitions: Zap,
@@ -204,7 +203,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
             type="button"
             data-testid="faq-topics-back"
             onClick={handleBack}
-            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface border border-white/10 text-sm font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180 shrink-0" aria-hidden="true" />
             <span>{t["faq.topics.back"] || "Back"}</span>
@@ -261,7 +260,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
               return (
                 <div
                   key={entry.id}
-                  className="rounded-xl bg-surface border border-white/10 overflow-hidden"
+                  className="rounded-xl bg-surface-2/60 border border-border overflow-hidden"
                 >
                   <button
                     type="button"
@@ -272,7 +271,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
                     onClick={() =>
                       setOpenQuestionId((prev) => (prev === entry.id ? null : entry.id))
                     }
-                    className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-start text-sm font-bold text-foreground hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-start text-sm font-bold text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <span className="min-w-0 break-words">{entry.question}</span>
                     <ChevronDown
@@ -322,7 +321,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
             type="button"
             data-testid="faq-topics-back"
             onClick={handleBack}
-            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface border border-white/10 text-sm font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground inline-flex items-center gap-1.5 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180 shrink-0" aria-hidden="true" />
             <span>{t["faq.topics.back"] || "Back"}</span>
@@ -392,7 +391,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
               t["faq.topics.searchPlaceholder"] ||
               "Search topics or keywords (e.g. header, pass)..."
             }
-            className="w-full min-h-[44px] ps-9 pe-3 py-2 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full min-h-[44px] ps-9 pe-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </div>
       </div>
@@ -417,7 +416,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
               return (
                 <div
                   key={res.entry.id}
-                  className="rounded-xl bg-surface border border-white/10 overflow-hidden"
+                  className="rounded-xl bg-surface-2/60 border border-border overflow-hidden"
                 >
                   <button
                     type="button"
@@ -430,7 +429,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
                         prev === res.entry.id ? null : res.entry.id
                       )
                     }
-                    className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-start text-sm font-bold text-foreground hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-start text-sm font-bold text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <span className="min-w-0 break-words flex-1">{res.entry.question}</span>
                     <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 shrink-0">
@@ -514,7 +513,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
                   type="button"
                   data-testid={`faq-topic-card-${topicId}`}
                   onClick={() => openTopic(topicId)}
-                  className="min-h-[44px] p-3 rounded-xl border text-start flex flex-col justify-between gap-2 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-0 bg-surface border-white/15 hover:border-primary/40 hover:bg-white/[0.04] text-foreground cursor-pointer"
+                  className="min-h-[44px] p-3 rounded-xl border text-start flex flex-col justify-between gap-2 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-0 bg-surface-2/60 border-border hover:border-primary/40 hover:bg-surface-hover text-foreground cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
                     <Icon className="w-4 h-4 text-primary shrink-0" aria-hidden={true} />

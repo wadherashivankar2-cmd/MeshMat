@@ -13,14 +13,12 @@ import {
   Code2,
   HelpCircle,
   Users,
-  Sparkles,
-  ArrowRight,
+  Activity,
   ShieldAlert,
   Dumbbell,
   Target,
   PlusCircle,
   GitFork,
-  ArrowUpRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -82,9 +80,8 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                         </span>
                       </div>
                       <p className="text-xs text-muted">{c.reason}</p>
-                      <div className="pt-1 flex items-center gap-2 text-xs font-mono text-muted/80">
+                      <div className="pt-1 flex items-center gap-2 text-xs font-mono text-muted">
                         <span>Need +{c.missing_players} players</span>
-                        <span>&bull;</span>
                         <span>Need +{c.missing_symptoms} symptoms</span>
                       </div>
                     </div>
@@ -152,12 +149,9 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                 <Compass className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-xs font-mono uppercase tracking-wider text-primary font-bold">
-                  TEAM PATTERN DIAGNOSIS
-                </span>
-                <CardTitle className="text-xl sm:text-2xl font-black text-foreground">
+                <h2 className="text-xl sm:text-2xl font-black text-foreground">
                   {diagnosis.pattern_name}
-                </CardTitle>
+                </h2>
               </div>
             </div>
 
@@ -173,24 +167,24 @@ export const DiagnosisCard = memo(function DiagnosisCard({
         </CardHeader>
 
         {insufficientInfo && (
-          <div className="p-3 rounded-xl border border-amber-400/40 bg-amber-950/30 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+          <div className="p-3 rounded-xl border border-border bg-surface-2/80 text-foreground text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <Activity className="w-4 h-4 text-warn shrink-0" />
               <span>
-                <strong>Live Squad Synergy Active:</strong> Computed directly from starting XI positions, traits & captaincy. Submit reports in /struggles to surface specific breakdown patterns.
+                <strong>Live Squad Synergy Active:</strong> Computed directly from starting XI positions, traits &amp; captaincy. Submit reports in /struggles to surface specific breakdown patterns.
               </span>
             </div>
             <Link href="/struggles">
-              <Button variant="outline" size="sm" className="h-6 text-xs px-2.5 text-amber-300 border-amber-400/50 hover:bg-amber-400/10 font-bold shrink-0">
+              <Button variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 text-sm px-2.5 font-bold shrink-0">
                 + Report
               </Button>
             </Link>
           </div>
         )}
 
-        <CardContent className="p-0 space-y-4">
-          {/* Contributor Avatars & Evidence Banner */}
-          <div className="p-4 rounded-inner border border-white/15 bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-4">
+          {/* Contributor Avatars & Evidence Summary */}
+          <div className="py-3 border-y border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1.5">
               <span className="text-xs font-mono uppercase text-muted block flex items-center gap-1.5 font-bold tabular-metric">
                 <Users className="w-4 h-4 text-primary" />
@@ -204,7 +198,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                     <div
                       key={r.report_id}
                       title={`${r.player_name} (${r.player_position}) - ${r.symptom_name}`}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface border border-white/15 text-xs shadow-sm hover:border-amber-400/60 transition-colors"
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-2 border border-border text-xs hover:border-primary/60 transition-colors"
                     >
                       <span className="w-5 h-5 rounded-full bg-primary-subtle text-primary font-mono font-bold text-xs flex items-center justify-center">
                         {r.player_number > 0 ? r.player_number : "?"}
@@ -214,7 +208,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
                     </div>
                   ))
                 ) : (
-                  <div className="flex items-center gap-1 text-xs text-muted">
+                  <div className="flex items-center gap-1 text-sm text-muted">
                     <span>{diagnosis.distinct_players} players contributing reports</span>
                   </div>
                 )}
@@ -226,7 +220,7 @@ export const DiagnosisCard = memo(function DiagnosisCard({
               variant="outline"
               size="sm"
               onClick={() => setEvidenceOpen(true)}
-              className="gap-1.5 text-xs h-10 self-start sm:self-auto font-bold"
+              className="gap-1.5 text-sm min-h-[44px] sm:min-h-0 sm:h-10 self-start sm:self-auto font-bold"
             >
               <HelpCircle className="w-4 h-4 text-primary" />
               <span>Evidence Breakdown</span>
@@ -234,68 +228,67 @@ export const DiagnosisCard = memo(function DiagnosisCard({
           </div>
 
           {/* Connected Graph Action Summary (Recommended Tactical Fix, Principle, Drill) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* 1. Tactical Adjustment */}
-            <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
-              <span className="text-xs font-mono uppercase text-purple-400 flex items-center gap-1.5 font-bold">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border/60">
+            {/* Tactical Adjustment */}
+            <div className="py-3 sm:py-1 sm:pr-4 text-sm space-y-1">
+              <span className="text-xs font-mono uppercase text-primary flex items-center gap-1.5 font-bold">
                 <GitFork className="w-3.5 h-3.5" />
                 <span>Recommended Tactical Fix</span>
               </span>
               <span className="font-bold text-sm text-foreground block truncate">
                 {diagnosis.adjustment_title || "DM Drops Between CBs"}
               </span>
-              <p className="text-xs text-muted leading-relaxed line-clamp-2">
+              <p className="text-sm text-muted leading-relaxed line-clamp-2">
                 {diagnosis.adjustment_description || "Pivot drops into 3-man first line to create passing outlets."}
               </p>
             </div>
 
-            {/* 2. Tactical Principle */}
-            <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
-              <span className="text-xs font-mono uppercase text-indigo-400 flex items-center gap-1.5 font-bold">
+            {/* Tactical Principle */}
+            <div className="py-3 sm:py-1 sm:px-4 text-sm space-y-1">
+              <span className="text-xs font-mono uppercase text-accent flex items-center gap-1.5 font-bold">
                 <Target className="w-3.5 h-3.5" />
                 <span>Tactical Principle</span>
               </span>
               <span className="font-bold text-sm text-foreground block truncate">
                 {diagnosis.principle_title || "Numerical Superiority in Build-up"}
               </span>
-              <p className="text-xs text-muted leading-relaxed line-clamp-2">
+              <p className="text-sm text-muted leading-relaxed line-clamp-2">
                 Always maintain +1 player advantage against the opposition first pressing line.
               </p>
             </div>
 
-            {/* 3. Practice Drill */}
-            <div className="p-4 rounded-xl border border-white/15 bg-surface-2 text-xs space-y-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]">
-              <span className="text-xs font-mono uppercase text-teal-400 flex items-center gap-1.5 font-bold">
+            {/* Practice Drill */}
+            <div className="py-3 sm:py-1 sm:pl-4 text-sm space-y-1">
+              <span className="text-xs font-mono uppercase text-primary flex items-center gap-1.5 font-bold">
                 <Dumbbell className="w-3.5 h-3.5" />
                 <span>Practice Drill</span>
               </span>
               <span className="font-bold text-sm text-foreground block truncate">
                 {diagnosis.drill_title || "4v2 Build-up Rondo"}
               </span>
-              <p className="text-xs text-muted leading-relaxed line-clamp-2">
-                {diagnosis.drill_duration ? `${diagnosis.drill_duration} min session` : "15 min drill"} &bull;{" "}
+              <p className="text-sm text-muted leading-relaxed line-clamp-2">
+                {diagnosis.drill_duration ? `${diagnosis.drill_duration} min session` : "15 min drill"} —{" "}
                 {diagnosis.drill_setup || "15x15m grid with two neutral outlets."}
               </p>
             </div>
           </div>
-        </CardContent>
+        </div>
 
-        <CardFooter className="p-0 pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
+        <CardFooter className="p-0 pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60">
           <Button
             variant="outline"
             size="sm"
             onClick={() => setCypherOpen(true)}
-            className="gap-1.5 text-xs text-muted hover:text-foreground font-semibold"
+            className="gap-1.5 text-sm text-muted hover:text-foreground font-semibold"
             title="Inspect graph traversal Cypher"
           >
-            <Code2 className="w-3.5 h-3.5 text-amber-400" />
+            <Code2 className="w-3.5 h-3.5 text-warn" />
             <span>Judge Cypher Inspection</span>
           </Button>
 
           <Link href="/training">
-            <Button variant="primary" size="sm" className="gap-1.5 text-xs font-bold">
+            <Button variant="primary" size="sm" className="gap-1.5 text-sm font-semibold">
               <span>View Practice Drills</span>
-              <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
         </CardFooter>

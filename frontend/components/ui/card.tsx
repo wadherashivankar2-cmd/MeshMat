@@ -10,9 +10,9 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Card({
   className,
-  withTopBand = true,
+  withTopBand = false,
   bandColor,
-  withSheen = true,
+  withSheen = false,
   interactive = false,
   children,
   style,
@@ -21,9 +21,8 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-card p-4 border border-white/10 bg-surface text-foreground backdrop-blur-xl transition-all duration-200 ease-out relative overflow-hidden",
-        "shadow-lg",
-        interactive && "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_12px_28px_-4px_rgba(16,185,129,0.22)] cursor-pointer",
+        "rounded-card p-4 border border-border bg-surface text-foreground transition-colors duration-200 ease-out relative overflow-hidden",
+        interactive && "hover:border-primary/50 cursor-pointer",
         withSheen && "card-metallic",
         withTopBand && "card-band-top",
         className

@@ -275,7 +275,7 @@ export function Player3DCard({
             {/* Top Bar Controls */}
             <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono uppercase tracking-widest text-amber-400 font-bold flex items-center gap-1.5">
+                <span className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                   Tactical Badge
                 </span>
@@ -340,7 +340,7 @@ export function Player3DCard({
                               : "bg-white/10 text-muted border-white/15"
                         )}
                       >
-                        Fit {formatManagerFit(managerFitDelta)} · {MANAGER_FIT_LABEL}
+                        Fit {formatManagerFit(managerFitDelta)} — {MANAGER_FIT_LABEL}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-400 text-slate-950 uppercase shadow-md">
                         {player.position}
@@ -357,7 +357,7 @@ export function Player3DCard({
                       )}
                       {player.significantFactor ? (
                         <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-xs">
-                          ⭐ {player.significantFactor}
+                          {player.significantFactor}
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-muted border border-white/10">
@@ -767,7 +767,7 @@ export function Player3DCard({
             <div>
               {/* Back Header */}
               <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
-                <span className="text-xs font-mono text-amber-400 font-bold uppercase tracking-widest flex items-center gap-1.5">
+                <span className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                   Tactical Dossier
                 </span>

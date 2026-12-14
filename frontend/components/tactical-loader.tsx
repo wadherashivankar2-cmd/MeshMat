@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, memo } from "react";
-import { Sparkles, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBackendWarmingUp } from "@/lib/api";
 
@@ -29,7 +29,7 @@ export function CloudWarmingPill({ className }: { className?: string }) {
       )}
     >
       <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-      <span>Cloud Engine Warming Up • Local Tactical Engine Active</span>
+      <span>Cloud Engine Warming Up — Local Tactical Engine Active</span>
     </div>
   );
 }
@@ -162,7 +162,7 @@ export const TacticalLoader = memo(function TacticalLoader({
 
         {/* Subtle glowing pill label */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs sm:text-sm font-semibold tracking-wide uppercase">
-          <Sparkles className="w-4 h-4 text-amber-400" />
+          <Radio className="w-4 h-4 text-amber-400" />
           <span>{label}</span>
         </div>
 

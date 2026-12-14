@@ -117,13 +117,14 @@ export function EvidenceDrawer({
                 </div>
 
                 {r.comment && (
-                  <p className="text-xs text-muted/90 pl-1 border-l-2 border-primary/40">
-                    "{r.comment}"
+                  <p className="text-sm text-muted">
+                    &ldquo;{r.comment}&rdquo;
                   </p>
                 )}
 
-                <div className="text-xs font-mono text-muted/60 pt-0.5">
-                  Report Node: {r.report_id} &bull; {new Date(r.created_at).toLocaleDateString()}
+                <div className="flex items-center gap-2 text-xs font-mono text-muted pt-0.5">
+                  <span>Report Node: {r.report_id}</span>
+                  <span>{new Date(r.created_at).toLocaleDateString()}</span>
                 </div>
               </div>
             ))}

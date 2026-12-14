@@ -110,17 +110,16 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Sparkles,
   Shield,
   Zap,
   Target,
-  ChevronLeft,
-  ChevronRight,
+  PanelRightClose,
+  PanelRightOpen,
   ChevronDown,
   ChevronUp,
   Globe,
   Compass,
-  ArrowRight,
+  SlidersHorizontal,
   TrendingUp,
   Activity,
   Award,
@@ -4372,16 +4371,16 @@ export default function SimulatePage() {
 
       {/* Inline Graceful Fallback Banner if server returns transient error */}
       {simError && (
-        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-3 backdrop-blur-md">
+        <div className="p-3 rounded-xl bg-surface-2 border border-border text-warn text-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-warn shrink-0" />
             <span>{simError}</span>
           </div>
           <Button
             variant="outline"
             size="sm"
             onClick={() => fetchSimulation()}
-            className="text-sm h-7 px-2.5 border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
+            className="min-h-[44px] sm:min-h-0 text-sm sm:h-8 px-2.5"
           >
             Retry
           </Button>
@@ -4396,9 +4395,9 @@ export default function SimulatePage() {
           className="py-2"
         />
       ) : isSquadEmpty ? (
-        <div className="flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-surface border border-white/10 shadow-2xl space-y-4 my-8">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
-            <Users className="w-8 h-8 text-emerald-400" />
+        <div className="flex flex-col items-center justify-center p-12 text-center space-y-4 my-8">
+          <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
+            <Users className="w-8 h-8 text-primary" />
           </div>
           <div className="space-y-1 max-w-md">
             <h2 className="text-xl font-black text-foreground tracking-tight">{t["simulate.emptySquadTitle"] || "Your Squad is Empty"}</h2>
@@ -4410,15 +4409,14 @@ export default function SimulatePage() {
             <Button
               variant="primary"
               onClick={handleSeedXI}
-              className="min-h-[44px] gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20 touch-manipulation"
+              className="min-h-[44px] gap-2 font-semibold touch-manipulation"
             >
-              <Sparkles className="w-4 h-4" />
+              <Users className="w-4 h-4" />
               <span>{activeMatchFormat === "11v11" ? (t["simulate.seedSampleSquad"] || "Seed XI") : `Seed ${activeFormatCfg.label}`}</span>
             </Button>
             <Link href="/squad">
-              <Button variant="outline" className="gap-2">
+              <Button variant="outline" className="min-h-[44px] gap-2 touch-manipulation">
                 <span>Go to Squad</span>
-                <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
@@ -4577,8 +4575,8 @@ export default function SimulatePage() {
               </div>
             )}
 
-            {/* Play, Pause, Replay Floating Glassmorphic Controls Dock */}
-            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 px-2 lg:px-1.5 py-1 rounded-inner bg-surface/85 backdrop-blur-md border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)] overflow-hidden">
+            {/* Play, Pause, Replay Controls Bar */}
+            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 py-1.5 border-b border-border/60 overflow-hidden">
               <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 min-w-0">
                 <Button
                   variant={isPlaying ? "danger" : "primary"}
@@ -4662,7 +4660,7 @@ export default function SimulatePage() {
                   onClick={() => setMobileControlsOpen(true)}
                   className="lg:hidden min-h-[44px] sm:min-h-0 sm:h-7 text-sm font-bold gap-1 text-foreground border-primary/40"
                 >
-                  <ArrowRight className="w-3.5 h-3.5 text-primary" />
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
                   <span>{t["simulate.controlsTitle"] || "Controls"}</span>
                 </Button>
                 <Button
@@ -6033,7 +6031,7 @@ export default function SimulatePage() {
             {/* Lane Legend Strip (always visible below pitch, never covers tokens) */}
             <div
               data-testid="lane-legend"
-              className="w-full shrink-0 mt-1 px-2.5 py-1 rounded-xl bg-surface/85 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+              className="w-full shrink-0 mt-1 py-1.5 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
             >
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {(["defensive", "fair", "risky", "super_risky"] as const).map((level) => {
@@ -6137,7 +6135,7 @@ export default function SimulatePage() {
             )}
 
             {/* Coaching Insight Strip + Team Ring Legend (mobile/tablet; condensed into panel + legend on desktop) */}
-            <div className="lg:hidden w-full shrink-0 mt-1 px-2.5 py-1 rounded-2xl bg-surface border border-white/10 flex items-center justify-between gap-3">
+            <div className="lg:hidden w-full shrink-0 mt-1 py-1.5 border-t border-border/60 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden min-w-0">
                 <Compass className="w-3.5 h-3.5 text-primary shrink-0" />
                 <p className="text-sm font-medium text-foreground/90 truncate">
@@ -6182,18 +6180,18 @@ export default function SimulatePage() {
             tabIndex={mobileControlsOpen ? -1 : undefined}
             data-testid="simulate-controls-panel"
             className={cn(
-              "shrink-0 transition-all duration-200 border bg-surface flex-col gap-2.5 shadow-2xl focus:outline-none",
+              "shrink-0 transition-all duration-200 flex-col gap-2.5 focus:outline-none",
               mobileControlsOpen
-                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 rounded-t-modal max-h-[72dvh] overflow-y-auto border-white/15 p-4 pb-6"
-                : "hidden lg:flex rounded-card lg:h-full lg:overflow-y-auto",
-              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-10 p-1.5 items-center" : "lg:w-[236px] p-4"
+                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 border bg-surface shadow-2xl rounded-t-modal max-h-[72dvh] overflow-y-auto border-border p-4 pb-6"
+                : "hidden lg:flex lg:border-l lg:border-border/60 lg:h-full lg:overflow-y-auto",
+              controlPanelCollapsed && !mobileControlsOpen ? "lg:w-10 p-1.5 items-center" : "lg:w-[236px] lg:pl-4 lg:py-1"
             )}
           >
-            <div className="w-full flex items-center justify-between pb-1.5 border-b border-white/10">
+            <div className="w-full flex items-center justify-between pb-1.5 border-b border-border/60">
               {(!controlPanelCollapsed || mobileControlsOpen) && (
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-black uppercase tracking-wider text-foreground">
+                  <span className="text-sm font-bold text-foreground">
                     {t["simulate.controlsTitle"] || "Controls"}
                   </span>
                 </div>
@@ -6201,7 +6199,7 @@ export default function SimulatePage() {
               <button
                 type="button"
                 onClick={() => setMobileControlsOpen(false)}
-                className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto flex items-center justify-center"
+                className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl hover:bg-surface-2 text-muted hover:text-foreground transition-colors ml-auto flex items-center justify-center"
                 aria-label="Close controls"
               >
                 <ChevronDown className="w-5 h-5" />
@@ -6211,13 +6209,13 @@ export default function SimulatePage() {
                 data-testid="toggle-controls-panel"
                 aria-label={controlPanelCollapsed ? "Expand controls panel" : "Collapse controls panel"}
                 onClick={() => setControlPanelCollapsed(!controlPanelCollapsed)}
-                className="hidden lg:flex min-w-[32px] min-h-[32px] items-center justify-center p-1 rounded-lg hover:bg-white/10 text-muted hover:text-foreground transition-colors ml-auto"
+                className="hidden lg:flex min-w-[32px] min-h-[32px] items-center justify-center p-1 rounded-lg hover:bg-surface-2 text-muted hover:text-foreground transition-colors ml-auto"
                 title={controlPanelCollapsed ? "Expand panel" : "Collapse panel"}
               >
                 {controlPanelCollapsed ? (
-                  <ChevronLeft className="w-4 h-4" />
+                  <PanelRightOpen className="w-4 h-4" />
                 ) : (
-                  <ChevronRight className="w-4 h-4" />
+                  <PanelRightClose className="w-4 h-4" />
                 )}
               </button>
             </div>
@@ -6237,11 +6235,11 @@ export default function SimulatePage() {
                     opp={ratingsStrip.opp}
                   />
                 </div>
-                {/* 0. Match Format (locked badge for active team; switcher only in unassigned/sandbox mode) */}
+                {/* Match Format (locked badge for active team; switcher only in unassigned/sandbox mode) */}
                 <div className="space-y-1">
                   {hasActiveTeam || isDemoMode ? (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-black uppercase tracking-wider text-muted">
+                      <span className="text-sm font-semibold text-foreground">
                         Match Format
                       </span>
                       <span
@@ -6253,7 +6251,7 @@ export default function SimulatePage() {
                     </div>
                   ) : (
                     <>
-                      <label className="text-sm font-black uppercase tracking-wider text-muted">
+                      <label className="text-sm font-semibold text-foreground">
                         Match Format
                       </label>
                       <div role="group" aria-label="Match Format" className="grid grid-cols-4 gap-1">
@@ -6270,7 +6268,7 @@ export default function SimulatePage() {
                                 "min-h-[44px] min-w-[44px] px-1 py-1 rounded-control text-sm font-sans font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
                                 active
                                   ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
-                                  : "bg-surface-2 text-muted border-white/10 hover:text-foreground hover:border-primary/50"
+                                  : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
                               )}
                             >
                               {fmt}
@@ -6281,9 +6279,9 @@ export default function SimulatePage() {
                     </>
                   )}
                 </div>
-                {/* 1. Match Scenario */}
+                {/* Match Scenario */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.matchScenarioLabel"] || "Match Scenario"}
                   </label>
                   <select
@@ -6293,7 +6291,7 @@ export default function SimulatePage() {
                       const m = e.target.value as SimScenarioMode;
                       handleModeSwitch(m);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="open_play">
                       {activeMatchFormat === "11v11"
@@ -6303,9 +6301,9 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 2. Tactical Style */}
+                {/* Tactical Style */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.tacticalStyleLabel"] || "Tactical Style"}
                   </label>
                   <select
@@ -6315,7 +6313,7 @@ export default function SimulatePage() {
                       const s = e.target.value as SimPlaystyle;
                       handlePlaystyleSwitch(s);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {PLAYSTYLES.map((ps) => (
                       <option key={ps.id} value={ps.id}>
@@ -6325,9 +6323,9 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 3. Opponent Shape */}
+                {/* Opponent Shape */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.opponentShapeLabel"] || "Opponent Shape"}
                   </label>
                   <select
@@ -6336,7 +6334,7 @@ export default function SimulatePage() {
                     onChange={(e) => {
                       handleOpponentShapeSwitch(e.target.value as OpponentShape);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {formatOpponentShapes.map((opp) => (
                       <option key={opp.id} value={opp.id}>
@@ -6346,9 +6344,9 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 3b. Opponent Level */}
+                {/* Opponent Level */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.opponentLevelLabel"] || "Opponent level"}
                   </label>
                   <select
@@ -6359,7 +6357,7 @@ export default function SimulatePage() {
                       setOpponentStrength(val);
                       persistSimulateSetting({ opponentStrength: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {OPPONENT_STRENGTHS.map((str) => (
                       <option key={str} value={str}>
@@ -6369,16 +6367,16 @@ export default function SimulatePage() {
                   </select>
                   <p
                     data-testid="opponent-strength-hint"
-                    className="text-sm text-muted/80 leading-tight"
+                    className="text-sm text-muted leading-tight"
                   >
                     {`Opponent strength ${ENGINE_CONFIG.adapter.opponentStrengthPresets[opponentStrength] ?? 74
                       } (rates fitted to StatsBomb data)`}
                   </p>
                 </div>
 
-                {/* 4. Preset (Playbook Scenario) */}
+                {/* Preset (Playbook Scenario) */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.presetLabel"] || "Preset"}
                   </label>
                   <select
@@ -6388,7 +6386,7 @@ export default function SimulatePage() {
                       const sc = formatScenarios.find((s) => s.id === e.target.value);
                       if (sc) handleApplyScenario(sc);
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     {formatScenarios.map((sc) => (
                       <option key={sc.id} value={sc.id}>
@@ -6398,9 +6396,9 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 5. Pass Delivery */}
+                {/* Pass Delivery */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.passDeliveryLabel"] || "Pass Delivery"}
                   </label>
                   <select
@@ -6411,7 +6409,7 @@ export default function SimulatePage() {
                       setPassTypeMode(val);
                       persistSimulateSetting({ passTypeMode: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="auto">{t["simulate.passDelivery.auto"] || "Auto (Calculated)"}</option>
                     <option value="feet">{t["simulate.passDelivery.feet"] || "Pass to Feet"}</option>
@@ -6419,9 +6417,9 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 6. Pass Risk */}
+                {/* Pass Risk */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.passRiskLabel"] || "Pass Risk"}
                   </label>
                   <select
@@ -6432,7 +6430,7 @@ export default function SimulatePage() {
                       setPassRisk(val);
                       persistSimulateSetting({ passRisk: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="balanced">{t["simulate.passRisk.balanced"] || "Balanced Risk"}</option>
                     <option value="safe">{t["simulate.passRisk.safe"] || "Safe Circulation"}</option>
@@ -6440,9 +6438,9 @@ export default function SimulatePage() {
                   </select>
                 </div>
 
-                {/* 7. Tempo */}
+                {/* Tempo */}
                 <div className="space-y-1">
-                  <label className="text-sm font-black uppercase tracking-wider text-muted">
+                  <label className="text-sm font-semibold text-foreground">
                     {t["simulate.tempoLabel"] || "Tempo"}
                   </label>
                   <select
@@ -6453,7 +6451,7 @@ export default function SimulatePage() {
                       setTempo(val);
                       persistSimulateSetting({ tempo: val });
                     }}
-                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-sm font-bold text-foreground focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="normal">{t["simulate.tempo.normal"] || "Normal (90-95 BPM)"}</option>
                     <option value="high">{t["simulate.tempo.high"] || "High Tempo (Direct & Rapid)"}</option>

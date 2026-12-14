@@ -103,8 +103,8 @@ function writeStoredList<T>(key: string, items: T[]): void {
 
 function formatRoleBadge(role: string): { label: string; cls: string } {
   const r = (role || "player").toLowerCase();
-  if (r === "captain") return { label: "C • Captain", cls: "bg-amber-400/20 text-amber-300 border-amber-400/40" };
-  if (r === "vice_captain") return { label: "VC • Vice-Capt", cls: "bg-slate-200/20 text-slate-200 border-slate-200/40" };
+  if (r === "captain") return { label: "C — Captain", cls: "bg-amber-400/20 text-amber-300 border-amber-400/40" };
+  if (r === "vice_captain") return { label: "VC — Vice-Capt", cls: "bg-slate-200/20 text-slate-200 border-slate-200/40" };
   if (r === "coach" || r === "owner") return { label: r === "owner" ? "Owner" : "Coach", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40" };
   return { label: "Player", cls: "bg-white/10 text-muted border-white/15" };
 }
@@ -550,7 +550,7 @@ export function TeamHubDrawer({
                       </span>
                     </div>
                     <div className="text-xs font-bold text-foreground">
-                      {entry.sessionsCompleted} sessions • {entry.focusArea}
+                      {entry.sessionsCompleted} sessions — {entry.focusArea}
                     </div>
                     {entry.notes && (
                       <p className="text-sm text-muted">{entry.notes}</p>

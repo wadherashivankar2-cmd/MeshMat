@@ -13,13 +13,12 @@ import {
   RotateCcw,
   Plus,
   CheckCircle2,
-  Sparkles,
+  TrendingUp,
   Zap,
   Target,
   Shield,
   Activity,
   Layers,
-  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +70,7 @@ export function DrillAnimator({
       const planPayload = {
         title: `${drill.title} (${selectedPlayerName})`,
         targetDate: "Upcoming Matchweek Practice",
-        theme: `${drill.category} Mastery • ${drill.benefitBadge}`,
+        theme: `${drill.category} Mastery — ${drill.benefitBadge}`,
         struggleLink: `Targeted Individual Focus: ${drill.title}`,
         opponentBlock: "Individual Technical / Tactical Improvement",
         keyEmphasisPoints: [...drill.microCues],
@@ -110,18 +109,18 @@ export function DrillAnimator({
 
   return (
     <div className="space-y-6">
-      {/* Top Banner: Drill Image / Inline Fallback + Animated Pitch Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left Column: Attribute Portrait Card with Safe onError Fallback */}
-        <div className="lg:col-span-4 flex flex-col justify-between p-5 rounded-2xl bg-surface border border-white/10 shadow-xl backdrop-blur-xl relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]">
-          <div className="space-y-3 relative z-10">
+      {/* Drill Overview + Animated Pitch Stage */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-1">
+        {/* Left Column: Drill Summary */}
+        <div className="lg:col-span-4 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
             {/* Header / Category Badge */}
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold tracking-wider uppercase px-2.5 py-1 rounded-badge bg-primary/20 text-primary border border-primary/40">
+              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-badge bg-primary/15 text-primary border border-primary/40">
                 {drill.category}
               </span>
               <span className="text-xs font-mono text-muted flex items-center gap-1">
-                <Activity className="w-3.5 h-3.5 text-amber-400" />
+                <Activity className="w-3.5 h-3.5 text-warn" />
                 {drill.intensity}
               </span>
             </div>
@@ -132,28 +131,28 @@ export function DrillAnimator({
             </h2>
 
             {/* Match Benefit Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary font-black text-sm shadow-[0_0_15px_rgba(16,185,129,0.18)]">
-              <Sparkles className="w-4 h-4 text-primary shrink-0" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary font-bold text-sm">
+              <TrendingUp className="w-4 h-4 text-primary shrink-0" />
               <span>{drill.benefitBadge}</span>
             </div>
 
-            {/* Icon on Gradient Card */}
-            <div className="w-full h-44 sm:h-52 rounded-2xl overflow-hidden border border-white/10 relative flex items-center justify-center mt-2 group shadow-inner">
-              <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/70 text-center relative overflow-hidden">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/30 to-emerald-500/20 border border-primary/50 flex items-center justify-center text-primary shadow-[0_0_20px_rgba(16,185,129,0.35)] mb-2 group-hover:scale-105 transition-transform">
-                  <Target className="w-8 h-8 text-primary" />
+            {/* Elevated Pitch Preview Thumbnail */}
+            <div className="w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-border relative flex items-center justify-center mt-2">
+              <div className="dark-surface w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/70 text-center relative overflow-hidden">
+                <div className="w-14 h-14 rounded-2xl bg-primary/20 border border-primary/50 flex items-center justify-center text-primary mb-2">
+                  <Target className="w-7 h-7 text-primary" />
                 </div>
-                <span className="text-sm font-extrabold text-foreground tracking-tight line-clamp-1">
+                <span className="text-sm font-extrabold text-white tracking-tight line-clamp-1">
                   {drill.title}
                 </span>
-                <span className="text-xs font-mono font-bold text-primary px-2.5 py-0.5 rounded-badge bg-primary/20 border border-primary/40 mt-1">
+                <span className="text-xs font-mono font-bold text-emerald-300 px-2.5 py-0.5 rounded-badge bg-emerald-500/20 border border-emerald-400/40 mt-1">
                   {drill.duration}m
                 </span>
               </div>
 
               {/* Target Player Pin Badge */}
-              <div className="dark-surface absolute bottom-2 left-2 px-2.5 py-1 rounded-badge bg-slate-950/90 border border-white/20 backdrop-blur-md text-xs font-bold text-foreground flex items-center gap-1.5 shadow-lg">
-                <span className="w-2 h-2 rounded-full bg-primary" />
+              <div className="dark-surface absolute bottom-2 left-2 px-2.5 py-1 rounded-badge bg-slate-950/90 border border-white/20 text-xs font-bold text-white flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span>
                   {selectedPlayerNumber ? `#${selectedPlayerNumber} ` : ""}
                   {selectedPlayerName}
@@ -163,27 +162,22 @@ export function DrillAnimator({
           </div>
 
           {/* Action Button: 1-Click "Add Drill to Practice Plan" */}
-          <div className="mt-4 pt-3 border-t border-white/10 relative z-10">
+          <div className="pt-3 border-t border-border/60">
             <Button
-              variant="primary"
+              variant={addedSuccess ? "secondary" : "outline"}
               size="md"
               onClick={handleAddDrillToPlan}
               disabled={isAdding}
-              className={cn(
-                "w-full text-sm font-black gap-2 transition-all shadow-lg",
-                addedSuccess
-                  ? "bg-emerald-500 hover:bg-emerald-600 text-slate-950"
-                  : "bg-gradient-to-r from-primary via-emerald-400 to-teal-300 text-slate-950 shadow-primary/20"
-              )}
+              className="w-full text-sm font-bold gap-2"
             >
               {addedSuccess ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-slate-950" />
+                  <CheckCircle2 className="w-4 h-4 text-primary" />
                   <span>Added to Plan</span>
                 </>
               ) : (
                 <>
-                  <Plus className="w-4 h-4 text-slate-950" />
+                  <Plus className="w-4 h-4" />
                   <span>{isAdding ? "Saving..." : (t.btnAddToPlan || "Add to Plan")}</span>
                 </>
               )}
@@ -192,16 +186,16 @@ export function DrillAnimator({
         </div>
 
         {/* Right Column: Large, Smooth Looping SVG Animated Tactical Pitch Drill */}
-        <div className="lg:col-span-8 flex flex-col p-4 sm:p-5 rounded-card bg-surface border border-white/10 shadow-xl backdrop-blur-xl space-y-4">
+        <div className="lg:col-span-8 flex flex-col space-y-4">
           {/* Pitch Header & Controls Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-xs font-mono font-bold text-foreground flex items-center gap-1.5">
                 <Layers className="w-4 h-4 text-primary" />
                 Drill
               </span>
               <Badge variant="primary" size="sm">
-                Step {currentStepIdx + 1} of 3: {currentCoords.phaseName}
+                {currentCoords.phaseName} ({currentStepIdx + 1}/3)
               </Badge>
             </div>
 
@@ -467,20 +461,18 @@ export function DrillAnimator({
           </div>
 
           {/* Bottom Area: Minimal Text Cues */}
-          <div className="space-y-2 pt-2">
-            <span className="text-xs font-mono uppercase tracking-wider text-muted font-bold flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
+          <div className="space-y-2 pt-2 border-t border-border/60">
+            <span className="text-sm font-bold text-foreground flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-warn" />
               Key Cues
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {drill.microCues.map((cue, idx) => (
                 <div
                   key={`cue_${idx}`}
-                  className="flex items-center gap-2 p-3 rounded-2xl bg-surface-2 border border-white/10 text-xs font-semibold text-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/80 hover:shadow-[0_8px_24px_-4px_rgba(251,191,36,0.22)]"
+                  className="flex items-start gap-2 py-2 text-sm font-medium text-foreground"
                 >
-                  <span className="w-5 h-5 rounded-badge bg-primary/20 text-primary border border-primary/40 flex items-center justify-center font-mono text-xs font-bold shrink-0">
-                    {idx + 1}
-                  </span>
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                   <span className="leading-snug">{cue}</span>
                 </div>
               ))}

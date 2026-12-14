@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Moon, Sun, Sparkles } from "lucide-react";
+import { Moon, Sun, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { readV2Store, setStoredTheme } from "@/lib/v2-store";
 
@@ -92,7 +92,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
           theme === "vibrant" && "bg-surface text-primary shadow-sm font-semibold"
         )}
       >
-        <Sparkles className="w-3.5 h-3.5" />
+        <Zap className="w-3.5 h-3.5" />
       </button>
     </div>
   );

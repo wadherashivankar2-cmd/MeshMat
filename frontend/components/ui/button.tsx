@@ -11,17 +11,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", loading = false, disabled, children, ...props }, ref) => {
     const variantStyles = {
       primary:
-        "bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black border border-emerald-300/60 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_16px_rgba(16,185,129,0.28)] backdrop-blur-md hover:border-emerald-300 hover:shadow-[0_8px_24px_rgba(16,185,129,0.42)] hover:from-emerald-400 hover:to-teal-400",
+        "bg-emerald-700 hover:bg-emerald-800 text-white font-semibold border border-emerald-600/80 shadow-sm",
       secondary:
-        "bg-surface-2/90 text-foreground border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:border-emerald-400/70 hover:bg-white/[0.08] hover:shadow-[0_8px_22px_rgba(16,185,129,0.18)]",
+        "bg-surface-2 text-foreground border border-border hover:bg-surface-hover",
       outline:
-        "border border-white/15 bg-surface/90 text-foreground shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:border-emerald-400/70 hover:bg-white/[0.08] hover:shadow-[0_8px_22px_rgba(16,185,129,0.18)]",
+        "border border-border bg-surface text-foreground hover:bg-surface-2",
       ghost:
-        "bg-transparent text-muted hover:text-emerald-300 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-400/40 active:bg-surface-2",
+        "bg-transparent text-muted hover:text-foreground hover:bg-surface-2 border border-transparent active:bg-surface-2",
       danger:
-        "bg-bad/20 text-bad border border-bad/50 shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-bad/30 hover:border-bad hover:shadow-[0_8px_22px_rgba(239,68,68,0.3)]",
+        "bg-bad/15 text-bad border border-bad/40 hover:bg-bad/25 hover:border-bad",
       accent:
-        "bg-accent text-white font-bold shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md hover:border-amber-400/70 hover:shadow-[0_8px_24px_rgba(59,130,246,0.4)] border border-sky-400/50",
+        "bg-accent text-white font-bold shadow-sm border border-accent/60 hover:opacity-95",
     }[variant];
 
     const sizeStyles = {

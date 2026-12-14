@@ -10,7 +10,6 @@ import {
   Users,
   Search,
   Check,
-  Sparkles,
   AlertCircle,
   Camera,
   X,
@@ -357,13 +356,14 @@ export function AssignSlotModal({
                           <div className="text-sm font-bold text-foreground group-hover:text-primary transition-colors flex items-center gap-2">
                             <span>{player.name}</span>
                             {isMatch && (
-                              <span className="flex items-center gap-1 text-xs text-emerald-400 font-mono font-semibold">
-                                <Sparkles className="w-3 h-3" /> Fit
+                              <span className="flex items-center gap-1 text-xs text-primary font-mono font-semibold">
+                                <Check className="w-3 h-3" /> Fit
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-muted">
-                            {player.position} • {player.preferredFoot || "Right"} Foot
+                          <div className="flex items-center gap-2 text-xs text-muted">
+                            <span>{player.position}</span>
+                            <span>{player.preferredFoot || "Right"} Foot</span>
                           </div>
                         </div>
                       </div>
@@ -437,7 +437,7 @@ export function AssignSlotModal({
               </div>
 
               <div className="flex-1">
-                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-semibold text-foreground mb-1">
                   Full Name *
                 </label>
                 <input
@@ -447,7 +447,7 @@ export function AssignSlotModal({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Kiro, Dax"
-                  className="w-full h-11 px-3.5 text-sm sm:text-base rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400"
+                  className="w-full h-11 px-3.5 text-sm sm:text-base rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -455,7 +455,7 @@ export function AssignSlotModal({
             {/* Jersey, Position, Foot */}
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-semibold text-foreground mb-1">
                   Jersey #
                 </label>
                 <input
@@ -465,18 +465,18 @@ export function AssignSlotModal({
                   required
                   value={number}
                   onChange={(e) => setNumber(Number(e.target.value))}
-                  className="w-full h-11 px-3 text-sm font-mono rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400 font-bold"
+                  className="w-full h-11 px-3 text-sm font-mono rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-semibold text-foreground mb-1">
                   Position
                 </label>
                 <select
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  className="w-full h-11 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400 font-bold"
+                  className="w-full h-11 px-2 text-sm rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
                 >
                   {COMMON_POSITIONS.map((p) => (
                     <option key={p} value={p}>
@@ -487,13 +487,13 @@ export function AssignSlotModal({
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-foreground uppercase tracking-wider mb-1">
+                <label className="block text-sm font-semibold text-foreground mb-1">
                   Foot
                 </label>
                 <select
                   value={foot}
                   onChange={(e) => setFoot(e.target.value as any)}
-                  className="w-full h-11 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400 font-bold"
+                  className="w-full h-11 px-2 text-sm rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
                 >
                   <option value="Right">Right</option>
                   <option value="Left">Left</option>
@@ -504,18 +504,18 @@ export function AssignSlotModal({
 
             {/* Significant Factor (Prominent Highlight Selector) */}
             <div>
-              <label className="block text-sm font-bold text-amber-400 uppercase tracking-wider mb-1">
+              <label className="block text-sm font-semibold text-foreground mb-1">
                 Significant Factor (Tactical Identity)
               </label>
               <select
                 value={significantFactor}
                 onChange={(e) => setSignificantFactor(e.target.value)}
-                className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-amber-400/60 bg-surface-2 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
+                className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
               >
                 <option value="">None (Standard Role)</option>
                 {SIGNIFICANT_FACTORS.map((sf) => (
                   <option key={sf} value={sf}>
-                    ⭐ {sf}
+                    {sf}
                   </option>
                 ))}
               </select>
@@ -523,7 +523,7 @@ export function AssignSlotModal({
 
             {/* Secondary Positions (Clean Compact Dropdown Selector) */}
             <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-foreground uppercase tracking-wider">
+              <label className="block text-sm font-semibold text-foreground">
                 Can Also Play (Versatility)
               </label>
               <div className="flex items-center gap-2">
@@ -534,7 +534,7 @@ export function AssignSlotModal({
                       setCanAlsoPlay([...canAlsoPlay, e.target.value]);
                     }
                   }}
-                  className="flex-1 h-10 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
+                  className="flex-1 h-11 px-3 text-sm rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
                 >
                   <option value="">+ Add versatile position...</option>
                   {COMMON_POSITIONS.filter((p) => p !== position && !canAlsoPlay.includes(p)).map((p) => (
@@ -714,10 +714,10 @@ export function AssignSlotModal({
                 variant="primary"
                 size="lg"
                 loading={submitting}
-                className="w-full gap-2 text-sm sm:text-base font-black shadow-lg"
+                className="w-full gap-2 text-sm sm:text-base font-semibold shadow-sm"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Create & Field into {slot.label}</span>
+                <UserPlus className="w-4 h-4" />
+                <span>Create &amp; Field into {slot.label}</span>
               </Button>
             </div>
           </form>

@@ -10,7 +10,7 @@ import { DemoRoleSwitcher } from "./demo-role-switcher";
 import { SettingsModal } from "./settings-modal";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Users, Sparkles, Target, Play, LogOut, Menu, X, Settings } from "lucide-react";
+import { Users, TrendingUp, Target, Play, LogOut, Menu, X, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function TopNav() {
@@ -25,7 +25,7 @@ export function TopNav() {
 
   const navItems = [
     { href: "/squad", label: t.navSquad, icon: Users },
-    { href: "/improve", label: t.navImprove || "Improve", icon: Sparkles },
+    { href: "/improve", label: t.navImprove || "Improve", icon: TrendingUp },
     { href: "/training", label: t.navTraining, icon: Target },
     { href: "/simulate", label: t.navSimulate, icon: Play },
   ];
@@ -119,7 +119,7 @@ export function TopNav() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="p-2 sm:p-2.5 rounded-xl border border-white/15 bg-surface-2 hover:bg-white/[0.08] hover:border-amber-400/60 text-muted hover:text-foreground transition-all duration-200 shrink-0 select-none shadow-sm flex items-center justify-center min-w-[36px] min-h-[36px]"
+              className="p-2 sm:p-2.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-hover text-muted hover:text-foreground transition-colors duration-200 shrink-0 select-none flex items-center justify-center min-w-[44px] min-h-[44px]"
               title="Settings & Platform Calibration"
               aria-label="Open settings"
             >
@@ -130,7 +130,7 @@ export function TopNav() {
             {hasActiveSession && (
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 rounded-xl border border-white/10 text-muted hover:text-foreground hover:bg-surface-2 min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
+                className="md:hidden p-2 rounded-xl border border-border text-muted hover:text-foreground hover:bg-surface-2 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
                 aria-label="Toggle navigation menu"
               >
                 {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}

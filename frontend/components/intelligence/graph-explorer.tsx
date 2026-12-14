@@ -16,7 +16,6 @@ import {
   Repeat,
   Target,
   Dumbbell,
-  ArrowRight,
   Info,
   CheckCircle2,
 } from "lucide-react";
@@ -154,13 +153,13 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
   const activeNode = selectedNode || patternNode || (playerNodes.length > 0 ? playerNodes[0] : null);
 
   const TIERS = [
-    { title: "1. Player", color: "#3B82F6", nodes: playerNodes },
-    { title: "2. Report", color: "#F59E0B", nodes: reportNodes },
-    { title: "3. Symptom", color: "#EF4444", nodes: symptomNodes },
-    { title: "4. Pattern", color: "#10B981", nodes: patternNode ? [patternNode] : [] },
-    { title: "5. Adjustment", color: "#8B5CF6", nodes: adjustmentNode ? [adjustmentNode] : [] },
-    { title: "6. Principle", color: "#6366F1", nodes: principleNode ? [principleNode] : [] },
-    { title: "7. Drill", color: "#14B8A6", nodes: drillNode ? [drillNode] : [] },
+    { title: "Player", color: "#3B82F6", nodes: playerNodes },
+    { title: "Report", color: "#F59E0B", nodes: reportNodes },
+    { title: "Symptom", color: "#EF4444", nodes: symptomNodes },
+    { title: "Pattern", color: "#10B981", nodes: patternNode ? [patternNode] : [] },
+    { title: "Adjustment", color: "#8B5CF6", nodes: adjustmentNode ? [adjustmentNode] : [] },
+    { title: "Principle", color: "#6366F1", nodes: principleNode ? [principleNode] : [] },
+    { title: "Drill", color: "#14B8A6", nodes: drillNode ? [drillNode] : [] },
   ];
 
   return (
@@ -172,11 +171,8 @@ export function GraphExplorer({ hops, cypherQuery, patternName }: GraphExplorerP
               <GitFork className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs font-mono uppercase tracking-wider text-accent font-bold">
-                7-HOP GRAPH PATH EXPLORER
-              </span>
               <CardTitle className="text-xl font-bold text-foreground">
-                Path: Report &rarr; Symptom &rarr; Pattern &rarr; Drill
+                Path: Report to Symptom to Pattern to Drill
               </CardTitle>
             </div>
           </div>

@@ -47,12 +47,12 @@ export interface SearchAutocompleteProps<T = unknown> {
 
 function getChipTone(chip: string): string {
   const norm = chip.trim().toLowerCase();
-  if (norm === "skill") return "bg-sky-500/15 text-sky-300 border-sky-400/35";
-  if (norm === "symptom") return "bg-pink-500/15 text-pink-300 border-pink-400/35";
-  if (norm === "drill") return "bg-teal-500/15 text-teal-300 border-teal-400/35";
-  if (norm === "pattern") return "bg-amber-500/15 text-amber-300 border-amber-400/35";
+  if (norm === "skill") return "bg-accent/15 text-accent border-accent/35";
+  if (norm === "symptom") return "bg-bad/15 text-bad border-bad/35";
+  if (norm === "drill") return "bg-primary/15 text-primary border-primary/35";
+  if (norm === "pattern") return "bg-warn/15 text-warn border-warn/35";
   if (norm === "5v5" || norm === "7v7" || norm === "9v9" || norm === "11v11") {
-    return "bg-emerald-500/15 text-emerald-300 border-emerald-400/35";
+    return "bg-primary/15 text-primary border-primary/35";
   }
   return "bg-primary/15 text-primary border-primary/35";
 }

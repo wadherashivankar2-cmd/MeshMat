@@ -30,7 +30,7 @@ const AssignSlotModal = dynamic(
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Sparkles,
+  Zap,
   Trash2,
   ChevronDown,
   ChevronUp,
@@ -624,7 +624,7 @@ export function TacticalPitch({
 
         {/* ATTACKING DIRECTION BANNER (Thin strip above pitch, outside so it never covers tokens) */}
         <div className="relative z-10 px-4 py-1 flex items-center justify-center">
-          <div className="w-full max-w-md h-6 px-3 rounded-badge bg-slate-950/80 border border-emerald-500/30 flex items-center justify-between text-xs font-mono font-bold tracking-widest text-emerald-400 uppercase select-none">
+          <div className="w-full max-w-md h-6 px-3 rounded-badge bg-slate-950/80 border border-emerald-500/30 flex items-center justify-between text-xs font-mono font-bold tracking-wide text-emerald-400 uppercase select-none">
             <span className="flex items-center gap-1 opacity-70">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>Own Half</span>
@@ -900,7 +900,7 @@ export function TacticalPitch({
                 key: "fwd",
                 short: "ATT",
                 title: "Attackers (ATT)",
-                icon: Sparkles,
+                icon: Zap,
                 border: "border-rose-500/25",
                 accentText: "text-rose-300",
                 badge: "bg-rose-500/15 text-rose-300 border-rose-500/30",

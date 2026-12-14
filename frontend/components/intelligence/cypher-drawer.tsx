@@ -36,7 +36,7 @@ export function CypherDrawer({
           <div className="flex items-center gap-2 text-foreground">
             <Database className="w-4 h-4 text-primary shrink-0" />
             <span>
-              Real Relate database query &bull; No LLM hallucination &bull; Scoped by session <code>teamId</code>
+              Real Relate database query — No LLM hallucination — Scoped by session <code>teamId</code>
             </span>
           </div>
         </div>

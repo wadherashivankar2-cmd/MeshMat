@@ -7,7 +7,7 @@ import { useAppStore } from "@/lib/app-store";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Copy, Check, ShieldAlert, ArrowRight, Sparkles, Globe } from "lucide-react";
+import { Copy, Check, ShieldAlert, Globe } from "lucide-react";
 import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import { LanguageSelector } from "@/components/language-selector";
 import { api } from "@/lib/api";
@@ -119,7 +119,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
         <div className="space-y-4 pt-1">
           {/* Team Code Display */}
           <div className="rounded-xl border border-primary/30 bg-primary/10 p-4 space-y-1">
-            <span className="text-xs font-mono uppercase text-muted tracking-wider">
+            <span className="text-sm font-medium text-muted">
               {t["createTeam.teamCodeLabel"] || "Team Access Code"}
             </span>
             <div className="flex items-center justify-between">
@@ -167,7 +167,6 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
 
           <Button variant="primary" className="w-full gap-2 mt-2" onClick={handleFinish}>
             <span>{t["createTeam.enterAppBtn"] || "Enter Squad Workspace"}</span>
-            <ArrowRight className="w-4 h-4" />
           </Button>
         </div>
       ) : (
@@ -188,7 +187,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
               placeholder="Team name"
-              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
+              className="w-full h-12 px-3.5 text-base rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -202,7 +201,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
               value={ownerName}
               onChange={(e) => setOwnerName(e.target.value)}
               placeholder="Your name"
-              className="w-full h-12 px-3.5 text-base rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
+              className="w-full h-12 px-3.5 text-base rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -235,9 +234,9 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
 
           {/* Side-by-side Country/Continent and Preferred Language Selectors */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div>
+            <div className="min-w-0">
               <label className="block text-sm font-bold text-foreground mb-1.5 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <Globe className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span>{t["settings.country"] || "Country / Continent"}</span>
               </label>
               <select
@@ -248,7 +247,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
                     localStorage.setItem("meshmat_selected_region", e.target.value);
                   }
                 }}
-                className="w-full h-12 px-3.5 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
+                className="w-full h-12 px-3.5 text-sm rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
               >
                 {COUNTRIES.map((c) => (
                   <option key={c.id} value={c.id}>

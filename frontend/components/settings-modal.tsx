@@ -21,7 +21,6 @@ import {
   Info,
   Moon,
   Sun,
-  Sparkles,
   Zap,
   LogOut,
   Users,
@@ -136,10 +135,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </button>
         </div>
 
-        {/* Section 1: Territory & Localization */}
+        {/* Territory & Localization */}
         <div className="space-y-4">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-primary" />
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <Globe className="w-4 h-4 text-primary" />
             <span>{t["settings.language"] || "Region & Language"}</span>
           </h3>
 
@@ -164,10 +163,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </div>
         </div>
 
-        {/* Section 2: Visual Theme Mode */}
-        <div className="space-y-3 pt-2 border-t border-white/10">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-            <Palette className="w-3.5 h-3.5 text-accent" />
+        {/* Visual Theme Mode */}
+        <div className="space-y-3 pt-2 border-t border-border">
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <Palette className="w-4 h-4 text-accent" />
             <span>{t["settings.theme"] || "Theme Tokens"}</span>
           </h3>
 
@@ -223,7 +222,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               )}
             >
               <div className="flex items-center justify-between">
-                <Sparkles className="w-4 h-4" />
+                <Zap className="w-4 h-4" />
                 <span className="w-2.5 h-2.5 rounded-full bg-[#00E599] border border-white/30" />
               </div>
               <div>
@@ -234,15 +233,15 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </div>
         </div>
 
-        {/* Section 3: Tactical Simulation Sensitivity */}
-        <div className="space-y-3 pt-2 border-t border-white/10">
+        {/* Tactical Simulation Sensitivity */}
+        <div className="space-y-3 pt-2 border-t border-border">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-warn" />
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+              <Sliders className="w-4 h-4 text-warn" />
               <span>{t["settings.sensitivity"] || "Tactical Sensitivity"}</span>
             </h3>
-            <span className="text-xs font-mono font-black text-warn">
-              {tacticalSensitivity}% • {getSensitivityLabel(tacticalSensitivity)}
+            <span className="text-sm font-mono font-black text-warn">
+              {tacticalSensitivity}% ({getSensitivityLabel(tacticalSensitivity)})
             </span>
           </div>
 

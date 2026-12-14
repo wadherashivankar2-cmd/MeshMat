@@ -270,9 +270,9 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
     filteredSnapshot.patterns?.patterns?.[0] ?? filteredSnapshot.patterns?.candidatePatterns?.[0];
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 overflow-x-hidden">
+    <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-hidden">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-card bg-surface/90 border border-white/10 p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-border/60">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
@@ -283,8 +283,8 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               className={cn(
                 "px-2.5 py-0.5 rounded-badge text-xs font-mono font-bold border",
                 mode === "live"
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                  : "bg-sky-500/20 text-sky-300 border-sky-400/40"
+                  ? "bg-primary/15 text-primary border-primary/40"
+                  : "bg-accent/15 text-accent border-accent/40"
               )}
             >
               {mode === "live"
@@ -309,21 +309,21 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               setExploded((prev) => !prev);
             }}
             className={cn(
-              "min-h-[44px] px-3 py-1.5 rounded-control border text-sm font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
+              "min-h-[44px] px-3 py-1.5 rounded-control border text-sm font-mono font-bold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary touch-manipulation",
               exploded
-                ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/60"
-                : "bg-white/5 text-foreground border-white/15 hover:bg-white/10"
+                ? "bg-primary/15 text-primary border-primary/50"
+                : "bg-surface-2 text-foreground border-border hover:bg-surface-hover"
             )}
           >
             <Layers className="w-4 h-4" />
             <span>{FX_STRINGS.explodedView.toggleLabel}</span>
           </button>
-          <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10">
+          <span className="px-2.5 py-1 rounded-lg bg-surface-2 border border-border text-muted">
             {GRAPH_STRINGS.sourceLabel}:{" "}
             <strong className="text-foreground">{snapshot.source}</strong>
           </span>
           {(patternMeta?.pattern_name || patternMeta?.name) && (
-            <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/30 text-amber-200">
+            <span className="px-2.5 py-1 rounded-lg bg-surface-2 border border-warn/40 text-warn font-semibold">
               {GRAPH_STRINGS.patternLabel}: {patternMeta.pattern_name || patternMeta.name}
             </span>
           )}
@@ -331,16 +331,17 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
       </div>
 
       {/* Summary & Legend + Format Filter Bar + Node/Symptom/Pattern Search */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-card bg-surface/80 border border-white/10 p-4 text-xs font-mono">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-border/60 text-xs font-mono">
         <div className="flex flex-wrap items-center gap-2">
           {COLUMNS.map((type) => {
             const c = NODE_COLORS[type];
             return (
               <span
                 key={type}
-                className={cn("px-2 py-0.5 rounded-md border font-bold", c.badge)}
+                className="px-2 py-0.5 rounded-md border border-border bg-surface-2 font-bold text-foreground inline-flex items-center gap-1.5"
               >
-                {GRAPH_STRINGS.nodeTypeLabels[type]}
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.stroke }} />
+                <span>{GRAPH_STRINGS.nodeTypeLabels[type]}</span>
               </span>
             );
           })}
@@ -575,20 +576,18 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
       {/* Selected Node Details: Connected Edges & Evidence */}
       <div
         data-testid="graph-node-details"
-        className="rounded-card bg-surface/90 border border-white/10 p-4 space-y-4"
+        className="pt-4 border-t border-border/60 space-y-4"
       >
         {selectedNode ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={cn(
-                      "px-2 py-0.5 rounded-md text-xs font-mono font-bold border",
-                      NODE_COLORS[selectedNode.type].badge
-                    )}
+                    className="px-2 py-0.5 rounded-md text-xs font-mono font-bold border border-border bg-surface-2 text-foreground inline-flex items-center gap-1.5"
                   >
-                    {GRAPH_STRINGS.nodeTypeLabels[selectedNode.type]}
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: NODE_COLORS[selectedNode.type].stroke }} />
+                    <span>{GRAPH_STRINGS.nodeTypeLabels[selectedNode.type]}</span>
                   </span>
                   <h2
                     data-testid="selected-node-label"
@@ -622,13 +621,13 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Connected Edges */}
               <div data-testid="selected-node-edges" className="space-y-2">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 tabular-metric">
+                <h3 className="text-sm font-mono font-bold text-primary tabular-metric">
                   {GRAPH_STRINGS.connectedEdgesTitle} ({connectedEdges.length})
                 </h3>
-                <ul className="space-y-1.5 text-sm">
+                <ul className="divide-y divide-border/60 text-sm">
                   {connectedEdges.map((edge) => {
                     const isOutgoing = edge.fromKey === selectedNode.key;
                     const other = isOutgoing
@@ -637,18 +636,18 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
                     return (
                       <li
                         key={edge.key}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-inner bg-white/5 border border-white/10 px-2.5 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
                       >
-                        <span className="font-mono text-emerald-300 font-bold">
+                        <span className="font-mono text-primary font-bold">
                           {isOutgoing
-                            ? `${GRAPH_STRINGS.outgoingEdgePrefix} · ${edge.label}`
-                            : `${GRAPH_STRINGS.incomingEdgePrefix} · ${edge.label}`}
+                            ? `${GRAPH_STRINGS.outgoingEdgePrefix} ${edge.label}`
+                            : `${GRAPH_STRINGS.incomingEdgePrefix} ${edge.label}`}
                         </span>
                         {other && (
                           <button
                             type="button"
                             onClick={() => setSelectedKey(other.key)}
-                            className="min-h-[44px] sm:min-h-0 px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-foreground text-sm font-bold text-left transition-colors motion-reduce:transition-none"
+                            className="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-md bg-surface-2 hover:bg-surface-hover border border-border text-foreground text-sm font-bold text-left transition-colors motion-reduce:transition-none touch-manipulation cursor-pointer"
                           >
                             {GRAPH_STRINGS.nodeTypeLabels[other.type]}:{" "}
                             {other.label}
@@ -662,15 +661,15 @@ export function GraphExplorer({ mode, snapshot }: GraphExplorerProps) {
 
               {/* Supporting Evidence */}
               <div data-testid="selected-node-evidence" className="space-y-2">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-amber-300 tabular-metric">
+                <h3 className="text-sm font-mono font-bold text-warn tabular-metric">
                   {GRAPH_STRINGS.evidenceTitle} ({nodeEvidence.length})
                 </h3>
                 {nodeEvidence.length > 0 ? (
-                  <ul className="space-y-1.5 text-sm">
+                  <ul className="divide-y divide-border/60 text-sm">
                     {nodeEvidence.map((rep, idx) => (
                       <li
                         key={rep.id || rep.reportId || idx}
-                        className="rounded-inner bg-white/5 border border-white/10 px-3 py-2 space-y-1"
+                        className="py-2.5 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2 font-mono text-foreground font-bold">
                           <span>

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecord } from "@/lib/v2-store";
 import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
-import { Users, Plus, ArrowRight, KeyRound, Clock, Shield, Check, Copy, MessageCircle } from "lucide-react";
+import { Users, Plus, KeyRound, Clock, Shield, Check, Copy, MessageCircle } from "lucide-react";
 import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import {
   buildWhatsAppLineupShareUrl,
@@ -205,16 +205,16 @@ export function TokenTeamPickerModal({
     >
       <div data-testid="token-team-picker-modal" className="space-y-4">
         {/* Token window indicator */}
-        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-xs font-mono tabular-nums">
+        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm font-mono tabular-nums">
           <span className="inline-flex items-center gap-1.5 text-muted">
             {is2h ? (
-              <Clock className="w-3.5 h-3.5 text-amber-400" />
+              <Clock className="w-3.5 h-3.5 text-warn" />
             ) : (
-              <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
+              <KeyRound className="w-3.5 h-3.5 text-primary" />
             )}
             <span>Session Window</span>
           </span>
-          <span className={is2h ? "font-bold text-amber-300" : "font-bold text-emerald-300"}>
+          <span className={is2h ? "font-bold text-warn" : "font-bold text-primary"}>
             {is2h ? "2-Hour Token (2h)" : "30-Day Token (30d)"}
           </span>
         </div>
@@ -227,17 +227,17 @@ export function TokenTeamPickerModal({
 
         {createdTeam ? (
           <div data-testid="token-modal-created-view" className="space-y-3.5">
-            <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
+            <div className="rounded-xl border border-primary/35 bg-primary/10 p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-bold text-primary">
                 <Check className="w-4 h-4" />
-                <span>Team Created • {createdTeam.name}</span>
+                <span>Team Created — {createdTeam.name}</span>
               </div>
               <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="text-xs font-mono text-muted">Team Access Code</span>
+                <span className="text-sm font-mono text-muted">Team Access Code</span>
                 <div className="flex items-center gap-2">
                   <span
                     data-testid="token-modal-created-code"
-                    className="text-2xl font-mono font-black tracking-widest text-emerald-300"
+                    className="text-2xl font-mono font-black tracking-wider text-primary"
                   >
                     {createdTeam.code}
                   </span>
@@ -245,7 +245,7 @@ export function TokenTeamPickerModal({
                     type="button"
                     data-testid="token-modal-copy-code-btn"
                     onClick={() => void handleCopyCode(createdTeam.code)}
-                    className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                    className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-foreground text-sm font-bold inline-flex items-center gap-1 cursor-pointer touch-manipulation"
                   >
                     {copiedCode === createdTeam.code ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedCode === createdTeam.code ? "Copied" : "Copy"}</span>
@@ -284,10 +284,9 @@ export function TokenTeamPickerModal({
               variant="primary"
               data-testid="token-modal-enter-squad-btn"
               onClick={handleEnterCreatedSquad}
-              className="w-full h-11 font-black rounded-xl gap-2"
+              className="w-full h-11 font-semibold rounded-xl gap-2"
             >
               <span>Enter Squad Workspace</span>
-              <ArrowRight className="w-4 h-4" />
             </Button>
           </div>
         ) : (
@@ -306,13 +305,14 @@ export function TokenTeamPickerModal({
             teamCode: shareCode,
           });
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-2 border border-border">
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-emerald-300 truncate">
+                <div className="text-sm font-bold text-primary truncate">
                   Active: {activeShareChoice.name}
                 </div>
-                <div className="text-xs font-mono text-muted">
-                  {activeShareChoice.format} • {activeShareChoice.formation}
+                <div className="flex items-center gap-2 text-sm font-mono text-muted">
+                  <span>{activeShareChoice.format}</span>
+                  <span>{activeShareChoice.formation}</span>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -321,9 +321,9 @@ export function TokenTeamPickerModal({
                     type="button"
                     data-testid="token-modal-active-copy-btn"
                     onClick={() => void handleCopyCode(shareCode)}
-                    className="min-h-[44px] px-2.5 rounded-lg border border-white/15 bg-surface-2 hover:bg-surface-hover text-xs font-mono font-bold text-foreground inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                    className="min-h-[44px] px-2.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-sm font-mono font-bold text-foreground inline-flex items-center gap-1 cursor-pointer touch-manipulation"
                   >
-                    {copiedCode === shareCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedCode === shareCode ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedCode === shareCode ? "Copied" : shareCode}</span>
                   </button>
                 )}
@@ -332,7 +332,7 @@ export function TokenTeamPickerModal({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="token-modal-active-whatsapp-btn"
-                  className="min-h-[44px] px-3 rounded-lg border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation"
+                  className="min-h-[44px] px-3 rounded-lg border border-emerald-600/80 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation"
                 >
                   <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>Share on WhatsApp</span>
@@ -354,7 +354,7 @@ export function TokenTeamPickerModal({
                   data-testid={`session-team-option-${choice.id}`}
                   disabled={Boolean(busyTeamId) || creating}
                   onClick={() => void handleSelectTeam(choice)}
-                  className="w-full text-left p-3 rounded-xl bg-surface-2 hover:bg-surface-hover border border-white/10 hover:border-primary/60 transition-all flex items-center justify-between gap-3 group cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[44px] text-left p-3 rounded-xl bg-surface-2 hover:bg-surface-hover border border-border hover:border-primary/60 transition-colors flex items-center justify-between gap-3 group cursor-pointer disabled:opacity-50 touch-manipulation"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 min-w-0">
@@ -362,19 +362,16 @@ export function TokenTeamPickerModal({
                       <span className="font-bold text-sm text-foreground truncate">
                         {choice.name}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/10 text-xs font-mono tabular-nums font-bold text-emerald-300 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-surface border border-border text-xs font-mono tabular-nums font-bold text-primary shrink-0">
                         {choice.code}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted font-mono tabular-nums pl-6">
                       <span>{choice.format}</span>
-                      <span>•</span>
                       <span>{choice.playerCount} players</span>
-                      <span>•</span>
                       <span>{choice.formation}</span>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
                 </button>
               );
             })}
@@ -404,10 +401,10 @@ export function TokenTeamPickerModal({
           <form
             data-testid="token-modal-create-form"
             onSubmit={handleCreateAndActivate}
-            className="p-3.5 rounded-xl bg-surface-2 border border-white/10 space-y-3"
+            className="p-3.5 rounded-xl bg-surface-2 border border-border space-y-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+              <span className="text-sm font-bold text-primary flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5" />
                 <span>Create New Team</span>
               </span>
@@ -415,7 +412,7 @@ export function TokenTeamPickerModal({
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="text-sm text-muted hover:text-foreground cursor-pointer"
+                  className="min-h-[44px] px-2 text-sm text-muted hover:text-foreground cursor-pointer touch-manipulation"
                 >
                   Cancel
                 </button>
@@ -429,7 +426,7 @@ export function TokenTeamPickerModal({
                 placeholder="Team name (e.g. Rovers FC)"
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-border text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
               />
               <input
                 type="text"
@@ -437,7 +434,7 @@ export function TokenTeamPickerModal({
                 placeholder="Your name (optional)"
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-border text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
               />
             </div>
             <div>
@@ -452,7 +449,7 @@ export function TokenTeamPickerModal({
                 data-testid="token-modal-format-select"
                 value={selectedFormat}
                 onChange={(e) => setSelectedFormat(normalizeMatchFormat(e.target.value))}
-                className="w-full h-11 px-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-border text-sm text-foreground focus:outline-none focus:border-primary"
               >
                 {MATCH_FORMATS.map((fmt) => {
                   const cfg = getFormatConfig(fmt);
@@ -470,10 +467,9 @@ export function TokenTeamPickerModal({
               loading={creating}
               disabled={Boolean(busyTeamId) || teamName.trim().length < 2}
               data-testid="token-modal-create-submit"
-              className="w-full h-11 font-black rounded-xl gap-2"
+              className="w-full h-11 font-semibold rounded-xl gap-2"
             >
               <span>Create &amp; Start {is2h ? "2h" : "30d"} Session</span>
-              <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
         )}

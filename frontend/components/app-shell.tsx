@@ -10,7 +10,7 @@ import {
   Users,
   Play,
   Target,
-  Sparkles,
+  TrendingUp,
   PanelLeftClose,
   PanelLeftOpen,
   Menu,
@@ -195,7 +195,7 @@ export function AppShell({ children }: AppShellProps) {
     { href: "/squad", label: t["nav.squad"] || t.navSquad || "Squad", icon: Users },
     { href: "/simulate", label: t["nav.simulate"] || t.navSimulate || "Simulate", icon: Play },
     { href: "/training", label: t["nav.training"] || t.navTraining || "Training", icon: Target },
-    { href: "/improve", label: t["nav.improve"] || t.navImprove || "Improve", icon: Sparkles },
+    { href: "/improve", label: t["nav.improve"] || t.navImprove || "Improve", icon: TrendingUp },
   ];
 
   const isItemActive = (href: string) => {
@@ -220,25 +220,6 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative flex min-h-screen w-full bg-background text-foreground">
-        {/* Top-center emerald stadium radial glow */}
-        <div
-          className="pointer-events-none fixed inset-0 z-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(ellipse at 50% 0%, rgba(16,185,129,0.12), transparent 65%)",
-          }}
-          aria-hidden="true"
-        />
-        {/* Subtle Architectural Tactical Grid */}
-        <div
-          className="pointer-events-none fixed inset-0 z-0 opacity-[0.35]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
-            backgroundSize: "48px 48px, 48px 48px",
-          }}
-          aria-hidden="true"
-        />
         {/* 1. PERSISTENT DESKTOP LEFT SIDEBAR: ONLY SHOWN ON WORKSPACE ROUTES WHEN A TEAM EXISTS */}
         {hasTeam && !isHome && (
           <aside
@@ -291,11 +272,8 @@ export function AppShell({ children }: AppShellProps) {
                         ? "justify-center w-[48px] mx-auto"
                         : "gap-3 px-3 w-full text-sm font-semibold",
                       active
-                        ? cn(
-                          "bg-primary/15 text-primary font-bold border border-primary/35 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_rgba(16,185,129,0.15)]",
-                          "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r-md before:shadow-[0_0_8px_rgba(16,185,129,0.8)]"
-                        )
-                        : "text-muted hover:text-foreground hover:bg-surface-hover hover:border-white/10 border border-transparent"
+                        ? "bg-primary/15 text-primary font-bold border border-primary/35"
+                        : "text-muted hover:text-foreground hover:bg-surface-hover border border-transparent"
                     )}
                   >
                     <Icon
@@ -498,7 +476,7 @@ export function AppShell({ children }: AppShellProps) {
         {hasTeam && !isHome && (
           <nav
             aria-label="Primary mobile navigation"
-            className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-surface/95 backdrop-blur-xl flex items-center justify-around px-1 pb-[env(safe-area-inset-bottom)] shadow-2xl"
+            className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-surface flex items-center justify-around px-1 pb-[env(safe-area-inset-bottom)] shadow-lg"
           >
             {navItems.map((item) => {
               const active = isItemActive(item.href);

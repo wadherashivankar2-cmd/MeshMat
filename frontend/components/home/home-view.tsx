@@ -29,7 +29,7 @@ const LiquidCursorReveal = dynamic(
 import { HeroFootball } from "@/components/home/HeroFootball";
 import { HeroPhotoPanel } from "@/components/home/HeroPhotoPanel";
 import { KeepyUppyOverlay, type KeepyUppyHandle } from "@/components/home/KeepyUppyOverlay";
-import { Sparkles, Users, ArrowRight, KeyRound, Clock } from "lucide-react";
+import { Play, Users, KeyRound, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { api } from "@/lib/api";
@@ -307,7 +307,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-30d-btn"
                   onClick={() => handleTokenSession("30d")}
-                  className="h-11 px-4 sm:px-5 rounded-control bg-gradient-to-r from-cyan-400 via-emerald-400 to-emerald-500 text-slate-950 font-black text-sm sm:text-[15px] border border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(34,211,238,0.3)] backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm border border-border transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>30-Day Token</span>
@@ -319,9 +319,9 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-2h-btn"
                   onClick={() => handleTokenSession("2h")}
-                  className="h-11 px-4 sm:px-5 rounded-control border border-amber-400/50 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-amber-300/80 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(251,191,36,0.22)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
-                  <Clock className="w-4 h-4 text-amber-400" />
+                  <Clock className="w-4 h-4 text-warn" />
                   <span>2-Hour Token</span>
                 </button>
               </ClickMomentum>
@@ -330,9 +330,9 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="h-11 px-4 sm:px-5 rounded-control bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400 text-slate-950 font-black text-sm sm:text-[15px] border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_20px_rgba(0,0,0,0.45),0_0_20px_rgba(16,185,129,0.3)] backdrop-blur-md hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_10px_26px_rgba(16,185,129,0.45)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm border border-emerald-600/80 shadow-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
-                  <Sparkles className="w-4 h-4 fill-slate-950" />
+                  <Play className="w-4 h-4 fill-current" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
                 </button>
               </ClickMomentum>
@@ -341,7 +341,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="h-11 px-4 sm:px-5 rounded-control border border-white/10 bg-surface-2/95 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_6px_20px_rgba(0,0,0,0.4)] hover:bg-surface-hover hover:border-primary/70 hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(16,185,129,0.2)] active:scale-[0.98] text-foreground font-bold text-sm sm:text-[15px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
                   <Users className="w-4 h-4 text-primary" />
                   <span>{t["home.createTeam"] || t.createTeamBtn || "Create Team"}</span>
@@ -361,18 +361,17 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   setJoinCode(e.target.value.toUpperCase());
                   setJoinError(null);
                 }}
-                className="h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-control bg-surface border border-white/10 text-foreground placeholder:text-muted font-mono font-bold text-[15px] uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 shadow-[0_6px_20px_rgba(0,0,0,0.12)]"
+                className="h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-control bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-sm uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40"
               />
               <button
                 type="submit"
                 disabled={joinLoading || joinCode.trim().length < 4}
-                className={`h-11 px-5 rounded-control shadow-[0_6px_20px_rgba(0,0,0,0.15)] border text-[15px] font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none cursor-pointer flex items-center gap-1.5 shrink-0 ${joinCode.trim().length >= 4
-                  ? "bg-primary-subtle border-primary text-primary shadow-[0_6px_20px_rgba(16,185,129,0.22)] hover:bg-primary/20 hover:-translate-y-0.5 active:scale-[0.98]"
-                  : "bg-surface-2 border-white/10 text-foreground hover:bg-surface-hover hover:border-primary/70"
+                className={`min-h-[44px] h-11 px-5 rounded-control border text-sm font-bold transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0 touch-manipulation ${joinCode.trim().length >= 4
+                  ? "bg-primary-subtle border-primary text-primary hover:bg-primary/20"
+                  : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
                   }`}
               >
                 <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
-                <ArrowRight className="w-4 h-4" />
               </button>
             </form>
             <p className="text-sm text-muted copy-clamp">Codes work on this device.</p>

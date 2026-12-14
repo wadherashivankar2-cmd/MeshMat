@@ -15,7 +15,6 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Sparkles,
   ChevronDown,
   Check,
   Shield,
@@ -27,7 +26,7 @@ import {
   ArrowUp,
   Maximize2,
   Users,
-  ArrowUpRight,
+  TrendingUp,
   MoveDown,
   Layers,
   Info,
@@ -273,7 +272,7 @@ export function InteractivePitch({
       case "move-down":
         return <MoveDown className={className} />;
       case "arrow-up-right":
-        return <ArrowUpRight className={className} />;
+        return <TrendingUp className={className} />;
       case "arrow-down":
         return <ArrowDown className={className} />;
       case "arrow-up":
@@ -295,16 +294,16 @@ export function InteractivePitch({
       case "crosshair":
         return <Crosshair className={className} />;
       default:
-        return <Sparkles className={className} />;
+        return <Zap className={className} />;
     }
   };
 
   return (
     <div className={cn("space-y-4", className)}>
       {/* Pitch Header Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl border border-white/15 bg-surface-2/90 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.35)]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-border/60">
         {/* Left: Mode Toggle (Now vs Fix) */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-white/15">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-2 border border-border">
           <button
             type="button"
             onClick={() => {
@@ -336,7 +335,7 @@ export function InteractivePitch({
                 : "text-muted hover:text-foreground"
             )}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Zap className="w-3.5 h-3.5" />
             <span>Fix</span>
             <span className="text-[10px] font-mono opacity-80 font-normal">
               ({activeAdj.formationAfter})
@@ -966,31 +965,33 @@ export function InteractivePitch({
             </div>
 
             {/* Pitch Tap Hint */}
-            <div className="mt-2 text-center text-[10px] font-mono text-white/80 drop-shadow-md">
-              Tap token for 12-word role instruction &bull; Tap lane to highlight &bull; Play animates ball
+            <div className="mt-2 text-center text-xs font-mono text-white/80 drop-shadow-md flex flex-wrap items-center justify-center gap-3">
+              <span>Tap token for 12-word role instruction</span>
+              <span>Tap lane to highlight</span>
+              <span>Play animates ball</span>
             </div>
           </div>
 
           {/* BENCH STRIP (Underneath the pitch, lists bench players) */}
-          <div className="w-full mt-3 p-2.5 rounded-xl border border-border bg-surface-2/60 backdrop-blur-sm">
+          <div className="w-full mt-3 pt-3 border-t border-border/60">
             <div className="flex items-center justify-between mb-1.5 px-1">
-              <span className="text-[11px] font-mono uppercase font-bold text-muted">
+              <span className="text-xs font-mono font-bold text-muted">
                 Squad Bench (View Only)
               </span>
-              <span className="text-[10px] font-mono text-muted/80">4 reserves</span>
+              <span className="text-xs font-mono text-muted">4 reserves</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {DEFAULT_BENCH.map((b) => (
                 <div
                   key={b.id}
-                  className="flex items-center gap-2 p-1.5 rounded-lg border border-border/80 bg-surface text-xs"
+                  className="flex items-center gap-2 p-2 rounded-lg border border-border bg-surface-2 text-xs"
                 >
-                  <div className="w-6 h-6 rounded-full bg-surface-2 text-muted-foreground border border-border flex items-center justify-center font-mono font-bold text-[10px]">
+                  <div className="w-6 h-6 rounded-full bg-surface text-foreground border border-border flex items-center justify-center font-mono font-bold text-xs">
                     {b.number}
                   </div>
                   <div className="truncate min-w-0">
-                    <p className="font-semibold text-foreground truncate text-[11px]">{b.name}</p>
-                    <p className="text-[9px] font-mono text-muted uppercase">{b.position} &bull; Bench</p>
+                    <p className="font-semibold text-foreground truncate text-xs">{b.name}</p>
+                    <p className="text-xs font-mono text-muted uppercase">{b.position} — Bench</p>
                   </div>
                 </div>
               ))}
@@ -999,10 +1000,10 @@ export function InteractivePitch({
         </div>
 
         {/* RIGHT PANEL: "What Changes" (Desktop: 3 cols, Mobile: bottom sheet/drawer) */}
-        <div className="lg:col-span-3 space-y-3 order-3">
-          <div className="p-4 rounded-card border border-white/15 bg-surface-2/70 backdrop-blur-sm space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.25)]">
+        <div className="lg:col-span-3 space-y-3 order-3 lg:border-l lg:border-border/60 lg:pl-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono uppercase font-bold text-muted tracking-wider">
+              <span className="text-sm font-bold text-foreground">
                 What Changes
               </span>
               <Badge variant="primary" size="sm">
@@ -1023,31 +1024,29 @@ export function InteractivePitch({
                       handleLaneClick(lanes[idx]);
                     }
                   }}
-                  className="w-full p-3 rounded-xl border border-white/15 bg-surface text-left transition-all duration-200 flex items-center gap-3 group shadow-sm hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)] hover:bg-white/[0.06]"
+                  className="w-full min-h-[44px] p-3 rounded-xl border border-border bg-surface-2 text-left transition-colors duration-200 flex items-center gap-3 group hover:border-primary/60 hover:bg-surface-hover touch-manipulation cursor-pointer"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <div className="w-8 h-8 rounded-lg bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center shrink-0">
                     {renderIcon(chip.iconName, "w-4 h-4")}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-foreground leading-tight">{chip.label}</p>
-                    <p className="text-[10px] text-muted font-mono mt-0.5">Shift #{idx + 1}</p>
+                    <p className="text-sm font-bold text-foreground leading-tight">{chip.label}</p>
                   </div>
                 </button>
               ))}
             </div>
 
-            {/* Tactical Adjustment Summary Card (<= 12 words) */}
-            <div className="p-3.5 rounded-xl border border-primary/30 bg-primary-subtle/40 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-primary text-xs font-bold">
-                <Compass className="w-3.5 h-3.5" />
+            {/* Tactical Adjustment Summary (<= 12 words) */}
+            <div className="pt-3 border-t border-border/60 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-primary text-sm font-bold">
+                <Compass className="w-4 h-4" />
                 <span>Tactical Principle</span>
               </div>
-              <p className="text-xs text-foreground leading-snug">
+              <p className="text-sm text-foreground leading-snug">
                 {activeAdj.description}
               </p>
-              <div className="pt-1 flex items-center justify-between text-[10px] font-mono text-muted">
+              <div className="pt-1 flex items-center justify-between text-xs font-mono text-muted">
                 <span>Before: {activeAdj.formationBefore}</span>
-                <span>&rarr;</span>
                 <span className="text-primary font-bold">After: {activeAdj.formationAfter}</span>
               </div>
             </div>

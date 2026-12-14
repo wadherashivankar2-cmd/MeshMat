@@ -155,7 +155,7 @@ export function CountrySelector({
             </span>
             {!compact && !hideSublines && (
               <span className="text-xs text-muted truncate">
-                {activeOption.continent} • {activeOption.iconStars}
+                {activeOption.continent} — {activeOption.iconStars.replace(" • ", " / ")}
               </span>
             )}
           </div>
@@ -200,7 +200,7 @@ export function CountrySelector({
                     <span className="text-xl shrink-0">{c.flag}</span>
                     <div className="flex flex-col truncate">
                       <span className="font-extrabold text-foreground">{c.name}</span>
-                      <span className="text-xs text-muted font-normal">{c.continent} • {c.iconStars}</span>
+                      <span className="text-xs text-muted font-normal">{c.continent} — {c.iconStars.replace(" • ", " / ")}</span>
                     </div>
                   </div>
                   {isSelected && <Check className="w-4 h-4 text-primary shrink-0" />}

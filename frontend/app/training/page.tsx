@@ -339,7 +339,7 @@ export default function TrainingPage() {
     }>[] = DRILLS_CATALOG.map((d) => ({
       id: `catalog:${d.id}`,
       label: d.title,
-      subtitle: `${d.duration}m • ${d.benefitBadge}`,
+      subtitle: `${d.duration}m — ${d.benefitBadge}`,
       category: "Drill",
       secondaryChips:
         d.category === "Technical" || d.category === "Tactical"
@@ -406,7 +406,7 @@ export default function TrainingPage() {
       return (
         <span
           data-testid={`training-readonly-badge-${s.id}`}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-warn/15 text-warn border border-warn/35"
         >
           <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
           <span>Captain / Vice-Captain access only</span>
@@ -420,7 +420,7 @@ export default function TrainingPage() {
           data-testid={`edit-training-${s.id}`}
           aria-label={`Edit ${s.title}`}
           onClick={() => handleOpenEditModal(s)}
-          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-primary/60 hover:text-primary text-sm font-bold text-foreground inline-flex items-center gap-1 transition-colors cursor-pointer"
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-border bg-surface-2 hover:border-primary/60 hover:text-primary text-sm font-bold text-foreground inline-flex items-center gap-1 transition-colors cursor-pointer touch-manipulation"
         >
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Edit</span>
@@ -430,7 +430,7 @@ export default function TrainingPage() {
           data-testid={`delete-training-${s.id}`}
           aria-label={`Delete ${s.title}`}
           onClick={() => handleDeleteSession(s.id)}
-          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-white/15 bg-surface-2 hover:border-rose-400/60 hover:text-rose-300 text-sm font-bold text-muted inline-flex items-center gap-1 transition-colors cursor-pointer"
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-transparent hover:text-bad text-sm font-bold text-muted inline-flex items-center gap-1 transition-colors cursor-pointer touch-manipulation"
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Delete</span>
@@ -443,10 +443,10 @@ export default function TrainingPage() {
     <div className="w-full max-w-none px-0 py-2 space-y-3 select-none font-sans">
       <TacticalLoader isLoading={loading} delayMs={150} label="Loading Training Sessions..." />
       {/* Top Header Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 rounded-card bg-surface border border-white/10 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border/60">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-inner bg-gradient-to-br from-primary to-emerald-400 flex items-center justify-center text-slate-950 font-black shadow-md shrink-0">
-            <Target className="w-5 h-5 text-slate-950" />
+          <div className="w-10 h-10 rounded-inner bg-primary-subtle border border-primary/30 flex items-center justify-center text-primary font-black shrink-0">
+            <Target className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
@@ -454,7 +454,7 @@ export default function TrainingPage() {
             </h1>
             <p className="text-sm text-muted truncate">
               {assignedCaptain || assignedViceCaptain
-                ? `C: ${assignedCaptain?.name || "Unassigned"} • VC: ${assignedViceCaptain?.name || "Unassigned"}`
+                ? `C: ${assignedCaptain?.name || "Unassigned"} / VC: ${assignedViceCaptain?.name || "Unassigned"}`
                 : "Sessions and attendance logs."}
             </p>
           </div>
@@ -467,10 +467,10 @@ export default function TrainingPage() {
             size="sm"
             data-testid="team-hub-open-btn"
             onClick={() => setTeamHubOpen(true)}
-            className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-sm font-bold gap-1.5 border-white/15 hover:border-primary/60"
+            className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-sm font-bold gap-1.5 touch-manipulation"
           >
             <MessageSquare className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span>Team Chat & Log</span>
+            <span>Team Chat &amp; Log</span>
           </Button>
 
           {/* Quick Leadership Role Toggle for Permissions Testing */}
@@ -478,7 +478,7 @@ export default function TrainingPage() {
             data-testid="training-role-toggle"
             role="group"
             aria-label="Leadership permission view"
-            className="flex items-center p-1 rounded-xl bg-surface-2 border border-white/10 gap-1"
+            className="flex items-center p-1 rounded-xl bg-surface-2 border border-border gap-1"
           >
             {(
               [
@@ -496,11 +496,11 @@ export default function TrainingPage() {
                   aria-pressed={active}
                   onClick={() => setLeadershipRole(roleOpt.id)}
                   className={cn(
-                    "min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center gap-1",
+                    "min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-sm font-bold transition-colors cursor-pointer flex items-center gap-1 touch-manipulation",
                     active
                       ? roleOpt.id === "player"
-                        ? "bg-amber-400 text-slate-950 font-black"
-                        : "bg-primary text-slate-950 font-black"
+                        ? "bg-amber-700 text-white font-semibold"
+                        : "bg-emerald-700 text-white font-semibold"
                       : "text-muted hover:text-foreground"
                   )}
                 >
@@ -516,7 +516,7 @@ export default function TrainingPage() {
           </div>
 
           {/* 4 Tabs */}
-          <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-white/10 shadow-inner overflow-x-auto max-w-full">
+          <div className="flex items-center p-1 rounded-2xl bg-surface-2 border border-border overflow-x-auto max-w-full">
           {(
             [
               { id: "schedule", label: t["training.tabSchedule"] || t.tabSchedule || "Schedule", count: null },
@@ -530,9 +530,9 @@ export default function TrainingPage() {
               key={tabItem.id}
               onClick={() => setActiveTab(tabItem.id)}
               className={cn(
-                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-sm font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                "shrink-0 min-h-[44px] sm:min-h-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-sm font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer touch-manipulation",
                 activeTab === tabItem.id
-                  ? "bg-primary text-slate-950 shadow-md font-black"
+                  ? "bg-emerald-700 text-white font-semibold shadow-sm"
                   : "text-muted hover:text-foreground"
               )}
             >
@@ -541,7 +541,7 @@ export default function TrainingPage() {
                 <span
                   className={cn(
                     "px-1.5 py-0.2 rounded-badge text-xs font-mono tabular-metric",
-                    activeTab === tabItem.id ? "bg-slate-950/20 text-slate-950" : "bg-white/10 text-muted"
+                    activeTab === tabItem.id ? "bg-emerald-900 text-white" : "bg-surface text-muted border border-border"
                   )}
                 >
                   {tabItem.count}
@@ -584,7 +584,7 @@ export default function TrainingPage() {
       )}
 
       {/* Drill Search Autocomplete + Quick Preview */}
-      <div className="p-3 rounded-card bg-surface border border-white/10 shadow-lg space-y-3">
+      <div className="py-2 border-b border-border/60 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
           <div className="flex-1 min-w-0">
             <SearchAutocomplete
@@ -699,11 +699,11 @@ export default function TrainingPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
-            className="p-6 rounded-3xl bg-surface border border-white/10 shadow-xl max-w-2xl mx-auto space-y-5"
+            className="py-4 max-w-2xl mx-auto space-y-5"
           >
-            <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2 border-b border-border/60 pb-3">
               <Calendar className="w-4 h-4 text-primary" />
-              <h2 className="text-sm font-black uppercase tracking-wider text-foreground">
+              <h2 className="text-base font-black text-foreground">
                 Schedule Training Session
               </h2>
             </div>
@@ -849,18 +849,19 @@ export default function TrainingPage() {
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {todayList.map((s) => (
                   <div
                     key={s.id}
                     data-testid={`training-card-${s.id}`}
-                    className="p-4 rounded-card bg-surface border border-primary/30 shadow-xl flex flex-col justify-between gap-4"
+                    className="py-4 border-b border-border/60 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-bold tabular-metric text-primary flex items-center gap-1.5">
+                        <span className="text-xs font-mono font-bold tabular-metric text-primary flex items-center gap-2">
                           <Clock className="w-3.5 h-3.5" />
-                          {s.time} • {s.durationMinutes || 45}m
+                          <span>{s.time}</span>
+                          <span>{s.durationMinutes || 45}m</span>
                         </span>
                         <div className="flex items-center gap-1.5">
                           {s.targetGroup && (
@@ -883,19 +884,19 @@ export default function TrainingPage() {
                         </ul>
                       )}
                       {s.notes && (
-                        <p className="text-sm text-muted border-l-2 border-primary/40 pl-2">
+                        <p className="text-sm text-muted">
                           {s.notes}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                       {renderRoleActions(s)}
                       <Button
                         variant="primary"
                         size="sm"
                         onClick={() => handleOpenCompleteModal(s)}
-                        className="min-h-[44px] sm:min-h-0 text-sm font-black gap-1.5"
+                        className="min-h-[44px] sm:min-h-0 text-sm font-semibold gap-1.5"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>{t["training.markComplete"] || t.btnMarkComplete || "Mark Complete"}</span>
@@ -937,18 +938,20 @@ export default function TrainingPage() {
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {upcomingList.map((s) => (
                   <div
                     key={s.id}
                     data-testid={`training-card-${s.id}`}
-                    className="p-4 rounded-card bg-surface border border-white/10 shadow-lg flex flex-col justify-between gap-4"
+                    className="py-4 border-b border-border/60 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-bold tabular-metric text-muted flex items-center gap-1.5">
+                        <span className="text-xs font-mono font-bold tabular-metric text-muted flex items-center gap-2">
                           <Calendar className="w-3.5 h-3.5" />
-                          {s.date} • {s.time} • {s.durationMinutes || 45}m
+                          <span>{s.date}</span>
+                          <span>{s.time}</span>
+                          <span>{s.durationMinutes || 45}m</span>
                         </span>
                         <div className="flex items-center gap-1.5">
                           {s.targetGroup && (
@@ -971,13 +974,13 @@ export default function TrainingPage() {
                         </ul>
                       )}
                       {s.notes && (
-                        <p className="text-sm text-muted border-l-2 border-primary/40 pl-2">
+                        <p className="text-sm text-muted">
                           {s.notes}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                       {renderRoleActions(s)}
                       <Button
                         variant="outline"
@@ -1019,49 +1022,53 @@ export default function TrainingPage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-2xl border border-white/10 bg-surface overflow-hidden shadow-xl">
+              <div className="border-t border-border/60 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-white/10 bg-surface-2/60 text-xs font-mono font-bold uppercase tracking-wider text-muted">
-                        <th className="py-3 px-4">Date & Time</th>
+                      <tr className="border-b border-border/60 text-xs font-mono font-bold uppercase text-muted">
+                        <th className="py-3 px-4">Date &amp; Time</th>
                         <th className="py-3 px-4">Session Focus</th>
                         <th className="py-3 px-4 text-center">Attended</th>
-                        <th className="py-3 px-4 text-right">Status & Actions</th>
+                        <th className="py-3 px-4 text-right">Status &amp; Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5 text-sm font-mono">
+                    <tbody className="divide-y divide-border/60 text-sm font-mono">
                       {completedList.map((s) => {
                         const attendedCount = s.attendees?.length ?? 0;
                         const totalCount = s.totalSquad || squad.length || 11;
                         return (
-                          <tr key={s.id} data-testid={`training-card-${s.id}`} className="hover:bg-white/[0.02] transition-colors">
+                          <tr key={s.id} data-testid={`training-card-${s.id}`} className="hover:bg-surface-2/40 transition-colors">
                             <td className="py-4 px-4 whitespace-nowrap">
                               <div className="font-bold text-foreground">{s.date}</div>
-                              <div className="text-xs text-muted">{s.time} • {s.durationMinutes || 45}m</div>
+                              <div className="flex items-center gap-2 text-xs text-muted">
+                                <span>{s.time}</span>
+                                <span>{s.durationMinutes || 45}m</span>
+                              </div>
                             </td>
                             <td className="py-4 px-4">
                               <div className="font-black font-sans text-sm text-foreground">
                                 {s.title}
                               </div>
-                              <div className="text-xs font-sans text-muted">
-                                {s.focus}{s.targetGroup ? ` • ${s.targetGroup}` : ""}
+                              <div className="flex items-center gap-2 text-xs font-sans text-muted">
+                                <span>{s.focus}</span>
+                                {s.targetGroup && <span>({s.targetGroup})</span>}
                               </div>
                               {s.notes && (
-                                <div className="text-xs font-sans text-muted/80 mt-0.5">
+                                <div className="text-xs font-sans text-muted mt-0.5">
                                   {s.notes}
                                 </div>
                               )}
                             </td>
                             <td className="py-4 px-4 text-center whitespace-nowrap">
                               {/* Huge attended count */}
-                              <span className="text-2xl sm:text-3xl font-black font-mono text-emerald-400">
+                              <span className="text-2xl sm:text-3xl font-black font-mono text-primary">
                                 {attendedCount}/{totalCount}
                               </span>
                             </td>
                             <td className="py-4 px-4 text-right whitespace-nowrap">
                               <div className="inline-flex flex-col items-end gap-2">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-primary/15 text-primary border border-primary/40">
                                   <Check className="w-3 h-3" />
                                   Completed
                                 </span>
@@ -1097,7 +1104,7 @@ export default function TrainingPage() {
                   Record Attendance
                 </h3>
                 <p className="text-sm text-muted truncate max-w-sm mt-0.5">
-                  {completingSession.title} ({completingSession.date} • {completingSession.time})
+                  {completingSession.title} ({completingSession.date} {completingSession.time})
                 </p>
               </div>
               <button

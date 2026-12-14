@@ -12,7 +12,6 @@ import {
   ListTodo,
   ThumbsUp,
   ThumbsDown,
-  Sparkles,
   User,
   Filter,
   Check,
@@ -124,10 +123,10 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
   return (
     <div className={cn("space-y-4", className)}>
       {/* Action Board Header & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-card border border-border bg-surface-2/70 backdrop-blur-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/60">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-control bg-primary-subtle text-primary border border-primary/20 flex items-center justify-center">
-            <Sparkles className="w-4 h-4" />
+            <ListTodo className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -136,7 +135,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                 Owned Tasks
               </Badge>
             </div>
-            <p className="text-xs text-muted copy-clamp">
+            <p className="text-sm text-muted copy-clamp">
               Tactical adjustments split into checkable player tasks.
             </p>
           </div>
@@ -190,7 +189,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
           return (
             <div
               key={col.key}
-              className="rounded-2xl border border-border bg-surface-2/40 backdrop-blur-xs p-2 flex flex-col space-y-3"
+              className="pt-2 md:pt-0 md:pl-3 first:md:pl-0 md:border-l first:md:border-l-0 border-border/60 flex flex-col space-y-3"
             >
               {/* Column Header */}
               <div className="flex items-center justify-between pb-2 border-b border-border">
@@ -220,8 +219,8 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                       <div
                         key={frag.id}
                         className={cn(
-                          "p-2 rounded-xl border border-white/15 bg-surface text-foreground shadow-sm transition-all duration-200 space-y-2.5 relative overflow-hidden",
-                          "hover:-translate-y-0.5 hover:border-amber-400/75 hover:shadow-[0_12px_28px_-4px_rgba(251,191,36,0.22)]",
+                          "p-3 rounded-xl border border-border bg-surface-2/60 text-foreground transition-colors duration-200 space-y-2.5 relative overflow-hidden",
+                          "hover:border-primary/60",
                           isSaved && "border-primary ring-1 ring-primary/40"
                         )}
                       >
@@ -309,10 +308,7 @@ export function ActionBoard({ adjustmentId, className }: ActionBoardProps) {
                                 <span className="text-primary">Saved</span>
                               </>
                             ) : (
-                              <>
-                                <span>Advance</span>
-                                <span className="opacity-70">&rarr;</span>
-                              </>
+                              <span>Advance</span>
                             )}
                           </button>
                         </div>
