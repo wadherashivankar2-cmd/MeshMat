@@ -163,6 +163,76 @@ function mapPlayersToSlotsByPosition(
   return result;
 }
 
+function SquadGooeyMoreMenu({
+  onSeedXi,
+  onPrintSquad,
+}: {
+  onSeedXi: () => void;
+  onPrintSquad: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div data-testid="squad-more-actions-pill" className="relative inline-flex items-center">
+      <div
+        style={{
+          transition: "all 380ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+        }}
+        className="inline-flex items-center rounded-full bg-surface-2 border border-border p-1 shadow-xs"
+      >
+        <button
+          type="button"
+          data-testid="squad-more-actions-btn"
+          aria-expanded={open}
+          aria-label="More squad actions"
+          onClick={() => setOpen((v) => !v)}
+          className="min-h-[44px] min-w-[44px] px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-sm font-extrabold text-foreground hover:bg-surface-3 touch-manipulation transition-transform duration-300 cursor-pointer"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+        </button>
+
+        <div
+          style={{
+            maxWidth: open ? "280px" : "0px",
+            opacity: open ? 1 : 0,
+            transform: open ? "translateX(0) scale(1)" : "translateX(-8px) scale(0.9)",
+            transition:
+              "max-width 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+          }}
+          className="overflow-hidden flex items-center"
+        >
+          <div className="flex items-center gap-1.5 pl-1.5 pr-1 whitespace-nowrap">
+            <button
+              type="button"
+              data-testid="squad-seed-xi-btn"
+              onClick={() => {
+                onSeedXi();
+                setOpen(false);
+              }}
+              className="min-h-[44px] px-3 rounded-full bg-surface hover:bg-surface-3 border border-border text-sm font-semibold text-foreground touch-manipulation cursor-pointer"
+            >
+              Seed XI
+            </button>
+            <button
+              type="button"
+              data-testid="squad-print-btn"
+              onClick={() => {
+                onPrintSquad();
+                setOpen(false);
+              }}
+              className="min-h-[44px] px-3 rounded-full bg-surface hover:bg-surface-3 border border-border text-sm font-semibold text-foreground touch-manipulation cursor-pointer"
+            >
+              Print Squad
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TeamRatingGooeyReveal({
   overall,
   attack,
@@ -341,6 +411,7 @@ export default function SquadPage() {
   const [autoBuildTargets, setAutoBuildTargets] = useState<AutoBuildCursorTarget[]>([]);
   const [autoBuildMessage, setAutoBuildMessage] = useState<string | null>(null);
   const autoBuildMsgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hasSeededOnce, setHasSeededOnce] = useState(false);
   const [unavailableToastOpen, setUnavailableToastOpen] = useState(false);
   const unavailableToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevUnavailableCountRef = useRef(0);
@@ -723,8 +794,10 @@ export default function SquadPage() {
           if (parsed && typeof parsed === "object") {
             const hydrated: Record<string, AvailabilityStatus> = {};
             for (const [pid, rec] of Object.entries(parsed)) {
-              if (rec?.status === "playing" || rec?.status === "sub" || rec?.status === "out") {
-                hydrated[pid] = rec.status;
+              if (rec?.status === "out") {
+                hydrated[pid] = "out";
+              } else if (rec?.status === "playing" || rec?.status === "sub") {
+                hydrated[pid] = "playing";
               }
             }
             if (Object.keys(hydrated).length > 0) {
@@ -739,8 +812,10 @@ export default function SquadPage() {
       const availRes = await api.getTeamAvailability(targetTeamId);
       const nextMap: Record<string, AvailabilityStatus> = {};
       for (const [pid, rec] of Object.entries(availRes.availability || {})) {
-        if (rec?.status === "playing" || rec?.status === "sub" || rec?.status === "out") {
-          nextMap[pid] = rec.status;
+        if (rec?.status === "out") {
+          nextMap[pid] = "out";
+        } else if (rec?.status === "playing" || rec?.status === "sub") {
+          nextMap[pid] = "playing";
         }
       }
       setAvailabilityMap(nextMap);
@@ -1093,6 +1168,7 @@ export default function SquadPage() {
   };
 
   const handleAutoBuild = () => {
+    setHasSeededOnce(true);
     if (availabilityCounts.out > 0) {
       triggerUnavailableToast();
     }
@@ -1177,14 +1253,16 @@ export default function SquadPage() {
   );
 
   const getEffectiveAvailability = useCallback(
-    (player: PlayerRosterItem): AvailabilityStatus => {
+    (player: PlayerRosterItem): "playing" | "out" => {
       const explicit = availabilityMap[player.id];
-      if (explicit === "playing" || explicit === "sub" || explicit === "out") {
-        return explicit;
+      if (explicit === "out") {
+        return "out";
+      }
+      if (explicit === "playing" || explicit === "sub") {
+        return "playing";
       }
       if (fieldedPlayerIdSet.has(player.id)) return "playing";
       if (player.status === "reserve" || player.playing === false) return "out";
-      if (player.status === "bench") return "sub";
       return "playing";
     },
     [availabilityMap, fieldedPlayerIdSet]
@@ -1192,16 +1270,20 @@ export default function SquadPage() {
 
   const availabilityCounts = useMemo(() => {
     let playing = 0;
-    let sub = 0;
     let out = 0;
     for (const p of availabilityRoster) {
       const st = getEffectiveAvailability(p);
       if (st === "playing") playing += 1;
-      else if (st === "sub") sub += 1;
       else out += 1;
     }
-    return { playing, sub, out };
+    return { playing, out };
   }, [availabilityRoster, getEffectiveAvailability]);
+
+  useEffect(() => {
+    if (!loading && Object.keys(pitchAssignments).length >= formatCfg.playerCount) {
+      setHasSeededOnce(true);
+    }
+  }, [loading, pitchAssignments, formatCfg.playerCount]);
 
   useEffect(() => {
     if (availabilityCounts.out > 0 && availabilityCounts.out !== prevUnavailableCountRef.current) {
@@ -1212,12 +1294,10 @@ export default function SquadPage() {
     prevUnavailableCountRef.current = availabilityCounts.out;
   }, [availabilityCounts.out, triggerUnavailableToast, dismissUnavailableToast]);
 
-  const handleCyclePlayerAvailability = useCallback(
-    async (playerId: string, currentStatus: AvailabilityStatus) => {
-      const nextStatus: AvailabilityStatus =
-        currentStatus === "playing" ? "sub" : currentStatus === "sub" ? "out" : "playing";
-
+  const handleSetPlayerAvailability = useCallback(
+    async (playerId: string, nextStatus: "playing" | "out") => {
       setAvailabilityMap((prev) => {
+        if (prev[playerId] === nextStatus) return prev;
         const updated = { ...prev, [playerId]: nextStatus };
         if (typeof window !== "undefined") {
           try {
@@ -1237,9 +1317,10 @@ export default function SquadPage() {
       try {
         const res = await api.setPlayerAvailability(currentTeamId, playerId, nextStatus);
         if (res?.record?.status) {
+          const normalized: "playing" | "out" = res.record.status === "out" ? "out" : "playing";
           setAvailabilityMap((prev) => ({
             ...prev,
-            [playerId]: res.record.status,
+            [playerId]: normalized,
           }));
         }
       } catch {
@@ -1543,6 +1624,7 @@ export default function SquadPage() {
     setRoster([]);
     setPitchAssignments({});
     setSelectedSlotId(null);
+    setHasSeededOnce(false);
     setCaptainId(null);
     setViceCaptainId(null);
     clearStoredSquad();
@@ -1642,30 +1724,15 @@ export default function SquadPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {/* SIMULATE PLAY SECONDARY CTA */}
-          <Link href="/simulate">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="gap-1.5 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-9 px-3 touch-manipulation"
-            >
-              <Play className="w-3.5 h-3.5 text-primary" />
-              <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
-            </Button>
+          {/* SIMULATE PLAY PRIMARY CTA */}
+          <Link
+            href="/simulate"
+            data-testid="squad-simulate-btn"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-control bg-amber-500/20 hover:bg-amber-500/30 border-2 border-amber-400 text-amber-950 dark:text-amber-100 font-extrabold text-sm shadow-[0_0_16px_rgba(245,158,11,0.28)] touch-manipulation transition-all"
+          >
+            <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
           </Link>
-
-          {canManageRoster && (
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label="Add Player"
-              onClick={() => setAddModalOpen(true)}
-              className="gap-1.5 text-sm font-bold min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 touch-manipulation"
-            >
-              <UserPlus className="w-3.5 h-3.5 text-primary" />
-              <span className="hidden sm:inline">{t["squad.addPlayer"] || t.addPlayer || "Add Player"}</span>
-            </Button>
-          )}
 
           <Button
             type="button"
@@ -1803,9 +1870,8 @@ export default function SquadPage() {
               data-testid="squad-headcount-pill"
               className="px-3 py-1 rounded-control border bg-surface-2 text-foreground border-border text-sm font-bold tabular-metric inline-flex items-center gap-2"
             >
-              <span>{availabilityCounts.playing}/{formatCfg.playerCount} Playing</span>
-              <span>{availabilityCounts.sub} {availabilityCounts.sub === 1 ? "Sub" : "Subs"}</span>
-              {availabilityCounts.out > 0 && <span>{availabilityCounts.out} Out</span>}
+              <span>{availabilityCounts.playing} Playing</span>
+              <span>{availabilityCounts.out} Out</span>
             </div>
             {filledCount < totalCount && (
               <div
@@ -1893,69 +1959,57 @@ export default function SquadPage() {
               </span>
             </div>
 
-            {/* Match Format (locked badge for active team; switcher only in unassigned/sandbox mode) */}
-            <div className="space-y-1.5">
-              {hasActiveTeam ? (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-muted">Match Format</span>
-                  <span
-                    data-testid="squad-format-locked-badge"
-                    className="px-2.5 py-1 rounded-control bg-primary/15 text-primary border border-primary/40 text-sm font-mono font-black"
-                  >
-                    {formatCfg.label}
-                  </span>
+            {/* Match Format (switcher only in unassigned/sandbox mode) */}
+            {!hasActiveTeam && (
+              <div className="space-y-1.5">
+                <label htmlFor="squad-format-select" className="text-sm font-semibold text-muted">
+                  Match Format
+                </label>
+                <div
+                  role="group"
+                  aria-label="Quick Match Format Pills"
+                  className="grid grid-cols-4 gap-1"
+                >
+                  {MATCH_FORMATS.map((fmt) => {
+                    const active = matchFormat === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        data-testid={`squad-format-pill-${fmt}`}
+                        aria-pressed={active}
+                        onClick={() => handleFormatSwitch(fmt)}
+                        className={cn(
+                          "min-h-[44px] min-w-[44px] px-1 py-1 rounded-control text-sm font-sans font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
+                          active
+                            ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
+                            : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
+                        )}
+                      >
+                        {fmt}
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                <>
-                  <label htmlFor="squad-format-select" className="text-sm font-semibold text-muted">
-                    Match Format
-                  </label>
-                  <div
-                    role="group"
-                    aria-label="Quick Match Format Pills"
-                    className="grid grid-cols-4 gap-1"
-                  >
-                    {MATCH_FORMATS.map((fmt) => {
-                      const active = matchFormat === fmt;
-                      return (
-                        <button
-                          key={fmt}
-                          type="button"
-                          data-testid={`squad-format-pill-${fmt}`}
-                          aria-pressed={active}
-                          onClick={() => handleFormatSwitch(fmt)}
-                          className={cn(
-                            "min-h-[44px] min-w-[44px] px-1 py-1 rounded-control text-sm font-sans font-black border transition-colors touch-manipulation cursor-pointer flex items-center justify-center",
-                            active
-                              ? "bg-primary text-[var(--on-primary)] border-primary shadow-sm"
-                              : "bg-surface-2 text-muted border-border hover:text-foreground hover:border-primary/50"
-                          )}
-                        >
-                          {fmt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <select
-                    id="squad-format-select"
-                    data-testid="squad-format-select"
-                    aria-label="Match Format"
-                    value={matchFormat}
-                    onChange={(e) => handleFormatSwitch(e.target.value)}
-                    className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-                  >
-                    {MATCH_FORMATS.map((fmt) => {
-                      const cfg = getFormatConfig(fmt);
-                      return (
-                        <option key={fmt} value={fmt} className="bg-surface-2 text-foreground py-1">
-                          {cfg.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </>
-              )}
-            </div>
+                <select
+                  id="squad-format-select"
+                  data-testid="squad-format-select"
+                  aria-label="Match Format"
+                  value={matchFormat}
+                  onChange={(e) => handleFormatSwitch(e.target.value)}
+                  className="w-full h-11 px-2.5 text-sm font-bold font-mono rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                >
+                  {MATCH_FORMATS.map((fmt) => {
+                    const cfg = getFormatConfig(fmt);
+                    return (
+                      <option key={fmt} value={fmt} className="bg-surface-2 text-foreground py-1">
+                        {cfg.label}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
 
             {/* Formation Picker */}
             <div className="space-y-1.5">
@@ -1978,24 +2032,33 @@ export default function SquadPage() {
               </select>
             </div>
 
-            {/* Action Buttons: Seed Squad, Bench All & Clear */}
+            {/* Action Buttons: Seed Squad, Auto-build & Bench All */}
             <div className="space-y-2 pt-1">
-              <ClickMomentum className="w-full">
-                <button
-                  type="button"
-                  data-testid="seed-xi-btn"
-                  onClick={handleAutoBuild}
-                  className={cn(
-                    "w-full min-h-[44px] h-11 px-4 rounded-control text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                    hasActiveTeam && squadWhatsAppHref
-                      ? "bg-surface-2 hover:bg-surface-hover text-foreground border border-border font-bold"
-                      : "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-600/80 font-semibold shadow-sm"
-                  )}
-                >
-                  <Users className="w-4 h-4" />
-                  <span>{matchFormat === "11v11" ? (t["squad.seedXi"] || "Seed XI") : `Seed ${formatCfg.label}`}</span>
-                </button>
-              </ClickMomentum>
+              {!hasSeededOnce ? (
+                <ClickMomentum className="w-full">
+                  <button
+                    type="button"
+                    data-testid="seed-xi-btn"
+                    onClick={handleAutoBuild}
+                    className={cn(
+                      "w-full min-h-[44px] h-11 px-4 rounded-control text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      hasActiveTeam && squadWhatsAppHref
+                        ? "bg-surface-2 hover:bg-surface-hover text-foreground border border-border font-bold"
+                        : "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-600/80 font-semibold shadow-sm"
+                    )}
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>{matchFormat === "11v11" ? (t["squad.seedXi"] || "Seed XI") : `Seed ${formatCfg.label}`}</span>
+                  </button>
+                </ClickMomentum>
+              ) : (
+                <div className="flex items-center justify-end">
+                  <SquadGooeyMoreMenu
+                    onSeedXi={handleAutoBuild}
+                    onPrintSquad={() => void handlePrintSquad()}
+                  />
+                </div>
+              )}
 
               <button
                 type="button"
@@ -2028,30 +2091,18 @@ export default function SquadPage() {
                 <span>{t["squad.benchAll"] || "Bench All"}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={handleClearPitch}
-                disabled={roster.length === 0 && Object.keys(pitchAssignments).length === 0}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-transparent bg-transparent text-muted hover:text-rose-500 font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{t["squad.clear"] || "Clear"}</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="print-squad-btn"
-                onClick={() => void handlePrintSquad()}
-                className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <Printer className="w-3.5 h-3.5 text-primary" />
-                <span>{t["squad.printSquad"] || "Print squad"}</span>
-              </button>
+              {!hasSeededOnce && (
+                <button
+                  type="button"
+                  data-testid="print-squad-btn"
+                  onClick={() => void handlePrintSquad()}
+                  className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Printer className="w-3.5 h-3.5 text-primary" />
+                  <span>{t["squad.printSquad"] || "Print squad"}</span>
+                </button>
+              )}
             </div>
-
-            <p className="pt-2 border-t border-border/60 text-sm text-muted leading-relaxed copy-clamp">
-              {t["squad.emptySlotHint"] || "Tap an empty slot to add or assign a player."}
-            </p>
 
             {formationRecommendation && (
               <div
@@ -2083,80 +2134,94 @@ export default function SquadPage() {
               </div>
             )}
           </div>
-
-          <div className="pt-3 border-t border-border/60 space-y-2">
-            <Link href="/simulate" className="block w-full">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-full gap-2 text-sm font-bold min-h-[44px] sm:min-h-0 sm:h-10"
-              >
-                <Play className="w-4 h-4 text-primary play-icon-optical" />
-                <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
-              </Button>
-            </Link>
-          </div>
         </aside>
       </div>
 
-      {/* Matchday Squad Availability (tap any player to cycle Playing / Sub / Out) */}
+      {/* Matchday Squad Availability (Symmetrical 2-state Playing / Out Grid) */}
       {availabilityRoster.length > 0 && (
         <section
           data-testid="squad-availability-panel"
           aria-label="Matchday Availability"
-          className="w-full shrink-0 pt-4 border-t border-border/60 space-y-2.5"
+          className="w-full shrink-0 pt-4 border-t border-border/60 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-foreground">Matchday Availability</h2>
-              <span className="text-sm text-muted">
-                Tap player to toggle Playing, Sub, or Out
+            <h2 className="text-sm font-bold text-foreground">Matchday Availability</h2>
+            <div className="px-3 py-1 rounded-control bg-surface-2 border border-border text-sm font-bold text-foreground tabular-metric inline-flex items-center gap-3">
+              <span className="text-emerald-700 dark:text-emerald-300">
+                {availabilityCounts.playing} Playing
+              </span>
+              <span className="text-rose-700 dark:text-rose-300">
+                {availabilityCounts.out} Out
               </span>
             </div>
-            <span className="px-2.5 py-1 rounded-control bg-surface-2 border border-border text-sm font-bold text-foreground tabular-metric inline-flex items-center gap-2">
-              <span>{availabilityCounts.playing}/{formatCfg.playerCount} Playing</span>
-              <span>{availabilityCounts.sub} {availabilityCounts.sub === 1 ? "Sub" : "Subs"}</span>
-              {availabilityCounts.out > 0 && <span>{availabilityCounts.out} Out</span>}
-            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {availabilityRoster.map((player) => {
               const st = getEffectiveAvailability(player);
-              const statusLabel = st === "playing" ? "Playing" : st === "sub" ? "Sub" : "Out";
+              const isPlaying = st === "playing";
               return (
-                <button
+                <div
                   key={player.id}
-                  type="button"
                   data-testid={`availability-pill-${player.id}`}
                   data-availability-status={st}
-                  aria-label={`Set availability for ${player.name}, currently ${statusLabel}`}
-                  onClick={() => void handleCyclePlayerAvailability(player.id, st)}
-                  className={cn(
-                    "min-h-[44px] touch-manipulation inline-flex items-center gap-2 px-3 py-1.5 rounded-control border text-sm font-bold transition-colors cursor-pointer",
-                    st === "playing"
-                      ? "bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-600"
-                      : st === "sub"
-                        ? "bg-amber-800 hover:bg-amber-900 text-white border-amber-700"
-                        : "bg-rose-800 hover:bg-rose-900 text-white border-rose-700"
-                  )}
+                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface-2 border border-border"
                 >
-                  <span>
-                    #{player.number} {player.name}
-                  </span>
-                  <span
-                    className={cn(
-                      "px-1.5 py-0.5 rounded-badge text-white text-sm font-mono font-black",
-                      st === "playing"
-                        ? "bg-emerald-900"
-                        : st === "sub"
-                          ? "bg-amber-950"
-                          : "bg-rose-950"
-                    )}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-full overflow-hidden border border-border bg-surface shrink-0 flex items-center justify-center">
+                      {!isGeneratedAvatarUrl(player.avatarUrl) ? (
+                        <img
+                          src={player.avatarUrl}
+                          alt={player.name}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <InitialsAvatar name={player.name} size={40} className="w-full h-full" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-foreground truncate">
+                        #{player.number} {player.name}
+                      </div>
+                      <span className="inline-block px-2 py-0.5 rounded-badge bg-surface border border-border text-sm font-mono font-semibold text-muted">
+                        {player.position}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label={`Availability for ${player.name}`}
+                    className="inline-flex items-center rounded-full bg-surface border border-border p-1 shrink-0"
                   >
-                    {statusLabel}
-                  </span>
-                </button>
+                    <button
+                      type="button"
+                      aria-pressed={isPlaying}
+                      onClick={() => void handleSetPlayerAvailability(player.id, "playing")}
+                      className={cn(
+                        "min-h-[44px] px-3 rounded-full text-sm font-semibold transition-colors touch-manipulation cursor-pointer",
+                        isPlaying
+                          ? "bg-emerald-700 text-white shadow-xs"
+                          : "text-foreground hover:bg-surface-hover"
+                      )}
+                    >
+                      Playing
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!isPlaying}
+                      onClick={() => void handleSetPlayerAvailability(player.id, "out")}
+                      className={cn(
+                        "min-h-[44px] px-3 rounded-full text-sm font-semibold transition-colors touch-manipulation cursor-pointer",
+                        !isPlaying
+                          ? "bg-rose-700 text-white shadow-xs"
+                          : "text-foreground hover:bg-surface-hover"
+                      )}
+                    >
+                      Out
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>

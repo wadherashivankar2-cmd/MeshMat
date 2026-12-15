@@ -599,7 +599,8 @@ export function TacticalPitch({
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Clear pitch"
+              data-testid="squad-clear-btn"
+              aria-label="Clear"
               onClick={onClearPitch}
               disabled={assignedCount === 0}
               className="text-sm text-muted hover:text-rose-500 bg-transparent border-transparent min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
