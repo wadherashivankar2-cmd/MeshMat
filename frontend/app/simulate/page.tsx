@@ -36,7 +36,10 @@ import {
   type ReasonFactor,
 } from "@/lib/engine";
 import {
+  evaluateSimulateLanesWithTactics,
   evaluateSimulateShot,
+  resolvePassAttemptWithTactics,
+  resolvePassOutcomeFromProbability,
   resolveShotAttemptWithConversion,
 } from "@/lib/simulate/tactical-sim";
 import { fromPitchMetres, toPitchMetres } from "@/lib/engine/adapter";
@@ -2555,11 +2558,12 @@ export default function SimulatePage() {
     }
 
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
-    const res = evaluateSimulateLanes({
+    const res = evaluateSimulateLanesWithTactics({
       userPlayers: settledSnapshot.userPlayers,
       opponentPlayers: settledSnapshot.opponentPlayers,
       ballHolderId: settledSnapshot.ballHolderId,
       squadFormation: squadFormationId,
+      opponentFormation: opponentShape,
       opponentStrength,
       selectedManager: playstyle,
       playstyle,
@@ -2568,6 +2572,7 @@ export default function SimulatePage() {
       passDelivery: passTypeMode,
       scenarioMode,
       slotAnchors: userSlotAnchorsPct,
+      matchFormat: activeMatchFormat,
     });
 
     let lanes = res.value;
@@ -3490,13 +3495,14 @@ export default function SimulatePage() {
       undoStackRef.current = nextUndoStack;
       setUndoStack(nextUndoStack);
 
-      const rawResolved = resolvePassAttempt({
+      const rawResolved = resolvePassAttemptWithTactics({
         userPlayers: activeUserPlayers,
         opponentPlayers,
         fromId,
         toId,
         passType: passMode === "through_ball" ? "throughBall" : "pass",
         squadFormation: squadFormationId,
+        opponentFormation: opponentShape,
         opponentStrength,
         selectedManager: playstyle,
         playstyle,
@@ -3506,7 +3512,8 @@ export default function SimulatePage() {
         stepIndex: sequenceHistory.length,
         scenarioMode,
         slotAnchors: userSlotAnchorsPct,
-      }).value;
+        matchFormat: activeMatchFormat,
+      });
 
       const pFromPre = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];
       const pToCheck = activeUserPlayers.find((p) => p.id === toId) || activeUserPlayers[0];
@@ -3526,7 +3533,10 @@ export default function SimulatePage() {
           : {
               ...rawResolved,
               evaluation: calibratedPassEval,
-              success: rawResolved.roll < calibratedPassEval.successProbability,
+              success: resolvePassOutcomeFromProbability(
+                calibratedPassEval.successProbability,
+                rawResolved.roll
+              ),
             };
 
       const pFrom = activeUserPlayers.find((p) => p.id === fromId) || activeUserPlayers[0];

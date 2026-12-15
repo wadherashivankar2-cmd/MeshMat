@@ -520,6 +520,132 @@ def compute_squad_tactical_fits(
 
 # --- 2. Graph-Weighted Markov Pass Matrix + Softmax Probability ---
 
+
+def _extract_attr_score(player: Dict[str, Any], keys: Tuple[str, ...], default: float = 70.0) -> float:
+    attrs = player.get("attributes") if isinstance(player.get("attributes"), dict) else {}
+    vals: List[float] = []
+    for k in keys:
+        v = player.get(k, attrs.get(k))
+        if isinstance(v, (int, float)) and math.isfinite(float(v)):
+            vals.append(max(1.0, min(100.0, float(v))))
+    if vals:
+        return sum(vals) / len(vals)
+    return default
+
+
+def resolve_tactical_pass_outcome(completion_prob: float, roll: float = 0.5) -> str:
+    """Enforces >50% pass completion guarantee: any pass > 0.50 always completes."""
+    if completion_prob > 0.50:
+        return "completed"
+    return "completed" if roll < completion_prob else "intercepted"
+
+
+def evaluate_tactical_pass_completion(
+    passer: Dict[str, Any],
+    receiver: Dict[str, Any],
+    opponents: List[Dict[str, Any]],
+    playstyle: str = "possession",
+    opponent_formation: str = "4_4_2",
+    squad_formation: str = "4-3-3",
+    opponent_playstyle: str = "",
+    tempo: str = "normal",
+    pass_risk: str = "balanced",
+    pass_mode: str = "pass",
+) -> float:
+    """Multi-factor pass completion probability in [0.05, 0.99]."""
+    hx = float(passer.get("x", 40.0))
+    hy = float(passer.get("y", 50.0))
+    rx = float(receiver.get("x", 55.0))
+    ry = float(receiver.get("y", 50.0))
+    dx = rx - hx
+    dy = ry - hy
+    dist = math.sqrt(dx * dx + dy * dy)
+
+    # Base distance curve: short open passes start ~0.86, long balls ~0.62
+    prob = 0.89 - min(0.36, max(0.0, (dist - 12.0) * 0.0065))
+    if pass_mode == "through_ball":
+        prob -= 0.14
+
+    # 1. Passer attributes (Passing, Vision, Composure, Technique)
+    passer_skill = _extract_attr_score(passer, ("passing", "vision", "composure", "technique"), 70.0)
+    prob += ((passer_skill - 70.0) / 100.0) * 0.16
+
+    # 2. Receiver attributes (First Touch / Ball Control, Positioning / Off-Ball)
+    recv_skill = _extract_attr_score(
+        receiver, ("firstTouch", "ballControl", "offBallMovement", "positioning"), 70.0
+    )
+    prob += ((recv_skill - 70.0) / 100.0) * 0.11
+
+    # 3. Team formation & shape
+    form_l = (squad_formation or "4-3-3").lower()
+    if any(k in form_l for k in ("4-3-3", "4-2-3-1", "3-5-2")):
+        prob += 0.02
+    elif "5-4-1" in form_l:
+        prob -= 0.015
+
+    # 4. Opposition formation & defensive lane coverage
+    opp_l = (opponent_formation or "4_4_2").lower().replace("-", "_")
+    if "5_4_1" in opp_l or "5_3_2" in opp_l:
+        prob -= 0.03
+    elif "4_4_2" in opp_l:
+        prob -= 0.015
+    elif "4_3_3" in opp_l:
+        prob -= 0.01
+
+    corridor_defenders = 0
+    intercept_sum = 0.0
+    seg_len = max(dist, 1e-4)
+    for opp in opponents:
+        if str(opp.get("position", "")).upper() == "GK":
+            continue
+        ox = float(opp.get("x", 50.0))
+        oy = float(opp.get("y", 50.0))
+        proj = ((ox - hx) * dx + (oy - hy) * dy) / (seg_len * seg_len)
+        if 0.08 <= proj <= 0.92:
+            near_x = hx + proj * dx
+            near_y = hy + proj * dy
+            opp_dist = math.sqrt((ox - near_x) ** 2 + (oy - near_y) ** 2)
+            if opp_dist <= 6.5:
+                corridor_defenders += 1
+                intercept_sum += _extract_attr_score(opp, ("interceptions", "marking", "tackling"), 68.0)
+
+    if corridor_defenders > 0:
+        avg_int = intercept_sum / corridor_defenders
+        prob -= corridor_defenders * (0.075 + max(0.0, avg_int - 60.0) * 0.0018)
+
+    # 5. Team & opposition playstyles
+    style_l = (playstyle or "possession").lower()
+    if style_l in ("tiki_taka", "possession") and dist <= 28.0:
+        prob += 0.035
+    elif style_l == "gegenpressing" and dist > 35.0:
+        prob -= 0.015
+
+    opp_style_l = (opponent_playstyle or "").lower()
+    passer_pos = str(passer.get("position", "")).upper()
+    if ("high_press" in opp_style_l or "gegenpress" in opp_style_l) and passer_pos in (
+        "GK", "CB", "LCB", "RCB", "LB", "RB", "DM", "CDM"
+    ):
+        prob -= 0.035
+    if "low_block" in opp_style_l and rx >= 66.0 and abs(ry - 50.0) <= 22.0:
+        prob -= 0.045
+
+    # 6. Tempo
+    tempo_l = (tempo or "normal").lower()
+    if tempo_l == "controlled":
+        prob += 0.025
+    elif tempo_l == "high":
+        prob -= 0.04 if (dist > 28.0 or corridor_defenders > 0) else 0.02
+
+    # 7. Pass Risk
+    risk_l = (pass_risk or "balanced").lower()
+    if risk_l == "safe":
+        prob += 0.045
+    elif risk_l == "high":
+        prob -= 0.08 if (dist > 26.0 or corridor_defenders > 0) else 0.05
+
+    return max(0.05, min(0.99, round(prob, 4)))
+
+
 def compute_markov_pass_matrix(
     players: List[Dict[str, Any]],
     ball_holder_idx: int,
@@ -637,6 +763,17 @@ def compute_markov_pass_matrix(
             "targetPlayer": receiver,
             "logit": float(z),
             "synergy": calibrated_synergy,
+            "completionProbability": int(
+                round(
+                    evaluate_tactical_pass_completion(
+                        passer=holder,
+                        receiver=receiver,
+                        opponents=opponents,
+                        playstyle=playstyle,
+                    )
+                    * 100
+                )
+            ),
             "reason": reason,
         })
 
@@ -1866,6 +2003,19 @@ def compute_interactive_pass_step(
         opponent_formation=opponent_formation,
     )
 
+    p_from = next((p for p in u_players if p.get("id") == safe_from), u_players[0])
+    p_to = next((p for p in u_players if p.get("id") == safe_to), u_players[0])
+
+    pass_completion_prob = evaluate_tactical_pass_completion(
+        passer=p_from,
+        receiver=p_to,
+        opponents=o_players,
+        playstyle=playstyle,
+        opponent_formation=opponent_formation,
+        pass_mode=pass_mode,
+    )
+    pass_outcome = resolve_tactical_pass_outcome(pass_completion_prob)
+
     # 5b. Compute Net xT Gain for the executed pass step itself
     from_pos = {"x": float(p_from.get("x", 20.0)), "y": float(p_from.get("y", 50.0))}
     to_pos = {"x": float(ball_pos.get("x", 30.0)), "y": float(ball_pos.get("y", 50.0))}
@@ -1875,8 +2025,6 @@ def compute_interactive_pass_step(
     presser_name = o_players[presser_idx].get("name", "Defender")
     presser_num = o_players[presser_idx].get("number", 4)
     cover_name = o_players[cover_idx].get("name", "Cover")
-    p_from = next((p for p in u_players if p.get("id") == safe_from), u_players[0])
-    p_to = next((p for p in u_players if p.get("id") == safe_to), u_players[0])
 
     xt_sign = "+" if executed_xt["netXtGain"] >= 0 else ""
     xt_summary = f"[{xt_sign}{executed_xt['netXtGain']} xT]"
@@ -1900,6 +2048,8 @@ def compute_interactive_pass_step(
         "fromPlayerId": safe_from,
         "toPlayerId": safe_to,
         "passMode": pass_mode,
+        "passCompletionPct": int(round(pass_completion_prob * 100)),
+        "passOutcome": pass_outcome,
         "ballPos": ball_pos,
         "ballHolderId": safe_to,
         "userPlayers": u_players,

@@ -4,7 +4,9 @@ import {
   evaluateSimulateShot,
 } from "@/lib/engine";
 import {
+  calibrateTacticalPassProbability,
   resolvePassAttemptWithTactics,
+  resolvePassOutcomeFromProbability,
   resolveShotAttemptWithConversion,
 } from "./tactical-sim";
 import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
@@ -130,5 +132,88 @@ describe("Tactical Factors & Realistic Shot Conversion", () => {
       });
       expect(res.outcome).toBe("goal");
     }
+  });
+
+  it("guarantees >50% passes always complete and shifts monotonically across tactical factors", () => {
+    expect(resolvePassOutcomeFromProbability(0.51, 0.99)).toBe(true);
+    expect(resolvePassOutcomeFromProbability(0.85, 0.98)).toBe(true);
+    expect(resolvePassOutcomeFromProbability(0.45, 0.85)).toBe(false);
+    expect(resolvePassOutcomeFromProbability(0.45, 0.25)).toBe(true);
+
+    const { userPlayers, opponentPlayers } = toPitchPlayers();
+    for (let seed = 1; seed <= 25; seed++) {
+      const res = resolvePassAttemptWithTactics({
+        userPlayers,
+        opponentPlayers,
+        fromId: "ply_06",
+        toId: "ply_08",
+        passType: "pass",
+        squadFormation: "4-3-3",
+        opponentFormation: "4_4_2",
+        opponentStrength: "Average",
+        selectedManager: "Pep Guardiola",
+        playstyle: "possession",
+        passRisk: "safe",
+        tempo: "controlled",
+        playSeed: seed,
+        stepIndex: 0,
+      });
+      expect(res.evaluation.successProbability).toBeGreaterThan(0.5);
+      expect(res.success).toBe(true);
+    }
+
+    const passerBase = { position: "CM", x: 40, y: 50, strengths: [] as string[], weaknesses: [] as string[] };
+    const recvBase = { position: "AM", x: 58, y: 50, strengths: [] as string[], weaknesses: [] as string[] };
+    const elitePasserProb = calibrateTacticalPassProbability({
+      baseProbability: 0.72,
+      passer: { ...passerBase, strengths: ["Playmaker", "Vision", "Composure"] },
+      receiver: recvBase,
+      opponents: [],
+    });
+    const weakPasserProb = calibrateTacticalPassProbability({
+      baseProbability: 0.72,
+      passer: { ...passerBase, weaknesses: ["Poor passing", "Low composure"] },
+      receiver: recvBase,
+      opponents: [],
+    });
+    expect(elitePasserProb).toBeGreaterThan(weakPasserProb);
+
+    const ctrlTempo = calibrateTacticalPassProbability({
+      baseProbability: 0.72,
+      passer: passerBase,
+      receiver: recvBase,
+      opponents: [],
+      tempo: "controlled",
+    });
+    const highTempo = calibrateTacticalPassProbability({
+      baseProbability: 0.72,
+      passer: passerBase,
+      receiver: recvBase,
+      opponents: [],
+      tempo: "high",
+    });
+    expect(ctrlTempo).toBeGreaterThan(highTempo);
+
+    const openProb = calibrateTacticalPassProbability({
+      baseProbability: 0.75,
+      passer: passerBase,
+      receiver: recvBase,
+      opponents: [],
+      squadFormation: "4-3-3",
+      playstyle: "tiki_taka",
+    });
+    const screenedProb = calibrateTacticalPassProbability({
+      baseProbability: 0.52,
+      passer: passerBase,
+      receiver: recvBase,
+      opponents: [
+        { position: "DM", x: 49, y: 50, strengths: ["Interceptions"] },
+        { position: "CB", x: 53, y: 50, strengths: ["Interceptions"] },
+      ],
+      opponentFormation: "5_4_1",
+      passRisk: "high",
+    });
+    expect(openProb).toBeGreaterThan(0.7);
+    expect(screenedProb).toBeLessThan(0.5);
   });
 });
