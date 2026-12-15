@@ -21,25 +21,34 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
   const [code, setCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [shakeTick, setShakeTick] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !displayName.trim()) {
-      setError(t["joinTeam.errorEmpty"] || "Please enter the team code and your name.");
+    const normalized = code.trim().toUpperCase();
+    if (!normalized || !displayName.trim()) {
+      setCodeError(t["joinTeam.errorEmpty"] || "Please enter the team code and your name.");
+      setShakeTick((prev) => prev + 1);
       return;
     }
-    setError(null);
+    if (normalized.length < 4) {
+      setCodeError("Code not found — check the 6-character invite code");
+      setShakeTick((prev) => prev + 1);
+      return;
+    }
+    setCodeError(null);
     setLoading(true);
     try {
       onStartLoading?.();
-      await joinTeam(code.trim(), displayName.trim());
+      await joinTeam(normalized, displayName.trim());
       onClose();
       setCode("");
       setDisplayName("");
       router.push("/squad");
     } catch (err: any) {
-      setError(err.message || t["joinTeam.errorInvalid"] || "Invalid team code or join failed.");
+      setCodeError(err.message || t["joinTeam.errorInvalid"] || "Code not found — check the 6-character invite code");
+      setShakeTick((prev) => prev + 1);
     } finally {
       setLoading(false);
     }
@@ -52,25 +61,33 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
       title={t["joinTeam.modalTitle"] || "Join With Team Code"}
       description={t["joinTeam.modalDesc"] || "Enter the 8-character code provided by your team leader."}
     >
-      <form onSubmit={handleSubmit} className="space-y-4 pt-1">
-        {error && (
-          <div className="p-3 text-sm rounded-lg border border-bad/30 bg-bad/10 text-bad">
-            {error}
-          </div>
-        )}
-
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
         <div>
           <label className="block text-sm font-bold text-foreground mb-1.5">
             {t["joinTeam.teamCodeLabel"] || "Team Code"}
           </label>
-          <input
-            type="text"
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder={t["joinTeam.teamCodePlaceholder"] || "e.g. FC7K-9PQ2 or DEMO"}
-            className="w-full h-12 px-3.5 text-base font-mono tracking-wider uppercase rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20"
-          />
+          <div key={shakeTick} className={codeError ? "animate-error-shake" : ""}>
+            <input
+              type="text"
+              aria-invalid={codeError ? "true" : "false"}
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase());
+                if (codeError) setCodeError(null);
+              }}
+              placeholder={t["joinTeam.teamCodePlaceholder"] || "e.g. FC7K-9PQ2 or DEMO"}
+              className={`w-full h-12 px-3.5 text-base font-mono tracking-wider uppercase rounded-xl border bg-surface-2 text-foreground focus:outline-none focus:ring-2 ${
+                codeError
+                  ? "border-bad focus:border-bad focus:ring-bad/30"
+                  : "border-white/15 focus:border-amber-400/80 focus:ring-amber-400/20"
+              }`}
+            />
+          </div>
+          {codeError && (
+            <p role="alert" className="mt-1.5 text-sm text-bad font-medium">
+              {codeError}
+            </p>
+          )}
         </div>
 
         <div>

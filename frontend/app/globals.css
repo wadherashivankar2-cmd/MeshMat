@@ -333,3 +333,16 @@ button:not(:disabled)[class*="from-emerald-500"]:active {
   max-width: 46ch;
   text-wrap: balance;
 }
+
+@keyframes meshmat-error-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-7px); }
+  36% { transform: translateX(6px); }
+  54% { transform: translateX(-5px); }
+  72% { transform: translateX(4px); }
+  90% { transform: translateX(-2px); }
+}
+
+.animate-error-shake {
+  animation: meshmat-error-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}

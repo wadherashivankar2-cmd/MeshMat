@@ -100,7 +100,8 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
   // Inline Join with Code state
   const [joinCode, setJoinCode] = useState("");
   const [joinLoading, setJoinLoading] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [shakeTick, setShakeTick] = useState(0);
 
   // Auto-redirect logged-in users with an active 30-Day or 2-Hour token + team directly to /squad
   const [redirecting, setRedirecting] = useState(false);
@@ -193,18 +194,25 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
   const handleInlineJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = joinCode.trim().toUpperCase();
-    if (code.length < 4) {
-      setJoinError("Code must be at least 4 characters");
+    if (!code) {
+      setCodeError("Enter your 4–8 character invite code");
+      setShakeTick((t) => t + 1);
+      return;
+    }
+    if (code.length < 4 || !/^[A-Z0-9-]+$/.test(code)) {
+      setCodeError("Code not found — check the 4–8 character invite code");
+      setShakeTick((t) => t + 1);
       return;
     }
     setJoinLoading(true);
-    setJoinError(null);
+    setCodeError(null);
     try {
       await joinTeam(code, "Player");
       triggerBlueprintReveal();
       router.push("/squad");
     } catch (err: any) {
-      setJoinError(err?.message || "Invalid team code");
+      setCodeError(err?.message || "Code not found — check the 6-character invite code");
+      setShakeTick((t) => t + 1);
     } finally {
       setJoinLoading(false);
     }
@@ -392,29 +400,44 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
             </div>
 
             {/* Join with Code: centered row with uppercase monospace input and Join button */}
-            <form onSubmit={handleInlineJoin} className="w-full max-w-md flex items-center justify-center gap-2">
-              <input
-                type="text"
-                aria-label="Team join code"
-                maxLength={8}
-                placeholder="4-8 char code"
-                value={joinCode}
-                onChange={(e) => {
-                  setJoinCode(e.target.value.toUpperCase());
-                  setJoinError(null);
-                }}
-                className="h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-control bg-surface border border-border text-foreground placeholder:text-muted font-mono font-bold text-sm uppercase tracking-wider focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/40"
-              />
-              <button
-                type="submit"
-                disabled={joinLoading || joinCode.trim().length < 4}
-                className={`min-h-[44px] h-11 px-5 rounded-control border text-sm font-bold transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0 touch-manipulation ${joinCode.trim().length >= 4
-                  ? "bg-primary-subtle border-primary text-primary hover:bg-primary/20"
-                  : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
-                  }`}
+            <form onSubmit={handleInlineJoin} className="w-full max-w-md flex flex-col items-center gap-1.5">
+              <div
+                key={shakeTick}
+                className={`w-full flex items-center justify-center gap-2 ${codeError ? "animate-error-shake" : ""}`}
               >
-                <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
-              </button>
+                <input
+                  type="text"
+                  aria-label="Team join code"
+                  aria-invalid={codeError ? "true" : "false"}
+                  maxLength={8}
+                  placeholder="4-8 char code"
+                  value={joinCode}
+                  onChange={(e) => {
+                    setJoinCode(e.target.value.toUpperCase());
+                    if (codeError) setCodeError(null);
+                  }}
+                  className={`h-11 flex-1 min-w-0 sm:flex-none sm:w-52 px-4 rounded-control bg-surface border text-foreground placeholder:text-muted font-mono font-bold text-sm uppercase tracking-wider focus:outline-none focus:ring-2 ${
+                    codeError
+                      ? "border-bad focus:border-bad focus:ring-bad/40"
+                      : "border-border focus:border-primary focus:ring-primary/40"
+                  }`}
+                />
+                <button
+                  type="submit"
+                  disabled={joinLoading}
+                  className={`min-h-[44px] h-11 px-5 rounded-control border text-sm font-bold transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0 touch-manipulation ${joinCode.trim().length >= 4
+                    ? "bg-primary-subtle border-primary text-primary hover:bg-primary/20"
+                    : "bg-surface-2 border-border text-foreground hover:bg-surface-hover hover:border-primary/70"
+                    }`}
+                >
+                  <span>{joinLoading ? (t["home.joining"] || "Joining...") : (t["home.joinBtn"] || "Join")}</span>
+                </button>
+              </div>
+              {codeError && (
+                <p role="alert" className="text-sm text-bad font-medium text-center">
+                  {codeError}
+                </p>
+              )}
             </form>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <p className="text-sm text-muted copy-clamp">Codes work on this device.</p>
@@ -436,9 +459,6 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 </Link>
               )}
             </div>
-            {joinError && (
-              <p className="text-sm text-bad font-medium">{joinError}</p>
-            )}
           </div>
         </motion.section>
 
