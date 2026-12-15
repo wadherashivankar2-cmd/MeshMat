@@ -50,8 +50,7 @@ import { Button } from "@/components/ui/button";
 import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { TacticalLoader } from "@/components/tactical-loader";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, UserPlus, Play, Users, Trash2, Layers, ArrowDownToLine, RotateCcw, Printer, Wand2, MessageSquare, MessageCircle, Download } from "lucide-react";
-import { downloadSquadReceipt } from "@/lib/receipt";
+import { AlertCircle, RefreshCw, UserPlus, Users, Trash2, Layers, ArrowDownToLine, RotateCcw, Wand2, MessageSquare, MessageCircle } from "lucide-react";
 import { exportLineupCardPng, type LineupCardPlayer } from "@/lib/lineup-card-export";
 import {
   buildWhatsAppLineupShareUrl,
@@ -165,70 +164,91 @@ function mapPlayersToSlotsByPosition(
 
 function SquadGooeyMoreMenu({
   onSeedXi,
-  onPrintSquad,
+  onDownloadCard,
 }: {
   onSeedXi: () => void;
-  onPrintSquad: () => void;
+  onDownloadCard: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
-  return (
-    <div data-testid="squad-more-actions-pill" className="relative inline-flex items-center">
-      <div
-        style={{
-          transition: "all 380ms cubic-bezier(0.34, 1.56, 0.64, 1)",
-        }}
-        className="inline-flex items-center rounded-full bg-surface-2 border border-border p-1 shadow-xs"
-      >
-        <button
-          type="button"
-          data-testid="squad-more-actions-btn"
-          aria-expanded={open}
-          aria-label="More squad actions"
-          onClick={() => setOpen((v) => !v)}
-          className="min-h-[44px] min-w-[44px] px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-sm font-extrabold text-foreground hover:bg-surface-3 touch-manipulation transition-transform duration-300 cursor-pointer"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-        </button>
+  const items = [
+    {
+      key: "seed",
+      label: "Seed XI",
+      testId: "squad-seed-xi-btn",
+      onClick: () => {
+        onSeedXi();
+        setOpen(false);
+      },
+      scatterTransform: open
+        ? "translate3d(-12px, -18px, 0) rotate(-3deg) scale(1)"
+        : "translate3d(24px, 0px, 0) rotate(0deg) scale(0.75)",
+      delay: open ? "0ms" : "40ms",
+    },
+    {
+      key: "download",
+      label: "Download Card",
+      testId: "squad-download-card-btn",
+      onClick: () => {
+        onDownloadCard();
+        setOpen(false);
+      },
+      scatterTransform: open
+        ? "translate3d(-22px, 18px, 0) rotate(2deg) scale(1)"
+        : "translate3d(24px, 0px, 0) rotate(0deg) scale(0.75)",
+      delay: open ? "55ms" : "0ms",
+    },
+  ];
 
-        <div
-          style={{
-            maxWidth: open ? "280px" : "0px",
-            opacity: open ? 1 : 0,
-            transform: open ? "translateX(0) scale(1)" : "translateX(-8px) scale(0.9)",
-            transition:
-              "max-width 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1)",
-          }}
-          className="overflow-hidden flex items-center"
-        >
-          <div className="flex items-center gap-1.5 pl-1.5 pr-1 whitespace-nowrap">
-            <button
-              type="button"
-              data-testid="squad-seed-xi-btn"
-              onClick={() => {
-                onSeedXi();
-                setOpen(false);
-              }}
-              className="min-h-[44px] px-3 rounded-full bg-surface hover:bg-surface-3 border border-border text-sm font-semibold text-foreground touch-manipulation cursor-pointer"
-            >
-              Seed XI
-            </button>
-            <button
-              type="button"
-              data-testid="squad-print-btn"
-              onClick={() => {
-                onPrintSquad();
-                setOpen(false);
-              }}
-              className="min-h-[44px] px-3 rounded-full bg-surface hover:bg-surface-3 border border-border text-sm font-semibold text-foreground touch-manipulation cursor-pointer"
-            >
-              Print Squad
-            </button>
-          </div>
-        </div>
+  return (
+    <div className="relative inline-flex items-center justify-end">
+      {/* Left-Scattering Floating Action Pills */}
+      <div
+        aria-hidden={!open}
+        className={`absolute right-full mr-2 top-1/2 -translate-y-1/2 z-40 flex flex-col items-end gap-2 ${
+          open ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+      >
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            data-testid={item.testId}
+            tabIndex={open ? 0 : -1}
+            onClick={item.onClick}
+            style={{
+              opacity: open ? 1 : 0,
+              transform: item.scatterTransform,
+              transition: `transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) ${item.delay}, opacity 220ms ease ${item.delay}`,
+            }}
+            className="min-h-[44px] px-4 rounded-full bg-surface border border-border shadow-xl text-sm font-semibold text-foreground hover:bg-surface-2 whitespace-nowrap touch-manipulation"
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
+
+      {/* Anchored 3-Dot Trigger Pill */}
+      <button
+        type="button"
+        data-testid="squad-more-actions-btn"
+        aria-expanded={open}
+        aria-label="More squad actions"
+        onClick={() => setOpen((v) => !v)}
+        className="min-h-[44px] min-w-[44px] px-3 rounded-full bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-300"
+      >
+        <span
+          className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-300 ${
+            open ? "-translate-x-0.5" : ""
+          }`}
+        />
+        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+        <span
+          className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-300 ${
+            open ? "translate-x-0.5" : ""
+          }`}
+        />
+      </button>
     </div>
   );
 }
@@ -356,6 +376,8 @@ export default function SquadPage() {
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, AvailabilityStatus>>({});
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [recentlySaved, setRecentlySaved] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Formation and pitch coordinates state
@@ -434,47 +456,9 @@ export default function SquadPage() {
       if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
       if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
       if (unavailableToastTimerRef.current) clearTimeout(unavailableToastTimerRef.current);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
     };
   }, []);
-
-  const handlePrintSquad = async () => {
-    const assignedIds = new Set(Object.values(pitchAssignments).map((p) => p.id));
-    const starters = placedSlots
-      .filter((slot) => Boolean(pitchAssignments[slot.id]))
-      .map((slot) => {
-        const p = pitchAssignments[slot.id];
-        return {
-          slotLabel: slot.label,
-          number: p.number,
-          name: p.name,
-          x: slot.x,
-          y: slot.y,
-          isCaptain: p.leadershipRole === "captain",
-          isViceCaptain: p.leadershipRole === "vice_captain",
-        };
-      });
-    const bench = roster
-      .filter((p) => !assignedIds.has(p.id))
-      .map((p) => ({
-        number: p.number,
-        name: p.name,
-        position: p.position,
-      }));
-
-    if (starters.length === 0 && bench.length === 0) {
-      if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
-      setPrintToast("Squad is empty — add players to print.");
-      printToastTimerRef.current = setTimeout(() => setPrintToast(null), 4000);
-      return;
-    }
-
-    await downloadSquadReceipt({
-      teamName: session?.team?.name || "MeshMat FC",
-      formationName,
-      starters,
-      bench,
-    });
-  };
 
   const [exportingCard, setExportingCard] = useState(false);
   const [matchdayShared, setMatchdayShared] = useState(false);
@@ -728,6 +712,11 @@ export default function SquadPage() {
           teamId: tId,
           formation: fName || fId,
           slotAssignments,
+        })
+        .then(() => {
+          setRecentlySaved(true);
+          if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+          savedTimerRef.current = setTimeout(() => setRecentlySaved(false), 2500);
         })
         .catch(() => { })
         .finally(() => {
@@ -1728,10 +1717,9 @@ export default function SquadPage() {
           <Link
             href="/simulate"
             data-testid="squad-simulate-btn"
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-control bg-amber-500/20 hover:bg-amber-500/30 border-2 border-amber-400 text-amber-950 dark:text-amber-100 font-extrabold text-sm shadow-[0_0_16px_rgba(245,158,11,0.28)] touch-manipulation transition-all"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-control bg-[#050505] text-white border-2 border-amber-400 hover:border-blue-500 text-sm font-extrabold tracking-tight shadow-sm touch-manipulation transition-colors duration-200"
           >
-            <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}</span>
+            {t["squad.simulatePlay"] || t.btnSimulatePlay || "Simulate Play"}
           </Link>
 
           <Button
@@ -1757,16 +1745,6 @@ export default function SquadPage() {
             <span>Know Your Team</span>
           </button>
 
-          {hasActiveTeam && squadWhatsAppHref && Object.keys(pitchAssignments).length >= formatCfg.playerCount && !matchdayShared && (
-            <span
-              data-testid="squad-lineup-ready-cue"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control bg-surface-2/80 border border-primary/40 text-sm font-semibold text-foreground"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-              <span>Lineup Ready — Share to WhatsApp</span>
-            </span>
-          )}
-
           {hasActiveTeam && squadWhatsAppHref && (
             <a
               href={squadWhatsAppHref}
@@ -1783,29 +1761,28 @@ export default function SquadPage() {
             </a>
           )}
 
-          <button
-            type="button"
-            data-testid="squad-export-card-btn"
-            aria-label="Download Card"
-            title="Download 1080×1350 matchday lineup PNG"
-            disabled={exportingCard}
-            onClick={() => void handleExportLineupCard()}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 px-3 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground text-sm font-bold transition-colors touch-manipulation cursor-pointer disabled:opacity-50"
-          >
-            <Download className="w-4 h-4 shrink-0" />
-            <span>{exportingCard ? "Exporting..." : "Download Card"}</span>
-          </button>
-
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Sync team roster"
-            onClick={() => fetchSquadData(currentTeamId)}
-            className="gap-1 text-sm text-muted hover:text-foreground min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2 border-transparent hover:bg-transparent"
-            title="Sync team roster & layout"
+            aria-label="Save squad changes to cloud"
+            onClick={() =>
+              persistSquadLayout(
+                currentTeamId,
+                formationId,
+                formationName,
+                placedSlots,
+                pitchAssignments,
+                roster,
+                matchFormat
+              )
+            }
+            className="gap-1.5 text-sm font-semibold text-foreground min-h-[44px] min-w-[44px] px-2.5 border-transparent hover:bg-surface-2 touch-manipulation"
+            title="Save squad changes to cloud"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Sync</span>
+            <RefreshCw className={cn("w-3.5 h-3.5", syncing && "animate-spin")} />
+            <span className="hidden sm:inline">
+              {syncing ? "Saving..." : recentlySaved ? "Saved" : "Save"}
+            </span>
           </Button>
         </div>
       </div>
@@ -1853,19 +1830,6 @@ export default function SquadPage() {
               midfield={ov.mid}
               defense={ov.def}
             />
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase text-muted font-bold">Formation Fit</span>
-              <span
-                className={cn(
-                  "px-2 py-0.5 rounded-control font-black text-xs tabular-metric",
-                  ov.formationFitPct >= 90
-                    ? "bg-surface-2 border border-primary/40 text-primary"
-                    : "bg-surface-2 border border-warn/40 text-warn"
-                )}
-              >
-                {ov.formationFitPct}%
-              </span>
-            </div>
             <div
               data-testid="squad-headcount-pill"
               className="px-3 py-1 rounded-control border bg-surface-2 text-foreground border-border text-sm font-bold tabular-metric inline-flex items-center gap-2"
@@ -2055,7 +2019,7 @@ export default function SquadPage() {
                 <div className="flex items-center justify-end">
                   <SquadGooeyMoreMenu
                     onSeedXi={handleAutoBuild}
-                    onPrintSquad={() => void handlePrintSquad()}
+                    onDownloadCard={() => void handleExportLineupCard()}
                   />
                 </div>
               )}
@@ -2090,18 +2054,6 @@ export default function SquadPage() {
                 <ArrowDownToLine className="w-3.5 h-3.5 text-warn" />
                 <span>{t["squad.benchAll"] || "Bench All"}</span>
               </button>
-
-              {!hasSeededOnce && (
-                <button
-                  type="button"
-                  data-testid="print-squad-btn"
-                  onClick={() => void handlePrintSquad()}
-                  className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <Printer className="w-3.5 h-3.5 text-primary" />
-                  <span>{t["squad.printSquad"] || "Print squad"}</span>
-                </button>
-              )}
             </div>
 
             {formationRecommendation && (
