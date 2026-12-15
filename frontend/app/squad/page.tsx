@@ -341,11 +341,28 @@ export default function SquadPage() {
   const [autoBuildTargets, setAutoBuildTargets] = useState<AutoBuildCursorTarget[]>([]);
   const [autoBuildMessage, setAutoBuildMessage] = useState<string | null>(null);
   const autoBuildMsgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [unavailableToastOpen, setUnavailableToastOpen] = useState(false);
+  const unavailableToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevUnavailableCountRef = useRef(0);
+
+  const triggerUnavailableToast = useCallback(() => {
+    if (unavailableToastTimerRef.current) clearTimeout(unavailableToastTimerRef.current);
+    setUnavailableToastOpen(true);
+    unavailableToastTimerRef.current = setTimeout(() => {
+      setUnavailableToastOpen(false);
+    }, 8000);
+  }, []);
+
+  const dismissUnavailableToast = useCallback(() => {
+    if (unavailableToastTimerRef.current) clearTimeout(unavailableToastTimerRef.current);
+    setUnavailableToastOpen(false);
+  }, []);
 
   useEffect(() => {
     return () => {
       if (printToastTimerRef.current) clearTimeout(printToastTimerRef.current);
       if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
+      if (unavailableToastTimerRef.current) clearTimeout(unavailableToastTimerRef.current);
     };
   }, []);
 
@@ -934,6 +951,9 @@ export default function SquadPage() {
   };
 
   const handleAutoBuildFromBench = () => {
+    if (availabilityCounts.out > 0) {
+      triggerUnavailableToast();
+    }
     const placedById = new Map<string, PlayerRosterItem>();
     roster.forEach((p) => placedById.set(p.id, p));
     Object.values(pitchAssignments).forEach((p) => {
@@ -1073,6 +1093,9 @@ export default function SquadPage() {
   };
 
   const handleAutoBuild = () => {
+    if (availabilityCounts.out > 0) {
+      triggerUnavailableToast();
+    }
     const { filledSlotIds, addedBenchCount } = handleSeedXI();
     if (filledSlotIds.length === 0 && addedBenchCount === 0) {
       setAutoBuildMessage("Squad is already full.");
@@ -1179,6 +1202,15 @@ export default function SquadPage() {
     }
     return { playing, sub, out };
   }, [availabilityRoster, getEffectiveAvailability]);
+
+  useEffect(() => {
+    if (availabilityCounts.out > 0 && availabilityCounts.out !== prevUnavailableCountRef.current) {
+      triggerUnavailableToast();
+    } else if (availabilityCounts.out === 0) {
+      dismissUnavailableToast();
+    }
+    prevUnavailableCountRef.current = availabilityCounts.out;
+  }, [availabilityCounts.out, triggerUnavailableToast, dismissUnavailableToast]);
 
   const handleCyclePlayerAvailability = useCallback(
     async (playerId: string, currentStatus: AvailabilityStatus) => {
@@ -1986,19 +2018,6 @@ export default function SquadPage() {
                 </p>
               )}
 
-              {availabilityCounts.out > 0 && (
-                <div
-                  role="status"
-                  data-testid="squad-unavailable-notice"
-                  className="px-3 py-2 rounded-control bg-surface-2 border border-border text-foreground text-sm font-medium"
-                >
-                  {availabilityCounts.out}{" "}
-                  {availabilityCounts.out === 1
-                    ? "player is unavailable and excluded from Auto-Build"
-                    : "players are unavailable and excluded from Auto-Build"}
-                </div>
-              )}
-
               <button
                 type="button"
                 onClick={handleBenchAll}
@@ -2207,6 +2226,31 @@ export default function SquadPage() {
           >
             <RotateCcw className="w-3 h-3" />
             <span>Undo</span>
+          </button>
+        </div>
+      )}
+      {/* 8-Second Blue Auto-Dismiss Toast for Unavailable Players */}
+      {unavailableToastOpen && availabilityCounts.out > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="squad-unavailable-notice"
+          className="fixed top-16 right-4 z-40 max-w-sm rounded-xl bg-blue-700 text-white border border-blue-400/60 shadow-xl px-4 py-3 flex items-center justify-between gap-3"
+        >
+          <span className="text-sm font-semibold text-white">
+            {availabilityCounts.out}{" "}
+            {availabilityCounts.out === 1
+              ? "player is unavailable and excluded from Auto-Build"
+              : "players are unavailable and excluded from Auto-Build"}
+          </span>
+          <button
+            type="button"
+            data-testid="squad-unavailable-dismiss-btn"
+            aria-label="Dismiss notification"
+            onClick={dismissUnavailableToast}
+            className="min-h-[44px] min-w-[44px] rounded-lg inline-flex items-center justify-center text-white hover:bg-blue-800 text-sm font-bold transition-colors touch-manipulation cursor-pointer shrink-0"
+          >
+            ×
           </button>
         </div>
       )}

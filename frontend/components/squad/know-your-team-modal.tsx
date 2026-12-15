@@ -437,7 +437,12 @@ export function KnowYourTeamModal({
                 ? "none"
                 : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-          className="flex flex-nowrap items-center justify-start md:justify-center gap-3 overflow-x-auto px-2 py-2 w-full max-w-6xl my-auto"
+          className={cn(
+            "flex flex-nowrap items-center gap-3 overflow-x-auto px-2 py-2 w-full max-w-[1360px] my-auto",
+            activeLine.entries.length >= 5
+              ? "justify-start xl:justify-center"
+              : "justify-start md:justify-center"
+          )}
         >
           {activeLine.entries.map((entry) => {
             const cardKey = `${entry.slot.id}-${entry.player.id}`;
@@ -462,7 +467,10 @@ export function KnowYourTeamModal({
                   transformStyle: "preserve-3d",
                 }}
                 className={cn(
-                  "group relative shrink-0 rounded-[24px] p-[2.5px] bg-white/15 focus-within:ring-2 focus-within:ring-yellow-300 transition-[box-shadow,transform] duration-200 ease-out w-[196px] sm:w-[204px] lg:w-[214px] h-[344px]"
+                  "group relative shrink-0 rounded-[24px] p-[2.5px] bg-white/15 focus-within:ring-2 focus-within:ring-yellow-300 transition-[box-shadow,transform] duration-200 ease-out",
+                  activeLine.entries.length === 1
+                    ? "w-[280px] sm:w-[320px] h-[420px] sm:h-[440px]"
+                    : "w-[228px] sm:w-[238px] lg:w-[248px] h-[396px] sm:h-[416px]"
                 )}
               >
                 {/* Cursor-Proximity Golden-Yellow Glowing Border Layer */}
@@ -507,7 +515,7 @@ export function KnowYourTeamModal({
                         borderColor: theme.ringBorder,
                       }}
                       className={cn(
-                        "absolute inset-0 rounded-[21.5px] border p-3.5 sm:p-4 flex flex-col justify-between overflow-hidden [backface-visibility:hidden]",
+                        "absolute inset-0 rounded-[21.5px] border p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden [backface-visibility:hidden]",
                         isFlipped ? "pointer-events-none" : "pointer-events-auto"
                       )}
                     >
@@ -523,14 +531,14 @@ export function KnowYourTeamModal({
                       />
 
                       {/* Top Portrait Band */}
-                      <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-start gap-1">
-                        <div className="flex flex-col items-start gap-1">
+                      <div className="relative z-10 flex items-start justify-between gap-1">
+                        <div className="flex flex-col items-start gap-1 shrink-0">
                           <span
                             style={{
                               backgroundColor: theme.badgeBg,
                               borderColor: theme.ringBorder,
                             }}
-                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold whitespace-nowrap"
+                            className="px-1.5 py-0.5 rounded-badge border text-white text-sm font-mono font-bold whitespace-nowrap"
                           >
                             {entry.displaySlotLabel}
                           </span>
@@ -539,7 +547,7 @@ export function KnowYourTeamModal({
                               backgroundColor: theme.badgeBg,
                               borderColor: theme.ringBorder,
                             }}
-                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
+                            className="px-1.5 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
                           >
                             #{entry.player.number}
                           </span>
@@ -547,7 +555,7 @@ export function KnowYourTeamModal({
 
                         <div
                           style={{ borderColor: theme.ringBorder }}
-                          className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
+                          className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 bg-[#0B1324] overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
                         >
                           {!isGeneratedAvatarUrl(entry.player.avatarUrl) ? (
                             <img
@@ -558,19 +566,19 @@ export function KnowYourTeamModal({
                           ) : (
                             <InitialsAvatar
                               name={entry.player.name}
-                              size={80}
+                              size={112}
                               className="w-full h-full"
                             />
                           )}
                         </div>
 
-                        <div className="flex flex-col items-end gap-1">
+                        <div className="flex flex-col items-end gap-1 shrink-0">
                           <span
                             style={{
                               backgroundColor: theme.badgeBg,
                               borderColor: theme.ringBorder,
                             }}
-                            className="px-2 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
+                            className="px-1.5 py-0.5 rounded-badge border text-white text-sm font-mono font-bold tabular-nums whitespace-nowrap"
                           >
                             OVR {entry.overall}
                           </span>
