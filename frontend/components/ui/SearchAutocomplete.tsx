@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DissolveSearchInput } from "@/components/ui/dissolve-search-input";
 
 export type SearchCategoryChip =
   | "Skill"
@@ -82,6 +83,7 @@ export function SearchAutocomplete<T = unknown>({
 
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [searchCompleted, setSearchCompleted] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -147,10 +149,17 @@ export function SearchAutocomplete<T = unknown>({
     if (value === undefined) {
       setInternalValue(next);
     }
+    if (next === "") {
+      onDebouncedChange?.("");
+      setSearchCompleted(false);
+    } else {
+      setSearchCompleted(false);
+    }
     onValueChange?.(next);
   };
 
   const commitSelection = (option: SearchAutocompleteOption<T>) => {
+    setSearchCompleted(true);
     onSelect(option);
     setIsOpen(false);
     setActiveIndex(-1);
@@ -212,10 +221,10 @@ export function SearchAutocomplete<T = unknown>({
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <div className="relative flex items-center">
         <Search
-          className="w-4 h-4 text-muted pointer-events-none absolute left-3.5"
+          className="w-4 h-4 text-muted pointer-events-none absolute left-3.5 z-10"
           aria-hidden="true"
         />
-        <input
+        <DissolveSearchInput
           ref={inputRef}
           id={inputId}
           type="text"
@@ -227,35 +236,26 @@ export function SearchAutocomplete<T = unknown>({
           aria-activedescendant={activeOptionId}
           data-testid={testId}
           value={query}
-          onFocus={() => setIsOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (!isOpen) setIsOpen(true);
+          searchCompleted={searchCompleted}
+          onValueChange={(next) => {
+            setQuery(next);
+            if (next === "") {
+              setIsOpen(false);
+              setActiveIndex(-1);
+            } else if (!isOpen) {
+              setIsOpen(true);
+            }
           }}
+          onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           autoComplete="off"
+          ghostOffsetClassName="left-10"
           className={cn(
-            "w-full h-11 pl-10 pr-10 rounded-control bg-surface-2 border border-border text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/70",
+            "pl-10 rounded-control bg-surface-2 border border-border text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-inner placeholder:text-muted/70",
             inputClassName
           )}
         />
-        {query && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => {
-              setQuery("");
-              onDebouncedChange?.("");
-              setIsOpen(false);
-              setActiveIndex(-1);
-              inputRef.current?.focus();
-            }}
-            className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-foreground cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        )}
       </div>
 
       {hasVisibleDropdown && (

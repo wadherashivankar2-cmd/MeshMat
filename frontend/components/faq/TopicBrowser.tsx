@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAppStore } from "@/lib/app-store";
+import { DissolveSearchInput } from "@/components/ui/dissolve-search-input";
 import type { FaqGroup } from "@/lib/faq/types";
 import { loadFilledTopicEntries, loadTopicEntries } from "@/lib/faq/topics/loader";
 import {
@@ -374,24 +375,26 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
         </label>
         <div className="relative">
           <Search
-            className="w-4 h-4 text-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none z-10"
             aria-hidden="true"
           />
-          <input
+          <DissolveSearchInput
             id={searchId}
             type="search"
             data-testid="faq-topics-search"
             value={searchInput}
             maxLength={MAX_SEARCH_QUERY_CHARS}
-            onChange={(e) => {
-              setSearchInput(e.target.value.slice(0, MAX_SEARCH_QUERY_CHARS));
+            searchCompleted={Boolean(openSearchResultId)}
+            onValueChange={(next) => {
+              setSearchInput(next.slice(0, MAX_SEARCH_QUERY_CHARS));
               setOpenSearchResultId(null);
             }}
             placeholder={
               t["faq.topics.searchPlaceholder"] ||
               "Search topics or keywords (e.g. header, pass)..."
             }
-            className="w-full min-h-[44px] ps-9 pe-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            ghostOffsetClassName="start-9"
+            className="ps-9 py-2 rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </div>
       </div>

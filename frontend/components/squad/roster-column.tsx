@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { PlayerRosterItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DissolveSearchInput } from "@/components/ui/dissolve-search-input";
 import { UserPlus, Search, GripVertical, Check, AlertTriangle, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -97,13 +98,15 @@ export function RosterColumn({
 
         {/* Search Input */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none z-10" />
+          <DissolveSearchInput
             type="text"
+            aria-label="Search squad players"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onValueChange={setSearch}
             placeholder="Search name, #, or position..."
-            className="w-full h-8 pl-8 pr-3 text-sm rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
+            ghostOffsetClassName="left-8"
+            className="pl-8 rounded-control border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary placeholder:text-muted/60"
           />
         </div>
 

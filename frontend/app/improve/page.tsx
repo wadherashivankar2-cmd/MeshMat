@@ -11,6 +11,7 @@ import { DrillAnimator } from "@/components/improve/drill-animator";
 import { PositionFaq } from "@/components/faq/PositionFaq";
 import { Button } from "@/components/ui/button";
 import { CardListSkeleton } from "@/components/ui/skeleton";
+import { DissolveSearchInput } from "@/components/ui/dissolve-search-input";
 import {
   SearchAutocomplete,
   type SearchAutocompleteOption,
@@ -490,15 +491,17 @@ export default function ImprovePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="search"
-              aria-label="Filter logged weaknesses"
-              data-testid="logged-weakness-search"
-              value={weaknessSearch}
-              onChange={(e) => setWeaknessSearch(e.target.value)}
-              placeholder="Filter weaknesses..."
-              className="h-11 sm:h-9 px-3 rounded-control bg-surface-2 border border-border text-sm text-foreground placeholder:text-muted w-full sm:w-44"
-            />
+            <div className="w-full sm:w-56">
+              <DissolveSearchInput
+                type="search"
+                aria-label="Filter logged weaknesses"
+                data-testid="logged-weakness-search"
+                value={weaknessSearch}
+                onValueChange={setWeaknessSearch}
+                placeholder="Filter weaknesses..."
+                className="px-3 rounded-control bg-surface-2 border border-border text-foreground placeholder:text-muted"
+              />
+            </div>
             <select
               aria-label="Filter by player"
               data-testid="logged-weakness-player-filter"
