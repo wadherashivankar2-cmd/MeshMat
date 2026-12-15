@@ -163,6 +163,100 @@ function mapPlayersToSlotsByPosition(
   return result;
 }
 
+function TeamRatingGooeyReveal({
+  overall,
+  attack,
+  midfield,
+  defense,
+}: {
+  overall: number;
+  attack: number;
+  midfield: number;
+  defense: number;
+}) {
+  const [pinnedOpen, setPinnedOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const isOpen = pinnedOpen || hovered || focused;
+
+  const breakdown = [
+    { label: "OVR", value: overall, tid: undefined },
+    { label: "ATT", value: attack, tid: "squad-ovr-att" },
+    { label: "MID", value: midfield, tid: "squad-ovr-mid" },
+    { label: "DEF", value: defense, tid: "squad-ovr-def" },
+  ];
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
+      className="relative inline-flex items-center"
+    >
+      <div className="inline-flex items-center rounded-full bg-surface-2 border border-border shadow-xs p-1 transition-all duration-300">
+        <button
+          type="button"
+          data-testid="squad-team-rating-pill"
+          aria-expanded={isOpen}
+          onClick={() => setPinnedOpen((v) => !v)}
+          className="min-h-[44px] px-3 rounded-full inline-flex items-center gap-2 text-sm font-bold text-foreground hover:bg-surface-hover touch-manipulation transition-colors cursor-pointer"
+        >
+          <span>Team Rating</span>
+          <span
+            data-testid="squad-team-ovr"
+            className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-sm font-extrabold tabular-nums"
+          >
+            {overall}
+          </span>
+          <span
+            aria-hidden="true"
+            style={{
+              transform: isOpen ? "rotate(45deg) scale(1.06)" : "rotate(0deg) scale(1)",
+              transition: "transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            }}
+            className="w-6 h-6 rounded-full bg-surface border border-border inline-flex items-center justify-center text-sm font-extrabold text-foreground"
+          >
+            +
+          </span>
+        </button>
+
+        <div
+          data-testid="squad-ovr-bar"
+          aria-hidden={!isOpen}
+          style={{
+            maxWidth: isOpen ? "380px" : "0px",
+            opacity: isOpen ? 1 : 0,
+            transform: isOpen ? "translateX(0) scale(1)" : "translateX(-10px) scale(0.92)",
+            transition:
+              "max-width 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+          }}
+          className="overflow-hidden flex items-center"
+        >
+          <div className="flex items-center gap-1.5 pl-1.5 pr-1 whitespace-nowrap">
+            {breakdown.map((item, idx) => (
+              <span
+                key={item.label}
+                data-testid={item.tid}
+                style={{
+                  transitionDelay: isOpen ? `${idx * 35}ms` : "0ms",
+                }}
+                className="px-2.5 py-1 rounded-full bg-surface border border-border text-sm font-bold text-foreground tabular-nums transition-all duration-300"
+              >
+                {item.label} {item.value}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SquadPage() {
   const router = useRouter();
   const { session, hydrated: authHydrated, teams } = useAuth();
@@ -1652,27 +1746,14 @@ export default function SquadPage() {
         return (
           <div
             data-testid="squad-overview-panel"
-            className="w-full shrink-0 py-2 border-b border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums"
+            className="w-full shrink-0 py-2 border-b border-border/60 flex flex-wrap items-center justify-between gap-3 text-sm font-mono tabular-nums"
           >
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase text-muted font-bold">Team OVR</span>
-              <span data-testid="squad-team-ovr" className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-black">
-                {ov.teamOverall}
-              </span>
-            </div>
-            <div data-testid="squad-ovr-bar" className="flex items-center gap-3">
-              {[
-                { label: "GK", val: ov.gk, cls: "text-warn", tid: "squad-ovr-gk" },
-                { label: "DEF", val: ov.def, cls: "text-accent", tid: "squad-ovr-def" },
-                { label: "MID", val: ov.mid, cls: "text-primary", tid: "squad-ovr-mid" },
-                { label: "ATT", val: ov.att, cls: "text-bad", tid: "squad-ovr-att" },
-              ].map((line) => (
-                <div key={line.label} className="flex items-center gap-1">
-                  <span className="text-muted text-xs">{line.label}</span>
-                  <span data-testid={line.tid} className={cn("font-black text-xs", line.cls)}>{line.val}</span>
-                </div>
-              ))}
-            </div>
+            <TeamRatingGooeyReveal
+              overall={ov.teamOverall}
+              attack={ov.att}
+              midfield={ov.mid}
+              defense={ov.def}
+            />
             <div className="flex items-center gap-2">
               <span className="text-xs uppercase text-muted font-bold">Formation Fit</span>
               <span
