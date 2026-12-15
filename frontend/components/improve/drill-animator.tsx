@@ -213,7 +213,7 @@ export function DrillAnimator({
               </button>
 
               {/* Speed Toggle: 0.5x Slow-Mo / 1x Live */}
-              <div className="flex items-center p-0.5 rounded-xl bg-surface-2 border border-white/10 text-xs">
+              <div className="flex items-center p-0.5 rounded-xl bg-surface-2 border border-border text-xs">
                 <button
                   type="button"
                   onClick={() => setSpeed(0.5)}
@@ -253,7 +253,7 @@ export function DrillAnimator({
                       "min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-7 sm:h-7 rounded-control text-sm font-mono font-bold transition-all flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                       currentStepIdx === idx
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md font-black scale-105"
-                        : "border-white/10 text-muted bg-surface-2 hover:text-foreground"
+                        : "border-border text-muted bg-surface-2 hover:text-foreground"
                     )}
                   >
                     {idx + 1}

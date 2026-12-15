@@ -83,7 +83,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border);
     border-radius: var(--radius-card);
     transition: all 200ms ease-out;
   }
@@ -92,7 +92,11 @@
     transform: translateY(-2px);
     border-color: rgba(251, 191, 36, 0.75);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 28px -4px rgba(251, 191, 36, 0.22);
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: var(--surface-hover);
+  }
+
+  [data-theme="light"] .floating-surface {
+    box-shadow: var(--card-shadow);
   }
 }
 

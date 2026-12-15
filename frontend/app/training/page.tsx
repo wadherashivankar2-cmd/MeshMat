@@ -757,7 +757,7 @@ export default function TrainingPage() {
                     required
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary font-mono"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
@@ -767,7 +767,7 @@ export default function TrainingPage() {
                     required
                     value={formTime}
                     onChange={(e) => setFormTime(e.target.value)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary font-mono"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
               </div>
@@ -779,7 +779,7 @@ export default function TrainingPage() {
                   placeholder="e.g. Counter-Press Triggers & Half-Space Overloads"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -791,7 +791,7 @@ export default function TrainingPage() {
                   placeholder="e.g. Counter-press in 6 seconds; Rest defense shape"
                   value={formFocus}
                   onChange={(e) => setFormFocus(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -804,7 +804,7 @@ export default function TrainingPage() {
                     max={180}
                     value={formDuration}
                     onChange={(e) => setFormDuration(Number(e.target.value) || 45)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary font-mono"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
@@ -813,7 +813,7 @@ export default function TrainingPage() {
                     aria-label="Target Player or Group"
                     value={formTargetGroup}
                     onChange={(e) => setFormTargetGroup(e.target.value)}
-                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                    className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                   >
                     {targetGroupOptions.map((opt) => (
                       <option key={opt} value={opt}>
@@ -831,7 +831,7 @@ export default function TrainingPage() {
                   placeholder="e.g. Scan shoulder early; Receive on back foot; Punch pass into half-space"
                   value={formStepCues}
                   onChange={(e) => setFormStepCues(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -842,7 +842,7 @@ export default function TrainingPage() {
                   placeholder="Key tactical reminders or equipment setup"
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -874,7 +874,7 @@ export default function TrainingPage() {
             ) : todayList.length === 0 ? (
               <div
                 data-testid="training-empty-today"
-                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
+                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-border space-y-3"
               >
                 <Calendar className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">{t["training.noSessionsToday"] || "No sessions scheduled for today."}</p>
@@ -963,7 +963,7 @@ export default function TrainingPage() {
             ) : upcomingList.length === 0 ? (
               <div
                 data-testid="training-empty-upcoming"
-                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
+                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-border space-y-3"
               >
                 <Calendar className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">{t["training.noUpcomingSessions"] || "No upcoming sessions scheduled."}</p>
@@ -1053,7 +1053,7 @@ export default function TrainingPage() {
             ) : completedList.length === 0 ? (
               <div
                 data-testid="training-empty-completed"
-                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-white/10 space-y-3"
+                className="p-8 sm:p-12 text-center rounded-3xl bg-surface border border-dashed border-border space-y-3"
               >
                 <CheckCircle2 className="w-8 h-8 text-muted mx-auto" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">{t["training.noCompletedSessions"] || "No completed sessions logged yet."}</p>
@@ -1138,7 +1138,7 @@ export default function TrainingPage() {
             tabIndex={-1}
             className="w-full max-w-lg p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-5 focus:outline-none"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h3 className="text-base font-black text-foreground">
                   Record Attendance
@@ -1214,7 +1214,7 @@ export default function TrainingPage() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-white/10 flex items-center justify-end gap-2.5">
+            <div className="pt-2 border-t border-border flex items-center justify-end gap-2.5">
               <Button
                 variant="ghost"
                 size="sm"
@@ -1252,7 +1252,7 @@ export default function TrainingPage() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-4 focus:outline-none"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-base font-black text-foreground">Edit Training Drill</h3>
               <button
                 type="button"
@@ -1272,7 +1272,7 @@ export default function TrainingPage() {
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground focus:outline-none focus:border-primary"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1284,7 +1284,7 @@ export default function TrainingPage() {
                     required
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground font-mono"
                   />
                 </div>
                 <div>
@@ -1294,7 +1294,7 @@ export default function TrainingPage() {
                     required
                     value={editTime}
                     onChange={(e) => setEditTime(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground font-mono"
                   />
                 </div>
                 <div>
@@ -1306,7 +1306,7 @@ export default function TrainingPage() {
                     required
                     value={editDuration}
                     onChange={(e) => setEditDuration(Number(e.target.value) || 45)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground font-mono"
                   />
                 </div>
               </div>
@@ -1317,7 +1317,7 @@ export default function TrainingPage() {
                   aria-label="Edit target player or group"
                   value={editTargetGroup}
                   onChange={(e) => setEditTargetGroup(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground"
                 >
                   {targetGroupOptions.map((opt) => (
                     <option key={opt} value={opt}>
@@ -1334,7 +1334,7 @@ export default function TrainingPage() {
                   required
                   value={editFocus}
                   onChange={(e) => setEditFocus(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground"
                 />
               </div>
 
@@ -1344,7 +1344,7 @@ export default function TrainingPage() {
                   rows={3}
                   value={editStepCues}
                   onChange={(e) => setEditStepCues(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground"
                 />
               </div>
 
@@ -1354,11 +1354,11 @@ export default function TrainingPage() {
                   rows={2}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-white/10 text-sm text-foreground"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-surface-2 border border-border text-sm text-foreground"
                 />
               </div>
 
-              <div className="pt-2 border-t border-white/10 flex items-center justify-end gap-2">
+              <div className="pt-2 border-t border-border flex items-center justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setEditingSession(null)}>
                   Cancel
                 </Button>

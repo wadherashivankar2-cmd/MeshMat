@@ -845,17 +845,19 @@ export default function SquadPage() {
     Object.values(pitchAssignments).forEach((p) => {
       if (p) placedById.set(p.id, p);
     });
-    const availablePool = Array.from(placedById.values());
+    const allPool = Array.from(placedById.values());
+    const availablePool = allPool.filter((p) => getEffectiveAvailability(p) !== "out");
     const { nextAssignments, newlyAssignedSlotIds } = buildOptimalXIFromRoster(
       placedSlots,
       availablePool,
-      pitchAssignments
+      pitchAssignments,
+      availabilityMap
     );
     if (newlyAssignedSlotIds.length === 0) {
       setAutoBuildMessage(
         Object.keys(pitchAssignments).length >= formatCfg.playerCount
           ? `Starting ${formatCfg.label} lineup is already full.`
-          : "No bench players available to assign."
+          : "No available bench players to assign."
       );
       if (autoBuildMsgTimerRef.current) clearTimeout(autoBuildMsgTimerRef.current);
       autoBuildMsgTimerRef.current = setTimeout(() => setAutoBuildMessage(null), 3200);
@@ -863,10 +865,15 @@ export default function SquadPage() {
     }
 
     const assignedIds = new Set(Object.values(nextAssignments).map((p) => p.id));
-    const nextRoster = availablePool.map((p) => ({
-      ...p,
-      status: (assignedIds.has(p.id) ? "starter" : "bench") as PlayerStatus,
-    }));
+    const nextRoster = allPool.map((p) => {
+      if (assignedIds.has(p.id)) {
+        return { ...p, status: "starter" as PlayerStatus };
+      }
+      if (getEffectiveAvailability(p) === "out") {
+        return { ...p, status: (p.status === "starter" ? "reserve" : p.status) as PlayerStatus };
+      }
+      return { ...p, status: "bench" as PlayerStatus };
+    });
 
     setRoster(nextRoster);
     setPitchAssignments(nextAssignments);
@@ -905,12 +912,16 @@ export default function SquadPage() {
       if (p) byId.set(p.id, p);
     });
     const allPlayers = Array.from(byId.values());
-    const { nextAssignments } = buildOptimalXIFromRoster(newSlots, allPlayers, {});
+    const eligiblePlayers = allPlayers.filter((p) => getEffectiveAvailability(p) !== "out");
+    const { nextAssignments } = buildOptimalXIFromRoster(newSlots, eligiblePlayers, {}, availabilityMap);
     const assignedIds = new Set(Object.values(nextAssignments).map((p) => p.id));
-    const nextRoster = allPlayers.map((p) => ({
-      ...p,
-      status: (assignedIds.has(p.id) ? "starter" : "bench") as PlayerStatus,
-    }));
+    const nextRoster = allPlayers.map((p) => {
+      if (assignedIds.has(p.id)) return { ...p, status: "starter" as PlayerStatus };
+      if (getEffectiveAvailability(p) === "out") {
+        return { ...p, status: (p.status === "starter" ? "reserve" : p.status) as PlayerStatus };
+      }
+      return { ...p, status: "bench" as PlayerStatus };
+    });
 
     setFormationId(f.id);
     setFormationName(f.name);
@@ -943,15 +954,19 @@ export default function SquadPage() {
       if (p) byId.set(p.id, p);
     });
     const allPlayers = Array.from(byId.values());
+    const eligiblePlayers = allPlayers.filter((p) => getEffectiveAvailability(p) !== "out");
     const { nextAssignments } =
-      allPlayers.length > 0
-        ? buildOptimalXIFromRoster(newSlots, allPlayers, {})
+      eligiblePlayers.length > 0
+        ? buildOptimalXIFromRoster(newSlots, eligiblePlayers, {}, availabilityMap)
         : { nextAssignments: {} as Record<string, PlayerRosterItem> };
     const assignedIds = new Set(Object.values(nextAssignments).map((p) => p.id));
-    const nextRoster = allPlayers.map((p) => ({
-      ...p,
-      status: (assignedIds.has(p.id) ? "starter" : "bench") as PlayerStatus,
-    }));
+    const nextRoster = allPlayers.map((p) => {
+      if (assignedIds.has(p.id)) return { ...p, status: "starter" as PlayerStatus };
+      if (getEffectiveAvailability(p) === "out") {
+        return { ...p, status: (p.status === "starter" ? "reserve" : p.status) as PlayerStatus };
+      }
+      return { ...p, status: "bench" as PlayerStatus };
+    });
 
     setMatchFormatState(nextFmt);
     setStoreMatchFormat(nextFmt);
@@ -1629,132 +1644,6 @@ export default function SquadPage() {
         </div>
       ) : null}
 
-      {/* TACTILE DRAGGABLE ARMBAND DOCK (Captain C & Vice-Captain VC) */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-border/60">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-amber-400" />
-          <span className="text-xs font-black uppercase tracking-wider text-foreground">
-            Leadership Armband Dock
-          </span>
-          <span className="text-xs text-muted hidden md:inline font-medium">
-            Drag C or VC to assign
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {/* Captain (Gold C) Token */}
-          <button
-            type="button"
-            onClick={() => setActiveArmbandRole((prev) => (prev === "captain" ? null : "captain"))}
-            className={cn(
-              "group min-h-[44px] flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-pointer transition-all select-none shadow-md",
-              "bg-gradient-to-r from-amber-500/20 via-yellow-500/10 to-amber-600/20 border-amber-400/50 hover:border-amber-300 hover:scale-105",
-              activeArmbandRole === "captain" ? "ring-2 ring-amber-400 border-amber-300 bg-amber-400/30 scale-105" : ""
-            )}
-            title="Tap to select, then tap a fielded player"
-          >
-            <div className="relative shrink-0">
-              {currentCaptain ? (
-                !isGeneratedAvatarUrl(currentCaptain.avatarUrl) ? (
-                  <img
-                    src={currentCaptain.avatarUrl}
-                    alt={currentCaptain.name}
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-full object-cover object-top border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
-                  />
-                ) : (
-                  <InitialsAvatar
-                    name={currentCaptain.name}
-                    size={32}
-                    className="w-8 h-8 rounded-full border-2 border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
-                  />
-                )
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-600 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.8)] border border-amber-200">
-                  C
-                </div>
-              )}
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center border border-amber-200 ring-1 ring-slate-950">
-                C
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-black uppercase tracking-wider text-warn leading-tight">
-                {t["squad.captain"] || "Captain"}
-              </span>
-              <span className="text-sm font-bold text-foreground max-w-[120px] truncate leading-tight">
-                {currentCaptain ? currentCaptain.name : "Unassigned"}
-              </span>
-            </div>
-          </button>
-
-          {/* Vice-Captain (Silver VC) Token */}
-          <button
-            type="button"
-            onClick={() => setActiveArmbandRole((prev) => (prev === "vice_captain" ? null : "vice_captain"))}
-            className={cn(
-              "group min-h-[44px] flex items-center gap-2 px-2.5 py-1 rounded-xl border cursor-pointer transition-all select-none shadow-md",
-              "bg-gradient-to-r from-slate-300/15 via-slate-400/10 to-slate-200/15 border-slate-300/40 hover:border-white hover:scale-105",
-              activeArmbandRole === "vice_captain" ? "ring-2 ring-slate-200 border-white bg-slate-300/30 scale-105" : ""
-            )}
-            title="Tap to select, then tap a fielded player"
-          >
-            <div className="relative shrink-0">
-              {currentViceCaptain ? (
-                !isGeneratedAvatarUrl(currentViceCaptain.avatarUrl) ? (
-                  <img
-                    src={currentViceCaptain.avatarUrl}
-                    alt={currentViceCaptain.name}
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-full object-cover object-top border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
-                  />
-                ) : (
-                  <InitialsAvatar
-                    name={currentViceCaptain.name}
-                    size={32}
-                    className="w-8 h-8 rounded-full border-2 border-white ring-2 ring-slate-200/80 shadow-[0_0_12px_rgba(226,232,240,0.7)]"
-                  />
-                )
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-400 text-slate-950 font-black text-xs flex items-center justify-center shadow-[0_0_12px_rgba(226,232,240,0.8)] border border-white">
-                  VC
-                </div>
-              )}
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white text-slate-950 font-black text-xs flex items-center justify-center border border-white ring-1 ring-slate-950">
-                VC
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-black uppercase tracking-wider text-muted leading-tight">
-                {t["squad.viceCaptain"] || "Vice-Captain"}
-              </span>
-              <span className="text-sm font-bold text-foreground max-w-[120px] truncate leading-tight">
-                {currentViceCaptain ? currentViceCaptain.name : "Unassigned"}
-              </span>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* Tap-to-Assign Armband Active Indicator */}
-      {activeArmbandRole && (
-        <div className="shrink-0 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-foreground text-sm font-bold flex items-center justify-between gap-2">
-          <span>
-            Tap player to assign{" "}
-            <strong>{activeArmbandRole === "captain" ? "Captain (C)" : "Vice-Captain (VC)"}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveArmbandRole(null)}
-            className="text-sm font-bold text-muted hover:text-foreground min-h-[44px] sm:min-h-0 px-2 py-1 transition-colors touch-manipulation cursor-pointer"
-          >
-            Cancel
-          </button>
-        </div>
-      )}
-
       {/* Compact Squad Overview Strip */}
       {(() => {
         const ov = computeSquadOverview(placedSlots, pitchAssignments);
@@ -2016,6 +1905,19 @@ export default function SquadPage() {
                 </p>
               )}
 
+              {availabilityCounts.out > 0 && (
+                <div
+                  role="status"
+                  data-testid="squad-unavailable-notice"
+                  className="px-3 py-2 rounded-control bg-surface-2 border border-border text-foreground text-sm font-medium"
+                >
+                  {availabilityCounts.out}{" "}
+                  {availabilityCounts.out === 1
+                    ? "player is unavailable and excluded from Auto-Build"
+                    : "players are unavailable and excluded from Auto-Build"}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleBenchAll}
@@ -2213,7 +2115,7 @@ export default function SquadPage() {
         <div
           role="status"
           data-testid="squad-undo-toast"
-          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-surface border border-border shadow-2xl backdrop-blur-xl text-sm text-foreground transition-all duration-150"
         >
           <span className="font-medium">{undoSnapshot.message}</span>
           <button
@@ -2232,7 +2134,7 @@ export default function SquadPage() {
         <div
           role="status"
           data-testid="print-squad-toast"
-          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-2xl backdrop-blur-xl text-xs text-white transition-all duration-150"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-surface border border-border shadow-2xl backdrop-blur-xl text-sm text-foreground transition-all duration-150"
         >
           <span className="font-medium">{printToast}</span>
         </div>

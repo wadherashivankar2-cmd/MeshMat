@@ -176,7 +176,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
 
         {/* Last item: Others: browse more topics */}
         {othersEntry && (
-          <div className="pt-1 border-t border-white/10">
+          <div className="pt-1 border-t border-border">
             <div className="rounded-xl bg-surface-2 border border-primary/25 overflow-hidden">
               <button
                 type="button"
@@ -208,7 +208,7 @@ export function PositionFaq({ position, teamId = "team_demo" }: PositionFaqProps
                   role="region"
                   aria-labelledby={othersBtnId}
                   data-testid="faq-others-panel"
-                  className="p-3.5 border-t border-white/10 transition-[opacity,transform] duration-150 opacity-100 translate-y-0 motion-reduce:transition-none"
+                  className="p-3.5 border-t border-border transition-[opacity,transform] duration-150 opacity-100 translate-y-0 motion-reduce:transition-none"
                 >
                   {othersMode === "browser" ? (
                     <TopicBrowserErrorBoundary

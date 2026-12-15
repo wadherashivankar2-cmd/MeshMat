@@ -23,7 +23,6 @@ import { useAppStore } from "@/lib/app-store";
 import { useSlowRequestSince } from "@/lib/api";
 import { SettingsModal } from "@/components/settings-modal";
 import { JoinTeamModal } from "@/components/modals/join-team-modal";
-import { ThemeSwitcher } from "@/components/theme-switcher";
 import dynamic from "next/dynamic";
 import { LanguageSelector } from "@/components/language-selector";
 
@@ -333,11 +332,6 @@ export function AppShell({ children }: AppShellProps) {
                 </div>
 
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-bold text-muted">{t["settings.theme"] || "Theme"}</span>
-                    <ThemeSwitcher />
-                  </div>
-
                   <div className="space-y-1">
                     <span className="text-xs font-bold text-muted">{t["settings.language"] || "Language"}</span>
                     <LanguageSelector value={language} onChange={setLanguage} />
@@ -413,11 +407,8 @@ export function AppShell({ children }: AppShellProps) {
 
             {/* Right Controls: Mobile Menu (< 640px) + Desktop Controls (>= 640px) + Light-switch Cord */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Desktop Controls (>= 640px): Theme toggle, Enter Team / active team badge, Settings gear */}
+              {/* Desktop Controls (>= 640px): Enter Team / active team badge, Settings gear */}
               <div className="hidden sm:flex items-center gap-2 shrink-0">
-                {/* Theme toggle */}
-                <ThemeSwitcher />
-
                 {/* Active team badge: only on workspace routes when a team exists */}
                 {hasTeam && !isHome && (
                   <Button

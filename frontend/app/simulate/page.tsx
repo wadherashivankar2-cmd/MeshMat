@@ -629,7 +629,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
     <div
       data-testid={stacked ? "ratings-strip-panel" : "ratings-strip"}
       className={cn(
-        "w-full shrink-0 rounded-inner bg-surface/85 border border-white/10 text-xs font-mono tabular-metric",
+        "w-full shrink-0 rounded-inner bg-surface/85 border border-border text-xs font-mono tabular-metric",
         stacked ? "p-2 flex flex-col gap-1.5" : "mb-1 px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-1"
       )}
     >

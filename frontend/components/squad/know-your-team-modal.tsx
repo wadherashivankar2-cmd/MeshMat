@@ -139,6 +139,7 @@ export function KnowYourTeamModal({
     Object.values(cardWrapperRefs.current).forEach((el) => {
       if (!el) return;
       el.style.setProperty("--glow-alpha", "0");
+      el.style.transform = "perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)";
     });
   }, []);
 
@@ -166,6 +167,18 @@ export function KnowYourTeamModal({
           el.style.setProperty("--glow-x", `${glow.localX}px`);
           el.style.setProperty("--glow-y", `${glow.localY}px`);
           el.style.setProperty("--glow-alpha", String(glow.intensity));
+          if (glow.intensity > 0) {
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const relX = Math.max(-1, Math.min(1, (pt.x - centerX) / Math.max(1, rect.width / 2)));
+            const relY = Math.max(-1, Math.min(1, (pt.y - centerY) / Math.max(1, rect.height / 2)));
+            const rx = -relY * 10 * glow.intensity;
+            const ry = relX * 10 * glow.intensity;
+            const ty = -glow.intensity * 4;
+            el.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(${ty.toFixed(1)}px)`;
+          } else {
+            el.style.transform = "perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)";
+          }
         });
       });
     },
@@ -349,8 +362,6 @@ export function KnowYourTeamModal({
             background: `radial-gradient(ellipse at 50% 48%, ${lineTheme.accentGlow} 0%, rgba(250, 204, 21, 0.14) 44%, rgba(6, 11, 20, 0) 75%)`,
           }}
         />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] sm:w-[540px] sm:h-[540px] rotate-45 border border-yellow-400/15 rounded-inner" />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[580px] h-[580px] sm:w-[720px] sm:h-[720px] rotate-45 border border-emerald-400/12 rounded-inner" />
       </div>
 
       {/* Top Modal Bar */}
@@ -415,7 +426,7 @@ export function KnowYourTeamModal({
           </span>
         </div>
 
-        {/* Tactical Line Cards Grid / Row */}
+        {/* Tactical Line Cards Single Horizontal Row */}
         <div
           key={activeLine.id}
           data-testid={`kyt-line-slide-${activeLine.id}`}
@@ -426,7 +437,7 @@ export function KnowYourTeamModal({
                 ? "none"
                 : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-          className="w-full max-w-7xl flex flex-wrap items-center justify-center gap-4 sm:gap-5 my-auto"
+          className="flex flex-nowrap items-center justify-start md:justify-center gap-3 overflow-x-auto px-2 py-2 w-full max-w-6xl my-auto"
         >
           {activeLine.entries.map((entry) => {
             const cardKey = `${entry.slot.id}-${entry.player.id}`;
@@ -440,15 +451,18 @@ export function KnowYourTeamModal({
                   cardWrapperRefs.current[cardKey] = el;
                 }}
                 data-testid={`kyt-player-card-${entry.slot.id}`}
+                onPointerLeave={(e) => {
+                  const el = e.currentTarget;
+                  el.style.setProperty("--glow-alpha", "0");
+                  el.style.transform = "perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)";
+                }}
                 style={{
                   boxShadow:
                     "0 0 28px rgba(250, 204, 21, calc(var(--glow-alpha, 0) * 0.45)), 0 22px 48px rgba(0, 0, 0, 0.68)",
+                  transformStyle: "preserve-3d",
                 }}
                 className={cn(
-                  "group relative rounded-[24px] p-[2.5px] bg-white/15 focus-within:ring-2 focus-within:ring-yellow-300 transition-shadow duration-200",
-                  activeLine.entries.length === 1
-                    ? "w-[292px] sm:w-[320px] h-[384px] sm:h-[404px]"
-                    : "w-[276px] sm:w-[280px] h-[376px] sm:h-[396px]"
+                  "group relative shrink-0 rounded-[24px] p-[2.5px] bg-white/15 focus-within:ring-2 focus-within:ring-yellow-300 transition-[box-shadow,transform] duration-200 ease-out w-[196px] sm:w-[204px] lg:w-[214px] h-[344px]"
                 )}
               >
                 {/* Cursor-Proximity Golden-Yellow Glowing Border Layer */}

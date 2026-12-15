@@ -1,7 +1,7 @@
 import { deriveAttributes, type AttributeMap } from "@/lib/engine";
 import { FORMATIONS, type Formation, type FormationSlot } from "@/lib/formations";
 import { getFormatConfig, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
-import type { PlayerRosterItem } from "@/lib/api";
+import type { AvailabilityStatus, PlayerRosterItem } from "@/lib/api";
 
 export interface FormationRecommendation {
   formationId: string;
@@ -123,7 +123,8 @@ export function scorePlayerForSlot(player: PlayerRosterItem, slot: FormationSlot
 export function buildOptimalXIFromRoster(
   slots: FormationSlot[],
   availablePlayers: PlayerRosterItem[],
-  existingAssignments: Record<string, PlayerRosterItem> = {}
+  existingAssignments: Record<string, PlayerRosterItem> = {},
+  availabilityMap?: Record<string, AvailabilityStatus>
 ): {
   nextAssignments: Record<string, PlayerRosterItem>;
   newlyAssignedSlotIds: string[];
@@ -136,7 +137,9 @@ export function buildOptimalXIFromRoster(
   );
 
   const emptySlots = slots.filter((s) => !nextAssignments[s.id]);
-  const candidates = availablePlayers.filter((p) => !usedPlayerIds.has(p.id));
+  const candidates = availablePlayers.filter(
+    (p) => !usedPlayerIds.has(p.id) && availabilityMap?.[p.id] !== "out"
+  );
   const newlyAssignedSlotIds: string[] = [];
 
   if (emptySlots.length === 0 || candidates.length === 0) {

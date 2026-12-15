@@ -460,7 +460,7 @@ export function TopicBrowser({ group, position, teamId = "team_demo" }: TopicBro
         ) : (
           <div
             data-testid="faq-topics-empty"
-            className="p-4 rounded-xl bg-surface border border-white/10 text-center space-y-3"
+            className="p-4 rounded-xl bg-surface border border-border text-center space-y-3"
           >
             <p className="text-sm font-bold text-foreground">
               {t["faq.topics.emptyTitle"] || "No matching topics found."}

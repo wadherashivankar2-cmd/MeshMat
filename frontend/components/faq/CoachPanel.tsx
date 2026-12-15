@@ -260,7 +260,7 @@ export function CoachPanel({
           placeholder={
             t["faq.coachPlaceholder"] || "Ask a football question about your position..."
           }
-          className="w-full p-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary resize-y"
+          className="w-full p-3 rounded-xl bg-surface border border-border text-sm text-foreground placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary resize-y"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -316,7 +316,7 @@ export function CoachPanel({
                     return (
                       <div
                         key={item.entry.id}
-                        className="rounded-xl bg-surface border border-white/10 overflow-hidden"
+                        className="rounded-xl bg-surface border border-border overflow-hidden"
                       >
                         <button
                           type="button"
@@ -371,7 +371,7 @@ export function CoachPanel({
         {coachError && (
           <p
             data-testid="faq-coach-error"
-            className="p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-sm font-bold text-red-200"
+            className="p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-sm font-bold text-bad"
           >
             {coachError}
           </p>
@@ -380,13 +380,13 @@ export function CoachPanel({
         {coachReply && (
           <div
             data-testid="faq-coach-response"
-            className="p-3 rounded-xl bg-surface border border-white/10 text-sm text-foreground whitespace-pre-wrap break-words space-y-2"
+            className="p-3 rounded-xl bg-surface border border-border text-sm text-foreground whitespace-pre-wrap break-words space-y-2"
           >
             <p>{coachReply}</p>
             {remainingText && (
               <p
                 data-testid="faq-coach-remaining"
-                className="text-sm font-mono text-muted pt-1 border-t border-white/10"
+                className="text-sm font-mono text-muted pt-1 border-t border-border"
               >
                 {remainingText}
               </p>

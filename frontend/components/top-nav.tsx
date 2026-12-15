@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
-import { ThemeSwitcher } from "./theme-switcher";
 import { DemoRoleSwitcher } from "./demo-role-switcher";
 import { SettingsModal } from "./settings-modal";
 import { Badge } from "./ui/badge";
@@ -89,11 +88,6 @@ export function TopNav() {
                 <DemoRoleSwitcher />
               </div>
             )}
-
-            {/* Quick Theme Switcher */}
-            <div className="hidden xs:block shrink-0">
-              <ThemeSwitcher />
-            </div>
 
             {/* Session Action: Leave vs Enter */}
             {hasActiveSession ? (

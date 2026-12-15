@@ -144,7 +144,7 @@ export function LightSwitchCord({ className }: { className?: string }) {
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
       className={cn(
-        "relative inline-flex items-start justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl border border-white/10 bg-surface-2/80 hover:bg-surface-hover transition-colors cursor-grab active:cursor-grabbing select-none shrink-0 touch-none overflow-visible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "relative inline-flex items-start justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl border border-border bg-surface-2/80 hover:bg-surface-hover transition-colors cursor-grab active:cursor-grabbing select-none shrink-0 touch-none overflow-visible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         className
       )}
     >
