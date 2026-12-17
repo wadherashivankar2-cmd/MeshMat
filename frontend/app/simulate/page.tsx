@@ -107,6 +107,7 @@ import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { LanguageSelector } from "@/components/language-selector";
 import { getStoredLanguage } from "@/lib/languages";
 import { PossessionLostPopup } from "@/components/simulate/PossessionLostPopup";
+import { ShotOutcomeOverlay, type NonGoalShotOutcome } from "@/components/simulate/ShotOutcomeOverlay";
 import { SecondaryLanes } from "@/components/simulate/SecondaryLanes";
 import { computeSecondaryLanesFromContext, type SecondaryLaneOption } from "@/lib/simulate/secondaryLanes";
 import { chooseSimulateFormationId } from "@/lib/simulate/formation";
@@ -1078,6 +1079,27 @@ export default function SimulatePage() {
     chance: number;
   } | null>(null);
   const goalCelebrationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [shotOutcomeOverlay, setShotOutcomeOverlay] = useState<{
+    key: number;
+    outcome: NonGoalShotOutcome;
+    fading: boolean;
+  } | null>(null);
+  const shotOutcomeTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const shotOutcomeSeqRef = useRef(0);
+
+  const clearShotOutcomeOverlay = useCallback(() => {
+    shotOutcomeTimersRef.current.forEach((t) => clearTimeout(t));
+    shotOutcomeTimersRef.current = [];
+    setShotOutcomeOverlay(null);
+  }, []);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      clearShotOutcomeOverlay();
+    }
+  }, [prefersReducedMotion, clearShotOutcomeOverlay]);
+
+  useEffect(() => () => clearShotOutcomeOverlay(), [clearShotOutcomeOverlay]);
   const ballOuterRef = useRef<HTMLDivElement>(null);
   const ballSvgRef = useRef<SVGSVGElement>(null);
   const ballAngleRef = useRef<number>(0);
@@ -1529,7 +1551,8 @@ export default function SimulatePage() {
     setSelectedPathwayId(null);
     setSequenceHistory([]);
     setLostPossessionPopup(null);
-  }, []);
+    clearShotOutcomeOverlay();
+  }, [clearShotOutcomeOverlay]);
 
   const handleNextStep = useCallback(() => {
     clearManualPass();
@@ -1558,6 +1581,7 @@ export default function SimulatePage() {
     goalCelebrationTimersRef.current.forEach((t) => clearTimeout(t));
     goalCelebrationTimersRef.current = [];
     setGoalCelebration(null);
+    clearShotOutcomeOverlay();
     clearManualPass();
     clearRecordedPlay();
     const emptyUndo = clearUndoStack();
@@ -1584,6 +1608,7 @@ export default function SimulatePage() {
       setReplayEmptyMsg("No actions recorded yet. Make a pass or shot first, then click Run This on Play.");
       return;
     }
+    clearShotOutcomeOverlay();
     setLostPossessionPopup(null);
     setReplayEmptyMsg(null);
     setIsPlaying(false);
@@ -1591,7 +1616,7 @@ export default function SimulatePage() {
     setReplayCursor(0);
     setIsReplayMode(true);
     setIsReplayPlaying(true);
-  }, [recordedPlay.steps.length]);
+  }, [recordedPlay.steps.length, clearShotOutcomeOverlay]);
 
   const handleExitReplay = useCallback(() => {
     setIsReplayPlaying(false);
@@ -1676,6 +1701,7 @@ export default function SimulatePage() {
     goalCelebrationTimersRef.current.forEach((t) => clearTimeout(t));
     goalCelebrationTimersRef.current = [];
     setGoalCelebration(null);
+    clearShotOutcomeOverlay();
     if (interceptionRafRef.current !== null) {
       cancelAnimationFrame(interceptionRafRef.current);
       interceptionRafRef.current = null;
@@ -1718,7 +1744,7 @@ export default function SimulatePage() {
     if (!snapshot.recordedPlay?.steps?.length) {
       recordingStartMsRef.current = null;
     }
-  }, [isReplayMode, isPlaying, prefersReducedMotion, persistRecordedPlay]);
+  }, [isReplayMode, isPlaying, prefersReducedMotion, persistRecordedPlay, clearShotOutcomeOverlay]);
 
   const applyDemoPreset = useCallback(async () => {
     const DEMO_SEED = 16;
@@ -2249,6 +2275,7 @@ export default function SimulatePage() {
     setShotResult(null);
     setBlockedDefenderId(null);
     setShotTooltipOpen(false);
+    clearShotOutcomeOverlay();
 
     const res = resolveShotAttemptWithConversion({
       userPlayers: effectiveUserPlayers,
@@ -2316,6 +2343,21 @@ export default function SimulatePage() {
         setGoalCelebration(null);
       }, 2250);
       goalCelebrationTimersRef.current = [fadeTimer, clearTimer];
+    } else if (!prefersReducedMotion) {
+      shotOutcomeSeqRef.current += 1;
+      setShotOutcomeOverlay({
+        key: shotOutcomeSeqRef.current,
+        outcome,
+        fading: false,
+      });
+      const fadeTimer = setTimeout(() => {
+        setShotOutcomeOverlay((prev) => (prev ? { ...prev, fading: true } : null));
+      }, 840);
+      const clearTimer = setTimeout(() => {
+        setShotOutcomeOverlay(null);
+        shotOutcomeTimersRef.current = [];
+      }, 1100);
+      shotOutcomeTimersRef.current = [fadeTimer, clearTimer];
     }
 
     const nextOwnScore = outcome === "goal" ? ownScore + 1 : ownScore;
@@ -2390,6 +2432,8 @@ export default function SimulatePage() {
     ownScore,
     oppScore,
     appendRecordedStep,
+    prefersReducedMotion,
+    clearShotOutcomeOverlay,
   ]);
 
   handleTakeShotRef.current = handleTakeShot;
@@ -3557,6 +3601,7 @@ export default function SimulatePage() {
     ) => {
       if (isReplayMode || !toId || fromId === toId || isPlayEnded) return;
 
+      clearShotOutcomeOverlay();
       setLostPossessionPopup(null);
       const prePassSnapshot = captureUndoSnapshot();
       const nextUndoStack = pushUndoSnapshot(undoStackRef.current, prePassSnapshot);
@@ -3914,6 +3959,7 @@ export default function SimulatePage() {
       prefersReducedMotion,
       appendRecordedStep,
       captureUndoSnapshot,
+      clearShotOutcomeOverlay,
       t,
     ]
   );
@@ -5854,6 +5900,14 @@ export default function SimulatePage() {
                     </span>
                     <span className="opacity-75">({displayShotResult.chance}%)</span>
                   </div>
+                )}
+
+                {!isReplayMode && !prefersReducedMotion && shotOutcomeOverlay && (
+                  <ShotOutcomeOverlay
+                    key={shotOutcomeOverlay.key}
+                    outcome={shotOutcomeOverlay.outcome}
+                    fading={shotOutcomeOverlay.fading}
+                  />
                 )}
 
                 {/* Animated & Draggable Inline SVG Football (22px, at holder's feet, below name label in z-order) */}

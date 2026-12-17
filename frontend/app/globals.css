@@ -422,19 +422,18 @@ button:not(:disabled)[class*="from-emerald-500"]:active {
     opacity: 1;
   }
   72% {
-    transform: translate3d(0, 0, 0) scale(9.5) rotate(160deg);
+    transform: translate3d(0, 0, 0) scale(8.5) rotate(250deg);
     opacity: 1;
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(24) rotate(240deg);
+    transform: translate3d(0, 0, 0) scale(24) rotate(360deg);
     opacity: 1;
   }
 }
 
 @keyframes meshmat-kick-flash {
-  0%, 48% { opacity: 0; }
-  74% { opacity: 1; }
-  100% { opacity: 1; }
+  0%, 64% { opacity: 0; }
+  88%, 100% { opacity: 1; }
 }
 
 @keyframes meshmat-kick-reveal {
@@ -443,13 +442,94 @@ button:not(:disabled)[class*="from-emerald-500"]:active {
 }
 
 .animate-ball-kick {
-  animation: meshmat-ball-kick 460ms cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+  animation: meshmat-ball-kick 850ms cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
 }
 
 .animate-kick-flash {
-  animation: meshmat-kick-flash 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: meshmat-kick-flash 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-kick-reveal {
-  animation: meshmat-kick-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: meshmat-kick-reveal 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes meshmat-shot-save-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(8px);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.98) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes meshmat-shot-save-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes meshmat-shot-miss-shake {
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateX(0);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.04) translateX(-7px);
+  }
+  45% {
+    transform: scale(1.01) translateX(6px);
+  }
+  65% {
+    transform: scale(1) translateX(-4px);
+  }
+  82% {
+    transform: scale(1) translateX(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateX(0);
+  }
+}
+
+@keyframes meshmat-shot-cross-draw {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-shot-save-pop {
+  animation: meshmat-shot-save-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shot-save-ring {
+  animation: meshmat-shot-save-ring 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shot-miss-shake {
+  animation: meshmat-shot-miss-shake 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shot-cross-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: meshmat-shot-cross-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
 }

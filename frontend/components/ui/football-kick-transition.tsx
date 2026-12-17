@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 const KICK_EVENT = "meshmat:kick-transition";
-const KICK_DURATION_MS = 460;
-const REVEAL_DURATION_MS = 220;
+const KICK_DURATION_MS = 850;
+const REVEAL_DURATION_MS = 300;
 
 interface KickEventDetail {
   targetPath: string;
@@ -127,7 +127,7 @@ export function FootballKickTransition() {
         // Safety fallback so blind always reveals even if already on target route
         safetyTimerRef.current = window.setTimeout(() => {
           beginReveal();
-        }, 120);
+        }, 350);
       }, KICK_DURATION_MS);
     };
 

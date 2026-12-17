@@ -170,6 +170,32 @@ function SquadGooeyMoreMenu({
   onDownloadCard: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   const items = [
     {
@@ -180,9 +206,6 @@ function SquadGooeyMoreMenu({
         onSeedXi();
         setOpen(false);
       },
-      scatterTransform: open
-        ? "translate3d(-12px, -18px, 0) rotate(-3deg) scale(1)"
-        : "translate3d(24px, 0px, 0) rotate(0deg) scale(0.75)",
       delay: open ? "0ms" : "40ms",
     },
     {
@@ -193,21 +216,22 @@ function SquadGooeyMoreMenu({
         onDownloadCard();
         setOpen(false);
       },
-      scatterTransform: open
-        ? "translate3d(-22px, 18px, 0) rotate(2deg) scale(1)"
-        : "translate3d(24px, 0px, 0) rotate(0deg) scale(0.75)",
-      delay: open ? "55ms" : "0ms",
+      delay: open ? "45ms" : "0ms",
     },
   ];
 
   return (
-    <div className="relative inline-flex items-center justify-end">
-      {/* Left-Scattering Floating Action Pills */}
+    <div
+      ref={containerRef}
+      className="relative lg:static z-40 inline-flex items-center justify-end"
+    >
+      {/* Floating Action Pills: crisp horizontal row on mobile, stacked clear left of sidebar on desktop */}
       <div
         aria-hidden={!open}
-        className={`absolute right-full mr-2 top-1/2 -translate-y-1/2 z-40 flex flex-col items-end gap-2 ${
+        className={cn(
+          "absolute right-full mr-3 lg:mr-8 top-1/2 -translate-y-1/2 z-50 flex flex-row lg:flex-col items-center lg:items-end gap-2",
           open ? "pointer-events-auto" : "pointer-events-none"
-        }`}
+        )}
       >
         {items.map((item) => (
           <button
@@ -218,10 +242,12 @@ function SquadGooeyMoreMenu({
             onClick={item.onClick}
             style={{
               opacity: open ? 1 : 0,
-              transform: item.scatterTransform,
+              transform: open
+                ? "translate3d(0, 0, 0) scale(1)"
+                : "translate3d(16px, 0, 0) scale(0.9)",
               transition: `transform 220ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}, opacity 170ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}`,
             }}
-            className="min-h-[44px] px-4 rounded-control bg-surface border border-border shadow-xl text-sm font-semibold text-foreground hover:bg-surface-2 whitespace-nowrap touch-manipulation"
+            className="min-h-[44px] px-4 rounded-control bg-surface border border-border shadow-xl text-sm font-semibold text-foreground hover:bg-surface-2 whitespace-nowrap touch-manipulation motion-reduce:transition-none"
           >
             {item.label}
           </button>
@@ -230,12 +256,13 @@ function SquadGooeyMoreMenu({
 
       {/* Anchored 3-Dot Trigger Pill */}
       <button
+        ref={triggerRef}
         type="button"
         data-testid="squad-more-actions-btn"
         aria-expanded={open}
         aria-label="More squad actions"
         onClick={() => setOpen((v) => !v)}
-        className="min-h-[44px] min-w-[44px] px-3 rounded-control bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="min-h-[44px] min-w-[44px] px-3 rounded-control bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
       >
         <span
           className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -1906,7 +1933,7 @@ export default function SquadPage() {
         </div>
 
         {/* Side Panel: 240px wide on desktop */}
-        <aside className="w-full lg:w-[240px] shrink-0 flex flex-col justify-between pt-3 lg:pt-0 lg:pl-4 border-t lg:border-t-0 lg:border-l border-border/60 overflow-y-auto space-y-3">
+        <aside className="relative z-30 w-full lg:w-[240px] shrink-0 flex flex-col justify-between pt-3 lg:pt-0 lg:pl-4 border-t lg:border-t-0 lg:border-l border-border/60 overflow-visible space-y-3">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-border/60">
               <div>
@@ -1999,7 +2026,7 @@ export default function SquadPage() {
             {/* Action Buttons: Seed Squad, Auto-build & Bench All */}
             <div className="space-y-2 pt-1">
               {!hasSeededOnce ? (
-                <div className="flex items-center gap-2">
+                <div className="relative z-40 flex items-center gap-2">
                   <ClickMomentum className="flex-1 min-w-0">
                     <button
                       type="button"
@@ -2022,7 +2049,7 @@ export default function SquadPage() {
                   />
                 </div>
               ) : (
-                <div className="flex items-center justify-end">
+                <div className="relative z-40 flex items-center justify-end">
                   <SquadGooeyMoreMenu
                     onSeedXi={handleAutoBuild}
                     onDownloadCard={() => void handleExportLineupCard()}
