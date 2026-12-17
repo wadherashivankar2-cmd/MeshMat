@@ -4151,8 +4151,8 @@ export default function SimulatePage() {
       const fromId = selectedPasserId || ballHolder?.id;
       const teammates = effectiveUserPlayers.filter((p) => p.id !== fromId);
       const isCompactMobile = isPortrait || rect.width < 640;
-      const hitLogical = isCompactMobile ? 9.5 : 8.5;
-      const hitPx = isCompactMobile ? 34 : 30;
+      const hitLogical = isCompactMobile ? 11 : 8.5;
+      const hitPx = isCompactMobile ? 42 : 30;
 
       // 1. Direct DOM hit-test first: if pointer is directly over a teammate marker/label, resolve to it
       let closestTeammate: SimPlayerCoordinates | null = null;
@@ -4173,7 +4173,7 @@ export default function SimulatePage() {
 
       // 1b. Padded DOM bounding-box hit-test (handles Linux/mobile font metric shifts)
       if (!closestTeammate && typeof document !== "undefined") {
-        const PADDING_PX = 18;
+        const PADDING_PX = isCompactMobile ? 22 : 18;
         const markers = pitchRef.current.querySelectorAll('[data-testid^="user-player-"]');
         let bestBoxDist = Infinity;
         markers.forEach((marker) => {
@@ -4878,7 +4878,7 @@ export default function SimulatePage() {
                 data-replay-step={isReplayMode ? String(replayCursor) : undefined}
                 data-replay-outcome={isReplayMode ? (activeReplayStep?.outcome ?? "initial") : undefined}
                 className={cn(
-                  "relative mx-auto rounded-inner border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none transition-colors",
+                  "relative mx-auto rounded-inner border border-emerald-500/30 bg-[#163a22] shadow-2xl overflow-hidden select-none transition-colors scroll-mt-[72px] scroll-mb-[84px]",
                   isDraggingBall ? "touch-none" : "touch-manipulation",
                   goalPulse && !prefersReducedMotion && "animate-goal-border-pulse",
                   !simPitchSize && "w-full aspect-[68/105] sm:aspect-[105/68]"
@@ -5880,6 +5880,8 @@ export default function SimulatePage() {
                       style={{
                         left: `${ballDisplayPos.x}%`,
                         top: `${ballDisplayPos.y}%`,
+                        scrollMarginTop: "72px",
+                        scrollMarginBottom: "84px",
                         transform: isCenteredBall
                           ? "translate3d(-50%, -50%, 0)"
                           : "translate3d(calc(-50% + 14px), calc(-50% + 12px), 0)",
@@ -5969,6 +5971,8 @@ export default function SimulatePage() {
                       style={{
                         left: `${displayPos.x}%`,
                         top: `${displayPos.y}%`,
+                        scrollMarginTop: "72px",
+                        scrollMarginBottom: "84px",
                         transform:
                           activeFormatCfg.tokenScale !== 1
                             ? `translate3d(-50%, -50%, 0) scale(${activeFormatCfg.tokenScale})`

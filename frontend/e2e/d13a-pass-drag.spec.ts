@@ -1,10 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 
 async function dragBallTo(page: Page, targetTestId: string) {
+  const pitch = page.getByTestId("sim-pitch");
   const ball = page.getByTestId("sim-ball");
   const target = page.getByTestId(targetTestId);
   await expect(ball).toBeVisible({ timeout: 15_000 });
   await expect(target).toBeVisible({ timeout: 15_000 });
+  await pitch.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await pitch.scrollIntoViewIfNeeded();
   await target.scrollIntoViewIfNeeded();
   await ball.scrollIntoViewIfNeeded();
 

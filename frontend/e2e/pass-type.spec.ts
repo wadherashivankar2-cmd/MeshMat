@@ -65,6 +65,10 @@ test.describe("D6b Simulate Pass Type & Legend", () => {
 
     const ball = page.getByTestId("sim-ball");
     const dragTarget = page.getByTestId("user-player-ply_11");
+    await pitch.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pitch.scrollIntoViewIfNeeded();
+    await dragTarget.scrollIntoViewIfNeeded();
+    await ball.scrollIntoViewIfNeeded();
     await ball.dragTo(dragTarget, {
       targetPosition: { x: 22, y: 22 },
       force: true,
