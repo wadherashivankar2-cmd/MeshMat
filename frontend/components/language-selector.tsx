@@ -187,6 +187,7 @@ export function LanguageSelector({
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Search languages"
                 placeholder="Search 100+ languages..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -309,6 +310,7 @@ export function LanguageSelector({
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Search languages"
                 placeholder="Search by English or native script (e.g. हिन्दी, Español, German)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -362,6 +364,7 @@ export function LanguageSelector({
             <input
               ref={searchInputRef}
               type="text"
+              aria-label="Search languages"
               placeholder="Search by English or native script (e.g. हिन्दी, Español, German)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

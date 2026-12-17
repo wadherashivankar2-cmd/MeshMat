@@ -64,11 +64,12 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
         <div>
-          <label className="block text-sm font-bold text-foreground mb-1.5">
+          <label htmlFor="join-team-code" className="block text-sm font-bold text-foreground mb-1.5">
             {t["joinTeam.teamCodeLabel"] || "Team Code"}
           </label>
           <div key={shakeTick} className={codeError ? "animate-error-shake" : ""}>
             <input
+              id="join-team-code"
               type="text"
               aria-invalid={codeError ? "true" : "false"}
               value={code}
@@ -92,10 +93,11 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-foreground mb-1.5">
+          <label htmlFor="join-display-name" className="block text-sm font-bold text-foreground mb-1.5">
             {t["joinTeam.yourNameLabel"] || "Your Name"}
           </label>
           <input
+            id="join-display-name"
             type="text"
             required
             value={displayName}

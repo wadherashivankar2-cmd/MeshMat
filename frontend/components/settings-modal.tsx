@@ -258,6 +258,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           <div className="space-y-2">
             <input
               type="range"
+              aria-label={t["settings.sensitivity"] || "Tactical Sensitivity"}
               min="25"
               max="100"
               step="5"
@@ -399,6 +400,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
+                  aria-label="Team name"
                   data-testid="settings-new-team-name"
                   placeholder="Team name (e.g. Northside FC)"
                   value={newTeamName}
@@ -407,6 +409,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 />
                 <input
                   type="text"
+                  aria-label="Your display name"
                   data-testid="settings-new-team-owner"
                   placeholder="Your display name"
                   value={newOwnerName}

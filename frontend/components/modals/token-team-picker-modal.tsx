@@ -421,6 +421,7 @@ export function TokenTeamPickerModal({
               <input
                 type="text"
                 required
+                aria-label="Team name"
                 data-testid="token-modal-team-name"
                 placeholder="Team name (e.g. Rovers FC)"
                 value={teamName}
@@ -429,6 +430,7 @@ export function TokenTeamPickerModal({
               />
               <input
                 type="text"
+                aria-label="Your name"
                 data-testid="token-modal-owner-name"
                 placeholder="Your name (optional)"
                 value={ownerName}

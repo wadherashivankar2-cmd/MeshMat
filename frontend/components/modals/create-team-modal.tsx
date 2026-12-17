@@ -179,10 +179,11 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           )}
 
           <div>
-            <label className="block text-sm font-bold text-foreground mb-1.5">
+            <label htmlFor="create-team-name" className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.teamName"] || "Team Name"}
             </label>
             <input
+              id="create-team-name"
               type="text"
               required
               value={teamName}
@@ -193,10 +194,11 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           </div>
 
           <div>
-            <label className="block text-sm font-bold text-foreground mb-1.5">
+            <label htmlFor="create-owner-name" className="block text-sm font-bold text-foreground mb-1.5">
               {t["createTeam.yourName"] || "Your Name (Owner)"}
             </label>
             <input
+              id="create-owner-name"
               type="text"
               required
               value={ownerName}
@@ -236,11 +238,12 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           {/* Side-by-side Country/Continent and Preferred Language Selectors */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="min-w-0">
-              <label className="block text-sm font-bold text-foreground mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="create-country-select" className="block text-sm font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span>{t["settings.country"] || "Country / Continent"}</span>
               </label>
               <select
+                id="create-country-select"
                 value={country}
                 onChange={(e) => {
                   setCountry(e.target.value);

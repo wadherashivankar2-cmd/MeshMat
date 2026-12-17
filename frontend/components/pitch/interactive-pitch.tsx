@@ -368,8 +368,9 @@ export function InteractivePitch({
             variant="outline"
             size="sm"
             onClick={handleReset}
-            className="text-xs h-9 px-2.5 text-muted hover:text-foreground font-semibold"
+            className="text-sm min-h-[44px] min-w-[44px] px-2.5 text-muted hover:text-foreground font-semibold touch-manipulation"
             title="Reset lane playback"
+            aria-label="Reset lane playback"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </Button>
@@ -390,6 +391,7 @@ export function InteractivePitch({
           <div className="flex items-center gap-1.5">
             <span className="hidden md:inline text-[11px] font-mono text-muted uppercase font-bold">Fix:</span>
             <select
+              aria-label="Select tactical adjustment"
               value={currentAdjId}
               onChange={(e) => {
                 const id = e.target.value;
@@ -1071,8 +1073,10 @@ export function InteractivePitch({
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close player instruction"
                 onClick={() => setInspectedPlayer(null)}
-                className="p-1 rounded-lg text-muted hover:text-foreground"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-muted hover:text-foreground touch-manipulation"
               >
                 <X className="w-4 h-4" />
               </button>

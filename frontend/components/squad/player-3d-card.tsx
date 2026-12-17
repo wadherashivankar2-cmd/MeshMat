@@ -13,7 +13,6 @@ import {
   Edit3,
   Check,
   Save,
-  ArrowLeft,
   Shield,
   Camera,
   Trash2,
@@ -591,6 +590,7 @@ export function Player3DCard({
                         onClick={() => setConfirmDelete(true)}
                         className="text-sm font-bold shrink-0 px-2.5 text-muted hover:text-bad hover:bg-bad/10 border border-white/10"
                         title="Remove player from squad"
+                        aria-label="Remove player from squad"
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -620,46 +620,54 @@ export function Player3DCard({
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
+                    aria-label="Upload player photo file"
                     onChange={handleFileChange}
                     className="hidden"
                   />
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className={cn(
-                      "relative w-16 h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all shrink-0 overflow-hidden",
-                      editAvatarUrl
-                        ? "border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
-                        : "border-white/25 hover:border-amber-400 bg-surface-2 text-muted hover:text-white"
-                    )}
-                    title="Change player photo"
-                  >
-                    {!isGeneratedAvatarUrl(editAvatarUrl) ? (
-                      <>
-                        <img src={editAvatarUrl} alt="Preview" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditAvatarUrl(undefined);
-                          }}
-                          className="absolute top-0.5 right-0.5 w-5 h-5 bg-black/80 rounded-control flex items-center justify-center text-white hover:text-bad"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" />
-                        <span className="text-xs font-mono font-bold text-muted">Photo</span>
-                      </>
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      aria-label="Change player photo"
+                      className={cn(
+                        "w-16 h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden",
+                        editAvatarUrl
+                          ? "border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                          : "border-white/25 hover:border-amber-400 bg-surface-2 text-muted hover:text-white"
+                      )}
+                      title="Change player photo"
+                    >
+                      {!isGeneratedAvatarUrl(editAvatarUrl) ? (
+                        <img
+                          src={editAvatarUrl}
+                          alt={editName.trim() ? `${editName.trim()} photo preview` : "Player photo preview"}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <>
+                          <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" aria-hidden="true" />
+                          <span className="text-xs font-mono font-bold text-muted">Photo</span>
+                        </>
+                      )}
+                    </button>
+                    {!isGeneratedAvatarUrl(editAvatarUrl) && (
+                      <button
+                        type="button"
+                        aria-label="Remove player photo"
+                        onClick={() => setEditAvatarUrl(undefined)}
+                        className="absolute -top-1 -right-1 w-5 h-5 bg-black/80 rounded-control flex items-center justify-center text-white hover:text-bad"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
                     )}
                   </div>
 
                   <div className="flex-1">
-                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
+                    <label htmlFor="edit-player-name" className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Full Name
                     </label>
                     <input
+                      id="edit-player-name"
                       type="text"
                       required
                       value={editName}
@@ -672,10 +680,11 @@ export function Player3DCard({
                 {/* Jersey, Position, Foot */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
+                    <label htmlFor="edit-player-number" className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Jersey #
                     </label>
                     <input
+                      id="edit-player-number"
                       type="number"
                       min={1}
                       max={99}
@@ -687,10 +696,11 @@ export function Player3DCard({
                   </div>
 
                   <div>
-                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
+                    <label htmlFor="edit-player-position" className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Position
                     </label>
                     <select
+                      id="edit-player-position"
                       value={editPosition}
                       onChange={(e) => setEditPosition(e.target.value)}
                       className="w-full h-10 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 font-bold"
@@ -704,10 +714,11 @@ export function Player3DCard({
                   </div>
 
                   <div>
-                    <label className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
+                    <label htmlFor="edit-player-foot" className="block text-sm font-mono uppercase text-muted mb-1 font-bold">
                       Foot
                     </label>
                     <select
+                      id="edit-player-foot"
                       value={editFoot}
                       onChange={(e) => setEditFoot(e.target.value as any)}
                       className="w-full h-10 px-2 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 font-bold"
@@ -862,7 +873,7 @@ export function Player3DCard({
                 onClick={() => setIsFlipped(false)}
                 className="gap-2 text-sm font-bold w-full border-white/20 hover:border-amber-400 hover:text-amber-300"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <RotateCw className="w-4 h-4" aria-hidden="true" />
                 <span>Return to Profile</span>
               </Button>
             </div>

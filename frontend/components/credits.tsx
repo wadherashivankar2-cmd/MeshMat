@@ -23,14 +23,14 @@ export function Credits({ variant = "section" }: CreditsProps) {
     return (
       <p
         data-testid="data-credits-section"
-        className="pt-2 border-t border-white/10 text-center text-sm text-muted/80"
+        className="pt-2 border-t border-white/10 text-center text-sm text-muted"
       >
         Data fitted to{" "}
         <a
           href={STATSBOMB_URL}
           target="_blank"
           rel="noreferrer"
-          className="underline hover:text-foreground transition-colors"
+          className="text-sm underline underline-offset-2 hover:text-foreground transition-colors"
         >
           Hudl StatsBomb Open Data
         </a>
@@ -41,12 +41,12 @@ export function Credits({ variant = "section" }: CreditsProps) {
 
   if (variant === "footer") {
     return (
-      <footer className="w-full max-w-4xl mx-auto mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+      <footer className="w-full max-w-4xl mx-auto mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
         <a
           href={STATSBOMB_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
+          className="min-h-[44px] inline-flex items-center gap-2 text-sm hover:text-foreground transition-colors touch-manipulation"
         >
           {logoAvailable && (
             <span className="partner-badge-box">
@@ -64,22 +64,22 @@ export function Credits({ variant = "section" }: CreditsProps) {
           )}
           <span className="copy-clamp">{statement}</span>
         </a>
-        <span className="font-mono text-xs">{COMPETITIONS_SUMMARY}</span>
+        <span className="font-mono text-sm">{COMPETITIONS_SUMMARY}</span>
       </footer>
     );
   }
 
   return (
     <div className="space-y-2.5 pt-3 border-t border-border" data-testid="data-credits-section">
-      <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-muted">
+      <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-muted">
         {title}
       </h3>
-      <div className="p-4 rounded-card bg-surface-2 border border-border space-y-2 text-xs text-muted">
+      <div className="p-4 rounded-card bg-surface-2 border border-border space-y-2 text-sm text-muted">
         <a
           href={STATSBOMB_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-2.5 text-foreground hover:text-primary transition-colors font-medium"
+          className="min-h-[44px] inline-flex items-center gap-2.5 text-sm text-foreground hover:text-primary transition-colors font-medium touch-manipulation"
         >
           {logoAvailable && (
             <span className="partner-badge-box">

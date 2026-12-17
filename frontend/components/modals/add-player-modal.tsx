@@ -176,9 +176,14 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
               onClick={() => fileInputRef.current?.click()}
               className="w-14 h-14 rounded-2xl border-2 border-dashed border-white/20 hover:border-amber-400 bg-surface-2 flex items-center justify-center overflow-hidden transition-colors"
               title="Upload player photo"
+              aria-label="Upload player photo"
             >
               {avatarUrl ? (
-                <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover object-top" />
+                <img
+                  src={avatarUrl}
+                  alt={name.trim() ? `${name.trim()} photo preview` : "Player photo preview"}
+                  className="w-full h-full object-cover object-top"
+                />
               ) : (
                 <Camera className="w-5 h-5 text-muted" />
               )}
@@ -186,6 +191,7 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
             {avatarUrl && (
               <button
                 type="button"
+                aria-label="Remove player photo"
                 onClick={() => setAvatarUrl(undefined)}
                 className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white flex items-center justify-center shadow"
               >
@@ -196,16 +202,18 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              aria-label="Upload player photo file"
               onChange={handlePhotoUpload}
               className="hidden"
             />
           </div>
 
           <div className="flex-1">
-            <label className="block text-sm font-bold text-foreground mb-1">
+            <label htmlFor="add-player-name" className="block text-sm font-bold text-foreground mb-1">
               {t["addPlayer.nameLabel"] || "Player Name"}
             </label>
             <input
+              id="add-player-name"
               type="text"
               required
               value={name}
@@ -218,10 +226,11 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-sm font-bold text-foreground mb-1">
+            <label htmlFor="add-player-number" className="block text-sm font-bold text-foreground mb-1">
               {t["addPlayer.numberLabel"] || "Number"}
             </label>
             <input
+              id="add-player-number"
               type="number"
               min={1}
               max={99}
@@ -233,10 +242,11 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           </div>
 
           <div>
-            <label className="block text-sm font-bold text-foreground mb-1">
+            <label htmlFor="add-player-position" className="block text-sm font-bold text-foreground mb-1">
               {t["addPlayer.positionLabel"] || "Position"}
             </label>
             <select
+              id="add-player-position"
               value={position}
               onChange={(e) => setPosition(e.target.value)}
               className="w-full h-10 px-2.5 text-sm font-bold rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"
@@ -279,10 +289,11 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
           {moreOpen && (
             <div className="px-3 pb-3 pt-1 space-y-3 border-t border-white/10">
               <div>
-                <label className="block text-sm font-bold text-foreground mb-1">
+                <label htmlFor="add-player-foot" className="block text-sm font-bold text-foreground mb-1">
                   Preferred Foot
                 </label>
                 <select
+                  id="add-player-foot"
                   value={preferredFoot}
                   onChange={(e) => setPreferredFoot(e.target.value as "Right" | "Left" | "Both")}
                   className="w-full h-10 px-2.5 text-sm font-bold rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"
@@ -311,10 +322,11 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
               />
 
               <div>
-                <label className="block text-sm font-bold text-foreground mb-1">
+                <label htmlFor="add-player-status" className="block text-sm font-bold text-foreground mb-1">
                   {t["addPlayer.statusLabel"] || "Squad Status"}
                 </label>
                 <select
+                  id="add-player-status"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as PlayerStatus)}
                   className="w-full h-10 px-3 text-sm rounded-xl border border-white/15 bg-surface-2 text-foreground focus:outline-none focus:border-amber-400/80"

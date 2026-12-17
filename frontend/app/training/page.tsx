@@ -763,8 +763,9 @@ export default function TrainingPage() {
             <form onSubmit={handleScheduleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-bold text-foreground">{t["training.formDate"] || "Date"}</label>
+                  <label htmlFor="training-form-date" className="text-sm font-bold text-foreground">{t["training.formDate"] || "Date"}</label>
                   <input
+                    id="training-form-date"
                     type="date"
                     required
                     value={formDate}
@@ -773,8 +774,9 @@ export default function TrainingPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-foreground">{t["training.formTime"] || "Time"}</label>
+                  <label htmlFor="training-form-time" className="text-sm font-bold text-foreground">{t["training.formTime"] || "Time"}</label>
                   <input
+                    id="training-form-time"
                     type="time"
                     required
                     value={formTime}
@@ -785,8 +787,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">{t["training.formTitle"] || "Session Title"}</label>
+                <label htmlFor="training-form-title" className="text-sm font-bold text-foreground">{t["training.formTitle"] || "Session Title"}</label>
                 <input
+                  id="training-form-title"
                   type="text"
                   placeholder="e.g. Counter-Press Triggers & Half-Space Overloads"
                   value={formTitle}
@@ -796,8 +799,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">{t["training.formFocus"] || "Focus"}</label>
+                <label htmlFor="training-form-focus" className="text-sm font-bold text-foreground">{t["training.formFocus"] || "Focus"}</label>
                 <input
+                  id="training-form-focus"
                   type="text"
                   required
                   placeholder="e.g. Counter-press in 6 seconds; Rest defense shape"
@@ -809,8 +813,9 @@ export default function TrainingPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-bold text-foreground">Duration (min)</label>
+                  <label htmlFor="training-form-duration" className="text-sm font-bold text-foreground">Duration (min)</label>
                   <input
+                    id="training-form-duration"
                     type="number"
                     min={5}
                     max={180}
@@ -820,8 +825,9 @@ export default function TrainingPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-foreground">Target Player / Group</label>
+                  <label htmlFor="training-form-target" className="text-sm font-bold text-foreground">Target Player / Group</label>
                   <select
+                    id="training-form-target"
                     aria-label="Target Player or Group"
                     value={formTargetGroup}
                     onChange={(e) => setFormTargetGroup(e.target.value)}
@@ -837,8 +843,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">Step Cues (optional, one per line)</label>
+                <label htmlFor="training-form-cues" className="text-sm font-bold text-foreground">Step Cues (optional, one per line)</label>
                 <textarea
+                  id="training-form-cues"
                   rows={2}
                   placeholder="e.g. Scan shoulder early; Receive on back foot; Punch pass into half-space"
                   value={formStepCues}
@@ -848,8 +855,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">Coaching Notes (optional)</label>
+                <label htmlFor="training-form-notes" className="text-sm font-bold text-foreground">Coaching Notes (optional)</label>
                 <input
+                  id="training-form-notes"
                   type="text"
                   placeholder="Key tactical reminders or equipment setup"
                   value={formNotes}
@@ -1292,8 +1300,9 @@ export default function TrainingPage() {
 
             <form onSubmit={handleSaveEdit} className="space-y-3">
               <div>
-                <label className="text-sm font-bold text-foreground">Title</label>
+                <label htmlFor="training-edit-title" className="text-sm font-bold text-foreground">Title</label>
                 <input
+                  id="training-edit-title"
                   type="text"
                   required
                   value={editTitle}
@@ -1304,8 +1313,9 @@ export default function TrainingPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-sm font-bold text-foreground">Date</label>
+                  <label htmlFor="training-edit-date" className="text-sm font-bold text-foreground">Date</label>
                   <input
+                    id="training-edit-date"
                     type="date"
                     required
                     value={editDate}
@@ -1314,8 +1324,9 @@ export default function TrainingPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-foreground">Time</label>
+                  <label htmlFor="training-edit-time" className="text-sm font-bold text-foreground">Time</label>
                   <input
+                    id="training-edit-time"
                     type="time"
                     required
                     value={editTime}
@@ -1324,8 +1335,9 @@ export default function TrainingPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-foreground">Duration (min)</label>
+                  <label htmlFor="training-edit-duration" className="text-sm font-bold text-foreground">Duration (min)</label>
                   <input
+                    id="training-edit-duration"
                     type="number"
                     min={5}
                     max={180}
@@ -1338,8 +1350,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">Target Player / Group</label>
+                <label htmlFor="training-edit-target" className="text-sm font-bold text-foreground">Target Player / Group</label>
                 <select
+                  id="training-edit-target"
                   aria-label="Edit target player or group"
                   value={editTargetGroup}
                   onChange={(e) => setEditTargetGroup(e.target.value)}
@@ -1354,8 +1367,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">Focus</label>
+                <label htmlFor="training-edit-focus" className="text-sm font-bold text-foreground">Focus</label>
                 <input
+                  id="training-edit-focus"
                   type="text"
                   required
                   value={editFocus}
@@ -1365,8 +1379,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">Step Cues (one per line)</label>
+                <label htmlFor="training-edit-cues" className="text-sm font-bold text-foreground">Step Cues (one per line)</label>
                 <textarea
+                  id="training-edit-cues"
                   rows={3}
                   value={editStepCues}
                   onChange={(e) => setEditStepCues(e.target.value)}
@@ -1375,8 +1390,9 @@ export default function TrainingPage() {
               </div>
 
               <div>
-                <label className="text-sm font-bold text-foreground">Notes</label>
+                <label htmlFor="training-edit-notes" className="text-sm font-bold text-foreground">Notes</label>
                 <textarea
+                  id="training-edit-notes"
                   rows={2}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}

@@ -309,6 +309,7 @@ export function AssignSlotModal({
                 <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  aria-label="Filter substitutes by name or position"
                   placeholder="Filter subs by name or position..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -401,46 +402,54 @@ export function AssignSlotModal({
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                aria-label="Upload player photo file"
                 onChange={handleFileChange}
                 className="hidden"
               />
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className={cn(
-                  "relative w-16 h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all shrink-0 overflow-hidden",
-                  avatarUrl
-                    ? "border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
-                    : "border-white/25 hover:border-amber-400 bg-surface-2 text-muted hover:text-white"
-                )}
-                title="Upload player photo"
-              >
-                {avatarUrl ? (
-                  <>
-                    <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setAvatarUrl(undefined);
-                      }}
-                      className="absolute top-0.5 right-0.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white hover:text-bad"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" />
-                    <span className="text-xs font-mono font-bold text-muted">Photo</span>
-                  </>
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Upload player photo"
+                  className={cn(
+                    "w-16 h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden",
+                    avatarUrl
+                      ? "border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                      : "border-white/25 hover:border-amber-400 bg-surface-2 text-muted hover:text-white"
+                  )}
+                  title="Upload player photo"
+                >
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={name.trim() ? `${name.trim()} photo preview` : "Player photo preview"}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <>
+                      <Camera className="w-5 h-5 text-amber-400/80 mb-0.5" aria-hidden="true" />
+                      <span className="text-xs font-mono font-bold text-muted">Photo</span>
+                    </>
+                  )}
+                </button>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    aria-label="Remove player photo"
+                    onClick={() => setAvatarUrl(undefined)}
+                    className="absolute -top-1 -right-1 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white hover:text-bad"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 )}
               </div>
 
               <div className="flex-1">
-                <label className="block text-sm font-semibold text-foreground mb-1">
+                <label htmlFor="assign-player-name" className="block text-sm font-semibold text-foreground mb-1">
                   Full Name *
                 </label>
                 <input
+                  id="assign-player-name"
                   type="text"
                   required
                   autoFocus
@@ -455,10 +464,11 @@ export function AssignSlotModal({
             {/* Jersey, Position, Foot */}
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-1">
+                <label htmlFor="assign-player-number" className="block text-sm font-semibold text-foreground mb-1">
                   Jersey #
                 </label>
                 <input
+                  id="assign-player-number"
                   type="number"
                   min={1}
                   max={99}
@@ -470,10 +480,11 @@ export function AssignSlotModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-1">
+                <label htmlFor="assign-player-position" className="block text-sm font-semibold text-foreground mb-1">
                   Position
                 </label>
                 <select
+                  id="assign-player-position"
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
                   className="w-full h-11 px-2 text-sm rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
@@ -487,10 +498,11 @@ export function AssignSlotModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-1">
+                <label htmlFor="assign-player-foot" className="block text-sm font-semibold text-foreground mb-1">
                   Foot
                 </label>
                 <select
+                  id="assign-player-foot"
                   value={foot}
                   onChange={(e) => setFoot(e.target.value as any)}
                   className="w-full h-11 px-2 text-sm rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary font-bold"
@@ -504,10 +516,11 @@ export function AssignSlotModal({
 
             {/* Significant Factor (Prominent Highlight Selector) */}
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-1">
+              <label htmlFor="assign-significant-factor" className="block text-sm font-semibold text-foreground mb-1">
                 Significant Factor (Tactical Identity)
               </label>
               <select
+                id="assign-significant-factor"
                 value={significantFactor}
                 onChange={(e) => setSignificantFactor(e.target.value)}
                 className="w-full h-11 px-3 text-sm font-bold rounded-xl border border-border bg-surface-2 text-foreground focus:outline-none focus:border-primary"
@@ -523,11 +536,12 @@ export function AssignSlotModal({
 
             {/* Secondary Positions (Clean Compact Dropdown Selector) */}
             <div className="space-y-1.5">
-              <label className="block text-sm font-semibold text-foreground">
+              <label htmlFor="assign-versatile-position" className="block text-sm font-semibold text-foreground">
                 Can Also Play (Versatility)
               </label>
               <div className="flex items-center gap-2">
                 <select
+                  id="assign-versatile-position"
                   value=""
                   onChange={(e) => {
                     if (e.target.value && !canAlsoPlay.includes(e.target.value)) {
@@ -554,6 +568,7 @@ export function AssignSlotModal({
                       <span>{p}</span>
                       <button
                         type="button"
+                        aria-label={`Remove ${p}`}
                         onClick={() => toggleSecondaryPosition(p)}
                         className="hover:text-red-900 font-bold ml-0.5"
                       >
@@ -579,11 +594,12 @@ export function AssignSlotModal({
                 <div className="mt-2.5 p-3 rounded-2xl border border-white/10 bg-slate-950/60 space-y-3">
                   {/* Tactical Strengths Dropdown */}
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-mono uppercase text-emerald-400 font-bold">
+                    <label htmlFor="assign-strength-select" className="block text-sm font-mono uppercase text-emerald-400 font-bold">
                       Tactical Strengths
                     </label>
                     <div className="flex items-center gap-2">
                       <select
+                        id="assign-strength-select"
                         value=""
                         onChange={(e) => {
                           if (e.target.value && !selectedStrengths.includes(e.target.value)) {
@@ -604,6 +620,7 @@ export function AssignSlotModal({
                     <div className="flex items-center gap-1.5 mt-1">
                       <input
                         type="text"
+                        aria-label="Custom strength"
                         placeholder="Or custom strength..."
                         value={customStrength}
                         onChange={(e) => setCustomStrength(e.target.value)}
@@ -630,6 +647,7 @@ export function AssignSlotModal({
                             <span>{s}</span>
                             <button
                               type="button"
+                              aria-label={`Remove ${s}`}
                               onClick={() => toggleStrength(s)}
                               className="hover:text-red-900 text-sm font-bold ml-0.5"
                             >
@@ -643,11 +661,12 @@ export function AssignSlotModal({
 
                   {/* Focus Areas / Weaknesses Dropdown */}
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-mono uppercase text-amber-400 font-bold">
+                    <label htmlFor="assign-weakness-select" className="block text-sm font-mono uppercase text-amber-400 font-bold">
                       Focus Areas / Weaknesses
                     </label>
                     <div className="flex items-center gap-2">
                       <select
+                        id="assign-weakness-select"
                         value=""
                         onChange={(e) => {
                           if (e.target.value && !selectedWeaknesses.includes(e.target.value)) {
@@ -668,6 +687,7 @@ export function AssignSlotModal({
                     <div className="flex items-center gap-1.5 mt-1">
                       <input
                         type="text"
+                        aria-label="Custom weakness"
                         placeholder="Or custom weakness..."
                         value={customWeakness}
                         onChange={(e) => setCustomWeakness(e.target.value)}
@@ -694,6 +714,7 @@ export function AssignSlotModal({
                             <span>{w}</span>
                             <button
                               type="button"
+                              aria-label={`Remove ${w}`}
                               onClick={() => toggleWeakness(w)}
                               className="hover:text-red-900 font-bold ml-0.5"
                             >

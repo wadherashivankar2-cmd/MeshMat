@@ -121,10 +121,11 @@ export function PlayerTraitsFields({
 
       {/* All 19 Roles with 3-word effect hint */}
       <div>
-        <label className="block text-sm font-bold text-amber-400 mb-1">
+        <label htmlFor="form-role-select" className="block text-sm font-bold text-amber-400 mb-1">
           Tactical Role (19)
         </label>
         <select
+          id="form-role-select"
           data-testid="form-role-select"
           value={role || "None"}
           onChange={(e) => onRoleChange(e.target.value === "None" ? "" : e.target.value)}

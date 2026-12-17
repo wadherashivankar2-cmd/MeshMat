@@ -170,6 +170,7 @@ export function CountrySelector({
             <input
               ref={searchInputRef}
               type="text"
+              aria-label="Search country or continent"
               placeholder="Search country, continent, or legend..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
