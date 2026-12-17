@@ -116,7 +116,7 @@ export function DrillAnimator({
           <div className="space-y-3">
             {/* Header / Category Badge */}
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-badge bg-primary/15 text-primary border border-primary/40">
+              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-badge bg-primary/15 text-primary [[data-theme=light]_&]:text-emerald-800 border border-primary/40">
                 {drill.category}
               </span>
               <span className="text-xs font-mono text-muted flex items-center gap-1">
@@ -131,8 +131,8 @@ export function DrillAnimator({
             </h2>
 
             {/* Match Benefit Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary font-bold text-sm">
-              <TrendingUp className="w-4 h-4 text-primary shrink-0" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-subtle border border-primary/40 text-primary [[data-theme=light]_&]:text-emerald-800 font-bold text-sm">
+              <TrendingUp className="w-4 h-4 text-primary [[data-theme=light]_&]:text-emerald-800 shrink-0" />
               <span>{drill.benefitBadge}</span>
             </div>
 

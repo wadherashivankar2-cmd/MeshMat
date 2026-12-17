@@ -20,10 +20,14 @@ export function useDialogFocusTrap(
   useEffect(() => {
     if (!isOpen) return;
     const prevActive = document.activeElement as HTMLElement | null;
-    const container = containerRef.current;
+    let raf = 0;
 
     const focusFirst = () => {
-      if (!container) return;
+      const container = containerRef.current;
+      if (!container) {
+        raf = requestAnimationFrame(focusFirst);
+        return;
+      }
       if (container.contains(document.activeElement)) return;
       const focusables = Array.from(
         container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
@@ -35,7 +39,7 @@ export function useDialogFocusTrap(
       }
     };
 
-    const raf = requestAnimationFrame(focusFirst);
+    raf = requestAnimationFrame(focusFirst);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -43,7 +47,9 @@ export function useDialogFocusTrap(
         onCloseRef.current();
         return;
       }
-      if (e.key !== "Tab" || !container) return;
+      if (e.key !== "Tab") return;
+      const container = containerRef.current;
+      if (!container) return;
 
       const focusables = Array.from(
         container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
@@ -111,7 +117,7 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 flex items-end sm:items-center justify-center",
+        "fixed inset-0 z-[80] flex items-end sm:items-center justify-center",
         isExiting && "pointer-events-none"
       )}
     >
@@ -145,7 +151,7 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between pb-3">
+        <div className="relative z-10 flex items-start justify-between pb-3">
           <div>
             {title && (
               <h2 id="sheet-title" className="text-lg font-bold text-foreground">

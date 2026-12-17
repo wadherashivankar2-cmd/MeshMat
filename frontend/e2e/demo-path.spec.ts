@@ -69,15 +69,15 @@ test.describe("D4.1 End-to-End Demo Path", () => {
     await page.getByRole("button", { name: /Save Session/i }).click();
 
     // Complete the session with attendees
-    await expect(page.getByText("E2E Pressing Drill")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "E2E Pressing Drill" })).toBeVisible();
     await page.getByRole("button", { name: /Mark Complete/i }).first().click();
     await page.getByRole("button", { name: /Save Attendance & Complete/i }).click();
-    await expect(page.getByText("E2E Pressing Drill")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "E2E Pressing Drill" })).toBeVisible();
 
     // Reload and confirm persistence in Completed tab
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("button", { name: /Completed/i }).click();
-    await expect(page.getByText("E2E Pressing Drill")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "E2E Pressing Drill" })).toBeVisible();
 
     // 6. Switch language to German and back (asserting single h1 on page)
     await expect(page.locator("h1")).toHaveCount(1);

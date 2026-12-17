@@ -157,6 +157,7 @@ test.describe("D29 Secondary Pass Lanes & Honest Loss Message", () => {
 
   test("failed pass with onLane=false shows astray wording (never intercepted) and Undo restores holder", async ({
     page,
+    isMobile,
   }) => {
     const errors: string[] = [];
     const warns: string[] = [];
@@ -174,9 +175,9 @@ test.describe("D29 Secondary Pass Lanes & Honest Loss Message", () => {
       sessionStorage.clear();
     });
 
-    // Deterministic scenario computed via resolvePassAttempt:
-    // Seed 2, stepIndex 0, Demo XI (4_3_3, Pep, tiki_taka, balanced, Strong):
-    //   ply_01 -> ply_02: p=74%, onLane=false, nearest opp ST
+    // Deterministic <=50% scenario computed via resolvePassAttemptWithTactics:
+    // Seed 2, stepIndex 0, Demo XI (4-3-3, Pep/tiki_taka, 5_4_1, Elite, through, high risk, high tempo):
+    //   ply_01 -> ply_05 (Ashley Cole): p=49% (<= 50%), success=false, onLane=false, nearest opp ST
     await page.goto("/simulate?demo=1", { waitUntil: "networkidle" });
     await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("user-player-ply_01")).toBeVisible({ timeout: 15_000 });
@@ -194,9 +195,23 @@ test.describe("D29 Secondary Pass Lanes & Honest Loss Message", () => {
     });
     await dismissHintIfVisible(page);
 
-    // Drag ball from ply_01 to ply_02 (always available, deterministic onLane=false fail at seed 2)
+    if (isMobile) {
+      await page.getByTestId("mobile-controls-btn").click();
+    }
+    await page.getByLabel("Opponent Shape").selectOption("5_4_1");
+    await page.getByLabel("Opponent level").selectOption("Elite");
+    await page.getByLabel("Pass Delivery").selectOption("through");
+    await page.getByLabel("Pass Risk").selectOption("high");
+    await page.getByLabel("Tempo").selectOption("high");
+    if (isMobile) {
+      await page.getByLabel("Close controls").click();
+      await page.waitForTimeout(350);
+    }
+    await page.waitForTimeout(300);
+
+    // Drag ball from ply_01 to ply_05 (deterministic <=50% onLane=false fail at seed 2)
     const ball = page.getByTestId("sim-ball");
-    const target = page.getByTestId("user-player-ply_02");
+    const target = page.getByTestId("user-player-ply_05");
     await ball.scrollIntoViewIfNeeded();
     const ballBox = await ball.boundingBox();
     const targetBox = await target.boundingBox();

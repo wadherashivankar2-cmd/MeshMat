@@ -20,6 +20,7 @@ import {
   OPPONENT_STRENGTHS,
   applyScenarioPositions,
   computeTeamRatingsStrip,
+  classifyRiskTier,
   evaluateAllLanes,
   evaluatePass,
   evaluateSimulateLanes,
@@ -36,6 +37,7 @@ import {
   type ReasonFactor,
 } from "@/lib/engine";
 import {
+  calibrateTacticalPassProbability,
   evaluateSimulateLanesWithTactics,
   evaluateSimulateShot,
   resolvePassAttemptWithTactics,
@@ -2588,11 +2590,12 @@ export default function SimulatePage() {
     if (scenarioMode === "open_play" && passTypeMode === "through" && lanes.length > 0) {
       // Only genuine forward unlocked through-ball candidates are evaluated as throughBall;
       // backward/sideways or locked lanes remain ordinary passes.
-      const passLanes = evaluateSimulateLanes({
+      const passLanes = evaluateSimulateLanesWithTactics({
         userPlayers: settledSnapshot.userPlayers,
         opponentPlayers: settledSnapshot.opponentPlayers,
         ballHolderId: settledSnapshot.ballHolderId,
         squadFormation: squadFormationId,
+        opponentFormation: opponentShape,
         opponentStrength,
         selectedManager: playstyle,
         playstyle,
@@ -2601,6 +2604,7 @@ export default function SimulatePage() {
         passDelivery: "feet",
         scenarioMode,
         slotAnchors: userSlotAnchorsPct,
+        matchFormat: activeMatchFormat,
       }).value;
       const engineUsers = toEngineTeam(settledSnapshot.userPlayers, { isOpponent: false }).value;
       const holder = engineUsers.find((p) => p.player.id === settledSnapshot.ballHolderId);
@@ -2749,7 +2753,7 @@ export default function SimulatePage() {
       return [];
     }
     const primaryTargetIds = new Set(laneEvalMemo.pathways.map((p) => p.to_player_id));
-    return computeSecondaryLanesFromContext({
+    const rawSecondary = computeSecondaryLanesFromContext({
       userPlayers: settledSnapshot.userPlayers,
       opponentPlayers: settledSnapshot.opponentPlayers,
       fromId: settledSnapshot.ballHolderId,
@@ -2766,9 +2770,46 @@ export default function SimulatePage() {
       isMobile: false,
       showAll: true,
     });
+    const holderUser = settledSnapshot.userPlayers.find((u) => u.id === settledSnapshot.ballHolderId);
+    return rawSecondary.map((item) => {
+      const recvUser = settledSnapshot.userPlayers.find((u) => u.id === item.targetId);
+      const calibratedProb = calibrateTacticalPassProbability({
+        baseProbability: item.evaluation.successProbability,
+        passer: holderUser,
+        receiver: recvUser,
+        opponents: settledSnapshot.opponentPlayers,
+        squadFormation: squadFormationId,
+        opponentFormation: opponentShape,
+        playstyle,
+        tempo,
+        passRisk,
+        passType: item.passMode === "through_ball" ? "throughBall" : "pass",
+        matchFormat: activeMatchFormat,
+      });
+      let nextEval = {
+        ...item.evaluation,
+        successProbability: calibratedProb,
+        riskTier: classifyRiskTier(calibratedProb),
+      };
+      if (activeMatchFormat !== "11v11" && holderUser && recvUser) {
+        nextEval = applyFormatPassCalibration(
+          nextEval,
+          holderUser,
+          recvUser,
+          settledSnapshot.opponentPlayers,
+          activeMatchFormat
+        );
+      }
+      return {
+        ...item,
+        evaluation: nextEval,
+        chancePct: Math.round(nextEval.successProbability * 100),
+      };
+    });
   }, [
     settledSnapshot,
     squadFormationId,
+    opponentShape,
     opponentStrength,
     playstyle,
     passRisk,
@@ -2777,6 +2818,7 @@ export default function SimulatePage() {
     scenarioMode,
     playSeed,
     laneEvalMemo,
+    activeMatchFormat,
   ]);
 
   const visibleSecondaryLanes: SecondaryLaneOption[] = useMemo(() => {
@@ -2805,6 +2847,43 @@ export default function SimulatePage() {
       slotAnchors: userSlotAnchorsPct,
     });
 
+    const holderUser = effectiveUserPlayers.find((u) => u.id === fromId);
+    evaluated.forEach((opt, tid) => {
+      const recvUser = effectiveUserPlayers.find((u) => u.id === tid);
+      const calibratedProb = calibrateTacticalPassProbability({
+        baseProbability: opt.evaluation.successProbability,
+        passer: holderUser,
+        receiver: recvUser,
+        opponents: effectiveOpponentPlayers,
+        squadFormation: squadFormationId,
+        opponentFormation: opponentShape,
+        playstyle,
+        tempo,
+        passRisk,
+        passType: opt.passMode === "through_ball" ? "throughBall" : "pass",
+        matchFormat: activeMatchFormat,
+      });
+      let nextEval = {
+        ...opt.evaluation,
+        successProbability: calibratedProb,
+        riskTier: classifyRiskTier(calibratedProb),
+      };
+      if (activeMatchFormat !== "11v11" && holderUser && recvUser) {
+        nextEval = applyFormatPassCalibration(
+          nextEval,
+          holderUser,
+          recvUser,
+          effectiveOpponentPlayers,
+          activeMatchFormat
+        );
+      }
+      evaluated.set(tid, {
+        ...opt,
+        evaluation: nextEval,
+        chancePct: Math.round(nextEval.successProbability * 100),
+      });
+    });
+
     for (const pw of activePathways) {
       if (pw.from_player_id !== fromId) continue;
       const existing = evaluated.get(pw.to_player_id);
@@ -2813,27 +2892,6 @@ export default function SimulatePage() {
           ...existing,
           passMode: pw.pass_mode,
           chancePct: pw.success_prob,
-        });
-      }
-    }
-    if (activeMatchFormat !== "11v11") {
-      const holderUser = effectiveUserPlayers.find((u) => u.id === fromId);
-      if (holderUser) {
-        evaluated.forEach((opt, tid) => {
-          const recvUser = effectiveUserPlayers.find((u) => u.id === tid);
-          if (!recvUser) return;
-          const cal = applyFormatPassCalibration(
-            opt.evaluation,
-            holderUser,
-            recvUser,
-            effectiveOpponentPlayers,
-            activeMatchFormat
-          );
-          evaluated.set(tid, {
-            ...opt,
-            evaluation: cal,
-            chancePct: Math.round(cal.successProbability * 100),
-          });
         });
       }
     }
@@ -2847,6 +2905,7 @@ export default function SimulatePage() {
     effectiveUserPlayers,
     effectiveOpponentPlayers,
     squadFormationId,
+    opponentShape,
     opponentStrength,
     playstyle,
     passRisk,
@@ -4597,8 +4656,8 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Controls Bar */}
-            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 lg:gap-0.5 mb-1 py-1.5 border-b border-border/60 overflow-hidden">
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 min-w-0">
+            <div className="w-full shrink-0 flex flex-wrap items-center justify-between gap-1.5 mb-1 py-1.5 border-b border-border/60">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <Button
                   variant={isPlaying ? "secondary" : "primary"}
                   size="sm"
@@ -4731,7 +4790,7 @@ export default function SimulatePage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"

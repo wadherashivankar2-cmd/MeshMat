@@ -201,11 +201,21 @@ test.describe("D12a Interaction & UX Polish", () => {
         ]);
 
         await page.goto("/squad", { waitUntil: "networkidle" });
-        await checkLocators("/squad", [
-          { label: "squad-seed-xi", loc: page.getByRole("button", { name: /^Seed XI$/i }).first() },
-          { label: "squad-bench-all", loc: page.getByRole("button", { name: /^Bench All$/i }).first() },
-          { label: "squad-clear", loc: page.getByRole("button", { name: /^Clear$/i }).first() },
-        ]);
+        const seedBtnDirect = page.getByTestId("seed-xi-btn");
+        if (!(await seedBtnDirect.isVisible().catch(() => false))) {
+          await page.getByTestId("squad-more-actions-btn").click();
+          await checkLocators("/squad", [
+            { label: "squad-seed-xi", loc: page.getByTestId("squad-seed-xi-btn") },
+            { label: "squad-bench-all", loc: page.getByRole("button", { name: /^Bench All$/i }).first() },
+            { label: "squad-clear", loc: page.getByRole("button", { name: /^Clear$/i }).first() },
+          ]);
+        } else {
+          await checkLocators("/squad", [
+            { label: "squad-seed-xi", loc: seedBtnDirect },
+            { label: "squad-bench-all", loc: page.getByRole("button", { name: /^Bench All$/i }).first() },
+            { label: "squad-clear", loc: page.getByRole("button", { name: /^Clear$/i }).first() },
+          ]);
+        }
       }
     }
 

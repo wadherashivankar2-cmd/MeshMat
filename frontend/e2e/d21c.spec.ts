@@ -134,8 +134,14 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
     }
     await expect(overlay).toHaveCount(0, { timeout: 2_000 });
 
-    // Clicking Auto-build again on a full squad shows the short message
-    await autoBuildBtn.click();
+    // Clicking Auto-build again on a full squad (inside SquadGooeyMoreMenu once seeded) shows the short message
+    const moreActionsBtn = page.getByTestId("squad-more-actions-btn");
+    if (await moreActionsBtn.isVisible().catch(() => false)) {
+      await moreActionsBtn.click();
+      await page.getByTestId("squad-seed-xi-btn").click();
+    } else {
+      await autoBuildBtn.click();
+    }
     await expect(page.getByTestId("auto-build-message")).toBeVisible();
 
     // Under prefers-reduced-motion: reduce, overlay must be absent even when filling from empty

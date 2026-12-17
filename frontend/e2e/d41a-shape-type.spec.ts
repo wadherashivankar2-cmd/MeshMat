@@ -34,6 +34,7 @@ async function seedDemoSession(page: Page) {
 
 async function closeDialog(page: Page) {
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
   const dialog = page.locator('[role="dialog"]');
   if ((await dialog.count()) > 0 && (await dialog.first().isVisible())) {
     const closeBtn = dialog.locator('button[aria-label*="Close" i], button:has-text("Close"), button:has-text("Cancel")').first();

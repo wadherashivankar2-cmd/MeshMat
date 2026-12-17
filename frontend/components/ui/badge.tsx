@@ -11,7 +11,7 @@ export function Badge({ className, variant = "default", size = "sm", children, .
     default:
       "bg-surface-2 text-foreground border-border shadow-sm",
     primary:
-      "bg-primary-subtle text-primary border-primary/40",
+      "bg-primary-subtle text-primary [[data-theme=light]_&]:text-emerald-800 border-primary/40",
     accent:
       "bg-accent-subtle text-accent border-accent/40",
     good:

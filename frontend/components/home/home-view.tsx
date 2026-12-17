@@ -233,12 +233,12 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-2 pb-2 lg:pt-2 lg:pb-1.5 flex flex-col gap-2 relative z-10"
+        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-1 pb-1 lg:pt-1 lg:pb-0.5 flex flex-col gap-1.5 relative z-10"
       >
         {/* Top Half: Huge interactive MeshMat logo, heading, subtitle, and action rows */}
         <motion.section
           variants={itemVariants}
-          className="w-full max-w-3xl mx-auto flex flex-col items-center text-center gap-1.5 sm:gap-2 relative z-10 shrink-0"
+          className="w-full max-w-3xl mx-auto flex flex-col items-center text-center gap-1 sm:gap-1.5 lg:gap-1 relative z-10 shrink-0"
         >
           {/* Huge Top-Center Interactive MeshMat Brand Logo */}
           <button
@@ -336,7 +336,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-30d-btn"
                   onClick={() => handleTokenSession("30d")}
-                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm border border-border transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control bg-surface-2 hover:bg-surface-hover active:bg-surface active:brightness-90 active:shadow-inner text-foreground font-bold text-sm border border-border transition-[background-color,border-color,color] duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>30-Day Token</span>
@@ -348,7 +348,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   type="button"
                   data-testid="token-2h-btn"
                   onClick={() => handleTokenSession("2h")}
-                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover active:bg-surface active:brightness-90 active:shadow-inner text-foreground font-bold text-sm transition-[background-color,border-color,color] duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
                   <Clock className="w-4 h-4 text-warn" />
                   <span>2-Hour Token</span>
@@ -359,7 +359,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                 <button
                   type="button"
                   onClick={handleLaunchDemoXI}
-                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover text-foreground font-bold text-sm transition-colors duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
+                  className="min-h-[44px] h-11 px-4 sm:px-5 rounded-control border border-border bg-surface-2 hover:bg-surface-hover active:bg-surface active:brightness-90 active:shadow-inner text-foreground font-bold text-sm transition-[background-color,border-color,color] duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 touch-manipulation"
                 >
                   <Play className="w-4 h-4 text-primary" />
                   <span>{t["home.launchDemo"] || "Launch Demo XI"}</span>
@@ -471,7 +471,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
         >
           <div
             data-testid="hero-left-col"
-            className="w-full h-full flex items-center justify-center min-w-0 min-h-0 lg:py-2"
+            className="w-full h-full flex items-center justify-center min-w-0 min-h-0"
           >
             <div className="w-full h-full flex items-center justify-center min-h-0">
               <HeroFootball />

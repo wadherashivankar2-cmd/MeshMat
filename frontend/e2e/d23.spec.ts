@@ -92,9 +92,11 @@ test.describe("D23 Effects Visible and Proven", () => {
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByTestId("flip-hint-tooltip")).toHaveCount(0);
 
-    // 5. Gravity on Clear & Auto-build cursors on Auto-build
+    // 5. Gravity on Clear (hold 1.8s) & Auto-build cursors on Auto-build
     const clearBtn = page.getByRole("button", { name: /^Clear$/i });
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     const gravitySeen = await page
       .locator(".fx-gravity-token")
       .first()
@@ -105,7 +107,12 @@ test.describe("D23 Effects Visible and Proven", () => {
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
 
     const autoBuildBtn = page.getByTestId("seed-xi-btn");
-    await autoBuildBtn.click();
+    if (await autoBuildBtn.isVisible().catch(() => false)) {
+      await autoBuildBtn.click();
+    } else {
+      await page.getByTestId("squad-more-actions-btn").click();
+      await page.getByTestId("squad-seed-xi-btn").click();
+    }
     const autoOverlay = page.getByTestId("auto-build-overlay");
     const autoSeen = await autoOverlay
       .waitFor({ state: "attached", timeout: 800 })
@@ -190,9 +197,18 @@ test.describe("D23 Effects Visible and Proven", () => {
     await expect(page.getByTestId("flip-hint-tooltip")).toHaveCount(0);
 
     // Clear and Auto-build must NOT mount gravity or auto-build cursors
-    await page.getByRole("button", { name: /^Clear$/i }).click();
+    const reducedClearBtn = page.getByRole("button", { name: /^Clear$/i });
+    await reducedClearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await reducedClearBtn.dispatchEvent("pointerup");
     await expect(page.locator(".fx-gravity-token")).toHaveCount(0);
-    await page.getByTestId("seed-xi-btn").click();
+    const reducedSeedBtn = page.getByTestId("seed-xi-btn");
+    if (await reducedSeedBtn.isVisible().catch(() => false)) {
+      await reducedSeedBtn.click();
+    } else {
+      await page.getByTestId("squad-more-actions-btn").click();
+      await page.getByTestId("squad-seed-xi-btn").click();
+    }
     await expect(page.getByTestId("auto-build-overlay")).toHaveCount(0);
 
     // /intelligence must NOT auto-demo exploded view
