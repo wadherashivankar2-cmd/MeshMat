@@ -221,7 +221,7 @@ function SquadGooeyMoreMenu({
               transform: item.scatterTransform,
               transition: `transform 220ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}, opacity 170ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}`,
             }}
-            className="min-h-[44px] px-4 rounded-full bg-surface border border-border shadow-xl text-sm font-semibold text-foreground hover:bg-surface-2 whitespace-nowrap touch-manipulation"
+            className="min-h-[44px] px-4 rounded-control bg-surface border border-border shadow-xl text-sm font-semibold text-foreground hover:bg-surface-2 whitespace-nowrap touch-manipulation"
           >
             {item.label}
           </button>
@@ -235,7 +235,7 @@ function SquadGooeyMoreMenu({
         aria-expanded={open}
         aria-label="More squad actions"
         onClick={() => setOpen((v) => !v)}
-        className="min-h-[44px] min-w-[44px] px-3 rounded-full bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="min-h-[44px] min-w-[44px] px-3 rounded-control bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
       >
         <span
           className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -288,18 +288,18 @@ function TeamRatingGooeyReveal({
       }}
       className="relative inline-flex items-center"
     >
-      <div className="inline-flex items-center rounded-full bg-surface-2 border border-border shadow-xs p-1 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
+      <div className="inline-flex items-center rounded-control bg-surface-2 border border-border shadow-xs p-1 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
         <button
           type="button"
           data-testid="squad-team-rating-pill"
           aria-expanded={isOpen}
           onClick={() => setPinnedOpen((v) => !v)}
-          className="min-h-[44px] px-3 rounded-full inline-flex items-center gap-2 text-sm font-bold text-foreground hover:bg-surface-hover touch-manipulation transition-colors cursor-pointer"
+          className="min-h-[44px] px-3 rounded-control inline-flex items-center gap-2 text-sm font-bold text-foreground hover:bg-surface-hover touch-manipulation transition-colors cursor-pointer"
         >
           <span>Team Rating</span>
           <span
             data-testid="squad-team-ovr"
-            className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-sm font-extrabold tabular-nums"
+            className="px-2 py-0.5 rounded-badge bg-emerald-700 text-white text-sm font-extrabold tabular-nums"
           >
             {overall}
           </span>
@@ -309,7 +309,7 @@ function TeamRatingGooeyReveal({
               transform: isOpen ? "rotate(45deg) scale(1.06)" : "rotate(0deg) scale(1)",
               transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
-            className="w-6 h-6 rounded-full bg-surface border border-border inline-flex items-center justify-center text-sm font-extrabold text-foreground"
+            className="w-6 h-6 rounded-control bg-surface border border-border inline-flex items-center justify-center text-sm font-extrabold text-foreground"
           >
             +
           </span>
@@ -335,7 +335,7 @@ function TeamRatingGooeyReveal({
                 style={{
                   transitionDelay: isOpen ? `${idx * 35}ms` : "0ms",
                 }}
-                className="px-2.5 py-1 rounded-full bg-surface border border-border text-sm font-bold text-foreground tabular-nums transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="px-2.5 py-1 rounded-badge bg-surface border border-border text-sm font-bold text-foreground tabular-nums transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {item.label} {item.value}
               </span>
@@ -1840,7 +1840,7 @@ export default function SquadPage() {
             {filledCount < totalCount && (
               <div
                 data-testid="squad-pitch-progress-pill"
-                className="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-surface-2/80 border border-border text-sm font-sans font-semibold text-foreground"
+                className="inline-flex items-center gap-2.5 px-3 py-1 rounded-control bg-surface-2/80 border border-border text-sm font-sans font-semibold text-foreground"
               >
                 <span className="tabular-metric">
                   {filledCount}/{totalCount} Pitch Slots Filled
@@ -1999,22 +1999,28 @@ export default function SquadPage() {
             {/* Action Buttons: Seed Squad, Auto-build & Bench All */}
             <div className="space-y-2 pt-1">
               {!hasSeededOnce ? (
-                <ClickMomentum className="w-full">
-                  <button
-                    type="button"
-                    data-testid="seed-xi-btn"
-                    onClick={handleAutoBuild}
-                    className={cn(
-                      "w-full min-h-[44px] h-11 px-4 rounded-control text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                      hasActiveTeam && squadWhatsAppHref
-                        ? "bg-surface-2 hover:bg-surface-hover text-foreground border border-border font-bold"
-                        : "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-600/80 font-semibold shadow-sm"
-                    )}
-                  >
-                    <Users className="w-4 h-4" />
-                    <span>{matchFormat === "11v11" ? (t["squad.seedXi"] || "Seed XI") : `Seed ${formatCfg.label}`}</span>
-                  </button>
-                </ClickMomentum>
+                <div className="flex items-center gap-2">
+                  <ClickMomentum className="flex-1 min-w-0">
+                    <button
+                      type="button"
+                      data-testid="seed-xi-btn"
+                      onClick={handleAutoBuild}
+                      className={cn(
+                        "w-full min-h-[44px] h-11 px-4 rounded-control text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        hasActiveTeam && squadWhatsAppHref
+                          ? "bg-surface-2 hover:bg-surface-hover text-foreground border border-border font-bold"
+                          : "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-600/80 font-semibold shadow-sm"
+                      )}
+                    >
+                      <Users className="w-4 h-4" />
+                      <span>{matchFormat === "11v11" ? (t["squad.seedXi"] || "Seed XI") : `Seed ${formatCfg.label}`}</span>
+                    </button>
+                  </ClickMomentum>
+                  <SquadGooeyMoreMenu
+                    onSeedXi={handleAutoBuild}
+                    onDownloadCard={() => void handleExportLineupCard()}
+                  />
+                </div>
               ) : (
                 <div className="flex items-center justify-end">
                   <SquadGooeyMoreMenu
@@ -2144,14 +2150,14 @@ export default function SquadPage() {
                   <div
                     role="group"
                     aria-label={`Availability for ${player.name}`}
-                    className="inline-flex items-center rounded-full bg-surface border border-border p-1 shrink-0"
+                    className="inline-flex items-center rounded-control bg-surface border border-border p-1 shrink-0"
                   >
                     <button
                       type="button"
                       aria-pressed={isPlaying}
                       onClick={() => void handleSetPlayerAvailability(player.id, "playing")}
                       className={cn(
-                        "min-h-[44px] px-3 rounded-full text-sm font-semibold transition-colors touch-manipulation cursor-pointer",
+                        "min-h-[44px] px-3 rounded-control text-sm font-semibold transition-colors touch-manipulation cursor-pointer",
                         isPlaying
                           ? "bg-emerald-700 text-white shadow-xs"
                           : "text-foreground hover:bg-surface-hover"
@@ -2164,7 +2170,7 @@ export default function SquadPage() {
                       aria-pressed={!isPlaying}
                       onClick={() => void handleSetPlayerAvailability(player.id, "out")}
                       className={cn(
-                        "min-h-[44px] px-3 rounded-full text-sm font-semibold transition-colors touch-manipulation cursor-pointer",
+                        "min-h-[44px] px-3 rounded-control text-sm font-semibold transition-colors touch-manipulation cursor-pointer",
                         !isPlaying
                           ? "bg-rose-700 text-white shadow-xs"
                           : "text-foreground hover:bg-surface-hover"

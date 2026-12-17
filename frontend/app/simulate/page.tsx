@@ -4656,8 +4656,8 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Controls Bar */}
-            <div className="w-full shrink-0 flex flex-wrap items-center justify-between gap-1.5 mb-1 py-1.5 border-b border-border/60">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 lg:gap-1 mb-1 py-1.5 border-b border-border/60 lg:overflow-x-auto no-scrollbar">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 shrink-0">
                 <Button
                   variant={isPlaying ? "secondary" : "primary"}
                   size="sm"
@@ -4790,7 +4790,7 @@ export default function SimulatePage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 shrink-0">
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
@@ -4864,7 +4864,7 @@ export default function SimulatePage() {
             {/* Pitch Container with exact 105:68 FIFA Aspect Ratio sized by real free space */}
             <div
               ref={simPitchWrapperRef}
-              className="w-full lg:flex-1 lg:min-h-0 flex items-center justify-center relative"
+              className="w-full lg:flex-1 lg:min-h-0 flex items-center justify-center relative z-0 overflow-hidden"
               style={isPortrait && simPitchSize ? { minHeight: `${simPitchSize.height}px` } : undefined}
             >
               <div
@@ -6114,7 +6114,7 @@ export default function SimulatePage() {
             {/* Lane Legend Strip (always visible below pitch, never covers tokens) */}
             <div
               data-testid="lane-legend"
-              className="w-full shrink-0 mt-1 py-1.5 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+              className="relative z-20 bg-background w-full shrink-0 mt-1 py-1.5 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
             >
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {(["defensive", "fair", "risky", "super_risky"] as const).map((level) => {

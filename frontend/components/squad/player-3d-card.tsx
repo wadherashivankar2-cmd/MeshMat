@@ -293,7 +293,11 @@ export function Player3DCard({
                   Tactical Badge
                 </span>
                 {slotLabel && (
-                  <Badge variant="primary" size="sm">
+                  <Badge
+                    variant="primary"
+                    size="sm"
+                    className="bg-emerald-950/90 !text-emerald-200 border-emerald-400/50"
+                  >
                     Slot: {slotLabel}
                   </Badge>
                 )}

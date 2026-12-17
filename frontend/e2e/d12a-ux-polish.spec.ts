@@ -204,6 +204,10 @@ test.describe("D12a Interaction & UX Polish", () => {
         const seedBtnDirect = page.getByTestId("seed-xi-btn");
         if (!(await seedBtnDirect.isVisible().catch(() => false))) {
           await page.getByTestId("squad-more-actions-btn").click();
+          const gooeySeedBtn = page.getByTestId("squad-seed-xi-btn");
+          await expect
+            .poll(async () => (await gooeySeedBtn.boundingBox())?.height ?? 0, { timeout: 2_000 })
+            .toBeGreaterThanOrEqual(44);
           await checkLocators("/squad", [
             { label: "squad-seed-xi", loc: page.getByTestId("squad-seed-xi-btn") },
             { label: "squad-bench-all", loc: page.getByRole("button", { name: /^Bench All$/i }).first() },

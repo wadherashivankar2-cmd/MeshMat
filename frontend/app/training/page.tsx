@@ -1107,9 +1107,9 @@ export default function TrainingPage() {
                               </div>
                             </td>
                             <td className="py-4 px-4">
-                              <div className="font-black font-sans text-sm text-foreground">
+                              <h3 className="font-black font-sans text-sm text-foreground">
                                 {s.title}
-                              </div>
+                              </h3>
                               <div className="flex items-center gap-2 text-xs font-sans text-muted">
                                 <span>{s.focus}</span>
                                 {s.targetGroup && <span>({s.targetGroup})</span>}

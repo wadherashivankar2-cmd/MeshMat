@@ -112,23 +112,28 @@ test.describe("D21a Light-switch cord, button hover/active colours, receipt prin
     // Cord still visible on /squad without overlap
     await expect(cord).toBeVisible();
 
-    // Print squad triggers download meshmat-squad.png with size > 0
-    const printBtn = page.getByTestId("print-squad-btn");
-    await expect(printBtn).toBeVisible();
-    const printBox = await printBtn.boundingBox();
-    expect(printBox).not.toBeNull();
-    expect(printBox!.height).toBeGreaterThanOrEqual(40);
+    // Download Card inside SquadGooeyMoreMenu triggers PNG download with size > 0
+    const moreBtn = page.getByTestId("squad-more-actions-btn");
+    await expect(moreBtn).toBeVisible();
+    await moreBtn.click();
+    await page.waitForTimeout(350);
+
+    const downloadCardBtn = page.getByTestId("squad-download-card-btn");
+    await expect(downloadCardBtn).toBeVisible();
+    const downloadBox = await downloadCardBtn.boundingBox();
+    expect(downloadBox).not.toBeNull();
+    expect(downloadBox!.height).toBeGreaterThanOrEqual(40);
 
     const downloadPromise = page.waitForEvent("download");
-    await printBtn.click();
+    await downloadCardBtn.click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe("meshmat-squad.png");
+    expect(download.suggestedFilename()).toMatch(/^meshmat-lineup-.*\.png$/);
     const downloadPath = await download.path();
     expect(downloadPath).not.toBeNull();
     const stat = fs.statSync(downloadPath!);
     expect(stat.size).toBeGreaterThan(0);
 
-    // Clear squad -> Print squad shows toast and triggers NO download
+    // Clear squad -> Download Card shows toast and triggers NO download
     const clearBtn = page.getByRole("button", { name: /^Clear$/i });
     await clearBtn.dispatchEvent("pointerdown");
     await page.waitForTimeout(1900);
@@ -140,7 +145,9 @@ test.describe("D21a Light-switch cord, button hover/active colours, receipt prin
       unexpectedDownload = true;
     };
     page.on("download", onDownload);
-    await printBtn.click();
+    await moreBtn.click();
+    await page.waitForTimeout(350);
+    await page.getByTestId("squad-download-card-btn").click();
     await expect(page.getByTestId("print-squad-toast")).toBeVisible({ timeout: 5_000 });
     await page.waitForTimeout(300);
     page.off("download", onDownload);
