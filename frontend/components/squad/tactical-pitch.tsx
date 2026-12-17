@@ -28,6 +28,7 @@ const AssignSlotModal = dynamic(
   { ssr: false, loading: () => <ModalSpinner /> }
 );
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm-button";
 import { Badge } from "@/components/ui/badge";
 import {
   Zap,
@@ -602,19 +603,18 @@ export function TacticalPitch({
               </span>
             </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
+            <HoldToConfirmButton
               data-testid="squad-clear-btn"
               aria-label="Clear"
-              onClick={onClearPitch}
+              label="Clear"
+              holdingLabel="Hold..."
+              durationMs={1800}
+              onConfirm={onClearPitch}
               disabled={assignedCount === 0}
-              className="text-sm text-muted hover:text-rose-500 bg-transparent border-transparent min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5"
-              title="Clear all assigned players from pitch"
-            >
-              <Trash2 className="w-3.5 h-3.5 md:mr-1" />
-              <span className="hidden md:inline">Clear</span>
-            </Button>
+              icon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+              title="Hold 1.8s to clear all assigned players from pitch"
+              className="px-2.5 sm:px-3"
+            />
 
             <Button
               variant="secondary"

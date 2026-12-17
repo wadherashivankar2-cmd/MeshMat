@@ -8,8 +8,9 @@ import { CountrySelector } from "@/components/country-selector";
 import { LanguageSelector } from "@/components/language-selector";
 import { Theme } from "@/components/theme-switcher";
 import { Credits } from "@/components/credits";
-import { readV2Store, setStoredTheme, clearStoredSquad } from "@/lib/v2-store";
+import { readV2Store, setStoredTheme, clearStoredSquad, deleteStoredTeam, resetAllAppData } from "@/lib/v2-store";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm-button";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import {
@@ -36,7 +37,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const router = useRouter();
-  const { session, tokenMeta, teams, createTeam, switchActiveTeam, logout } = useAuth();
+  const { session, tokenMeta, teams, createTeam, switchActiveTeam, logout, refreshSession } = useAuth();
   const {
     language,
     setLanguage,
@@ -471,13 +472,59 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         {/* Section 5: Data and credits (compact) */}
         <Credits variant="compact" />
 
+        {/* Section 6: Danger Zone (Hold 2.5s to confirm destructive actions) */}
+        <div
+          data-testid="settings-danger-zone"
+          className="space-y-3 pt-3 border-t border-red-500/30"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-red-600 dark:text-red-400">
+              Danger Zone
+            </h3>
+            <span className="text-sm text-muted">Hold 2.5s to confirm</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {session?.team && !session.team.is_demo && (
+              <HoldToConfirmButton
+                data-testid="settings-delete-team-btn"
+                label="Delete Team"
+                holdingLabel="Hold 2.5s..."
+                durationMs={2500}
+                onConfirm={async () => {
+                  const doomedId = session.team!.id;
+                  await logout();
+                  deleteStoredTeam(doomedId);
+                  await refreshSession();
+                  onClose();
+                  router.push("/");
+                }}
+                className="flex-1 min-w-[160px]"
+              />
+            )}
+            <HoldToConfirmButton
+              data-testid="settings-reset-data-btn"
+              label="Reset App Data"
+              holdingLabel="Hold 2.5s..."
+              durationMs={2500}
+              onConfirm={async () => {
+                await logout();
+                resetAllAppData();
+                await refreshSession();
+                onClose();
+                router.push("/");
+              }}
+              className="flex-1 min-w-[160px]"
+            />
+          </div>
+        </div>
+
         {/* Footer Action */}
         <div className="pt-2 flex items-center justify-between gap-3">
           {session?.team ? (
             <Button
               variant="outline"
               size="md"
-              data-testid="leave-team-btn"
+              data-testid="settings-leave-team-btn"
               onClick={async () => {
                 const prevSession = session;
                 const prevStoreRaw = typeof window !== "undefined" ? localStorage.getItem("meshmat:v2:store") : null;
@@ -500,10 +547,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 onClose();
                 router.push("/");
               }}
-              className="px-4 font-bold text-sm rounded-control border-bad/40 text-bad hover:bg-bad/10 hover:border-bad gap-1.5"
+              className="min-h-[44px] px-4 font-semibold text-sm rounded-control border-bad/40 text-bad hover:bg-bad/10 hover:border-bad gap-1.5 touch-manipulation"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Leave team</span>
+              <LogOut className="w-4 h-4" />
+              <span>Leave Team</span>
             </Button>
           ) : (
             <div />

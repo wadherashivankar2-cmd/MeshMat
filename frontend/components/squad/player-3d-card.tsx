@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { PlayerRosterItem, api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm-button";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import {
@@ -522,26 +523,26 @@ export function Player3DCard({
                 {/* Bottom Action Buttons: Edit, Flip, Bench, Delete */}
                 <div className="pt-2 space-y-2">
                   {confirmDelete ? (
-                    <div className="p-3 rounded-2xl border border-red-500/60 bg-red-950/70 text-xs flex items-center justify-between gap-3 shadow-lg">
+                    <div className="p-3 rounded-2xl border border-red-500/60 bg-red-950/70 text-sm flex flex-wrap items-center justify-between gap-3 shadow-lg">
                       <div className="flex items-center gap-2 text-red-200 font-bold">
                         <Trash2 className="w-4 h-4 text-red-400 shrink-0" />
-                        <span>Confirm remove {player.name} from squad?</span>
+                        <span>Remove {player.name} from squad?</span>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={handleDeletePlayer}
-                          loading={deleting}
-                          className="text-sm h-8 px-3 font-bold"
-                        >
-                          Confirm
-                        </Button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <HoldToConfirmButton
+                          data-testid="player-delete-confirm-btn"
+                          label="Hold to Delete"
+                          holdingLabel="Hold 2s..."
+                          durationMs={2000}
+                          disabled={deleting}
+                          onConfirm={() => void handleDeletePlayer()}
+                          className="px-3 text-sm"
+                        />
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => setConfirmDelete(false)}
-                          className="text-sm h-8 px-2.5 text-muted hover:text-white"
+                          className="min-h-[44px] text-sm px-3 text-slate-200 hover:text-white"
                         >
                           Cancel
                         </Button>

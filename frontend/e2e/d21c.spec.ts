@@ -96,7 +96,9 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
     await expect(page.getByText(/11\/11\s+Fielded/i)).toBeVisible({ timeout: 15_000 });
 
     const clearBtn = page.getByRole("button", { name: /^Clear$/i });
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
 
     // Place a custom player on slot 5
@@ -138,7 +140,10 @@ test.describe("D21c Agentic auto-build, click momentum, home shell & header badg
 
     // Under prefers-reduced-motion: reduce, overlay must be absent even when filling from empty
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.getByRole("button", { name: /^Clear$/i }).click();
+    const clearReducedBtn = page.getByRole("button", { name: /^Clear$/i });
+    await clearReducedBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearReducedBtn.dispatchEvent("pointerup");
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
 
     await autoBuildBtn.click();

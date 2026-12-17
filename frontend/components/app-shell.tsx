@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
 import {
-  Home,
   Users,
   Play,
   Target,
@@ -191,7 +190,6 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const navItems = [
-    { href: "/home", label: t["nav.home"] || t.navHome || "Home", icon: Home },
     { href: "/squad", label: t["nav.squad"] || t.navSquad || "Squad", icon: Users },
     { href: "/simulate", label: t["nav.simulate"] || t.navSimulate || "Simulate", icon: Play },
     { href: "/training", label: t["nav.training"] || t.navTraining || "Training", icon: Target },

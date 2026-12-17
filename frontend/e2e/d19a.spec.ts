@@ -156,9 +156,11 @@ test.describe("D19a Squad Visuals, FX, Home, Language Modal, Seed XI", () => {
     await flipTokenBtn.click();
     await expect(flipTokenBtn).toHaveAttribute("aria-pressed", "false");
 
-    // 3. Clear leaves squad empty immediately and Undo restores
+    // 3. Clear leaves squad empty and Undo restores (1800ms hold)
     const clearBtn = page.getByRole("button", { name: /^Clear$/i });
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 2_000 });
     const undoBtn = page.getByTestId("squad-undo-btn");
     await expect(undoBtn).toBeVisible({ timeout: 2_000 });
@@ -166,7 +168,9 @@ test.describe("D19a Squad Visuals, FX, Home, Language Modal, Seed XI", () => {
     await expect(page.getByText(/11\/11\s+Fielded/i)).toBeVisible({ timeout: 2_000 });
 
     // 7. Seed XI keeps a custom player placed in a slot
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 2_000 });
 
     // Click an empty slot to add a custom player

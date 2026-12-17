@@ -46,7 +46,9 @@ test.describe("D8c UI/UX Hardening & Polish", () => {
 
     // 1a. /squad bench empty state after clearing pitch
     const clearBtn = page.getByRole("button", { name: /^Clear$/i }).first();
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     if (isMobile) {
       const benchToggle = page.getByRole("button", { name: /Bench \(/i });
       const expanded = await benchToggle.getAttribute("aria-expanded");

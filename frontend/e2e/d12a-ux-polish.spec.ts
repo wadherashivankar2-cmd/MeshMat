@@ -40,7 +40,10 @@ test.describe("D12a Interaction & UX Polish", () => {
     await page.getByTestId("squad-undo-btn").click();
     await expect(page.getByTestId("squad-undo-toast")).toHaveCount(0);
 
-    await page.getByRole("button", { name: /^Clear$/i }).first().click();
+    const clearBtn = page.getByRole("button", { name: /^Clear$/i }).first();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     await expect(page.getByTestId("squad-undo-toast")).toBeVisible();
     await page.getByTestId("squad-undo-btn").click();
     await expect(page.getByTestId("squad-undo-toast")).toHaveCount(0);
@@ -218,7 +221,7 @@ test.describe("D12a Interaction & UX Polish", () => {
     } else {
       await page.getByLabel("Open settings").click();
     }
-    await page.getByTestId("leave-team-btn").click();
+    await page.getByTestId("settings-leave-team-btn").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId("leave-team-toast")).toBeVisible();
     await page.getByTestId("leave-team-undo-btn").click();

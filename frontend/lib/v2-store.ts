@@ -648,6 +648,72 @@ export function clearStoredSession(): void {
   writeV2Store({ activeSession: null });
 }
 
+export function deleteStoredTeam(teamId: string): void {
+  if (typeof window === "undefined" || !teamId) return;
+  const store = readV2Store();
+  const nextTeams = (store.teams || []).filter((t) => t.team.id !== teamId);
+  const clearActive = store.activeSession?.team?.id === teamId || store.activeTeamId === teamId;
+  writeV2Store({
+    teams: nextTeams,
+    ...(clearActive
+      ? {
+          activeSession: null,
+          activeTeamId: nextTeams[0]?.team.id || "team_demo",
+          squad: {
+            formationId: "4-3-3",
+            formationName: "4-3-3 Attack",
+            players: [],
+            roster: [],
+            captainId: null,
+            viceCaptainId: null,
+            timestamp: Date.now(),
+          },
+          captainId: null,
+          viceCaptainId: null,
+        }
+      : {}),
+  });
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (
+        k.startsWith(`meshmat:squad-roster:${teamId}`) ||
+        k.startsWith(`meshmat:squad-layout:${teamId}`) ||
+        k.startsWith(`meshmat:team-chat:${teamId}`) ||
+        k.startsWith(`meshmat:weekly-log:${teamId}`) ||
+        k.startsWith(`meshmat:logged-weaknesses:${teamId}`)
+      ) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+    }
+  } catch { }
+}
+
+export function resetAllAppData(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith("meshmat") || k.startsWith("mm_index_")) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+    }
+  } catch { }
+  try {
+    sessionStorage.clear();
+  } catch { }
+}
+
 export interface StoredWeaknessSummary {
   id: string;
   playerName: string;

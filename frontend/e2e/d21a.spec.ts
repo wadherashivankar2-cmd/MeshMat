@@ -130,7 +130,9 @@ test.describe("D21a Light-switch cord, button hover/active colours, receipt prin
 
     // Clear squad -> Print squad shows toast and triggers NO download
     const clearBtn = page.getByRole("button", { name: /^Clear$/i });
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
 
     let unexpectedDownload = false;

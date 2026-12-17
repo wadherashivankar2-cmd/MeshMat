@@ -54,10 +54,12 @@ test.describe("D17a Cosmetic FX", () => {
     await flipBtn.press("Space");
     await expect(flipBtn).toHaveAttribute("aria-pressed", "false");
 
-    // Clear empties squad immediately and Undo restores it
+    // Clear empties squad immediately and Undo restores it (1800ms hold)
     const clearBtn = page.getByRole("button", { name: /^Clear$/i });
     await expect(clearBtn).toBeEnabled();
-    await clearBtn.click();
+    await clearBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearBtn.dispatchEvent("pointerup");
 
     await expect(page.getByText(/0\/11\s+Fielded/i)).toBeVisible({ timeout: 5_000 });
     const undoBtn = page.getByTestId("squad-undo-btn");
@@ -138,7 +140,10 @@ test.describe("D17a Cosmetic FX", () => {
 
     // Flip a card and clear squad under reduced motion
     await page.locator("[data-testid^='flip-card-btn-']").first().click();
-    await page.getByRole("button", { name: /^Clear$/i }).click();
+    const clearReducedBtn = page.getByRole("button", { name: /^Clear$/i });
+    await clearReducedBtn.dispatchEvent("pointerdown");
+    await page.waitForTimeout(1900);
+    await clearReducedBtn.dispatchEvent("pointerup");
 
     const fxAnimCount = await page.evaluate(() => {
       return document.querySelectorAll(
