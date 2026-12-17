@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth, formatRemainingTtl } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
@@ -558,6 +559,31 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           <Button variant="primary" size="md" onClick={onClose} className="px-6 font-bold text-sm rounded-control">
             {t["btn.done"] || t.btnDone || "Done"}
           </Button>
+        </div>
+
+        {/* Legal Links */}
+        <div className="pt-2 border-t border-border flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <Link
+            href="/privacy"
+            onClick={onClose}
+            className="min-h-[44px] px-2 inline-flex items-center text-sm text-muted hover:text-foreground underline-offset-2 hover:underline transition-colors touch-manipulation"
+          >
+            Privacy
+          </Link>
+          <Link
+            href="/terms"
+            onClick={onClose}
+            className="min-h-[44px] px-2 inline-flex items-center text-sm text-muted hover:text-foreground underline-offset-2 hover:underline transition-colors touch-manipulation"
+          >
+            Terms
+          </Link>
+          <Link
+            href="/cookies"
+            onClick={onClose}
+            className="min-h-[44px] px-2 inline-flex items-center text-sm text-muted hover:text-foreground underline-offset-2 hover:underline transition-colors touch-manipulation"
+          >
+            Cookies
+          </Link>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
@@ -109,6 +110,25 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
             {t["joinTeam.joinBtn"] || "Join Team"}
           </Button>
           <p className="text-sm text-muted text-center">Codes work on this device.</p>
+          <p className="text-sm text-muted text-center">
+            By continuing, you agree to the{" "}
+            <Link
+              href="/terms"
+              onClick={onClose}
+              className="text-sm text-muted underline underline-offset-2 hover:underline hover:text-foreground transition-colors"
+            >
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/privacy"
+              onClick={onClose}
+              className="text-sm text-muted underline underline-offset-2 hover:underline hover:text-foreground transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </form>
     </BottomSheet>

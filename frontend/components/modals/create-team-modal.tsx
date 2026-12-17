@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
@@ -267,10 +268,29 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
             </div>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 space-y-2">
             <Button type="submit" variant="primary" loading={loading} className="w-full h-12 text-base font-black rounded-xl">
               {t["createTeam.submitBtn"] || "Create Team & Get Code"}
             </Button>
+            <p className="text-sm text-muted text-center">
+              By continuing, you agree to the{" "}
+              <Link
+                href="/terms"
+                onClick={onClose}
+                className="text-sm text-muted underline underline-offset-2 hover:underline hover:text-foreground transition-colors"
+              >
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link
+                href="/privacy"
+                onClick={onClose}
+                className="text-sm text-muted underline underline-offset-2 hover:underline hover:text-foreground transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </div>
         </form>
       )}

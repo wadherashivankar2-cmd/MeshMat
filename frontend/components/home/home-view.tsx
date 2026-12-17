@@ -233,7 +233,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-2 pb-3 lg:pt-2.5 lg:pb-3.5 flex flex-col gap-2.5 lg:gap-2.5 relative z-10"
+        className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-6 pt-2 pb-2 lg:pt-2 lg:pb-1.5 flex flex-col gap-2 relative z-10"
       >
         {/* Top Half: Huge interactive MeshMat logo, heading, subtitle, and action rows */}
         <motion.section
@@ -484,6 +484,30 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
             <HeroPhotoPanel />
           </div>
         </div>
+
+        <footer
+          aria-label="Legal and data attribution"
+          className="w-full shrink-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-muted"
+        >
+          <Link
+            href="/privacy"
+            className="min-h-[44px] px-2 inline-flex items-center text-sm text-muted hover:text-foreground underline-offset-2 hover:underline transition-colors touch-manipulation"
+          >
+            Privacy
+          </Link>
+          <Link
+            href="/terms"
+            className="min-h-[44px] px-2 inline-flex items-center text-sm text-muted hover:text-foreground underline-offset-2 hover:underline transition-colors touch-manipulation"
+          >
+            Terms
+          </Link>
+          <Link
+            href="/cookies"
+            className="min-h-[44px] px-2 inline-flex items-center text-sm text-muted hover:text-foreground underline-offset-2 hover:underline transition-colors touch-manipulation"
+          >
+            Cookies
+          </Link>
+        </footer>
       </motion.div>
 
       {/* Modals & Loaders */}
