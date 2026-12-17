@@ -415,3 +415,41 @@ button:not(:disabled)[class*="from-emerald-500"]:active {
 .animate-drawer-right-out { animation: meshmat-drawer-right-out var(--dur-fast) var(--ease-exit) forwards; }
 .animate-backdrop-in { animation: meshmat-backdrop-in var(--dur-fast) var(--ease-snappy) forwards; }
 .animate-backdrop-out { animation: meshmat-backdrop-out var(--dur-instant) var(--ease-exit) forwards; }
+
+@keyframes meshmat-ball-kick {
+  0% {
+    transform: translate3d(var(--kick-start-x, 0px), var(--kick-start-y, 0px), 0) scale(0.16) rotate(0deg);
+    opacity: 1;
+  }
+  72% {
+    transform: translate3d(0, 0, 0) scale(9.5) rotate(160deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(24) rotate(240deg);
+    opacity: 1;
+  }
+}
+
+@keyframes meshmat-kick-flash {
+  0%, 48% { opacity: 0; }
+  74% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes meshmat-kick-reveal {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.animate-ball-kick {
+  animation: meshmat-ball-kick 460ms cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+}
+
+.animate-kick-flash {
+  animation: meshmat-kick-flash 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-kick-reveal {
+  animation: meshmat-kick-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

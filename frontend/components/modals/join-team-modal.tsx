@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { triggerKickTransition } from "@/components/ui/football-kick-transition";
 
 interface JoinTeamModalProps {
   isOpen: boolean;
@@ -40,12 +41,11 @@ export function JoinTeamModal({ isOpen, onClose, onStartLoading }: JoinTeamModal
     setCodeError(null);
     setLoading(true);
     try {
-      onStartLoading?.();
       await joinTeam(normalized, displayName.trim());
       onClose();
       setCode("");
       setDisplayName("");
-      router.push("/squad");
+      triggerKickTransition("/squad", router.push);
     } catch (err: any) {
       setCodeError(err.message || t["joinTeam.errorInvalid"] || "Code not found — check the 6-character invite code");
       setShakeTick((prev) => prev + 1);

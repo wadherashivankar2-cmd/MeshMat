@@ -35,6 +35,7 @@ const LightSwitchCord = dynamic(
 );
 import { CountrySelector } from "@/components/country-selector";
 import { Button } from "@/components/ui/button";
+import { FootballKickTransition } from "@/components/ui/football-kick-transition";
 import { cn } from "@/lib/utils";
 
 interface AppShellProps {
@@ -492,6 +493,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* Global Settings & Join Team Modals */}
         <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
+        <FootballKickTransition />
 
         {/* 3s Cold-Start "Waking Engine" Pill Toast */}
         {slowRequestSince !== null && (

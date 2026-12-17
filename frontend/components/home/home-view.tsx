@@ -38,6 +38,7 @@ import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { setStoredSquad, getStoredSquad, normalizePlayer } from "@/lib/v2-store";
 import { getFormatConfig, normalizeMatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
+import { triggerKickTransition } from "@/components/ui/football-kick-transition";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -170,8 +171,9 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
     try {
       await loginDemo("Demo Coach");
       seedDemoSquadIfNeeded();
+      setFullscreenLoading(false);
       triggerBlueprintReveal();
-      router.push("/squad");
+      triggerKickTransition("/squad", router.push);
     } catch {
       setFullscreenLoading(false);
     }
@@ -209,7 +211,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
     try {
       await joinTeam(code, "Player");
       triggerBlueprintReveal();
-      router.push("/squad");
+      triggerKickTransition("/squad", router.push);
     } catch (err: any) {
       setCodeError(err?.message || "Code not found — check the 6-character invite code");
       setShakeTick((t) => t + 1);

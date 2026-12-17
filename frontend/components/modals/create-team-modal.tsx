@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { clearStoredSquad } from "@/lib/v2-store";
 import { MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
+import { triggerKickTransition } from "@/components/ui/football-kick-transition";
 
 const COUNTRIES = [
   { id: "India", label: "India", flag: "🇮🇳" },
@@ -95,13 +96,12 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
   };
 
   const handleFinish = () => {
-    onStartLoading?.();
     onClose();
     setCreatedInfo(null);
     setTeamName("");
     setOwnerName("");
     triggerBlueprintReveal();
-    router.push("/squad");
+    triggerKickTransition("/squad", router.push);
   };
 
   return (

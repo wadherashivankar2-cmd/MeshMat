@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecord } from "@/lib/v2-store";
 import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
+import { triggerKickTransition } from "@/components/ui/football-kick-transition";
 import { Users, Plus, KeyRound, Clock, Shield, Check, Copy, MessageCircle } from "lucide-react";
 import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import {
@@ -126,14 +127,13 @@ export function TokenTeamPickerModal({
     if (!duration || busyTeamId || creating) return;
     setError(null);
     setBusyTeamId(choice.id);
-    onStartLoading?.();
     try {
       await activateTokenSession(duration, choice.id);
       setActiveTeamId(choice.id);
       setMatchFormat(choice.format);
       onClose();
       triggerBlueprintReveal();
-      router.push("/squad");
+      triggerKickTransition("/squad", router.push);
     } catch (err: any) {
       setError(err?.message || "Failed to activate session for team.");
       setBusyTeamId(null);
@@ -167,10 +167,9 @@ export function TokenTeamPickerModal({
 
   const handleEnterCreatedSquad = () => {
     setCreatedTeam(null);
-    onStartLoading?.();
     onClose();
     triggerBlueprintReveal();
-    router.push("/squad");
+    triggerKickTransition("/squad", router.push);
   };
 
   const activeShareChoice = useMemo(() => {
