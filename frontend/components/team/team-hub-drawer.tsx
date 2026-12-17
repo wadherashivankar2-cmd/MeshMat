@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api, PlayerRosterItem, TeamChatMessage, WeeklyLogEntry } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MessageSquare, CalendarCheck2, Send, X, Plus, Clock, MessageCircle } from "lucide-react";
@@ -140,6 +141,7 @@ export function TeamHubDrawer({
 }: TeamHubDrawerProps) {
   const { session, teams } = useAuth();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { rendered, isExiting } = useAnimatedPresence(isOpen, 190);
   useDialogFocusTrap(isOpen, dialogRef, onClose);
 
   const [activeTab, setActiveTab] = useState<"chat" | "weekly">("chat");
@@ -213,7 +215,7 @@ export function TeamHubDrawer({
     };
   }, [teamId]);
 
-  if (!isOpen) return null;
+  if (!rendered) return null;
 
   const storedLineup = extractStartersFromStoredSquad();
   const shareHref = session?.team
@@ -280,7 +282,10 @@ export function TeamHubDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex justify-end bg-black/70 backdrop-blur-sm"
+      className={cn(
+        "fixed inset-0 z-[75] flex justify-end bg-black/70 backdrop-blur-sm",
+        isExiting ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
+      )}
       onClick={onClose}
     >
       <div
@@ -291,7 +296,10 @@ export function TeamHubDrawer({
         data-testid="team-hub-drawer"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md h-full bg-surface border-l border-white/15 shadow-2xl flex flex-col justify-between focus:outline-none"
+        className={cn(
+          "w-full max-w-md h-full bg-surface border-l border-white/15 shadow-2xl flex flex-col justify-between focus:outline-none",
+          isExiting ? "animate-drawer-right-out" : "animate-drawer-right-in"
+        )}
       >
         {/* Header & Tabs */}
         <div className="p-4 border-b border-white/10 space-y-3 shrink-0">

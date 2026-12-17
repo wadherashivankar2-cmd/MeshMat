@@ -300,11 +300,17 @@ export function TacticalPitch({
 
   const displayFormationName = externalFormationName || internalFormationName;
 
-  // 3D Card modal state
+  // 3D Card modal state (keep last non-null refs so exit animations render cleanly)
   const [cardPlayer, setCardPlayer] = useState<{ player: PlayerRosterItem; slotLabel: string } | null>(null);
+  const lastCardPlayerRef = useRef<{ player: PlayerRosterItem; slotLabel: string } | null>(null);
+  if (cardPlayer) lastCardPlayerRef.current = cardPlayer;
+  const activeCardPlayer = cardPlayer ?? lastCardPlayerRef.current;
 
   // Assign slot modal state
   const [assigningSlot, setAssigningSlot] = useState<FormationSlot | null>(null);
+  const lastAssigningSlotRef = useRef<FormationSlot | null>(null);
+  if (assigningSlot) lastAssigningSlotRef.current = assigningSlot;
+  const activeAssigningSlot = assigningSlot ?? lastAssigningSlotRef.current;
 
   // Prefetch modal chunks during idle after render
   useEffect(() => {
@@ -1166,21 +1172,21 @@ export function TacticalPitch({
       </div>
 
       {/* 3D Flip Card Modal with Golden Hover Glow & Inline Edit */}
-      {cardPlayer && (
+      {activeCardPlayer && (
         <Player3DCard
-          player={cardPlayer.player}
-          slotLabel={cardPlayer.slotLabel}
-          isOpen={true}
+          player={activeCardPlayer.player}
+          slotLabel={activeCardPlayer.slotLabel}
+          isOpen={Boolean(cardPlayer)}
           onClose={() => setCardPlayer(null)}
           onUpdatePlayer={(updated) => {
             if (onUpdatePlayer) {
               onUpdatePlayer(updated);
             }
-            setCardPlayer({ player: updated, slotLabel: cardPlayer.slotLabel });
+            setCardPlayer({ player: updated, slotLabel: activeCardPlayer.slotLabel });
           }}
           onRemoveFromPitch={() => {
             const slotEntry = Object.entries(pitchAssignments).find(
-              ([_, p]) => p.id === cardPlayer.player.id
+              ([_, p]) => p.id === activeCardPlayer.player.id
             );
             if (slotEntry) {
               onRemovePlayerFromSlot(slotEntry[0]);
@@ -1196,10 +1202,10 @@ export function TacticalPitch({
       )}
 
       {/* Direct Click-to-Add Modal for Empty Slots */}
-      {assigningSlot && (
+      {activeAssigningSlot && (
         <AssignSlotModal
-          isOpen={true}
-          slot={assigningSlot}
+          isOpen={Boolean(assigningSlot)}
+          slot={activeAssigningSlot}
           unassignedPlayers={unassignedPlayers}
           onAssignExisting={(player) => {
             if (assigningSlot) {

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -93,6 +94,7 @@ export interface BottomSheetProps {
 
 export function BottomSheet({ isOpen, onClose, title, description, children, className }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  const { rendered, isExiting } = useAnimatedPresence(isOpen, 150);
   useDialogFocusTrap(isOpen, sheetRef, onClose);
 
   useEffect(() => {
@@ -104,13 +106,21 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!rendered) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div
+      className={cn(
+        "fixed inset-0 z-50 flex items-end sm:items-center justify-center",
+        isExiting && "pointer-events-none"
+      )}
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        className={cn(
+          "fixed inset-0 bg-black/60 backdrop-blur-sm",
+          isExiting ? "animate-backdrop-out" : "animate-backdrop-in"
+        )}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -125,7 +135,7 @@ export function BottomSheet({ isOpen, onClose, title, description, children, cla
         className={cn(
           "relative z-10 w-full max-w-lg bg-surface border border-border rounded-t-modal sm:rounded-modal shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)] p-5 sm:p-6",
           "max-h-[90vh] overflow-y-auto card-metallic focus:outline-none",
-          "animate-in fade-in-0 zoom-in-95 duration-200",
+          isExiting ? "animate-modal-out" : "animate-modal-in",
           className
         )}
       >

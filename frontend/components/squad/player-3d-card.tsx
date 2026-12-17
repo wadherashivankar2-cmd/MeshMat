@@ -5,6 +5,7 @@ import { PlayerRosterItem, api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import {
   X,
   RotateCw,
@@ -112,6 +113,7 @@ export function Player3DCard({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { rendered, isExiting } = useAnimatedPresence(isOpen, 150);
   useDialogFocusTrap(isOpen, dialogRef, onClose);
 
   // Sync state if player prop changes
@@ -148,7 +150,7 @@ export function Player3DCard({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!rendered) return null;
 
   const canAlsoPlayList =
     player.canAlsoPlay && player.canAlsoPlay.length > 0
@@ -239,10 +241,18 @@ export function Player3DCard({
     (player.weaknesses && player.weaknesses.length > 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      className={cn(
+        "fixed inset-0 z-50 flex items-center justify-center p-4",
+        isExiting && "pointer-events-none"
+      )}
+    >
       {/* Dimmed backdrop */}
       <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
+        className={cn(
+          "fixed inset-0 bg-black/80 backdrop-blur-md",
+          isExiting ? "animate-backdrop-out" : "animate-backdrop-in"
+        )}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -250,7 +260,10 @@ export function Player3DCard({
       {/* 3D Perspective Card Container with Luxurious Golden Rim Glow on Hover */}
       <div
         ref={dialogRef}
-        className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto focus:outline-none"
+        className={cn(
+          "relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto focus:outline-none",
+          isExiting ? "animate-modal-out" : "animate-modal-in"
+        )}
         style={{ perspective: "1200px" }}
         role="dialog"
         aria-modal="true"
@@ -259,7 +272,7 @@ export function Player3DCard({
       >
         <div
           className={cn(
-            "relative w-full transition-transform duration-500 rounded-modal",
+            "relative w-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] rounded-modal",
             "[transform-style:preserve-3d]",
             isFlipped && "[transform:rotateY(180deg)]"
           )}
@@ -267,7 +280,7 @@ export function Player3DCard({
           {/* ==================== FRONT FACE ==================== */}
           <div
             className={cn(
-              "dark-surface w-full rounded-modal border-2 border-white/20 bg-slate-950/95 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 backdrop-blur-2xl transition-all duration-300",
+              "dark-surface w-full rounded-modal border-2 border-white/20 bg-slate-950/95 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 backdrop-blur-2xl transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
               "hover:border-amber-400/80 hover:shadow-[0_0_32px_rgba(251,191,36,0.28)]",
               "[backface-visibility:hidden]"
             )}
@@ -759,7 +772,7 @@ export function Player3DCard({
           {/* ==================== BACK FACE (Minimal Tactical Dossier) ==================== */}
           <div
             className={cn(
-              "dark-surface absolute inset-0 w-full h-full rounded-modal border-2 border-amber-400/60 bg-slate-950/98 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 backdrop-blur-2xl flex flex-col justify-between transition-all duration-300",
+              "dark-surface absolute inset-0 w-full h-full rounded-modal border-2 border-amber-400/60 bg-slate-950/98 text-foreground shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 backdrop-blur-2xl flex flex-col justify-between transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
               "hover:border-amber-400/90 hover:shadow-[0_0_32px_rgba(251,191,36,0.28)]",
               "[backface-visibility:hidden] [transform:rotateY(180deg)]"
             )}

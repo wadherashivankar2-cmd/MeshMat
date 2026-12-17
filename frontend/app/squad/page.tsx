@@ -219,7 +219,7 @@ function SquadGooeyMoreMenu({
             style={{
               opacity: open ? 1 : 0,
               transform: item.scatterTransform,
-              transition: `transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) ${item.delay}, opacity 220ms ease ${item.delay}`,
+              transition: `transform 220ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}, opacity 170ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}`,
             }}
             className="min-h-[44px] px-4 rounded-full bg-surface border border-border shadow-xl text-sm font-semibold text-foreground hover:bg-surface-2 whitespace-nowrap touch-manipulation"
           >
@@ -235,16 +235,16 @@ function SquadGooeyMoreMenu({
         aria-expanded={open}
         aria-label="More squad actions"
         onClick={() => setOpen((v) => !v)}
-        className="min-h-[44px] min-w-[44px] px-3 rounded-full bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-300"
+        className="min-h-[44px] min-w-[44px] px-3 rounded-full bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center gap-1 text-foreground shadow-xs touch-manipulation transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
       >
         <span
-          className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-300 ${
+          className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             open ? "-translate-x-0.5" : ""
           }`}
         />
         <span className="w-1.5 h-1.5 rounded-full bg-current" />
         <span
-          className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-300 ${
+          className={`w-1.5 h-1.5 rounded-full bg-current transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             open ? "translate-x-0.5" : ""
           }`}
         />
@@ -288,7 +288,7 @@ function TeamRatingGooeyReveal({
       }}
       className="relative inline-flex items-center"
     >
-      <div className="inline-flex items-center rounded-full bg-surface-2 border border-border shadow-xs p-1 transition-all duration-300">
+      <div className="inline-flex items-center rounded-full bg-surface-2 border border-border shadow-xs p-1 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
         <button
           type="button"
           data-testid="squad-team-rating-pill"
@@ -307,7 +307,7 @@ function TeamRatingGooeyReveal({
             aria-hidden="true"
             style={{
               transform: isOpen ? "rotate(45deg) scale(1.06)" : "rotate(0deg) scale(1)",
-              transition: "transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+              transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
             className="w-6 h-6 rounded-full bg-surface border border-border inline-flex items-center justify-center text-sm font-extrabold text-foreground"
           >
@@ -335,7 +335,7 @@ function TeamRatingGooeyReveal({
                 style={{
                   transitionDelay: isOpen ? `${idx * 35}ms` : "0ms",
                 }}
-                className="px-2.5 py-1 rounded-full bg-surface border border-border text-sm font-bold text-foreground tabular-nums transition-all duration-300"
+                className="px-2.5 py-1 rounded-full bg-surface border border-border text-sm font-bold text-foreground tabular-nums transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {item.label} {item.value}
               </span>
@@ -1847,7 +1847,7 @@ export default function SquadPage() {
                 </span>
                 <span className="w-16 h-1 rounded-full bg-border overflow-hidden shrink-0" aria-hidden="true">
                   <span
-                    className="block h-full bg-emerald-700 rounded-full transition-all duration-300"
+                    className="block h-full bg-emerald-700 rounded-full transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     style={{ width: `${Math.round((filledCount / totalCount) * 100)}%` }}
                   />
                 </span>
@@ -2181,52 +2181,50 @@ export default function SquadPage() {
       )}
 
       {/* Add Player Modal */}
-      {addModalOpen && (
-        <AddPlayerModal
-          isOpen={addModalOpen}
-          onClose={() => setAddModalOpen(false)}
-          onPlayerAdded={(newPlayer) => {
-            const normalized = normalizePlayer(newPlayer, roster.length) as unknown as PlayerRosterItem;
-            // Find first empty slot matching player's position (never create a floating token)
-            const posUpper = (normalized.position || "").toUpperCase();
-            const matchingSlot = placedSlots.find((s) => {
-              if (pitchAssignments[s.id]) return false;
-              const sl = s.label.toUpperCase();
-              if (sl === posUpper) return true;
-              if (sl === "CB" && (posUpper === "LCB" || posUpper === "RCB" || posUpper === "CB")) return true;
-              if (sl === "ST" && (posUpper === "LST" || posUpper === "RST" || posUpper === "CF" || posUpper === "ST")) return true;
-              if (sl === "CM" && (posUpper === "LCM" || posUpper === "RCM" || posUpper === "CM")) return true;
-              if (sl === "DM" && (posUpper === "LDM" || posUpper === "RDM" || posUpper === "DM" || posUpper === "CDM")) return true;
-              if ((sl === "CAM" || sl === "AM") && (posUpper === "AM" || posUpper === "CAM" || posUpper === "LAM" || posUpper === "RAM")) return true;
-              return getPositionGroup(sl) === getPositionGroup(posUpper);
-            });
+      <AddPlayerModal
+        isOpen={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onPlayerAdded={(newPlayer) => {
+          const normalized = normalizePlayer(newPlayer, roster.length) as unknown as PlayerRosterItem;
+          // Find first empty slot matching player's position (never create a floating token)
+          const posUpper = (normalized.position || "").toUpperCase();
+          const matchingSlot = placedSlots.find((s) => {
+            if (pitchAssignments[s.id]) return false;
+            const sl = s.label.toUpperCase();
+            if (sl === posUpper) return true;
+            if (sl === "CB" && (posUpper === "LCB" || posUpper === "RCB" || posUpper === "CB")) return true;
+            if (sl === "ST" && (posUpper === "LST" || posUpper === "RST" || posUpper === "CF" || posUpper === "ST")) return true;
+            if (sl === "CM" && (posUpper === "LCM" || posUpper === "RCM" || posUpper === "CM")) return true;
+            if (sl === "DM" && (posUpper === "LDM" || posUpper === "RDM" || posUpper === "DM" || posUpper === "CDM")) return true;
+            if ((sl === "CAM" || sl === "AM") && (posUpper === "AM" || posUpper === "CAM" || posUpper === "LAM" || posUpper === "RAM")) return true;
+            return getPositionGroup(sl) === getPositionGroup(posUpper);
+          });
 
-            if (matchingSlot) {
-              const assignedPlayer: PlayerRosterItem = {
-                ...normalized,
-                status: "starter",
-                playing: true,
-                slotId: matchingSlot.id,
-              };
-              const nextRoster = [...roster, assignedPlayer];
-              const nextAssignments = { ...pitchAssignments, [matchingSlot.id]: assignedPlayer };
-              setRoster(nextRoster);
-              setPitchAssignments(nextAssignments);
-              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
-            } else {
-              const benchPlayer: PlayerRosterItem = {
-                ...normalized,
-                status: "bench",
-                playing: false,
-                slotId: null,
-              };
-              const nextRoster = [...roster, benchPlayer];
-              setRoster(nextRoster);
-              persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments, nextRoster);
-            }
-          }}
-        />
-      )}
+          if (matchingSlot) {
+            const assignedPlayer: PlayerRosterItem = {
+              ...normalized,
+              status: "starter",
+              playing: true,
+              slotId: matchingSlot.id,
+            };
+            const nextRoster = [...roster, assignedPlayer];
+            const nextAssignments = { ...pitchAssignments, [matchingSlot.id]: assignedPlayer };
+            setRoster(nextRoster);
+            setPitchAssignments(nextAssignments);
+            persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, nextAssignments, nextRoster);
+          } else {
+            const benchPlayer: PlayerRosterItem = {
+              ...normalized,
+              status: "bench",
+              playing: false,
+              slotId: null,
+            };
+            const nextRoster = [...roster, benchPlayer];
+            setRoster(nextRoster);
+            persistSquadLayout(currentTeamId, formationId, formationName, placedSlots, pitchAssignments, nextRoster);
+          }
+        }}
+      />
       {/* 5-second Undo Clear / Bench All Toast */}
       {undoSnapshot && (
         <div
@@ -2293,18 +2291,16 @@ export default function SquadPage() {
         matchFormat={matchFormat}
         starters={squadStartersForShare}
       />
-      {knowYourTeamOpen && (
-        <KnowYourTeamModal
-          isOpen={knowYourTeamOpen}
-          onClose={() => setKnowYourTeamOpen(false)}
-          placedSlots={placedSlots}
-          pitchAssignments={pitchAssignments}
-          matchFormat={matchFormat}
-          formationName={formationName}
-          teamName={session?.team?.name || "Squad"}
-          availabilityMap={availabilityMap}
-        />
-      )}
+      <KnowYourTeamModal
+        isOpen={knowYourTeamOpen}
+        onClose={() => setKnowYourTeamOpen(false)}
+        placedSlots={placedSlots}
+        pitchAssignments={pitchAssignments}
+        matchFormat={matchFormat}
+        formationName={formationName}
+        teamName={session?.team?.name || "Squad"}
+        availabilityMap={availabilityMap}
+      />
     </div>
   );
 }

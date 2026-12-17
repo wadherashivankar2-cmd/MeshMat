@@ -228,7 +228,7 @@ export function AppShell({ children }: AppShellProps) {
               minWidth: sidebarWidth,
               maxWidth: sidebarWidth,
               transition: mounted
-                ? "width 250ms ease-in-out, min-width 250ms ease-in-out, max-width 250ms ease-in-out"
+                ? "width 200ms cubic-bezier(0.22, 1, 0.36, 1), min-width 200ms cubic-bezier(0.22, 1, 0.36, 1), max-width 200ms cubic-bezier(0.22, 1, 0.36, 1)"
                 : "none",
             }}
           >
@@ -266,7 +266,7 @@ export function AppShell({ children }: AppShellProps) {
                     href={item.href}
                     title={item.label}
                     className={cn(
-                      "relative flex items-center h-[44px] rounded-control transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group select-none",
+                      "relative flex items-center h-[44px] rounded-control transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group select-none",
                       isCollapsed
                         ? "justify-center w-[48px] mx-auto"
                         : "gap-3 px-3 w-full text-sm font-semibold",
@@ -299,7 +299,7 @@ export function AppShell({ children }: AppShellProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                 onClick={() => setMobileOpen(false)}
                 className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm sm:hidden"
               />
@@ -314,7 +314,7 @@ export function AppShell({ children }: AppShellProps) {
                 initial={{ y: "100%" }}
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
-                transition={{ duration: 0.25, ease: "easeOut" }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 className="fixed inset-x-0 bottom-0 z-50 bg-surface border-t border-border rounded-t-modal shadow-2xl flex flex-col gap-4 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto sm:hidden focus:outline-none"
               >
                 <div className="flex items-center justify-between pb-2 border-b border-border">

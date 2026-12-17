@@ -99,6 +99,7 @@ import { SAMPLE_NEUTRAL_XI, SAMPLE_BENCH_RESERVES } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import { TacticalLoader } from "@/components/tactical-loader";
 import { PitchBoardSkeleton } from "@/components/ui/skeleton";
 import { LanguageSelector } from "@/components/language-selector";
@@ -663,7 +664,7 @@ const SimRatingsStrip = memo(function SimRatingsStrip({
               <span className="text-muted truncate">{bar.key}</span>
               <div className="h-1.5 flex-1 rounded-badge bg-white/10 overflow-hidden min-w-[14px]">
                 <div
-                  className="h-full rounded-badge transition-all duration-300"
+                  className="h-full rounded-badge transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ width: `${bar.val}%`, backgroundColor: side.color }}
                 />
               </div>
@@ -683,6 +684,10 @@ export default function SimulatePage() {
 
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
+  const { rendered: demoConfirmRendered, isExiting: demoConfirmExiting } = useAnimatedPresence(
+    demoConfirmOpen,
+    150
+  );
   const demoInitDoneRef = useRef(false);
   const [simFormationId, setSimFormationId] = useState<string | null>(null);
   const [formationLocked, setFormationLocked] = useState<boolean>(false);
@@ -812,6 +817,10 @@ export default function SimulatePage() {
   const [controlPanelCollapsed, setControlPanelCollapsed] = useState<boolean>(false);
   const [isSquadEmpty, setIsSquadEmpty] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const { rendered: shortcutsRendered, isExiting: shortcutsExiting } = useAnimatedPresence(
+    shortcutsOpen,
+    150
+  );
   const shortcutsDialogRef = useRef<HTMLDivElement>(null);
   useDialogFocusTrap(shortcutsOpen, shortcutsDialogRef, () => setShortcutsOpen(false));
   const laneTooltipRef = useRef<HTMLDivElement>(null);
@@ -6480,9 +6489,12 @@ export default function SimulatePage() {
       )}
 
       {/* Keyboard Shortcuts Help Dialog */}
-      {shortcutsOpen && (
+      {shortcutsRendered && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className={cn(
+            "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4",
+            shortcutsExiting ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
+          )}
           onClick={() => setShortcutsOpen(false)}
         >
           <div
@@ -6493,7 +6505,10 @@ export default function SimulatePage() {
             data-testid="shortcuts-dialog"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-modal border border-white/15 bg-surface p-5 shadow-2xl space-y-4 focus:outline-none"
+            className={cn(
+              "w-full max-w-sm rounded-modal border border-white/15 bg-surface p-5 shadow-2xl space-y-4 focus:outline-none",
+              shortcutsExiting ? "animate-modal-out" : "animate-modal-in"
+            )}
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
               <h2 id="shortcuts-dialog-title" className="text-base font-black text-foreground">
@@ -6533,18 +6548,24 @@ export default function SimulatePage() {
       )}
 
       {/* Demo Mode Overwrite Confirmation for Existing Real Team */}
-      {demoConfirmOpen && (
+      {demoConfirmRendered && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Load Demo Mode?"
           data-testid="demo-confirm-dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className={cn(
+            "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4",
+            demoConfirmExiting ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
+          )}
         >
           <div
             ref={demoConfirmRef}
             tabIndex={-1}
-            className="w-full max-w-md rounded-modal border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3 focus:outline-none"
+            className={cn(
+              "w-full max-w-md rounded-modal border border-amber-400/40 bg-surface p-5 shadow-2xl space-y-3 focus:outline-none",
+              demoConfirmExiting ? "animate-modal-out" : "animate-modal-in"
+            )}
           >
             <h2 className="text-base font-bold text-foreground">Load Demo Mode?</h2>
             <p className="text-sm text-muted">

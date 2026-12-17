@@ -11,6 +11,7 @@ import { Credits } from "@/components/credits";
 import { readV2Store, setStoredTheme, clearStoredSquad } from "@/lib/v2-store";
 import { Button } from "@/components/ui/button";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import {
   X,
   Settings,
@@ -54,6 +55,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
   const modalRef = useRef<HTMLDivElement>(null);
+  const { rendered, isExiting } = useAnimatedPresence(isOpen, 150);
   useDialogFocusTrap(isOpen, modalRef, onClose);
 
   useEffect(() => {
@@ -87,7 +89,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     }
   };
 
-  if (!isOpen) return null;
+  if (!rendered) return null;
 
   const getSensitivityLabel = (val: number) => {
     if (val < 45) return t["settings.sensitivityConservative"] || "Conservative Shield";
@@ -98,7 +100,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+      className={cn(
+        "fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md cursor-pointer",
+        isExiting ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
+      )}
       onClick={onClose}
     >
       <div
@@ -107,7 +112,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         aria-modal="true"
         aria-label={t["settings.title"] || "Settings & About"}
         tabIndex={-1}
-        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-modal bg-surface border border-border shadow-2xl backdrop-blur-2xl p-5 sm:p-6 space-y-6 text-foreground animate-in zoom-in-95 duration-200 cursor-default focus:outline-none"
+        className={cn(
+          "relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-modal bg-surface border border-border shadow-2xl backdrop-blur-2xl p-5 sm:p-6 space-y-6 text-foreground cursor-default focus:outline-none",
+          isExiting ? "animate-modal-out" : "animate-modal-in"
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

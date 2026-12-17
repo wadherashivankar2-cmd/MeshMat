@@ -5,6 +5,7 @@ import type { AvailabilityStatus, PlayerRosterItem } from "@/lib/api";
 import type { FormationSlot } from "@/lib/formations";
 import type { MatchFormat } from "@/lib/formats";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import { InitialsAvatar, isGeneratedAvatarUrl } from "@/components/avatars/initials-avatar";
 import { prefersReducedMotion } from "@/components/fx/reduced-motion";
 import {
@@ -56,6 +57,7 @@ export function KnowYourTeamModal({
   availabilityMap,
 }: KnowYourTeamModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { rendered, isExiting } = useAnimatedPresence(isOpen, 150);
   useDialogFocusTrap(isOpen, dialogRef, onClose);
 
   const lineup = useMemo<KnowYourTeamEntry[]>(
@@ -336,7 +338,7 @@ export function KnowYourTeamModal({
     }
   };
 
-  if (!isOpen || totalLines === 0 || !activeLine) return null;
+  if (!rendered || totalLines === 0 || !activeLine) return null;
 
   const lineAnchorEntry = activeLine.entries[0];
   const lineTheme = getPositionalCardTheme(lineAnchorEntry.displaySlotLabel);
@@ -349,7 +351,10 @@ export function KnowYourTeamModal({
       aria-label="Know Your Team"
       data-testid="know-your-team-modal"
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#060B14] text-white select-none focus:outline-none"
+      className={cn(
+        "fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#060B14] text-white select-none focus:outline-none",
+        isExiting ? "animate-modal-out pointer-events-none" : "animate-modal-in"
+      )}
     >
       {/* Pure CSS Symmetrical Radial Glow Backdrop (zero dithering/noise) */}
       <div
@@ -357,7 +362,7 @@ export function KnowYourTeamModal({
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
         <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[540px] blur-3xl opacity-85 transition-colors duration-500"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[540px] blur-3xl opacity-85 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             background: `radial-gradient(ellipse at 50% 48%, ${lineTheme.accentGlow} 0%, rgba(250, 204, 21, 0.14) 44%, rgba(6, 11, 20, 0) 75%)`,
           }}
@@ -502,7 +507,7 @@ export function KnowYourTeamModal({
                       "relative w-full h-full [transform-style:preserve-3d]",
                       reducedMotion
                         ? ""
-                        : "transition-transform duration-500 ease-out",
+                        : "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
                       isFlipped && "[transform:rotateY(180deg)]"
                     )}
                   >

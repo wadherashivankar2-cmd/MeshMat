@@ -17,6 +17,7 @@ import { SAMPLE_NEUTRAL_XI } from "@/lib/neutral-squad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useDialogFocusTrap } from "@/components/ui/bottom-sheet";
+import { useAnimatedPresence } from "@/lib/use-animated-presence";
 import { CardListSkeleton } from "@/components/ui/skeleton";
 import {
   SearchAutocomplete,
@@ -136,12 +137,23 @@ export default function TrainingPage() {
   const [editStepCues, setEditStepCues] = useState<string>("");
   const [editNotes, setEditNotes] = useState<string>("");
   const editDialogRef = useRef<HTMLDivElement>(null);
+  const { rendered: editRendered, isExiting: editExiting } = useAnimatedPresence(
+    Boolean(editingSession && canEditTraining),
+    150
+  );
   useDialogFocusTrap(Boolean(editingSession), editDialogRef, () => setEditingSession(null));
 
   // Complete Modal State
   const [completingSession, setCompletingSession] = useState<TrainingSession | null>(null);
+  const lastCompletingSessionRef = useRef<TrainingSession | null>(null);
+  if (completingSession) lastCompletingSessionRef.current = completingSession;
+  const activeCompletingSession = completingSession ?? lastCompletingSessionRef.current;
   const [selectedAttendees, setSelectedAttendees] = useState<string[]>([]);
   const attendanceDialogRef = useRef<HTMLDivElement>(null);
+  const { rendered: attendanceRendered, isExiting: attendanceExiting } = useAnimatedPresence(
+    Boolean(completingSession),
+    150
+  );
   useDialogFocusTrap(Boolean(completingSession), attendanceDialogRef, () => setCompletingSession(null));
 
   // Hydration guard: read localStorage after mount from single store (key: meshmat:v2:store)
@@ -738,7 +750,7 @@ export default function TrainingPage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="py-4 max-w-2xl mx-auto space-y-5"
           >
             <div className="flex items-center gap-2 border-b border-border/60 pb-3">
@@ -866,7 +878,7 @@ export default function TrainingPage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-4"
           >
             {loading && todayList.length === 0 ? (
@@ -955,7 +967,7 @@ export default function TrainingPage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-4"
           >
             {loading && upcomingList.length === 0 ? (
@@ -1045,7 +1057,7 @@ export default function TrainingPage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-4"
           >
             {loading && completedList.length === 0 ? (
@@ -1128,15 +1140,23 @@ export default function TrainingPage() {
       </AnimatePresence>
 
       {/* Attendance Multi-Select Modal */}
-      {completingSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
+      {attendanceRendered && activeCompletingSession && (
+        <div
+          className={cn(
+            "fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4",
+            attendanceExiting ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
+          )}
+        >
           <div
             ref={attendanceDialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="Record Attendance"
             tabIndex={-1}
-            className="w-full max-w-lg p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-5 focus:outline-none"
+            className={cn(
+              "w-full max-w-lg p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-5 focus:outline-none",
+              attendanceExiting ? "animate-modal-out" : "animate-modal-in"
+            )}
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
@@ -1144,7 +1164,7 @@ export default function TrainingPage() {
                   Record Attendance
                 </h3>
                 <p className="text-sm text-muted truncate max-w-sm mt-0.5">
-                  {completingSession.title} ({completingSession.date} {completingSession.time})
+                  {activeCompletingSession.title} ({activeCompletingSession.date} {activeCompletingSession.time})
                 </p>
               </div>
               <button
@@ -1237,9 +1257,12 @@ export default function TrainingPage() {
       )}
 
       {/* Edit Training Drill Modal (Captain / Vice-Captain Only) */}
-      {editingSession && canEditTraining && (
+      {editRendered && canEditTraining && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4"
+          className={cn(
+            "fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4",
+            editExiting ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
+          )}
           onClick={() => setEditingSession(null)}
         >
           <div
@@ -1250,7 +1273,10 @@ export default function TrainingPage() {
             data-testid="edit-training-dialog"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-4 focus:outline-none"
+            className={cn(
+              "w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-modal bg-surface border border-white/15 shadow-2xl space-y-4 focus:outline-none",
+              editExiting ? "animate-modal-out" : "animate-modal-in"
+            )}
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-base font-black text-foreground">Edit Training Drill</h3>

@@ -55,8 +55,8 @@ const itemVariants = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.4,
-      ease: [0.16, 1, 0.3, 1],
+      duration: 0.22,
+      ease: [0.22, 1, 0.36, 1],
     },
   },
 };
@@ -452,7 +452,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
                   </span>
                   <span className="w-16 h-1 rounded-full bg-border overflow-hidden shrink-0" aria-hidden="true">
                     <span
-                      className="block h-full bg-emerald-700 rounded-full transition-all duration-300"
+                      className="block h-full bg-emerald-700 rounded-full transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ width: `${Math.round((pitchProgress.filled / pitchProgress.total) * 100)}%` }}
                     />
                   </span>
