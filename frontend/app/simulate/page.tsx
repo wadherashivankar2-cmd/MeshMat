@@ -4656,8 +4656,8 @@ export default function SimulatePage() {
             )}
 
             {/* Play, Pause, Replay Controls Bar */}
-            <div className="w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 lg:gap-1 mb-1 py-1.5 border-b border-border/60 lg:overflow-x-auto no-scrollbar">
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 shrink-0">
+            <div className="w-full max-w-full min-w-0 shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 lg:gap-1 mb-1 py-1.5 border-b border-border/60 lg:overflow-x-auto no-scrollbar">
+              <div className="w-full lg:w-auto min-w-0 flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 lg:shrink-0">
                 <Button
                   variant={isPlaying ? "secondary" : "primary"}
                   size="sm"
@@ -4790,7 +4790,7 @@ export default function SimulatePage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 shrink-0">
+              <div className="w-full lg:w-auto min-w-0 flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-0.5 lg:shrink-0">
                 {/* Small Score Counter */}
                 <div
                   data-testid="score-counter"
@@ -6249,8 +6249,9 @@ export default function SimulatePage() {
           {/* Mobile/Tablet (< 1024px) Bottom Sheet Backdrop for Controls */}
           {mobileControlsOpen && (
             <div
+              aria-hidden="true"
               onClick={() => setMobileControlsOpen(false)}
-              className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-sm lg:hidden"
             />
           )}
 
@@ -6263,14 +6264,19 @@ export default function SimulatePage() {
             tabIndex={mobileControlsOpen ? -1 : undefined}
             data-testid="simulate-controls-panel"
             className={cn(
-              "shrink-0 transition-all duration-200 flex-col gap-2.5 focus:outline-none",
+              "shrink-0 transition-[width] duration-200 flex-col gap-2.5 focus:outline-none",
               mobileControlsOpen
-                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-50 border bg-surface shadow-2xl rounded-t-modal max-h-[72dvh] overflow-y-auto border-border p-4 pb-6"
+                ? "flex fixed inset-x-0 bottom-[52px] md:bottom-0 z-[70] border bg-surface shadow-2xl rounded-t-modal max-h-[72dvh] overflow-y-auto border-border p-4 pb-6"
                 : "hidden lg:flex lg:border-l lg:border-border/60 lg:h-full lg:overflow-y-auto",
               controlPanelCollapsed && !mobileControlsOpen ? "lg:w-10 p-1.5 items-center" : "lg:w-[236px] lg:pl-4 lg:py-1"
             )}
           >
-            <div className="w-full flex items-center justify-between pb-1.5 border-b border-border/60">
+            <div
+              className={cn(
+                "w-full flex items-center justify-between pb-1.5 border-b border-border/60",
+                mobileControlsOpen && "sticky top-0 z-20 -mx-4 -mt-4 px-4 pt-4 pb-2 bg-surface lg:static lg:m-0 lg:p-0 lg:pb-1.5"
+              )}
+            >
               {(!controlPanelCollapsed || mobileControlsOpen) && (
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-primary" />
