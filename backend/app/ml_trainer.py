@@ -35,6 +35,13 @@ except ImportError:
 # 1. Multi-Modal 32D L2-Normalized Player & Tactical Embeddings
 # ---------------------------------------------------------------------------
 
+def _coerce_float(value: Any, default: float) -> float:
+    """Convert value to float, falling back to default only when value is None."""
+    if value is None:
+        return default
+    return float(value)
+
+
 def l2_norm(vec: np.ndarray) -> np.ndarray:
     """L2-normalizes a NumPy vector with numerical stability."""
     norm = float(np.linalg.norm(vec))
@@ -124,21 +131,21 @@ def build_multimodal_player_embedding(
     graph = np.zeros(8, dtype=np.float32)
     if graph_context:
         # Outgoing synergy connections
-        graph[0] = min(1.0, float(graph_context.get("synergy_out_degree", 2)) / 5.0)
+        graph[0] = min(1.0, _coerce_float(graph_context.get("synergy_out_degree"), 2.0) / 5.0)
         # Incoming synergy connections
-        graph[1] = min(1.0, float(graph_context.get("synergy_in_degree", 2)) / 5.0)
+        graph[1] = min(1.0, _coerce_float(graph_context.get("synergy_in_degree"), 2.0) / 5.0)
         # Average chemistry score
-        graph[2] = min(1.0, float(graph_context.get("avg_chemistry", 75.0)) / 100.0)
+        graph[2] = min(1.0, _coerce_float(graph_context.get("avg_chemistry"), 75.0) / 100.0)
         # PageRank centrality
-        graph[3] = min(1.0, float(graph_context.get("pagerank", 0.09)) * 5.0)
+        graph[3] = min(1.0, _coerce_float(graph_context.get("pagerank"), 0.09) * 5.0)
         # Betweenness centrality
-        graph[4] = min(1.0, float(graph_context.get("betweenness", 0.10)) * 4.0)
+        graph[4] = min(1.0, _coerce_float(graph_context.get("betweenness"), 0.10) * 4.0)
         # Vulnerability / Isolation warning
         graph[5] = 1.0 if graph_context.get("is_isolated", False) else 0.0
         # Passing triangle hub participation
-        graph[6] = min(1.0, float(graph_context.get("triangle_count", 1)) / 4.0)
+        graph[6] = min(1.0, _coerce_float(graph_context.get("triangle_count"), 1.0) / 4.0)
         # Elite benchmark alignment bonus
-        graph[7] = min(1.0, float(graph_context.get("benchmark_bonus", 0.10)) / 0.25)
+        graph[7] = min(1.0, _coerce_float(graph_context.get("benchmark_bonus"), 0.10) / 0.25)
     else:
         # Graph priors from player factors & roles
         is_hub = "playmaker" in factor or leadership in ["captain", "vice_captain"]
@@ -153,8 +160,19 @@ def build_multimodal_player_embedding(
 
     # --- Part 3: 8D Spatial Pitch Coordinates, xT & Pitch Control ---
     spatial = np.zeros(8, dtype=np.float32)
-    x = float(pitch_coords.get("x", player.get("pitchX", 50.0)) if pitch_coords else player.get("pitchX", 50.0))
-    y = float(pitch_coords.get("y", player.get("pitchY", 50.0)) if pitch_coords else player.get("pitchY", 50.0))
+    raw_x = pitch_coords.get("x") if pitch_coords else None
+    if raw_x is None:
+        raw_x = player.get("pitchX")
+    if raw_x is None:
+        raw_x = player.get("x")
+    x = _coerce_float(raw_x, 50.0)
+
+    raw_y = pitch_coords.get("y") if pitch_coords else None
+    if raw_y is None:
+        raw_y = player.get("pitchY")
+    if raw_y is None:
+        raw_y = player.get("y")
+    y = _coerce_float(raw_y, 50.0)
 
     # Normalized coordinates
     spatial[0] = max(0.0, min(1.0, x / 100.0))
@@ -478,7 +496,8 @@ class TacticalMLTrainer:
             preference_boost = 0.12 if act["preferenceFilter"](player) else 0.0
 
             # Spatial context adjustment
-            x = float(ball_pos.get("x", 50.0) if ball_pos else 50.0)
+            raw_ball_x = ball_pos.get("x") if ball_pos else None
+            x = _coerce_float(raw_ball_x, 50.0)
             if "line_break" in act["id"] and 35.0 <= x <= 65.0:
                 base_score += 0.08
             elif "half_carry" in act["id"] and x >= 45.0:
