@@ -10,24 +10,9 @@ export interface TeamEntryTransitionOptions {
   onBeforeNavigate?: () => void;
 }
 
-export interface SnapshotTile {
-  id: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  dx: number;
-  dy: number;
-  arcX: number;
-  arcY: number;
-  rotDeg: number;
-  delayMs: number;
-  durationMs: number;
-  bg: string;
-  borderColor: string;
-  borderRadius: string;
-  label: string;
-}
+export const BALL_SIZE_PX = 184;
+const SVG_VIEWBOX_SIZE = 200;
+const BALL_SCALE = BALL_SIZE_PX / SVG_VIEWBOX_SIZE;
 
 export interface PuzzlePanel {
   id: string;
@@ -35,6 +20,16 @@ export interface PuzzlePanel {
   isPentagon: boolean;
   avgZ: number;
   shade: number;
+  fillRgb: string;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  centX: number;
+  centY: number;
+  centerAngle: number;
+  startClipPath: string;
+  targetClipPath: string;
   startX: number;
   startY: number;
   arcX: number;
@@ -43,8 +38,45 @@ export interface PuzzlePanel {
   delayMs: number;
 }
 
+export interface SnapshotTile {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  ballRelLeft: number;
+  ballRelTop: number;
+  dx: number;
+  dy: number;
+  arcX: number;
+  arcY: number;
+  scaleX: number;
+  scaleY: number;
+  rotDeg: number;
+  delayMs: number;
+  durationMs: number;
+  startClipPath: string;
+  targetClipPath: string;
+  panelId: string;
+  isPentagon: boolean;
+  panelFill: string;
+  panelLeft: number;
+  panelTop: number;
+  panelWidth: number;
+  panelHeight: number;
+  bg: string;
+  backgroundImage: string;
+  color: string;
+  borderColor: string;
+  borderRadius: string;
+  boxShadow: string;
+  label: string;
+  isSecondaryShard?: boolean;
+  clonedNode?: HTMLElement | null;
+}
+
 export const ENTRY_TRANSITION_TIMINGS = {
-  phase1AssembleMs: 860,
+  phase1AssembleMs: 900,
   phase2AnticipateMs: 100,
   phase2ShootMs: 420,
   phase2TotalMs: 520,
@@ -80,6 +112,102 @@ interface TransitionStartPayload {
 
 type TransitionListener = (payload: TransitionStartPayload) => void;
 
+let registeredListener: TransitionListener | null = null;
+let transitionActiveFlag = false;
+const activeSubscribers = new Set<(active: boolean) => void>();
+const hiddenOriginals = new Set<HTMLElement>();
+
+function setTransitionActiveFlag(next: boolean): void {
+  if (transitionActiveFlag === next) return;
+  transitionActiveFlag = next;
+  activeSubscribers.forEach((cb) => {
+    try {
+      cb(next);
+    } catch {
+      // ignore subscriber error
+    }
+  });
+}
+
+export function isTeamEntryTransitionActive(): boolean {
+  return transitionActiveFlag;
+}
+
+export function subscribeTeamEntryTransitionActive(
+  cb: (active: boolean) => void
+): () => void {
+  activeSubscribers.add(cb);
+  return () => {
+    activeSubscribers.delete(cb);
+  };
+}
+
+export function registerTeamEntryTransitionHostForTest(
+  listener: TransitionListener | null
+): void {
+  registeredListener = listener;
+}
+
+/**
+ * Hides original underlying elements via root attribute + per-element marker
+ * so zero ghost duplicates or leftover chrome remain behind the overlay.
+ */
+export function markOriginalElementsAssembling(
+  elements: HTMLElement[]
+): void {
+  if (typeof document === "undefined") return;
+  if (
+    document.documentElement &&
+    typeof document.documentElement.setAttribute === "function"
+  ) {
+    document.documentElement.setAttribute("data-team-entry-assembling", "true");
+  }
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i];
+    if (el && typeof el.setAttribute === "function") {
+      el.setAttribute("data-team-entry-hidden", "true");
+      hiddenOriginals.add(el);
+    }
+  }
+}
+
+/**
+ * Restores all hidden underlying elements and removes root assembly markers.
+ */
+export function restoreOriginalElements(): void {
+  if (typeof document !== "undefined") {
+    if (
+      document.documentElement &&
+      typeof document.documentElement.removeAttribute === "function"
+    ) {
+      document.documentElement.removeAttribute("data-team-entry-assembling");
+    }
+    if (typeof document.querySelectorAll === "function") {
+      const stale = document.querySelectorAll<HTMLElement>(
+        "[data-team-entry-hidden], [data-team-entry-captured]"
+      );
+      stale.forEach((el) => {
+        el.removeAttribute("data-team-entry-hidden");
+        el.removeAttribute("data-team-entry-captured");
+      });
+    }
+  }
+  hiddenOriginals.forEach((el) => {
+    if (el && typeof el.removeAttribute === "function") {
+      el.removeAttribute("data-team-entry-hidden");
+      el.removeAttribute("data-team-entry-captured");
+    }
+  });
+  hiddenOriginals.clear();
+}
+
+export function prefersReducedMotionNow(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export interface TeamEntryTransitionController {
   start: (payload: TransitionStartPayload) => void;
   notifyPathname: (pathname: string | null | undefined) => void;
@@ -113,7 +241,11 @@ export function createTeamEntryTransitionController(
       clearTimeout(id);
     });
     timers.clear();
-    if (rafId !== null && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+    if (
+      rafId !== null &&
+      typeof window !== "undefined" &&
+      typeof window.cancelAnimationFrame === "function"
+    ) {
       window.cancelAnimationFrame(rafId);
       rafId = null;
     }
@@ -129,6 +261,7 @@ export function createTeamEntryTransitionController(
 
   const beginReveal = () => {
     clearAllTimers();
+    restoreOriginalElements();
     if (isReduced) {
       phase = "reduced_out";
       emit();
@@ -163,6 +296,7 @@ export function createTeamEntryTransitionController(
     isReduced = payload.reducedMotion;
 
     if (payload.reducedMotion) {
+      restoreOriginalElements();
       snapshots = [];
       flashActive = false;
       phase = "reduced_in";
@@ -191,7 +325,8 @@ export function createTeamEntryTransitionController(
       emit();
 
       const flashDelay =
-        ENTRY_TRANSITION_TIMINGS.phase2TotalMs - ENTRY_TRANSITION_TIMINGS.flashLeadMs;
+        ENTRY_TRANSITION_TIMINGS.phase2TotalMs -
+        ENTRY_TRANSITION_TIMINGS.flashLeadMs;
       addTimer(() => {
         flashActive = true;
         emit();
@@ -199,6 +334,7 @@ export function createTeamEntryTransitionController(
 
       addTimer(() => {
         phase = "navigating";
+        restoreOriginalElements();
         emit();
         onBeforeNavigate?.();
         onNavigate?.(targetPath);
@@ -213,7 +349,10 @@ export function createTeamEntryTransitionController(
   const notifyPathname = (pathname: string | null | undefined) => {
     if (phase !== "navigating") return;
     if (pathname && pathname.startsWith(targetPath)) {
-      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      if (
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function"
+      ) {
         rafId = window.requestAnimationFrame(() => {
           rafId = null;
           beginReveal();
@@ -226,6 +365,7 @@ export function createTeamEntryTransitionController(
 
   const dispose = () => {
     clearAllTimers();
+    restoreOriginalElements();
     phase = "idle";
     flashActive = false;
     snapshots = [];
@@ -236,48 +376,6 @@ export function createTeamEntryTransitionController(
   };
 
   return { start, notifyPathname, beginReveal, dispose };
-}
-
-let registeredListener: TransitionListener | null = null;
-let transitionActiveFlag = false;
-const activeSubscribers = new Set<(active: boolean) => void>();
-
-function setTransitionActiveFlag(next: boolean): void {
-  if (transitionActiveFlag === next) return;
-  transitionActiveFlag = next;
-  activeSubscribers.forEach((cb) => {
-    try {
-      cb(next);
-    } catch {
-      // ignore subscriber error
-    }
-  });
-}
-
-export function isTeamEntryTransitionActive(): boolean {
-  return transitionActiveFlag;
-}
-
-export function registerTeamEntryTransitionHostForTest(
-  listener: TransitionListener | null
-): void {
-  registeredListener = listener;
-}
-
-export function subscribeTeamEntryTransitionActive(
-  cb: (active: boolean) => void
-): () => void {
-  activeSubscribers.add(cb);
-  return () => {
-    activeSubscribers.delete(cb);
-  };
-}
-
-export function prefersReducedMotionNow(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 interface Vec3 {
@@ -329,9 +427,15 @@ function rotateEuler3(v: Vec3, rx: number, ry: number, rz: number): Vec3 {
   };
 }
 
+const RECT_START_CLIP_5 =
+  "polygon(0% 0%, 100% 0%, 100% 50%, 100% 100%, 0% 100%)";
+const RECT_START_CLIP_6 =
+  "polygon(0% 0%, 50% 0%, 100% 0%, 100% 100%, 50% 100%, 0% 100%)";
+
 /**
  * Generates interlocking hexagonal & pentagonal SVG puzzle panels from a
- * true 3D truncated icosahedron projected onto a 200x200 viewBox (radius 88).
+ * true 3D truncated icosahedron projected onto a 200x200 viewBox (radius 88),
+ * including normalized local polygon clip-paths for physical UI morphing.
  */
 export function generateTelstarPuzzlePanels(
   rx = 0.24,
@@ -418,7 +522,10 @@ export function generateTelstarPuzzlePanels(
             getEdgePoint(k, i),
             getEdgePoint(i, k),
           ];
-          rawFaces.push({ indices: sortCyclic(pts, faceNormal), isPentagon: false });
+          rawFaces.push({
+            indices: sortCyclic(pts, faceNormal),
+            isPentagon: false,
+          });
         }
       }
     }
@@ -452,8 +559,53 @@ export function generateTelstarPuzzlePanels(
       x: Number((CX + rotated[vIdx].x * R).toFixed(2)),
       y: Number((CY + rotated[vIdx].y * R).toFixed(2)),
     }));
+
+    const xs = pts2d.map((p) => p.x);
+    const ys = pts2d.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const spanX = Math.max(4, maxX - minX);
+    const spanY = Math.max(4, maxY - minY);
+
     const centX = pts2d.reduce((acc, p) => acc + p.x, 0) / count;
     const centY = pts2d.reduce((acc, p) => acc + p.y, 0) / count;
+
+    // Order polygon vertices clockwise starting from top-leftmost vertex
+    // so rectangle -> polygon CSS clip-path morphs smoothly without twisting.
+    const orderedPts = [...pts2d].sort((a, b) => {
+      const angA = Math.atan2(a.y - centY, a.x - centX);
+      const angB = Math.atan2(b.y - centY, b.x - centX);
+      return angA - angB;
+    });
+    let topLeftIdx = 0;
+    let bestScore = Infinity;
+    for (let i = 0; i < orderedPts.length; i++) {
+      const score = orderedPts[i].x + orderedPts[i].y;
+      if (score < bestScore) {
+        bestScore = score;
+        topLeftIdx = i;
+      }
+    }
+    const rotatedPts = [
+      ...orderedPts.slice(topLeftIdx),
+      ...orderedPts.slice(0, topLeftIdx),
+    ];
+
+    const clipPairs = rotatedPts.map((p) => {
+      const px = (((p.x - minX) / spanX) * 100).toFixed(1);
+      const py = (((p.y - minY) / spanY) * 100).toFixed(1);
+      return `${px}% ${py}%`;
+    });
+    const targetClipPath = `polygon(${clipPairs.join(", ")})`;
+    const startClipPath = face.isPentagon ? RECT_START_CLIP_5 : RECT_START_CLIP_6;
+
+    const hexTone = Math.round(224 + shade * 31);
+    const pentTone = Math.round(14 + shade * 24);
+    const fillRgb = face.isPentagon
+      ? `rgb(${pentTone}, ${pentTone + 4}, ${pentTone + 12})`
+      : `rgb(${hexTone}, ${Math.min(255, hexTone + 3)}, ${Math.min(255, hexTone + 8)})`;
 
     const offX = centX - CX;
     const offY = centY - CY;
@@ -471,6 +623,16 @@ export function generateTelstarPuzzlePanels(
       isPentagon: face.isPentagon,
       avgZ,
       shade,
+      fillRgb,
+      minX,
+      minY,
+      maxX,
+      maxY,
+      centX,
+      centY,
+      centerAngle: Math.atan2(offY, offX),
+      startClipPath,
+      targetClipPath,
       startX: Math.round(dirX * spread),
       startY: Math.round(dirY * spread),
       arcX: Math.round(perpX * sign * 28),
@@ -484,151 +646,501 @@ export function generateTelstarPuzzlePanels(
   return panels;
 }
 
-const SYNTHETIC_FALLBACK_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+interface RawCapturedElement {
+  el: HTMLElement;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  elemCx: number;
+  elemCy: number;
+  angle: number;
+  bg: string;
+  backgroundImage: string;
+  color: string;
+  borderColor: string;
+  borderRadius: string;
+  boxShadow: string;
+  label: string;
+  area: number;
+}
 
-function buildFallbackSnapshots(vwW: number, vwH: number): SnapshotTile[] {
+function sanitizeClonedSubtree(
+  origNode: HTMLElement,
+  cloneNode: HTMLElement,
+  capturedSet: Set<HTMLElement>
+): void {
+  if (typeof cloneNode.removeAttribute === "function") {
+    cloneNode.removeAttribute("id");
+    cloneNode.removeAttribute("name");
+    cloneNode.removeAttribute("autofocus");
+    cloneNode.setAttribute("aria-hidden", "true");
+  }
+  if (cloneNode.style) {
+    cloneNode.style.pointerEvents = "none";
+    cloneNode.style.margin = "0";
+  }
+
+  // Handle canvas bitmap snapshot if present
+  if (
+    origNode.tagName === "CANVAS" &&
+    cloneNode.tagName === "CANVAS" &&
+    typeof (origNode as HTMLCanvasElement).toDataURL === "function"
+  ) {
+    try {
+      const dataUrl = (origNode as HTMLCanvasElement).toDataURL("image/png");
+      if (dataUrl && dataUrl !== "data:," && cloneNode.parentElement) {
+        const img = document.createElement("img");
+        img.src = dataUrl;
+        img.alt = "";
+        img.className = cloneNode.className;
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "contain";
+        img.style.pointerEvents = "none";
+        cloneNode.replaceWith(img);
+        return;
+      }
+    } catch {
+      // fallback if canvas cannot be read
+    }
+  }
+
+  const origChildren = Array.from(origNode.children || []) as HTMLElement[];
+  const cloneChildren = Array.from(cloneNode.children || []) as HTMLElement[];
+  for (let i = 0; i < origChildren.length && i < cloneChildren.length; i++) {
+    const oc = origChildren[i];
+    const cc = cloneChildren[i];
+    if (capturedSet.has(oc)) {
+      // Hide nested captured child inside parent clone so leaf moves independently with zero ghost duplicate
+      if (cc.style) {
+        cc.style.visibility = "hidden";
+      }
+    } else {
+      sanitizeClonedSubtree(oc, cc, capturedSet);
+    }
+  }
+}
+
+function buildClonedVisualNode(
+  origEl: HTMLElement,
+  capturedSet: Set<HTMLElement>
+): HTMLElement | null {
+  if (
+    typeof document === "undefined" ||
+    typeof origEl.cloneNode !== "function" ||
+    typeof document.createElement !== "function"
+  ) {
+    return null;
+  }
+  try {
+    const clone = origEl.cloneNode(true) as HTMLElement;
+    sanitizeClonedSubtree(origEl, clone, capturedSet);
+    clone.style.width = "100%";
+    clone.style.height = "100%";
+    clone.style.boxSizing = "border-box";
+    return clone;
+  } catch {
+    return null;
+  }
+}
+
+function createTileFromRaw(
+  raw: RawCapturedElement,
+  panel: PuzzlePanel,
+  idx: number,
+  vwW: number,
+  vwH: number,
+  clonedNode: HTMLElement | null,
+  isSecondaryShard = false
+): SnapshotTile {
+  const ballLeft = vwW / 2 - BALL_SIZE_PX / 2;
+  const ballTop = vwH / 2 - BALL_SIZE_PX / 2;
+
+  const panelLeft = panel.minX * BALL_SCALE;
+  const panelTop = panel.minY * BALL_SCALE;
+  const panelWidth = Math.max(12, (panel.maxX - panel.minX) * BALL_SCALE);
+  const panelHeight = Math.max(12, (panel.maxY - panel.minY) * BALL_SCALE);
+
+  const panelCenterX = panelLeft + panelWidth / 2;
+  const panelCenterY = panelTop + panelHeight / 2;
+
+  const ballRelLeft = raw.left - ballLeft;
+  const ballRelTop = raw.top - ballTop;
+  const startCenterX = ballRelLeft + raw.width / 2;
+  const startCenterY = ballRelTop + raw.height / 2;
+
+  const dx = Math.round(panelCenterX - startCenterX);
+  const dy = Math.round(panelCenterY - startCenterY);
+  const dist = Math.hypot(dx, dy) || 1;
+  const sign = idx % 2 === 0 ? 1 : -1;
+  const curve = Math.min(72, Math.max(24, dist * 0.17));
+
+  const scaleX = Number((panelWidth / Math.max(16, raw.width)).toFixed(4));
+  const scaleY = Number((panelHeight / Math.max(16, raw.height)).toFixed(4));
+
+  return {
+    id: isSecondaryShard ? `shard-${idx}-${panel.id}` : `snap-${idx}`,
+    left: raw.left,
+    top: raw.top,
+    width: raw.width,
+    height: raw.height,
+    ballRelLeft: Math.round(ballRelLeft),
+    ballRelTop: Math.round(ballRelTop),
+    dx,
+    dy,
+    arcX: Math.round((-dy / dist) * sign * curve),
+    arcY: Math.round((dx / dist) * sign * curve),
+    scaleX,
+    scaleY,
+    rotDeg: sign * (14 + (idx % 4) * 8),
+    delayMs: isSecondaryShard ? 60 + (idx % 5) * 32 : (idx % 6) * 28,
+    durationMs: isSecondaryShard ? 740 : 760,
+    startClipPath: panel.startClipPath,
+    targetClipPath: panel.targetClipPath,
+    panelId: panel.id,
+    isPentagon: panel.isPentagon,
+    panelFill: panel.fillRgb,
+    panelLeft,
+    panelTop,
+    panelWidth,
+    panelHeight,
+    bg: raw.bg,
+    backgroundImage: raw.backgroundImage,
+    color: raw.color,
+    borderColor: raw.borderColor,
+    borderRadius: raw.borderRadius,
+    boxShadow: raw.boxShadow,
+    label: raw.label,
+    isSecondaryShard,
+    clonedNode,
+  };
+}
+
+function buildFallbackSnapshots(
+  vwW: number,
+  vwH: number,
+  panels: PuzzlePanel[]
+): SnapshotTile[] {
   const cx = vwW / 2;
   const cy = vwH / 2;
-  return SYNTHETIC_FALLBACK_ANGLES.map((deg, idx) => {
-    const rad = (deg * Math.PI) / 180;
-    const rx = Math.round(Math.min(vwW * 0.34, 240));
-    const ry = Math.round(Math.min(vwH * 0.3, 180));
+  return panels.map((panel, idx) => {
+    const angle = panel.centerAngle;
+    const rx = Math.round(Math.min(vwW * 0.36, 280));
+    const ry = Math.round(Math.min(vwH * 0.32, 200));
     const w = 132;
     const h = 44;
-    const left = Math.round(cx + Math.cos(rad) * rx - w / 2);
-    const top = Math.round(cy + Math.sin(rad) * ry - h / 2);
-    const dx = Math.round(cx - (left + w / 2));
-    const dy = Math.round(cy - (top + h / 2));
-    const dist = Math.hypot(dx, dy) || 1;
-    const sign = idx % 2 === 0 ? 1 : -1;
-    return {
-      id: `fallback-${idx}`,
+    const left = Math.round(cx + Math.cos(angle) * rx - w / 2);
+    const top = Math.round(cy + Math.sin(angle) * ry - h / 2);
+    const raw: RawCapturedElement = {
+      el: null as unknown as HTMLElement,
       left,
       top,
       width: w,
       height: h,
-      dx,
-      dy,
-      arcX: Math.round((-dy / dist) * sign * 42),
-      arcY: Math.round((dx / dist) * sign * 42),
-      rotDeg: sign * (16 + (idx % 3) * 8),
-      delayMs: (idx % 4) * 32,
-      durationMs: 560,
-      bg: idx % 2 === 0 ? "rgba(15, 23, 42, 0.9)" : "rgba(16, 185, 129, 0.16)",
-      borderColor: "rgba(255, 255, 255, 0.18)",
+      elemCx: left + w / 2,
+      elemCy: top + h / 2,
+      angle,
+      bg: panel.isPentagon ? "rgba(15, 23, 42, 0.92)" : "rgba(241, 245, 249, 0.92)",
+      backgroundImage: "none",
+      color: panel.isPentagon ? "#f8fafc" : "#0f172a",
+      borderColor: "rgba(255, 255, 255, 0.22)",
       borderRadius: "12px",
+      boxShadow: "0 8px 20px rgba(0, 0, 0, 0.3)",
       label: "",
+      area: w * h,
     };
+    return createTileFromRaw(raw, panel, idx, vwW, vwH, null, false);
   });
 }
 
+function assignRawElementsToPanels(
+  rawList: RawCapturedElement[],
+  panels: PuzzlePanel[],
+  vwW: number,
+  vwH: number
+): SnapshotTile[] {
+  if (rawList.length === 0) {
+    return buildFallbackSnapshots(vwW, vwH, panels);
+  }
+
+  const capturedSet = new Set<HTMLElement>(
+    rawList.map((r) => r.el).filter(Boolean)
+  );
+
+  // Sort both snapshots and panels by polar angle so centripetal convergence never tangles
+  const sortedRaw = [...rawList].sort((a, b) => a.angle - b.angle);
+  const sortedPanels = [...panels].sort((a, b) => a.centerAngle - b.centerAngle);
+
+  const tiles: SnapshotTile[] = [];
+  const assignedPanelIds = new Set<string>();
+
+  if (sortedRaw.length >= sortedPanels.length) {
+    sortedRaw.forEach((raw, idx) => {
+      const panelIdx =
+        idx < sortedPanels.length
+          ? idx
+          : idx % sortedPanels.length;
+      const panel = sortedPanels[panelIdx];
+      assignedPanelIds.add(panel.id);
+      const clone = raw.el ? buildClonedVisualNode(raw.el, capturedSet) : null;
+      tiles.push(
+        createTileFromRaw(
+          raw,
+          panel,
+          idx,
+          vwW,
+          vwH,
+          clone,
+          idx >= sortedPanels.length
+        )
+      );
+    });
+  } else {
+    // Map each captured UI control to its closest-angle panel slot first
+    const available = [...sortedPanels];
+    sortedRaw.forEach((raw, idx) => {
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < available.length; i++) {
+        let diff = Math.abs(available[i].centerAngle - raw.angle);
+        if (diff > Math.PI) diff = Math.PI * 2 - diff;
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = i;
+        }
+      }
+      const [panel] = available.splice(bestIdx, 1);
+      assignedPanelIds.add(panel.id);
+      const clone = raw.el ? buildClonedVisualNode(raw.el, capturedSet) : null;
+      tiles.push(createTileFromRaw(raw, panel, idx, vwW, vwH, clone, false));
+    });
+
+    // Spawn secondary morph shards from largest captured controls for any remaining sphere panels
+    const byArea = [...sortedRaw].sort((a, b) => b.area - a.area);
+    let shardIdx = sortedRaw.length;
+    for (const panel of sortedPanels) {
+      if (assignedPanelIds.has(panel.id)) continue;
+      const sourceRaw = byArea[shardIdx % byArea.length];
+      tiles.push(
+        createTileFromRaw(sourceRaw, panel, shardIdx, vwW, vwH, null, true)
+      );
+      shardIdx++;
+    }
+  }
+
+  return tiles;
+}
+
+const FULL_SCREEN_CAPTURE_SELECTORS = [
+  // Header, navigation, toolbars & badges
+  "header a",
+  "header button",
+  'header [role="button"]',
+  "nav a",
+  "nav button",
+  '[data-testid="header-team-badge"]',
+  // Active modal cards, headings & form controls
+  '[role="dialog"] button',
+  '[role="dialog"] input',
+  '[role="dialog"] select',
+  '[role="dialog"] a',
+  '[role="dialog"] h2',
+  '[role="dialog"] .rounded-xl',
+  // Main / entry screen interactive buttons, inputs, headings, badges & visual panels
+  "main button",
+  "main a",
+  "main input",
+  "main select",
+  "main h1",
+  "main p",
+  '[data-testid="hero-football"]',
+  '[data-testid="hero-side-panel"]',
+  '[data-testid="home-pitch-progress-pill"]',
+  "footer a",
+].join(", ");
+
+const LEAF_PRIORITY_TAGS = new Set(["BUTTON", "A", "INPUT", "SELECT", "H1", "H2"]);
+
+export interface CapturedEntryResult {
+  snapshots: SnapshotTile[];
+  elements: HTMLElement[];
+}
+
 /**
- * Snapshots visible buttons, cards, and form controls on the entry screen
- * without mutating the underlying DOM, computing curved flight vectors to (50vw, 50vh).
+ * Captures all visible on-screen UI elements (header/nav, toolbar, buttons,
+ * inputs, badges, cards, modal controls) and deterministically maps each one
+ * onto a target hexagonal/pentagonal football panel slot.
  */
-export function captureVisibleEntrySnapshots(): SnapshotTile[] {
+export function captureVisibleEntrySnapshotsWithElements(
+  panels: PuzzlePanel[] = generateTelstarPuzzlePanels()
+): CapturedEntryResult {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return [];
+    return { snapshots: [], elements: [] };
   }
   const vwW = window.innerWidth || 1280;
   const vwH = window.innerHeight || 720;
   const cx = vwW / 2;
   const cy = vwH / 2;
 
-  const selectors = [
-    '[role="dialog"] button',
-    '[role="dialog"] input',
-    '[role="dialog"] select',
-    '[role="dialog"] .rounded-xl',
-    '[data-fx-hero="true"] button',
-    '[data-fx-hero="true"] input',
-    '[data-fx-hero="true"] select',
-    '[data-fx-hero="true"] a',
-    '[data-testid="hero-left-col"]',
-    '[data-testid="hero-right-col"]',
-  ].join(", ");
+  const candidates = Array.from(
+    document.querySelectorAll<HTMLElement>(FULL_SCREEN_CAPTURE_SELECTORS)
+  );
 
-  const candidates = Array.from(document.querySelectorAll<HTMLElement>(selectors));
-  const picked: SnapshotTile[] = [];
-  const centers: Array<{ x: number; y: number }> = [];
+  const seenRefs = new Set<HTMLElement>();
+  const accepted: RawCapturedElement[] = [];
 
-  for (const el of candidates) {
-    if (picked.length >= 14) break;
+  // Process leaf controls first, and smaller/inner cards before larger outer wrappers
+  const orderedCandidates = [...candidates].sort((a, b) => {
+    const aLeaf = LEAF_PRIORITY_TAGS.has(a.tagName || "") ? 0 : 1;
+    const bLeaf = LEAF_PRIORITY_TAGS.has(b.tagName || "") ? 0 : 1;
+    if (aLeaf !== bLeaf) return aLeaf - bLeaf;
+    const aRect = typeof a.getBoundingClientRect === "function" ? a.getBoundingClientRect() : null;
+    const bRect = typeof b.getBoundingClientRect === "function" ? b.getBoundingClientRect() : null;
+    const aArea = aRect ? aRect.width * aRect.height : 0;
+    const bArea = bRect ? bRect.width * bRect.height : 0;
+    return aArea - bArea;
+  });
+
+  for (const el of orderedCandidates) {
+    if (accepted.length >= 28) break;
+    if (!el || seenRefs.has(el)) continue;
+    seenRefs.add(el);
+
+    if (
+      typeof el.closest === "function" &&
+      el.closest('[data-testid="team-entry-football-transition"]')
+    ) {
+      continue;
+    }
     if (typeof el.getBoundingClientRect !== "function") continue;
+
     const rect = el.getBoundingClientRect();
-    if (rect.width < 28 || rect.height < 22) continue;
-    if (rect.bottom <= 0 || rect.top >= vwH || rect.right <= 0 || rect.left >= vwW) continue;
+    if (rect.width < 20 || rect.height < 18) continue;
+    if (rect.bottom <= 0 || rect.top >= vwH || rect.right <= 0 || rect.left >= vwW) {
+      continue;
+    }
     // Skip oversized whole-screen wrappers
-    if (rect.width > vwW * 0.9 && rect.height > vwH * 0.75) continue;
+    if (rect.width > vwW * 0.85 && rect.height > vwH * 0.78) continue;
 
     if (typeof window.getComputedStyle === "function") {
       const cs = window.getComputedStyle(el);
-      if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.05) {
+      if (
+        cs.display === "none" ||
+        cs.visibility === "hidden" ||
+        parseFloat(cs.opacity || "1") < 0.05
+      ) {
         continue;
       }
     }
 
     const elemCx = rect.left + rect.width / 2;
     const elemCy = rect.top + rect.height / 2;
-    const isDuplicateCenter = centers.some(
-      (c) => Math.hypot(c.x - elemCx, c.y - elemCy) < 18
-    );
-    if (isDuplicateCenter) continue;
-    centers.push({ x: elemCx, y: elemCy });
+    const area = rect.width * rect.height;
 
-    let bg = "rgba(15, 23, 42, 0.88)";
+    // Skip duplicate nested containers whose bounds closely mirror an already-captured child
+    let isDuplicateNested = false;
+    for (const existing of accepted) {
+      const existingContainsEl =
+        typeof existing.el?.contains === "function" && existing.el.contains(el);
+      const elContainsExisting =
+        typeof el.contains === "function" && el.contains(existing.el);
+
+      if (existingContainsEl || elContainsExisting) {
+        const minArea = Math.min(area, existing.area);
+        const maxArea = Math.max(area, existing.area);
+        const nearlySameBox = minArea / maxArea > 0.72;
+        if (nearlySameBox) {
+          isDuplicateNested = true;
+          break;
+        }
+      }
+
+      if (
+        Math.hypot(existing.elemCx - elemCx, existing.elemCy - elemCy) < 12 &&
+        Math.abs(existing.width - rect.width) < 14 &&
+        Math.abs(existing.height - rect.height) < 14
+      ) {
+        isDuplicateNested = true;
+        break;
+      }
+    }
+    if (isDuplicateNested) continue;
+
+    let bg = "rgba(15, 23, 42, 0.9)";
+    let backgroundImage = "none";
+    let color = "#f8fafc";
     let borderColor = "rgba(255, 255, 255, 0.16)";
     let borderRadius = "12px";
+    let boxShadow = "none";
+
     if (typeof window.getComputedStyle === "function") {
       const cs = window.getComputedStyle(el);
-      if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") {
+      if (
+        cs.backgroundColor &&
+        cs.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+        cs.backgroundColor !== "transparent"
+      ) {
         bg = cs.backgroundColor;
       }
-      if (cs.borderColor) {
-        borderColor = cs.borderColor;
+      if (cs.backgroundImage && cs.backgroundImage !== "none") {
+        backgroundImage = cs.backgroundImage;
       }
+      if (cs.color) color = cs.color;
+      if (cs.borderColor) borderColor = cs.borderColor;
       if (cs.borderRadius && cs.borderRadius !== "0px") {
         borderRadius = cs.borderRadius;
       }
+      if (cs.boxShadow && cs.boxShadow !== "none") {
+        boxShadow = cs.boxShadow;
+      }
     }
 
-    const rawText = (el.innerText || el.getAttribute("aria-label") || (el as HTMLInputElement).placeholder || "")
+    const rawText = (
+      el.innerText ||
+      el.getAttribute?.("aria-label") ||
+      (el as HTMLInputElement).placeholder ||
+      ""
+    )
       .replace(/\s+/g, " ")
       .trim();
-    const label = rawText.length > 22 ? `${rawText.slice(0, 21)}…` : rawText;
+    const label = rawText.length > 24 ? `${rawText.slice(0, 23)}…` : rawText;
 
-    const dx = Math.round(cx - elemCx);
-    const dy = Math.round(cy - elemCy);
-    const dist = Math.hypot(dx, dy) || 1;
-    const sign = picked.length % 2 === 0 ? 1 : -1;
-    const curve = Math.min(68, Math.max(28, dist * 0.16));
-
-    picked.push({
-      id: `snap-${picked.length}`,
+    accepted.push({
+      el,
       left: Math.round(rect.left),
       top: Math.round(rect.top),
       width: Math.round(rect.width),
       height: Math.round(rect.height),
-      dx,
-      dy,
-      arcX: Math.round((-dy / dist) * sign * curve),
-      arcY: Math.round((dx / dist) * sign * curve),
-      rotDeg: sign * (12 + (picked.length % 4) * 7),
-      delayMs: (picked.length % 5) * 32,
-      durationMs: 560,
+      elemCx,
+      elemCy,
+      angle: Math.atan2(elemCy - cy, elemCx - cx),
       bg,
+      backgroundImage,
+      color,
       borderColor,
       borderRadius,
+      boxShadow,
       label,
+      area,
     });
   }
 
-  return picked.length >= 4 ? picked : buildFallbackSnapshots(vwW, vwH);
+  return {
+    snapshots: assignRawElementsToPanels(accepted, panels, vwW, vwH),
+    elements: accepted.map((a) => a.el).filter(Boolean),
+  };
+}
+
+export function captureVisibleEntrySnapshots(
+  panels: PuzzlePanel[] = generateTelstarPuzzlePanels()
+): SnapshotTile[] {
+  return captureVisibleEntrySnapshotsWithElements(panels).snapshots;
 }
 
 /**
- * Triggers the football puzzle-assembly entry transition (or the ~150ms
- * reduced-motion crossfade) and routes to `targetPath` (default `/squad`).
+ * Triggers the full-screen UI-to-football puzzle-assembly entry transition
+ * (or the ~150ms reduced-motion crossfade) and routes to `targetPath` (`/squad`).
  */
 export function triggerTeamEntryFootballTransition(
   options: TeamEntryTransitionOptions
@@ -641,28 +1153,30 @@ export function triggerTeamEntryFootballTransition(
     return;
   }
 
-  // Prevent double-submit if already playing
   if (transitionActiveFlag) {
     return;
   }
 
   const reducedMotion = prefersReducedMotionNow();
-  const snapshots = reducedMotion ? [] : captureVisibleEntrySnapshots();
+  const captured = reducedMotion
+    ? { snapshots: [], elements: [] }
+    : captureVisibleEntrySnapshotsWithElements();
 
   if (registeredListener) {
     setTransitionActiveFlag(true);
+    if (!reducedMotion) {
+      markOriginalElementsAssembling(captured.elements);
+    }
     registeredListener({
       targetPath,
       onNavigate: options.onNavigate,
       onBeforeNavigate: options.onBeforeNavigate,
-      snapshots,
+      snapshots: captured.snapshots,
       reducedMotion,
     });
     return;
   }
 
-  // Fallback when portal host is not mounted (e.g. isolated modal tests):
-  // still respect reduced-motion quick crossfade timing or immediate route.
   if (reducedMotion) {
     setTransitionActiveFlag(true);
     window.setTimeout(() => {
@@ -673,8 +1187,47 @@ export function triggerTeamEntryFootballTransition(
     return;
   }
 
+  restoreOriginalElements();
   options.onBeforeNavigate?.();
   options.onNavigate(targetPath);
+}
+
+function ClonedSnapshotContent({
+  node,
+  label,
+}: {
+  node?: HTMLElement | null;
+  label: string;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !node) return;
+    host.replaceChildren(node);
+    return () => {
+      host.replaceChildren();
+    };
+  }, [node]);
+
+  if (!node) {
+    return (
+      <div className="w-full h-full flex items-center justify-center px-2 overflow-hidden team-entry-clone-fade">
+        {label && (
+          <span className="text-xs font-semibold truncate pointer-events-none">
+            {label}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={hostRef}
+      className="w-full h-full overflow-hidden pointer-events-none team-entry-clone-fade"
+    />
+  );
 }
 
 export function TeamEntryFootballTransition() {
@@ -709,7 +1262,6 @@ export function TeamEntryFootballTransition() {
     };
   }, []);
 
-  // Dissolve whiteout once /squad is mounted
   useEffect(() => {
     controllerRef.current?.notifyPathname(pathname);
   }, [pathname, hostState.phase]);
@@ -743,131 +1295,133 @@ export function TeamEntryFootballTransition() {
         />
       ) : (
         <>
-          {/* Restrained backdrop scrim keeping underlying DOM undisturbed */}
+          {/* Clean dark void scrim while underlying DOM is hidden */}
           {(phase === "assembling" || phase === "shooting") && (
-            <div className="absolute inset-0 bg-[#050911]/85 team-entry-scrim-in" />
+            <div className="absolute inset-0 bg-[#050911] team-entry-scrim-in" />
           )}
 
-          {/* Phase 1: Detached entry screen UI snapshots flying along curved trajectories */}
-          {phase === "assembling" &&
-            snapshots.map((tile) => (
-              <div
-                key={tile.id}
-                className="fixed flex items-center justify-center px-3 overflow-hidden border team-entry-tile-fly will-change-transform"
-                style={
-                  {
-                    left: `${tile.left}px`,
-                    top: `${tile.top}px`,
-                    width: `${tile.width}px`,
-                    height: `${tile.height}px`,
-                    backgroundColor: tile.bg,
-                    borderColor: tile.borderColor,
-                    borderRadius: tile.borderRadius,
-                    "--tile-dx": `${tile.dx}px`,
-                    "--tile-dy": `${tile.dy}px`,
-                    "--tile-arc-x": `${tile.arcX}px`,
-                    "--tile-arc-y": `${tile.arcY}px`,
-                    "--tile-rot": `${tile.rotDeg}deg`,
-                    animationDuration: `${tile.durationMs}ms`,
-                    animationDelay: `${tile.delayMs}ms`,
-                  } as React.CSSProperties
-                }
-              >
-                {tile.label && (
-                  <span className="text-xs font-semibold text-white/80 truncate pointer-events-none">
-                    {tile.label}
-                  </span>
-                )}
-              </div>
-            ))}
-
-          {/* Phase 1 -> 2: Center SVG Football Puzzle Assembly & Launch */}
+          {/* Centered Football Sphere Container: morphed UI panels stay inside for shooting */}
           {(phase === "assembling" || phase === "shooting") && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div
-                className={`relative w-[176px] h-[176px] will-change-transform ${
+                style={{ width: `${BALL_SIZE_PX}px`, height: `${BALL_SIZE_PX}px` }}
+                className={`relative overflow-visible will-change-transform ${
                   phase === "shooting" ? "team-entry-ball-shoot" : ""
                 }`}
               >
+                {/* Crisp dark spherical core backing fades in as panels interlock */}
+                <div
+                  className={`absolute inset-[7px] rounded-full bg-[#0f172a] shadow-[0_22px_48px_rgba(0,0,0,0.65)] ${
+                    phase === "assembling" ? "team-entry-core-lock" : "opacity-100"
+                  }`}
+                />
+
+                {/* Every captured UI element flies in and physically morphs into its polygon panel */}
+                {snapshots.map((tile) => (
+                  <div
+                    key={tile.id}
+                    data-testid="team-entry-morph-piece"
+                    data-panel-id={tile.panelId}
+                    className={`absolute overflow-hidden will-change-[transform,clip-path,opacity] ${
+                      phase === "assembling"
+                        ? "team-entry-morph-to-panel"
+                        : ""
+                    }`}
+                    style={
+                      phase === "assembling"
+                        ? ({
+                            left: `${tile.ballRelLeft}px`,
+                            top: `${tile.ballRelTop}px`,
+                            width: `${tile.width}px`,
+                            height: `${tile.height}px`,
+                            border: `1px solid ${tile.borderColor}`,
+                            boxShadow: tile.boxShadow,
+                            backgroundImage: tile.backgroundImage,
+                            color: tile.color,
+                            "--ui-bg": tile.bg,
+                            "--ui-radius": tile.borderRadius,
+                            "--panel-fill": tile.panelFill,
+                            "--tile-dx": `${tile.dx}px`,
+                            "--tile-dy": `${tile.dy}px`,
+                            "--tile-arc-x": `${tile.arcX}px`,
+                            "--tile-arc-y": `${tile.arcY}px`,
+                            "--tile-sx": `${tile.scaleX}`,
+                            "--tile-sy": `${tile.scaleY}`,
+                            "--tile-rot": `${tile.rotDeg}deg`,
+                            "--clip-start": tile.startClipPath,
+                            "--clip-end": tile.targetClipPath,
+                            animationDuration: `${tile.durationMs}ms`,
+                            animationDelay: `${tile.delayMs}ms`,
+                            zIndex: tile.isSecondaryShard ? 1 : 2,
+                          } as React.CSSProperties)
+                        : ({
+                            left: `${tile.panelLeft}px`,
+                            top: `${tile.panelTop}px`,
+                            width: `${tile.panelWidth}px`,
+                            height: `${tile.panelHeight}px`,
+                            backgroundColor: tile.panelFill,
+                            clipPath: tile.targetClipPath,
+                            zIndex: tile.isSecondaryShard ? 1 : 2,
+                          } as React.CSSProperties)
+                    }
+                  >
+                    {phase === "assembling" && (
+                      <ClonedSnapshotContent
+                        node={tile.clonedNode}
+                        label={tile.label}
+                      />
+                    )}
+                  </div>
+                ))}
+
+                {/* Stitched seams & 3D spherical lighting overlay locking over the morphed panels */}
                 <svg
                   viewBox="0 0 200 200"
-                  className="w-full h-full overflow-visible drop-shadow-[0_18px_36px_rgba(0,0,0,0.6)]"
+                  className={`absolute inset-0 w-full h-full pointer-events-none z-10 ${
+                    phase === "assembling" ? "team-entry-core-lock" : "opacity-100"
+                  }`}
                   shapeRendering="geometricPrecision"
                 >
                   <defs>
                     <radialGradient id="teft-sphere-shade" cx="34%" cy="28%" r="72%">
                       <stop offset="0%" stopColor="rgba(255,255,255,0.38)" />
                       <stop offset="48%" stopColor="rgba(255,255,255,0.02)" />
-                      <stop offset="82%" stopColor="rgba(15,23,42,0.22)" />
-                      <stop offset="100%" stopColor="rgba(2,6,23,0.58)" />
+                      <stop offset="82%" stopColor="rgba(15,23,42,0.24)" />
+                      <stop offset="100%" stopColor="rgba(2,6,23,0.62)" />
                     </radialGradient>
-                    <radialGradient id="teft-rim-base" cx="38%" cy="32%" r="68%">
-                      <stop offset="0%" stopColor="#f8fafc" />
-                      <stop offset="70%" stopColor="#cbd5e1" />
-                      <stop offset="100%" stopColor="#475569" />
-                    </radialGradient>
+                    <clipPath id="teft-sphere-clip">
+                      <circle cx="100" cy="100" r="88" />
+                    </clipPath>
                   </defs>
 
-                  {/* Base sphere surface fades in as panels interlock */}
+                  <g clipPath="url(#teft-sphere-clip)">
+                    {puzzlePanels.map((panel) => (
+                      <polygon
+                        key={`seam-${panel.id}`}
+                        points={panel.points}
+                        fill="none"
+                        stroke={panel.isPentagon ? "#0f172a" : "#64748b"}
+                        strokeWidth={panel.isPentagon ? "1.8" : "1.35"}
+                        strokeLinejoin="round"
+                      />
+                    ))}
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r="88"
+                      fill="url(#teft-sphere-shade)"
+                    />
+                  </g>
+
                   <circle
                     cx="100"
                     cy="100"
                     r="88"
-                    fill="url(#teft-rim-base)"
-                    className={phase === "assembling" ? "team-entry-core-lock" : "opacity-100"}
-                  />
-
-                  {/* Interlocking polygonal football puzzle pieces */}
-                  {puzzlePanels.map((panel) => {
-                    const hexTone = Math.round(226 + panel.shade * 29);
-                    const pentTone = Math.round(14 + panel.shade * 22);
-                    const fill = panel.isPentagon
-                      ? `rgb(${pentTone}, ${pentTone + 4}, ${pentTone + 12})`
-                      : `rgb(${hexTone}, ${Math.min(255, hexTone + 3)}, ${Math.min(255, hexTone + 8)})`;
-
-                    return (
-                      <g
-                        key={panel.id}
-                        className={
-                          phase === "assembling" ? "team-entry-panel-assemble" : undefined
-                        }
-                        style={
-                          phase === "assembling"
-                            ? ({
-                                transformOrigin: "100px 100px",
-                                "--panel-sx": `${panel.startX}px`,
-                                "--panel-sy": `${panel.startY}px`,
-                                "--panel-ax": `${panel.arcX}px`,
-                                "--panel-ay": `${panel.arcY}px`,
-                                "--panel-rot": `${panel.startRot}deg`,
-                                animationDelay: `${panel.delayMs}ms`,
-                              } as React.CSSProperties)
-                            : undefined
-                        }
-                      >
-                        <polygon
-                          points={panel.points}
-                          fill={fill}
-                          stroke={panel.isPentagon ? "#0f172a" : "#94a3b8"}
-                          strokeWidth={panel.isPentagon ? "1.6" : "1.3"}
-                          strokeLinejoin="round"
-                        />
-                      </g>
-                    );
-                  })}
-
-                  {/* Crisp 3D spherical lighting + seam highlight on anticipation beat */}
-                  <circle
-                    cx="100"
-                    cy="100"
-                    r="88"
-                    fill="url(#teft-sphere-shade)"
+                    fill="none"
                     stroke="#0f172a"
-                    strokeWidth="2.2"
-                    className={phase === "assembling" ? "team-entry-core-lock" : "opacity-100"}
+                    strokeWidth="2.4"
                   />
 
-                  {/* Crisp seam highlight flash during anticipation beat */}
                   {phase === "shooting" && (
                     <circle
                       cx="100"
@@ -875,7 +1429,7 @@ export function TeamEntryFootballTransition() {
                       r="87"
                       fill="none"
                       stroke="#ffffff"
-                      strokeWidth="2.5"
+                      strokeWidth="2.6"
                       className="team-entry-seam-pulse"
                     />
                   )}

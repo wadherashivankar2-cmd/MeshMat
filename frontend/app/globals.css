@@ -454,87 +454,103 @@ button:not(:disabled)[class*="from-emerald-500"]:active {
 }
 
 /* Team-creation football puzzle-assembly entry transition (GPU-composited only) */
+html[data-team-entry-assembling="true"] body > *:not([data-testid="team-entry-football-transition"]),
+html[data-team-entry-assembling="true"] [data-team-entry-hidden="true"] {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
 @keyframes team-entry-scrim-in {
   0% { opacity: 0; }
   100% { opacity: 1; }
 }
 
-@keyframes team-entry-tile-fly {
+@keyframes team-entry-morph-to-panel {
   0% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
-    opacity: 0.96;
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+    clip-path: var(--clip-start);
+    border-radius: var(--ui-radius, 12px);
+    background-color: var(--ui-bg);
+    opacity: 1;
   }
-  45% {
+  42% {
     transform: translate3d(
-        calc(var(--tile-dx, 0px) * 0.52 + var(--tile-arc-x, 0px)),
-        calc(var(--tile-dy, 0px) * 0.52 + var(--tile-arc-y, 0px)),
+        calc(var(--tile-dx, 0px) * 0.5 + var(--tile-arc-x, 0px)),
+        calc(var(--tile-dy, 0px) * 0.5 + var(--tile-arc-y, 0px)),
         0
       )
-      scale(0.66)
-      rotate(calc(var(--tile-rot, 0deg) * 0.65));
-    opacity: 0.88;
-  }
-  88% {
-    transform: translate3d(var(--tile-dx, 0px), var(--tile-dy, 0px), 0) scale(0.24)
+      scale(
+        calc(0.5 + var(--tile-sx, 0.5) * 0.35),
+        calc(0.5 + var(--tile-sy, 0.5) * 0.35)
+      )
       rotate(var(--tile-rot, 0deg));
-    opacity: 0.18;
+    clip-path: var(--clip-start);
+    border-radius: var(--ui-radius, 12px);
+    background-color: var(--ui-bg);
+    opacity: 0.98;
   }
-  100% {
-    transform: translate3d(var(--tile-dx, 0px), var(--tile-dy, 0px), 0) scale(0.14)
-      rotate(var(--tile-rot, 0deg));
-    opacity: 0;
-  }
-}
-
-@keyframes team-entry-panel-assemble {
-  0% {
-    transform: translate3d(var(--panel-sx, 0px), var(--panel-sy, 0px), 0) scale(0.58)
-      rotate(var(--panel-rot, 0deg));
-    opacity: 0;
-  }
-  38% {
+  78% {
     transform: translate3d(
-        calc(var(--panel-sx, 0px) * 0.42 + var(--panel-ax, 0px)),
-        calc(var(--panel-sy, 0px) * 0.42 + var(--panel-ay, 0px)),
+        calc(var(--tile-dx, 0px) * 0.9 + var(--tile-arc-x, 0px) * 0.2),
+        calc(var(--tile-dy, 0px) * 0.9 + var(--tile-arc-y, 0px) * 0.2),
         0
       )
-      scale(0.86)
-      rotate(calc(var(--panel-rot, 0deg) * 0.45));
-    opacity: 0.96;
+      scale(
+        calc(0.16 + var(--tile-sx, 0.5) * 0.84),
+        calc(0.16 + var(--tile-sy, 0.5) * 0.84)
+      )
+      rotate(calc(var(--tile-rot, 0deg) * 0.25));
+    clip-path: var(--clip-end);
+    border-radius: 0px;
+    background-color: var(--panel-fill);
+    border-color: transparent;
+    box-shadow: none;
+    background-image: none;
+    opacity: 1;
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    transform: translate3d(var(--tile-dx, 0px), var(--tile-dy, 0px), 0)
+      scale(var(--tile-sx, 1), var(--tile-sy, 1)) rotate(0deg);
+    clip-path: var(--clip-end);
+    border-radius: 0px;
+    background-color: var(--panel-fill);
+    border-color: transparent;
+    box-shadow: none;
+    background-image: none;
     opacity: 1;
   }
 }
 
+@keyframes team-entry-clone-fade {
+  0%, 36% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  76%, 100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
 @keyframes team-entry-core-lock {
-  0%, 58% { opacity: 0; }
+  0%, 66% { opacity: 0; }
   100% { opacity: 1; }
 }
 
 @keyframes team-entry-ball-shoot {
   0% {
     transform: scale(1) rotate(0deg);
-    filter: blur(0px);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   19% {
     transform: scale(0.94) rotate(-5deg);
-    filter: blur(0px);
     animation-timing-function: cubic-bezier(0.48, 0, 0.88, 0.24);
   }
-  55% {
-    transform: scale(2.8) rotate(14deg);
-    filter: blur(0.4px);
-  }
-  82% {
-    transform: scale(9.5) rotate(28deg);
-    filter: blur(1.2px);
+  58% {
+    transform: scale(3.2) rotate(15deg);
   }
   100% {
-    transform: scale(16.5) rotate(38deg);
-    filter: blur(2px);
+    transform: scale(16.5) rotate(36deg);
   }
 }
 
@@ -580,21 +596,21 @@ button:not(:disabled)[class*="from-emerald-500"]:active {
 }
 
 .team-entry-scrim-in {
-  animation: team-entry-scrim-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: team-entry-scrim-in 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.team-entry-tile-fly {
-  animation-name: team-entry-tile-fly;
+.team-entry-morph-to-panel {
+  animation-name: team-entry-morph-to-panel;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   animation-fill-mode: both;
 }
 
-.team-entry-panel-assemble {
-  animation: team-entry-panel-assemble 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.team-entry-clone-fade {
+  animation: team-entry-clone-fade 740ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .team-entry-core-lock {
-  animation: team-entry-core-lock 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: team-entry-core-lock 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .team-entry-ball-shoot {
