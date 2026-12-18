@@ -176,14 +176,17 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
 
   return (
     <div
-      data-testid="not-found-editorial-page"
+      data-testid="route-not-found-fallback"
       className="fixed inset-0 z-[45] overflow-y-auto overflow-x-hidden text-[#16202A]"
       style={{
         background:
           "linear-gradient(180deg, #E8EEF2 0%, #F2EFE9 52%, #FAF8F4 100%)",
       }}
     >
-      <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden">
+      <div
+        data-testid="not-found-editorial-page"
+        className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden"
+      >
         {/* Top-Left Editorial Block */}
         <header className="relative z-10 w-full px-6 pt-12 pb-6 sm:px-12 sm:pt-16 md:px-20 md:pt-20 lg:px-28 lg:pt-24">
           <div className="max-w-[620px]">

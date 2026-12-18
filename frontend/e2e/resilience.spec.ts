@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("D4.2 Resilience: not-found and corrupted/old-schema localStorage", () => {
-  test("not-found route renders 404 fallback with reset button", async ({ page }) => {
+  test("not-found route renders 404 fallback and navigates back to pitch", async ({ page }) => {
     await page.goto("/this-route-does-not-exist", { waitUntil: "networkidle" });
     await expect(page.getByTestId("route-not-found-fallback")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Reset/i })).toBeVisible();
-    await page.getByRole("button", { name: /Reset/i }).click();
+    await expect(page.getByText(/Error 404/i)).toBeVisible();
+    await expect(page.getByText(/You've skied it past the stand\./i)).toBeVisible();
+    const backLink = page.getByRole("link", { name: /Back to the pitch/i });
+    await expect(backLink).toBeVisible();
+    await backLink.click();
     await expect(page).toHaveURL(/\/$/);
   });
 
