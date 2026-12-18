@@ -125,6 +125,8 @@ export default function TrainingPage() {
   const [formTargetGroup, setFormTargetGroup] = useState<string>("Full Squad");
   const [formStepCues, setFormStepCues] = useState<string>("");
   const [formNotes, setFormNotes] = useState<string>("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savingSession, setSavingSession] = useState<boolean>(false);
 
   // Edit Training Modal State
   const [editingSession, setEditingSession] = useState<TrainingSession | null>(null);
@@ -219,7 +221,22 @@ export default function TrainingPage() {
   // Schedule a new session
   const handleScheduleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formDate || !formFocus) return;
+    if (savingSession) return;
+    if (!formDate) {
+      setFormError("Please choose a date for the training session.");
+      return;
+    }
+    if (!formFocus.trim()) {
+      setFormError("Please enter a session focus.");
+      return;
+    }
+    if (!Number.isFinite(formDuration) || formDuration < 5 || formDuration > 180) {
+      setFormError("Duration must be between 5 and 180 minutes.");
+      return;
+    }
+
+    setFormError(null);
+    setSavingSession(true);
 
     const todayStr = new Date().toISOString().split("T")[0];
     const isToday = formDate === todayStr;
@@ -230,7 +247,7 @@ export default function TrainingPage() {
 
     const newSession: TrainingSession = {
       id: `session_${Date.now()}`,
-      title: formTitle.trim() || `${formFocus} Tactical Drill`,
+      title: formTitle.trim() || `${formFocus.trim()} Tactical Drill`,
       date: formDate,
       time: formTime,
       focus: formFocus.trim(),
@@ -252,7 +269,10 @@ export default function TrainingPage() {
     setFormTargetGroup("Full Squad");
     setFormStepCues("");
     setFormNotes("");
-    setActiveTab(newSession.status === "today" ? "today" : "upcoming");
+    setTimeout(() => {
+      setSavingSession(false);
+      setActiveTab(newSession.status === "today" ? "today" : "upcoming");
+    }, 180);
   };
 
   // Open Edit modal (Captain / Vice-Captain gated)
@@ -760,7 +780,7 @@ export default function TrainingPage() {
               </h2>
             </div>
 
-            <form onSubmit={handleScheduleSubmit} className="space-y-4">
+            <form onSubmit={handleScheduleSubmit} noValidate className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="training-form-date" className="text-sm font-bold text-foreground">{t["training.formDate"] || "Date"}</label>
@@ -769,7 +789,10 @@ export default function TrainingPage() {
                     type="date"
                     required
                     value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
+                    onChange={(e) => {
+                      setFormDate(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
@@ -806,7 +829,10 @@ export default function TrainingPage() {
                   required
                   placeholder="e.g. Counter-press in 6 seconds; Rest defense shape"
                   value={formFocus}
-                  onChange={(e) => setFormFocus(e.target.value)}
+                  onChange={(e) => {
+                    setFormFocus(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
@@ -820,7 +846,10 @@ export default function TrainingPage() {
                     min={5}
                     max={180}
                     value={formDuration}
-                    onChange={(e) => setFormDuration(Number(e.target.value) || 45)}
+                    onChange={(e) => {
+                      setFormDuration(Number(e.target.value));
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-foreground focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
@@ -866,10 +895,18 @@ export default function TrainingPage() {
                 />
               </div>
 
+              {formError && (
+                <p role="alert" className="text-sm font-medium text-bad">
+                  {formError}
+                </p>
+              )}
+
               <div className="pt-2 flex justify-end">
                 <Button
                   type="submit"
                   variant="primary"
+                  loading={savingSession}
+                  disabled={savingSession}
                   className="px-6 py-2.5 text-sm font-black shadow-lg"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />

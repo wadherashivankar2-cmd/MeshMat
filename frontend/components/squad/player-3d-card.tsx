@@ -110,6 +110,7 @@ export function Player3DCard({
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -134,6 +135,7 @@ export function Player3DCard({
     setEditWeaknesses(player.weaknesses || []);
     setEditExplicitAttrs((player as any).explicitAttributes || {});
     setConfirmDelete(false);
+    setEditError(null);
     setIsEditing(false);
     setIsFlipped(false);
   }, [player]);
@@ -179,7 +181,11 @@ export function Player3DCard({
       significantFactor: editSignificantFactor || undefined,
       explicitAttributes: Object.keys(editExplicitAttrs).length > 0 ? editExplicitAttrs : undefined,
     });
-    if (!validation.success || !validation.data) return;
+    if (!validation.success || !validation.data) {
+      setEditError(validation.error || "Please check the player's name, shirt number, and position.");
+      return;
+    }
+    setEditError(null);
     setSaving(true);
     const updated: PlayerRosterItem & { explicitAttributes?: Partial<Record<AnyAttributeKey, number>> } = {
       ...player,
@@ -604,7 +610,7 @@ export function Player3DCard({
               </div>
             ) : (
               /* ===== INLINE EDIT FORM MODE ===== */
-              <form onSubmit={handleSaveEdit} className="py-3 space-y-3.5">
+              <form onSubmit={handleSaveEdit} noValidate className="py-3 space-y-3.5">
                 <div className="flex items-center justify-between pb-1 border-b border-white/10">
                   <span className="text-xs font-mono uppercase text-amber-400 font-bold">
                     Edit Player Attributes
@@ -675,7 +681,10 @@ export function Player3DCard({
                       type="text"
                       required
                       value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
+                      onChange={(e) => {
+                        setEditName(e.target.value);
+                        if (editError) setEditError(null);
+                      }}
                       className="w-full h-10 px-3 text-sm rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400"
                     />
                   </div>
@@ -694,7 +703,10 @@ export function Player3DCard({
                       max={99}
                       required
                       value={editNumber}
-                      onChange={(e) => setEditNumber(Number(e.target.value))}
+                      onChange={(e) => {
+                        setEditNumber(Number(e.target.value));
+                        if (editError) setEditError(null);
+                      }}
                       className="w-full h-10 px-3 text-sm font-mono rounded-xl border border-white/20 bg-surface-2 text-white focus:outline-none focus:border-amber-400 font-bold"
                     />
                   </div>
@@ -749,6 +761,12 @@ export function Player3DCard({
                   explicitAttributes={editExplicitAttrs}
                   onExplicitAttributesChange={setEditExplicitAttrs}
                 />
+
+                {editError && (
+                  <p role="alert" className="text-sm font-medium text-bad">
+                    {editError}
+                  </p>
+                )}
 
                 {/* Form Buttons */}
                 <div className="pt-2 flex items-center gap-2">

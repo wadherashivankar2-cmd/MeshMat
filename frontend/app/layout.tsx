@@ -17,7 +17,6 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     shortcut: "/favicon.svg",
-    apple: "/favicon.svg",
   },
   appleWebApp: {
     capable: true,
@@ -31,20 +30,11 @@ export const metadata: Metadata = {
     siteName: "MeshMat",
     title: "MeshMat — Tactical Intelligence & Match Simulator",
     description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
-    images: [
-      {
-        url: "/favicon.svg",
-        width: 1200,
-        height: 630,
-        alt: "MeshMat Tactical Graph Engine",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "MeshMat — Tactical Intelligence & Match Simulator",
     description: "Connected football tactical intelligence and ML match simulation powered by Relate graph and Cypher",
-    images: ["/favicon.svg"],
   },
 };
 
