@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import { clearStoredSquad } from "@/lib/v2-store";
 import { MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
-import { triggerKickTransition } from "@/components/ui/football-kick-transition";
+import { triggerTeamEntryFootballTransition } from "@/components/TeamEntryFootballTransition";
 
 const COUNTRIES = [
   { id: "India", label: "India", flag: "🇮🇳" },
@@ -59,6 +59,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
   const [createdInfo, setCreatedInfo] = useState<{ team_code: string; recovery_key: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [entering, setEntering] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,12 +98,20 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
   };
 
   const handleFinish = () => {
-    onClose();
-    setCreatedInfo(null);
-    setTeamName("");
-    setOwnerName("");
+    if (entering) return;
+    setEntering(true);
     triggerBlueprintReveal();
-    triggerKickTransition("/squad", router.push);
+    triggerTeamEntryFootballTransition({
+      targetPath: "/squad",
+      onNavigate: router.push,
+      onBeforeNavigate: () => {
+        onClose();
+        setCreatedInfo(null);
+        setTeamName("");
+        setOwnerName("");
+        setEntering(false);
+      },
+    });
   };
 
   return (
@@ -166,7 +175,7 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
           {/* On-Demand Team Join QR Code & Downloadable Pass */}
           <TeamQrPass teamName={teamName.trim() || "MeshMat Squad"} teamCode={createdInfo.team_code} />
 
-          <Button variant="primary" className="w-full gap-2 mt-2" onClick={handleFinish}>
+          <Button variant="primary" disabled={entering} className="w-full gap-2 mt-2" onClick={handleFinish}>
             <span>{t["createTeam.enterAppBtn"] || "Enter Squad Workspace"}</span>
           </Button>
         </div>

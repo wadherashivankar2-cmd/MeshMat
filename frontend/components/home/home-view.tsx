@@ -39,6 +39,7 @@ import { setStoredSquad, getStoredSquad, normalizePlayer } from "@/lib/v2-store"
 import { getFormatConfig, normalizeMatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 import { triggerKickTransition } from "@/components/ui/football-kick-transition";
+import { isTeamEntryTransitionActive } from "@/components/TeamEntryFootballTransition";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -112,7 +113,8 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
       !hasActiveTokenSession ||
       createModalOpen ||
       joinModalOpen ||
-      Boolean(tokenPickerDuration)
+      Boolean(tokenPickerDuration) ||
+      isTeamEntryTransitionActive()
     ) {
       return;
     }

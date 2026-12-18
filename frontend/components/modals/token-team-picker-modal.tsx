@@ -10,6 +10,7 @@ import { clearStoredSquad, getStoredSession, getStoredSquad, type LocalTeamRecor
 import { getFormatConfig, MATCH_FORMATS, normalizeMatchFormat, type MatchFormat } from "@/lib/formats";
 import { triggerBlueprintReveal } from "@/components/fx/blueprint-reveal";
 import { triggerKickTransition } from "@/components/ui/football-kick-transition";
+import { triggerTeamEntryFootballTransition } from "@/components/TeamEntryFootballTransition";
 import { Users, Plus, KeyRound, Clock, Shield, Check, Copy, MessageCircle } from "lucide-react";
 import { TeamQrPass } from "@/components/modals/team-qr-pass";
 import {
@@ -52,6 +53,7 @@ export function TokenTeamPickerModal({
   const [createdTeam, setCreatedTeam] = useState<{ name: string; code: string; format: MatchFormat } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [enteringCreated, setEnteringCreated] = useState(false);
 
   const teamChoices = useMemo<TeamChoice[]>(() => {
     if (!duration) return [];
@@ -119,6 +121,7 @@ export function TokenTeamPickerModal({
     setError(null);
     setBusyTeamId(null);
     setCreating(false);
+    setEnteringCreated(false);
     setCreatedTeam(null);
     setShowCreateForm(teamChoices.length === 0);
   }, [duration, teamChoices.length]);
@@ -166,10 +169,18 @@ export function TokenTeamPickerModal({
   };
 
   const handleEnterCreatedSquad = () => {
-    setCreatedTeam(null);
-    onClose();
+    if (enteringCreated) return;
+    setEnteringCreated(true);
     triggerBlueprintReveal();
-    triggerKickTransition("/squad", router.push);
+    triggerTeamEntryFootballTransition({
+      targetPath: "/squad",
+      onNavigate: router.push,
+      onBeforeNavigate: () => {
+        setCreatedTeam(null);
+        setEnteringCreated(false);
+        onClose();
+      },
+    });
   };
 
   const activeShareChoice = useMemo(() => {
@@ -281,6 +292,7 @@ export function TokenTeamPickerModal({
             <Button
               type="button"
               variant="primary"
+              disabled={enteringCreated}
               data-testid="token-modal-enter-squad-btn"
               onClick={handleEnterCreatedSquad}
               className="w-full h-11 font-semibold rounded-xl gap-2"
