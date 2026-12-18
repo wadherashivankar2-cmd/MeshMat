@@ -7,6 +7,16 @@ interface NotFoundPitchSceneProps {
   links?: React.ReactNode;
 }
 
+export const REPLAY_QUIPS: readonly string[] = [
+  "Don't replay the miss. Champions don't study row Z—they ask for the ball again.",
+  "Stop checking the tape on a bad touch. Next pass is already waiting on the pitch.",
+  "Even great strikers sky one. They just don't hang around watching it roll into the car park.",
+];
+
+export function nextReplayQuipIndex(current: number | null): number {
+  return current === null ? 0 : (current + 1) % REPLAY_QUIPS.length;
+}
+
 const TRAJECTORY_PATH =
   "M 765 488 C 840 210, 1000 140, 1145 198 C 1245 238, 1312 355, 1340 488";
 
@@ -14,8 +24,8 @@ const TRAJECTORY_PATH =
 const NET_COLS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const NET_ROWS = [0.16, 0.33, 0.5, 0.67, 0.84];
 
-// Deterministic perimeter railing posts (x, baseY, height)
-const RAILING_POSTS: ReadonlyArray<readonly [number, number, number]> = [
+// Left perimeter railing (behind turnstile hut to goal) & right railing (from dugout gap to gravel)
+const RAILING_LEFT_POSTS: ReadonlyArray<readonly [number, number, number]> = [
   [85, 366, 26],
   [158, 364, 26],
   [231, 363, 25],
@@ -30,7 +40,9 @@ const RAILING_POSTS: ReadonlyArray<readonly [number, number, number]> = [
   [888, 363, 26],
   [961, 365, 25],
   [1032, 368, 26],
-  // Access gap near dugout (1032..1084)
+];
+
+const RAILING_RIGHT_POSTS: ReadonlyArray<readonly [number, number, number]> = [
   [1086, 373, 26],
   [1156, 381, 26],
   [1226, 391, 26],
@@ -40,57 +52,56 @@ const RAILING_POSTS: ReadonlyArray<readonly [number, number, number]> = [
 
 // Deterministic gravel pebbles around the car park patch & stranded ball
 const GRAVEL_PEBBLES: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [1284, 476, 3.2, 1.8, -12],
-  [1298, 492, 2.2, 1.4, 18],
-  [1312, 468, 3.8, 2.1, 8],
-  [1326, 505, 2.6, 1.5, -24],
-  [1339, 483, 1.8, 1.2, 0],
-  [1352, 514, 3.4, 1.9, 14],
-  [1366, 474, 2.3, 1.4, -8],
-  [1378, 497, 3.9, 2.1, 22],
-  [1392, 518, 2.5, 1.6, -15],
-  [1404, 482, 2.1, 1.3, 5],
-  [1414, 522, 3.6, 2.0, 11],
-  [1432, 515, 2.4, 1.5, -20],
-  [1448, 494, 3.1, 1.8, 16],
-  [1462, 508, 2.0, 1.3, -5],
-  [1478, 486, 3.7, 2.0, 9],
-  [1492, 519, 2.6, 1.6, -18],
-  [1506, 496, 2.9, 1.7, 24],
-  [1520, 507, 2.2, 1.3, -9],
-  [1345, 530, 2.8, 1.6, 12],
-  [1385, 536, 3.5, 1.9, -14],
-  [1426, 538, 2.3, 1.4, 7],
-  [1468, 531, 3.0, 1.7, -11],
-  [1502, 536, 2.4, 1.4, 19],
+  [1264, 478, 3.2, 1.8, -12],
+  [1282, 496, 2.4, 1.5, 18],
+  [1298, 469, 3.8, 2.1, 8],
+  [1312, 505, 2.6, 1.5, -24],
+  [1328, 483, 2.1, 1.3, 0],
+  [1342, 514, 3.4, 1.9, 14],
+  [1354, 474, 2.3, 1.4, -8],
+  [1368, 497, 3.9, 2.1, 22],
+  [1382, 520, 2.5, 1.6, -15],
+  [1396, 481, 2.2, 1.3, 5],
+  [1408, 522, 3.6, 2.0, 11],
+  [1426, 515, 2.4, 1.5, -20],
+  [1442, 493, 3.1, 1.8, 16],
+  [1458, 508, 2.1, 1.3, -5],
+  [1474, 486, 3.7, 2.0, 9],
+  [1488, 519, 2.6, 1.6, -18],
+  [1502, 496, 2.9, 1.7, 24],
+  [1518, 507, 2.2, 1.3, -9],
+  [1336, 532, 2.8, 1.6, 12],
+  [1376, 537, 3.5, 1.9, -14],
+  [1418, 539, 2.3, 1.4, 7],
+  [1462, 531, 3.0, 1.7, -11],
+  [1498, 536, 2.4, 1.4, 19],
 ];
 
 const GRAVEL_DOTS: ReadonlyArray<readonly [number, number]> = [
-  [1290, 484],
-  [1305, 498],
-  [1318, 477],
-  [1331, 490],
-  [1348, 498],
-  [1361, 487],
-  [1370, 509],
-  [1384, 486],
-  [1397, 504],
-  [1409, 495],
-  [1420, 513],
-  [1439, 504],
-  [1453, 521],
-  [1469, 497],
-  [1485, 505],
-  [1498, 489],
-  [1514, 518],
-  [1362, 528],
-  [1402, 531],
-  [1444, 529],
-  [1482, 524],
-  [1528, 501],
+  [1276, 484],
+  [1294, 499],
+  [1310, 477],
+  [1325, 491],
+  [1342, 498],
+  [1358, 487],
+  [1366, 510],
+  [1378, 485],
+  [1394, 505],
+  [1406, 494],
+  [1418, 514],
+  [1435, 504],
+  [1449, 521],
+  [1465, 497],
+  [1481, 505],
+  [1495, 489],
+  [1512, 518],
+  [1355, 529],
+  [1396, 533],
+  [1438, 529],
+  [1478, 524],
 ];
 
-// Grass bank fine ink hatching strokes
+// Fine grass bank ink hatching strokes (0.55px)
 const BANK_HATCHES: ReadonlyArray<readonly [number, number, number, number]> = [
   [975, 412, 982, 424],
   [986, 414, 992, 427],
@@ -129,20 +140,20 @@ function GrassTuft({
     <g transform={`translate(${x}, ${y}) scale(${scale})`}>
       <g className={swayClass} style={{ transformOrigin: "0px 0px" }}>
         <path
-          d="M -2 0 Q -6 -10 -10 -17 M 0 0 Q -2 -13 0 -22 M 1 0 Q 4 -11 8 -18 M 3 0 Q 8 -8 12 -13"
+          d="M -1.5 0 Q -4.5 -9 -7.5 -15 M 0.5 0 Q -1 -12 1 -20 M 2 0 Q 5 -10 8.5 -16 M 3.5 0 Q 7.5 -7 11 -12"
           fill="none"
-          stroke="#2E3136"
-          strokeWidth="0.85"
+          stroke="#3D5236"
+          strokeWidth="1.3"
           strokeLinecap="round"
           opacity="0.72"
         />
         <path
-          d="M -1 0 Q -3 -8 -5 -13 M 2 0 Q 5 -7 7 -11"
+          d="M -2 0 Q -6 -10 -10 -18 M 0 0 Q -2 -14 0 -23 M 1 0 Q 4 -11 8 -19 M 3 0 Q 8 -8 12 -13"
           fill="none"
-          stroke="#8B9A7E"
-          strokeWidth="1.05"
+          stroke="#222B33"
+          strokeWidth="0.95"
           strokeLinecap="round"
-          opacity="0.55"
+          opacity="0.88"
         />
       </g>
     </g>
@@ -150,34 +161,39 @@ function GrassTuft({
 }
 
 export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps) {
-  const [replayKey, setReplayKey] = useState(0);
+  const [quipIndex, setQuipIndex] = useState<number | null>(null);
   const rawUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const maskId = `nf-arc-mask-${rawUid}-${replayKey}`;
-  const skyGradId = `nf-sky-${rawUid}`;
-  const turfLightId = `nf-turf-light-${rawUid}`;
-  const turfDeepId = `nf-turf-deep-${rawUid}`;
+  const maskId = `nf-arc-mask-${rawUid}`;
+  const hillGradId = `nf-hill-${rawUid}`;
+  const turfMainId = `nf-turf-main-${rawUid}`;
+  const bankGradId = `nf-bank-${rawUid}`;
   const gravelGradId = `nf-gravel-${rawUid}`;
+  const cloudWarmId = `nf-cloud-warm-${rawUid}`;
 
   const handleReplayMiss = () => {
-    setReplayKey((prev) => prev + 1);
+    setQuipIndex((prev) => nextReplayQuipIndex(prev));
   };
 
   return (
     <div
       data-testid="not-found-editorial-page"
-      className="fixed inset-0 z-[45] overflow-y-auto overflow-x-hidden bg-[#FAF9F6] text-[#1A1B1E]"
+      className="fixed inset-0 z-[45] overflow-y-auto overflow-x-hidden text-[#16202A]"
+      style={{
+        background:
+          "linear-gradient(180deg, #E8EEF2 0%, #F2EFE9 52%, #FAF8F4 100%)",
+      }}
     >
-      <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden bg-[#FAF9F6]">
+      <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden">
         {/* Top-Left Editorial Block */}
         <header className="relative z-10 w-full px-6 pt-12 pb-6 sm:px-12 sm:pt-16 md:px-20 md:pt-20 lg:px-28 lg:pt-24">
           <div className="max-w-[620px]">
             {children ?? (
               <>
-                <p className="nf-enter nf-enter-1 mb-3.5 text-[13px] font-normal tracking-[0.01em] text-[#6E7175]">
+                <p className="nf-enter nf-enter-1 mb-3.5 text-[13px] font-normal tracking-[0.01em] text-[#4F5D6B]">
                   Error 404
                 </p>
-                <h1 className="nf-enter nf-enter-2 text-[21px] sm:text-[23px] leading-[1.45] tracking-[-0.015em] font-normal text-[#63676C]">
-                  <span className="font-semibold text-[#1A1B1E]">
+                <h1 className="nf-enter nf-enter-2 text-[21px] sm:text-[23px] leading-[1.45] tracking-[-0.015em] font-normal text-[#4F5D6B]">
+                  <span className="font-semibold text-[#16202A]">
                     You&apos;ve skied it past the stand.
                   </span>{" "}
                   The page you were looking for isn&apos;t here, or it left with the
@@ -193,10 +209,22 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                 type="button"
                 onClick={handleReplayMiss}
                 data-testid="replay-miss-btn"
-                className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-[#F0F0ED] px-4 py-2 text-[13px] font-medium text-[#1A1B1E] transition-all duration-200 hover:-translate-y-[1px] hover:bg-[#E6E5E0] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1B1E]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF9F6]"
+                className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-[#E2E8EC] px-4 py-2 text-[13px] font-medium text-[#16202A] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#DDE5E2] active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16202A]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[#EEF1F1]"
               >
                 Replay miss
               </button>
+            </div>
+
+            <div aria-live="polite" className="mt-3 min-h-[24px]">
+              {quipIndex !== null && (
+                <p
+                  key={quipIndex}
+                  data-testid="replay-miss-message"
+                  className="nf-quip-in text-[13.5px] leading-[1.45] italic text-[#4F5D6B]"
+                >
+                  {REPLAY_QUIPS[quipIndex]}
+                </p>
+              )}
             </div>
           </div>
         </header>
@@ -205,39 +233,52 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
         <div
           aria-hidden="true"
           className="pointer-events-none relative mt-auto h-[46vh] min-h-[300px] max-h-[640px] w-full select-none overflow-hidden sm:h-[52vh] md:h-[55vh]"
+          style={{
+            maskImage:
+              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 11%, black 22%)",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 11%, black 22%)",
+          }}
         >
           <svg
             viewBox="0 0 1600 620"
             preserveAspectRatio="xMaxYMax slice"
             className="h-full w-full"
             role="img"
-            aria-label="Pen and watercolor illustration of an empty football pitch corner with a shanked shot resting in the rough gravel"
+            aria-label="Pen and watercolor illustration of an empty dusk football pitch corner with a shanked shot resting in the rough gravel"
           >
             <defs>
-              <linearGradient id={skyGradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#FAF9F6" stopOpacity="0" />
-                <stop offset="32%" stopColor="#E6ECEE" stopOpacity="0.62" />
-                <stop offset="72%" stopColor="#E6ECEE" stopOpacity="0.34" />
-                <stop offset="100%" stopColor="#FAF9F6" stopOpacity="0" />
+              <linearGradient id={cloudWarmId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#FFF7E6" stopOpacity="0.82" />
+                <stop offset="68%" stopColor="#F4E2C6" stopOpacity="0.6" />
+                <stop offset="100%" stopColor="#DCE4EA" stopOpacity="0.48" />
               </linearGradient>
 
-              <linearGradient id={turfLightId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#C4CEB8" stopOpacity="0.06" />
-                <stop offset="22%" stopColor="#C4CEB8" stopOpacity="0.54" />
-                <stop offset="78%" stopColor="#C4CEB8" stopOpacity="0.46" />
-                <stop offset="100%" stopColor="#C4CEB8" stopOpacity="0.08" />
+              <linearGradient id={hillGradId} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#B8C7D2" stopOpacity="0.08" />
+                <stop offset="15%" stopColor="#B8C7D2" stopOpacity="0.62" />
+                <stop offset="85%" stopColor="#B8C7D2" stopOpacity="0.6" />
+                <stop offset="100%" stopColor="#B8C7D2" stopOpacity="0.08" />
               </linearGradient>
 
-              <linearGradient id={turfDeepId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#8B9A7E" stopOpacity="0.44" />
-                <stop offset="68%" stopColor="#8B9A7E" stopOpacity="0.28" />
-                <stop offset="100%" stopColor="#FAF9F6" stopOpacity="0" />
+              <linearGradient id={turfMainId} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#93AF83" stopOpacity="0.22" />
+                <stop offset="16%" stopColor="#93AF83" stopOpacity="0.82" />
+                <stop offset="84%" stopColor="#7C9A6E" stopOpacity="0.86" />
+                <stop offset="100%" stopColor="#7C9A6E" stopOpacity="0.55" />
+              </linearGradient>
+
+              <linearGradient id={bankGradId} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#B5A87E" stopOpacity="0.18" />
+                <stop offset="22%" stopColor="#B5A87E" stopOpacity="0.68" />
+                <stop offset="78%" stopColor="#B5A87E" stopOpacity="0.72" />
+                <stop offset="100%" stopColor="#B5A87E" stopOpacity="0.18" />
               </linearGradient>
 
               <linearGradient id={gravelGradId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#D7D3C9" stopOpacity="0.68" />
-                <stop offset="72%" stopColor="#D7D3C9" stopOpacity="0.44" />
-                <stop offset="100%" stopColor="#FAF9F6" stopOpacity="0" />
+                <stop offset="0%" stopColor="#C8C2B4" stopOpacity="0.88" />
+                <stop offset="74%" stopColor="#C8C2B4" stopOpacity="0.72" />
+                <stop offset="100%" stopColor="#C8C2B4" stopOpacity="0.12" />
               </linearGradient>
 
               <mask id={maskId}>
@@ -246,7 +287,7 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                   d={TRAJECTORY_PATH}
                   fill="none"
                   stroke="white"
-                  strokeWidth="14"
+                  strokeWidth="16"
                   strokeLinecap="round"
                   pathLength={1}
                   className="nf-trajectory-mask-path"
@@ -254,483 +295,487 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
               </mask>
             </defs>
 
-            {/* Layer 1: Airy Sky Wash & Drifting Clouds */}
-            <rect x="0" y="25" width="1600" height="340" fill={`url(#${skyGradId})`} />
-
-            <g className="nf-cloud-drift-1" style={{ transformOrigin: "320px 140px" }}>
+            {/* Layer 1: Golden-Hour Cloud Washes & Layered Distant Slate-Blue Hills */}
+            <g className="nf-cloud-drift-1" style={{ transformOrigin: "320px 148px" }}>
               <path
-                d="M 160 155 Q 220 124 295 138 Q 360 112 435 136 Q 495 132 535 154 Q 445 170 320 166 Q 225 168 160 155 Z"
-                fill="#E6ECEE"
-                opacity="0.62"
+                d="M 150 162 Q 212 128 290 144 Q 358 116 436 140 Q 498 136 540 158 Q 446 176 318 172 Q 220 174 150 162 Z"
+                fill={`url(#${cloudWarmId})`}
               />
               <path
-                d="M 218 134 Q 268 118 324 128 M 368 124 Q 422 118 468 136"
+                d="M 212 140 Q 266 122 324 134 M 368 129 Q 422 122 470 141"
                 fill="none"
-                stroke="#7C8085"
-                strokeWidth="0.6"
+                stroke="#5F6E7B"
+                strokeWidth="0.7"
                 strokeLinecap="round"
-                opacity="0.28"
+                opacity="0.38"
               />
             </g>
 
-            <g className="nf-cloud-drift-2" style={{ transformOrigin: "1080px 115px" }}>
+            <g className="nf-cloud-drift-2" style={{ transformOrigin: "1090px 128px" }}>
               <path
-                d="M 885 128 Q 950 94 1030 108 Q 1105 82 1192 106 Q 1265 98 1322 126 Q 1210 144 1085 139 Q 960 142 885 128 Z"
-                fill="#E6ECEE"
-                opacity="0.54"
+                d="M 885 138 Q 950 104 1032 118 Q 1108 92 1196 116 Q 1268 108 1326 136 Q 1212 154 1086 149 Q 962 152 885 138 Z"
+                fill={`url(#${cloudWarmId})`}
               />
               <path
-                d="M 940 108 Q 1005 92 1072 102 M 1126 96 Q 1190 92 1244 110"
+                d="M 942 118 Q 1006 102 1074 112 M 1128 106 Q 1192 102 1246 120"
                 fill="none"
-                stroke="#7C8085"
-                strokeWidth="0.55"
+                stroke="#5F6E7B"
+                strokeWidth="0.65"
                 strokeLinecap="round"
-                opacity="0.24"
+                opacity="0.34"
               />
             </g>
 
-            {/* Distant Hedgerow & Tree Silhouette */}
+            {/* Far slate-blue hills */}
             <path
-              d="M 35 354 Q 95 330 165 344 Q 240 338 330 342 Q 410 318 485 336 Q 565 316 648 338 Q 730 326 815 342 Q 910 324 995 344 Q 1085 330 1180 348 Q 1275 335 1365 358 Q 1465 348 1565 376 L 1565 395 L 35 380 Z"
-              fill="#C4CEB8"
-              opacity="0.34"
+              d="M 0 356 Q 180 302 390 326 Q 600 286 835 324 Q 1060 288 1290 330 Q 1440 314 1600 350 L 1600 385 L 0 385 Z"
+              fill={`url(#${hillGradId})`}
             />
             <path
-              d="M 62 347 Q 108 326 154 342 M 348 338 Q 395 316 442 332 M 508 331 Q 558 312 612 332 M 665 334 Q 716 322 764 338 M 856 338 Q 912 322 964 340 M 1265 344 Q 1318 332 1372 352"
+              d="M 45 344 Q 195 304 375 325 M 475 314 Q 635 288 815 321 M 935 315 Q 1110 290 1280 328"
               fill="none"
-              stroke="#2E3136"
+              stroke="#5A6B7A"
               strokeWidth="0.7"
               strokeLinecap="round"
-              opacity="0.34"
+              opacity="0.36"
             />
 
-            {/* Layer 2: Distant Brick Turnstile Hut (left midground) */}
-            <g>
-              {/* Soft ground shadow */}
-              <path
-                d="M 188 354 L 318 354 L 328 360 L 182 360 Z"
-                fill="#8B9A7E"
-                opacity="0.28"
-              />
-              {/* Brick body */}
-              <path
-                d="M 196 354 L 196 292 L 252 266 L 308 292 L 308 354 Z"
-                fill="#9E6E5E"
-                opacity="0.36"
-              />
-              <path
-                d="M 196 354 L 196 292 L 252 266 L 308 292 L 308 354 Z"
-                fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.95"
-                strokeLinejoin="round"
-              />
-              {/* Stone plinth */}
-              <rect
-                x="196"
-                y="343"
-                width="112"
-                height="11"
-                fill="#D7D3C9"
-                opacity="0.65"
-              />
-              <line
-                x1="196"
-                y1="343"
-                x2="308"
-                y2="343"
-                stroke="#2E3136"
-                strokeWidth="0.65"
-                opacity="0.6"
-              />
-              {/* Pitched corrugated roof */}
-              <path
-                d="M 186 295 L 252 260 L 318 295 L 312 299 L 252 267 L 192 299 Z"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.95"
-                strokeLinejoin="round"
-              />
-              {/* Roof vent pipe */}
-              <path
-                d="M 276 273 L 276 256 L 283 256 L 283 277"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.8"
-              />
-              {/* Shuttered ticket hatch */}
-              <rect
-                x="212"
-                y="305"
-                width="34"
-                height="24"
-                fill="#F6F5F1"
-                stroke="#2E3136"
-                strokeWidth="0.85"
-              />
-              <path
-                d="M 218 305 L 218 329 M 225 305 L 225 329 M 232 305 L 232 329 M 239 305 L 239 329 M 209 329 L 249 329"
-                stroke="#2E3136"
-                strokeWidth="0.65"
-                opacity="0.72"
-              />
-              {/* Timber turnstile door */}
-              <rect
-                x="262"
-                y="303"
-                width="27"
-                height="51"
-                fill="#D7D3C9"
-                opacity="0.8"
-                stroke="#2E3136"
-                strokeWidth="0.85"
-              />
-              <line
-                x1="275.5"
-                y1="303"
-                x2="275.5"
-                y2="354"
-                stroke="#2E3136"
-                strokeWidth="0.55"
-                opacity="0.5"
-              />
-              {/* Drainpipe & brick course pen ticks */}
-              <line
-                x1="303"
-                y1="296"
-                x2="303"
-                y2="354"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-                opacity="0.7"
-              />
-              <path
-                d="M 204 298 H 214 M 228 295 H 240 M 266 291 H 279 M 203 318 H 209 M 251 312 H 259 M 292 316 H 300 M 204 335 H 218 M 248 336 H 258 M 292 334 H 300"
-                stroke="#2E3136"
-                strokeWidth="0.6"
-                strokeLinecap="round"
-                opacity="0.48"
-              />
-            </g>
+            {/* Closer muted hedgerow silhouette */}
+            <path
+              d="M 15 360 Q 95 332 165 346 Q 250 336 335 344 Q 412 320 488 338 Q 568 318 652 340 Q 732 328 818 344 Q 912 326 998 346 Q 1088 332 1184 350 Q 1278 338 1368 360 Q 1470 352 1585 378 L 1585 398 L 15 384 Z"
+              fill="#9CB0A6"
+              opacity="0.48"
+            />
+            <path
+              d="M 55 348 Q 108 326 156 343 M 348 340 Q 396 318 444 334 M 510 333 Q 560 314 614 334 M 668 336 Q 718 324 766 340 M 858 340 Q 914 324 966 342 M 1315 349 Q 1356 340 1396 356"
+              fill="none"
+              stroke="#222B33"
+              strokeWidth="0.75"
+              strokeLinecap="round"
+              opacity="0.42"
+            />
 
-            {/* Distant Steel Lattice Floodlight Pylon */}
+            {/* Layer 2: Complete Steel Lattice Floodlight Pylon (head fully inside safe frame) */}
             <g>
-              {/* Concrete base */}
+              {/* Concrete plinth */}
               <rect
-                x="420"
+                x="418"
                 y="347"
-                width="34"
-                height="9"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.85"
+                width="38"
+                height="10"
+                fill="#C8C2B4"
+                stroke="#222B33"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
               />
-              {/* Tapered outer lattice legs */}
+              {/* Main tapered lattice legs */}
               <path
-                d="M 425 347 L 434 166 M 449 347 L 440 166"
+                d="M 424 347 L 433 206 M 450 347 L 441 206"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="1.05"
+                stroke="#222B33"
+                strokeWidth="1.3"
                 strokeLinecap="round"
               />
-              {/* Cross-bracing X lattice */}
+              {/* Crisp diagonal X cross-bracing */}
               <path
-                d="M 426 326 L 448 326 M 427 302 L 447 302 M 428 278 L 446 278 M 429 254 L 445 254 M 431 230 L 443 230 M 432 206 L 442 206 M 433 184 L 441 184
-                   M 425 347 L 448 326 M 449 347 L 426 326
-                   M 426 326 L 447 302 M 448 326 L 427 302
-                   M 427 302 L 446 278 M 447 302 L 428 278
-                   M 428 278 L 445 254 M 446 278 L 429 254
-                   M 429 254 L 443 230 M 445 254 L 431 230
-                   M 431 230 L 442 206 M 443 230 L 432 206
-                   M 432 206 L 441 184 M 442 206 L 433 184"
+                d="M 425 327 L 449 327 M 426 307 L 448 307 M 427 287 L 447 287 M 429 267 L 445 267 M 430 247 L 444 247 M 431 227 L 443 227 M 432 212 L 442 212
+                   M 424 347 L 449 327 M 450 347 L 425 327
+                   M 425 327 L 448 307 M 449 327 L 426 307
+                   M 426 307 L 447 287 M 448 307 L 427 287
+                   M 427 287 L 445 267 M 447 287 L 429 267
+                   M 429 267 L 444 247 M 445 267 L 430 247
+                   M 430 247 L 443 227 M 444 247 L 431 227
+                   M 431 227 L 442 212 M 443 227 L 432 212"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.65"
-                opacity="0.7"
+                stroke="#222B33"
+                strokeWidth="0.75"
+                strokeLinecap="round"
+                opacity="0.82"
               />
-              {/* Head frame + 2x3 unlit floodlamps */}
+              {/* Service gantry & angled floodlight bank */}
+              <line
+                x1="421"
+                y1="206"
+                x2="453"
+                y2="206"
+                stroke="#222B33"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
               <path
-                d="M 420 166 L 454 166 M 423 166 L 423 142 L 451 142 L 451 166"
-                fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.9"
+                d="M 417 201 L 457 201 L 454 176 L 420 176 Z"
+                fill="#4E5A63"
+                stroke="#222B33"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
               />
-              <rect
-                x="425"
-                y="145"
-                width="7"
-                height="6"
-                fill="#F6F5F1"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-              />
-              <rect
-                x="434"
-                y="145"
-                width="7"
-                height="6"
-                fill="#F6F5F1"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-              />
-              <rect
-                x="443"
-                y="145"
-                width="7"
-                height="6"
-                fill="#F6F5F1"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-              />
-              <rect
-                x="425"
-                y="154"
-                width="7"
-                height="6"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-              />
-              <rect
-                x="434"
-                y="154"
-                width="7"
-                height="6"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-              />
-              <rect
-                x="443"
-                y="154"
-                width="7"
-                height="6"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.75"
-              />
+              {/* 2x4 Floodlight lamps */}
+              {[422, 430, 438, 446].map((lx, idx) => (
+                <React.Fragment key={`lamp-${idx}`}>
+                  <rect
+                    x={lx}
+                    y="179"
+                    width="6"
+                    height="7"
+                    rx="0.8"
+                    fill="#FFF7E2"
+                    stroke="#222B33"
+                    strokeWidth="0.8"
+                  />
+                  <rect
+                    x={lx}
+                    y="190"
+                    width="6"
+                    height="7"
+                    rx="0.8"
+                    fill="#E5ECEF"
+                    stroke="#222B33"
+                    strokeWidth="0.8"
+                  />
+                </React.Fragment>
+              ))}
+              {/* Lightning rod */}
               <line
                 x1="437"
-                y1="142"
+                y1="176"
                 x2="437"
-                y2="133"
-                stroke="#9E6E5E"
-                strokeWidth="0.8"
-                opacity="0.75"
+                y2="167"
+                stroke="#222B33"
+                strokeWidth="0.9"
+                strokeLinecap="round"
               />
             </g>
 
-            {/* Layer 3: Turf Watercolor Wash & Mowed Bands */}
+            {/* Layer 3: Turf Watercolor Wash, Mowed Bands, Dry-Grass Edge Bank & Gravel Car Park */}
             <path
-              d="M 20 388 L 1052 402 L 1165 616 L 20 616 Z"
-              fill={`url(#${turfLightId})`}
+              d="M 0 388 L 1052 402 L 1165 620 L 0 620 Z"
+              fill={`url(#${turfMainId})`}
             />
-            {/* Alternating mowed pitch bands */}
+            {/* Alternating mowed sage / meadow green stripes */}
             <path
-              d="M 220 404 L 380 401 L 265 614 L 75 614 Z"
-              fill="#8B9A7E"
-              opacity="0.14"
-            />
-            <path
-              d="M 525 399 L 685 397 L 640 614 L 460 614 Z"
-              fill="#8B9A7E"
-              opacity="0.16"
+              d="M 210 404 L 370 400 L 255 620 L 65 620 Z"
+              fill="#7C9A6E"
+              opacity="0.34"
             />
             <path
-              d="M 815 395 L 965 398 L 1015 614 L 845 614 Z"
-              fill="#8B9A7E"
-              opacity="0.16"
+              d="M 520 399 L 680 396 L 635 620 L 455 620 Z"
+              fill="#7C9A6E"
+              opacity="0.36"
             />
-
-            {/* Rough grass bank beyond the goal line & touchline */}
             <path
-              d="M 60 364 Q 560 356 1052 396 L 1365 426 Q 1290 480 1248 614 L 1160 614 L 1052 402 L 60 388 Z"
-              fill={`url(#${turfDeepId})`}
+              d="M 812 395 L 962 398 L 1012 620 L 842 620 Z"
+              fill="#7C9A6E"
+              opacity="0.38"
             />
 
-            {/* Gravel car park / rough verge on right */}
+            {/* Warm dry-grass edge bank beyond goal line & touchline */}
             <path
-              d="M 1220 448 Q 1345 438 1485 452 Q 1565 466 1580 540 Q 1520 594 1320 590 Q 1218 574 1192 505 Q 1198 468 1220 448 Z"
+              d="M 0 364 Q 560 356 1052 396 L 1385 426 Q 1295 486 1252 620 L 1160 620 L 1052 402 L 0 388 Z"
+              fill={`url(#${bankGradId})`}
+            />
+
+            {/* Warm gravel / stone earth car park on right */}
+            <path
+              d="M 1215 448 Q 1345 436 1495 452 Q 1575 468 1595 544 Q 1525 598 1315 594 Q 1214 576 1188 506 Q 1194 468 1215 448 Z"
               fill={`url(#${gravelGradId})`}
             />
 
-            {/* Chalk Pitch Lines */}
+            {/* Sharp Warm-White Chalk Pitch Lines */}
             <g>
               {/* Goal line extending to corner flag */}
               <path
-                d="M 80 404 L 792 394 L 978 396 L 1052 402"
+                d="M 45 404 L 792 394 L 978 396 L 1052 402"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="3.2"
+                stroke="#FDFCFA"
+                strokeWidth="3.6"
                 strokeLinecap="round"
-                opacity="0.92"
-              />
-              <path
-                d="M 80 404 L 792 394 L 978 396 L 1052 402"
-                fill="none"
-                stroke="#7C8085"
-                strokeWidth="0.65"
-                strokeDasharray="12 6 24 8"
-                opacity="0.45"
+                opacity="0.96"
               />
               {/* Right touchline receding forward */}
               <path
-                d="M 1052 402 L 1162 612"
+                d="M 1052 402 L 1165 618"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="3.4"
+                stroke="#FDFCFA"
+                strokeWidth="3.8"
                 strokeLinecap="round"
-                opacity="0.9"
-              />
-              <path
-                d="M 1052 402 L 1162 612"
-                fill="none"
-                stroke="#7C8085"
-                strokeWidth="0.65"
-                strokeDasharray="16 8"
-                opacity="0.42"
+                opacity="0.95"
               />
               {/* Corner quadrant arc */}
               <path
-                d="M 1030 400 Q 1044 414 1061 416"
+                d="M 1028 400 Q 1044 415 1062 417"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="2.4"
+                stroke="#FDFCFA"
+                strokeWidth="2.8"
                 strokeLinecap="round"
-                opacity="0.9"
+                opacity="0.95"
               />
               {/* Penalty area outline */}
               <path
                 d="M 555 397 L 482 544 L 1068 548 L 1018 399"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="2.6"
+                stroke="#FDFCFA"
+                strokeWidth="3.0"
                 strokeLinejoin="round"
-                opacity="0.82"
-              />
-              <path
-                d="M 555 397 L 482 544 L 1068 548 L 1018 399"
-                fill="none"
-                stroke="#7C8085"
-                strokeWidth="0.55"
-                strokeDasharray="18 9"
-                opacity="0.35"
+                opacity="0.92"
               />
               {/* Six-yard box */}
               <path
                 d="M 718 395 L 692 444 L 1004 446 L 992 397"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="2.2"
+                stroke="#FDFCFA"
+                strokeWidth="2.6"
                 strokeLinejoin="round"
-                opacity="0.78"
+                opacity="0.9"
               />
-              {/* Penalty arc */}
+              {/* Penalty D-arc */}
               <path
                 d="M 672 545 Q 778 594 888 547"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="2.4"
-                opacity="0.78"
+                stroke="#FDFCFA"
+                strokeWidth="2.8"
+                opacity="0.9"
               />
               {/* Penalty spot */}
               <ellipse
                 cx="765"
                 cy="488"
-                rx="6.5"
-                ry="2.6"
-                fill="#F6F5F1"
-                stroke="#7C8085"
-                strokeWidth="0.55"
-                opacity="0.9"
+                rx="7"
+                ry="2.8"
+                fill="#FDFCFA"
+                stroke="#5F6E58"
+                strokeWidth="0.6"
+                opacity="0.98"
               />
             </g>
 
-            {/* Layer 4: Weathered Wooden Perimeter Railing */}
+            {/* Layer 4: Weathered Wooden Perimeter Railing (interrupted cleanly for dugout) */}
             <g>
-              {/* Continuous weathered rails behind goal */}
+              {/* Left continuous rails */}
               <path
-                d="M 68 370 Q 560 358 1032 372"
+                d="M 48 370 Q 540 358 1032 372"
                 fill="none"
-                stroke="#C5B9A5"
+                stroke="#B69878"
+                strokeWidth="3.8"
+              />
+              <path
+                d="M 48 368.5 Q 540 356.5 1032 370.5 M 48 380 Q 540 368 1032 382"
+                fill="none"
+                stroke="#222B33"
+                strokeWidth="0.95"
+                strokeLinecap="round"
+              />
+              {/* Right rails beyond dugout */}
+              <path
+                d="M 1290 404 L 1364 421"
+                fill="none"
+                stroke="#B69878"
                 strokeWidth="3.4"
-                opacity="0.65"
               />
               <path
-                d="M 68 369 Q 560 357 1032 371 M 68 380 Q 560 368 1032 382"
+                d="M 1290 402.5 L 1364 419.5 M 1290 413.5 L 1364 430.5"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.85"
-                opacity="0.76"
+                stroke="#222B33"
+                strokeWidth="0.95"
+                strokeLinecap="round"
               />
-              {/* Continuation beyond dugout gap */}
+              {/* Short connector rails between corner gap and dugout */}
               <path
-                d="M 1086 377 L 1364 421"
+                d="M 1086 377 L 1106 380"
                 fill="none"
-                stroke="#C5B9A5"
-                strokeWidth="3.2"
-                opacity="0.6"
+                stroke="#B69878"
+                strokeWidth="3.4"
               />
               <path
-                d="M 1086 376 L 1364 420 M 1086 387 L 1364 431"
+                d="M 1086 375.5 L 1106 378.5 M 1086 386.5 L 1106 389.5"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.85"
-                opacity="0.74"
+                stroke="#222B33"
+                strokeWidth="0.95"
               />
 
-              {/* Wooden posts */}
-              {RAILING_POSTS.map(([px, py, ph], idx) => (
+              {[...RAILING_LEFT_POSTS, ...RAILING_RIGHT_POSTS].map(([px, py, ph], idx) => (
                 <g key={idx}>
                   <rect
-                    x={px - 2.2}
+                    x={px - 2.4}
                     y={py}
-                    width="4.4"
+                    width="4.8"
                     height={ph}
-                    fill="#D7D3C9"
-                    stroke="#2E3136"
-                    strokeWidth="0.8"
+                    fill="#C9B399"
+                    stroke="#222B33"
+                    strokeWidth="0.9"
+                    strokeLinejoin="round"
                   />
                   <line
                     x1={px}
                     y1={py + 4}
                     x2={px}
                     y2={py + ph - 3}
-                    stroke="#5A5E63"
-                    strokeWidth="0.45"
-                    opacity="0.5"
+                    stroke="#4F5D6B"
+                    strokeWidth="0.55"
+                    opacity="0.55"
                   />
                 </g>
               ))}
             </g>
 
-            {/* Layer 5: Slightly Drooping White Goal Frame & Mesh Net */}
+            {/* Layer 5: Opaque Terracotta Turnstile Hut (drawn over railing so nothing shows through) */}
             <g>
-              {/* Soft ground net shadow */}
+              {/* Ground cast shadow */}
               <path
-                d="M 754 376 L 942 378 L 978 396 L 792 394 Z"
-                fill="#8B9A7E"
-                opacity="0.22"
+                d="M 190 356 L 316 356 L 328 363 L 184 363 Z"
+                fill="#5A6E52"
+                opacity="0.34"
+              />
+              {/* Chimney */}
+              <rect
+                x="275"
+                y="252"
+                width="10"
+                height="28"
+                fill="#B86F5B"
+                stroke="#222B33"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
+              <rect
+                x="273"
+                y="250"
+                width="14"
+                height="4"
+                fill="#4E5A63"
+                stroke="#222B33"
+                strokeWidth="1"
+              />
+              {/* Opaque terracotta brick body */}
+              <path
+                d="M 196 356 L 196 292 L 252 266 L 308 292 L 308 356 Z"
+                fill="#B86F5B"
+                stroke="#222B33"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+              {/* Subtle right-side wall shading */}
+              <path
+                d="M 284 281 L 308 292 L 308 356 L 284 356 Z"
+                fill="#8E5242"
+                opacity="0.28"
+              />
+              {/* Cream stone plinth */}
+              <rect
+                x="196"
+                y="344"
+                width="112"
+                height="12"
+                fill="#E8E1D3"
+                stroke="#222B33"
+                strokeWidth="1"
+              />
+              {/* Darker slate shingle pitched roof */}
+              <path
+                d="M 185 295 L 252 259 L 319 295 L 312 300 L 252 267 L 192 300 Z"
+                fill="#4E5A63"
+                stroke="#222B33"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+              {/* Cream window frame & shuttered hatch */}
+              <rect
+                x="210"
+                y="303"
+                width="38"
+                height="27"
+                fill="#FDFCFA"
+                stroke="#222B33"
+                strokeWidth="1"
+                strokeLinejoin="round"
+              />
+              <rect
+                x="214"
+                y="307"
+                width="30"
+                height="19"
+                fill="#39444D"
+                stroke="#222B33"
+                strokeWidth="0.8"
+              />
+              <path
+                d="M 221 307 L 221 326 M 229 307 L 229 326 M 237 307 L 237 326 M 208 330 L 250 330"
+                stroke="#FDFCFA"
+                strokeWidth="0.8"
+                opacity="0.8"
+              />
+              {/* Shaded timber turnstile door */}
+              <rect
+                x="262"
+                y="303"
+                width="27"
+                height="53"
+                fill="#7D5E46"
+                stroke="#222B33"
+                strokeWidth="1"
+              />
+              <rect
+                x="266"
+                y="308"
+                width="19"
+                height="18"
+                fill="#644A37"
+                stroke="#222B33"
+                strokeWidth="0.7"
+              />
+              <line
+                x1="275.5"
+                y1="303"
+                x2="275.5"
+                y2="356"
+                stroke="#222B33"
+                strokeWidth="0.75"
+                opacity="0.65"
+              />
+              {/* Drainpipe & brick course ink ticks */}
+              <line
+                x1="303"
+                y1="296"
+                x2="303"
+                y2="356"
+                stroke="#222B33"
+                strokeWidth="0.95"
+              />
+              <path
+                d="M 203 297 H 215 M 230 293 H 244 M 266 289 H 280 M 202 318 H 207 M 251 312 H 259 M 292 316 H 300 M 204 336 H 218 M 249 336 H 259 M 292 335 H 300"
+                stroke="#222B33"
+                strokeWidth="0.75"
+                strokeLinecap="round"
+                opacity="0.52"
+              />
+            </g>
+
+            {/* Layer 6: Crisp Warm-White Goal Frame & Deeper Slate-Gray Netting */}
+            <g>
+              {/* Subtle cast shadow on grass */}
+              <path
+                d="M 754 376 L 942 378 L 992 406 L 802 404 Z"
+                fill="#5A744E"
+                opacity="0.34"
               />
 
-              {/* Back & side net translucent chalk wash */}
+              {/* Subtle slate net wash */}
               <path
                 d="M 754 266 Q 848 276 942 268 L 942 378 L 754 376 Z"
-                fill="#F6F5F1"
-                opacity="0.34"
+                fill="#DCE3E8"
+                opacity="0.32"
               />
               <path
                 d="M 792 272 Q 773 272 754 266 L 754 376 L 792 394 Z"
-                fill="#E6ECEE"
-                opacity="0.36"
+                fill="#CBD5DD"
+                opacity="0.34"
               />
               <path
                 d="M 978 274 Q 960 274 942 268 L 942 378 L 978 396 Z"
-                fill="#E6ECEE"
-                opacity="0.36"
+                fill="#CBD5DD"
+                opacity="0.34"
               />
 
-              {/* Net grid mesh (back panel) */}
+              {/* Net grid mesh (0.55px deeper slate-gray) */}
               {NET_COLS.map((t, i) => {
                 const topX = 754 + t * (942 - 754);
                 const sag = Math.sin(t * Math.PI) * 6.5;
@@ -744,9 +789,9 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                     y1={topY}
                     x2={botX}
                     y2={botY}
-                    stroke="#5A5E63"
+                    stroke="#4A5560"
                     strokeWidth="0.55"
-                    opacity="0.52"
+                    opacity="0.62"
                   />
                 );
               })}
@@ -759,14 +804,12 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                     key={`hr-${i}`}
                     d={`M 754 ${yLeft} Q 848 ${(yLeft + yRight) / 2 + sag} 942 ${yRight}`}
                     fill="none"
-                    stroke="#5A5E63"
+                    stroke="#4A5560"
                     strokeWidth="0.55"
-                    opacity="0.5"
+                    opacity="0.6"
                   />
                 );
               })}
-
-              {/* Roof net mesh & left/right side mesh */}
               {[0.25, 0.5, 0.75].map((r, i) => {
                 const lx = 792 + r * (754 - 792);
                 const ly = 272 + r * (266 - 272) + Math.sin(r * Math.PI) * 3;
@@ -777,9 +820,9 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                     key={`roof-${i}`}
                     d={`M ${lx} ${ly} Q ${(lx + rx) / 2} ${(ly + ry) / 2 + 5} ${rx} ${ry}`}
                     fill="none"
-                    stroke="#5A5E63"
+                    stroke="#4A5560"
                     strokeWidth="0.55"
-                    opacity="0.48"
+                    opacity="0.58"
                   />
                 );
               })}
@@ -790,52 +833,52 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                     y1={272 + r * (266 - 272)}
                     x2={792 + r * (754 - 792)}
                     y2={394 + r * (376 - 394)}
-                    stroke="#5A5E63"
+                    stroke="#4A5560"
                     strokeWidth="0.55"
-                    opacity="0.46"
+                    opacity="0.55"
                   />
                   <line
                     x1={978 + r * (942 - 978)}
                     y1={274 + r * (268 - 274)}
                     x2={978 + r * (942 - 978)}
                     y2={396 + r * (378 - 396)}
-                    stroke="#5A5E63"
+                    stroke="#4A5560"
                     strokeWidth="0.55"
-                    opacity="0.46"
+                    opacity="0.55"
                   />
                 </React.Fragment>
               ))}
 
-              {/* Back net frame & loose bottom skirt */}
+              {/* Back net frame */}
               <path
                 d="M 754 376 L 754 266 Q 848 276 942 268 L 942 378"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.8"
-                opacity="0.72"
+                stroke="#222B33"
+                strokeWidth="0.9"
+                opacity="0.78"
               />
               <path
                 d="M 754 376 Q 798 380 848 377 Q 896 381 942 378 L 978 396 M 754 376 L 792 394"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.8"
-                opacity="0.65"
+                stroke="#222B33"
+                strokeWidth="0.9"
+                opacity="0.72"
               />
 
-              {/* Front chalk-white goalposts & slightly sagging crossbar */}
+              {/* Crisp warm-white goalposts & crossbar (1.25px dark ink borders) */}
               <path
                 d="M 792 394 L 792 272 Q 885 275.5 978 274 L 978 396"
                 fill="none"
-                stroke="#F6F5F1"
-                strokeWidth="4.6"
+                stroke="#FDFCFA"
+                strokeWidth="5.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
               <path
-                d="M 790 394 L 790 270 Q 885 273.5 980 272 L 980 396 M 794 394 L 794 274 Q 885 277.5 976 276 L 976 396"
+                d="M 789.5 394 L 789.5 270 Q 885 273.5 980.5 272 L 980.5 396 M 794.5 394 L 794.5 274 Q 885 277.5 975.5 276 L 975.5 396"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.95"
+                stroke="#222B33"
+                strokeWidth="1.25"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -843,40 +886,50 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
               <path
                 d="M 792 273 L 754 266 M 978 275 L 942 268"
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="0.8"
-                opacity="0.75"
+                stroke="#222B33"
+                strokeWidth="1.0"
               />
             </g>
 
-            {/* Layer 6: Timber / Steel Dugout Shelter (beyond right touchline) */}
+            {/* Layer 7: Opaque Cedar / Steel Dugout Shelter (zero background bleed-through) */}
             <g>
+              {/* Dugout ground shadow */}
+              <path
+                d="M 1094 426 L 1286 436 L 1312 431 L 1110 420 Z"
+                fill="#5A6E52"
+                opacity="0.28"
+              />
               {/* Concrete slab pad */}
               <path
                 d="M 1094 426 L 1286 436 L 1304 424 L 1112 414 Z"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="0.85"
+                fill="#C8C2B4"
+                stroke="#222B33"
+                strokeWidth="1.15"
                 strokeLinejoin="round"
               />
               <path
                 d="M 1168 422 L 1182 429 L 1190 431"
                 fill="none"
-                stroke="#5A5E63"
-                strokeWidth="0.55"
-                opacity="0.6"
+                stroke="#4F5D6B"
+                strokeWidth="0.65"
+                opacity="0.7"
               />
 
-              {/* Back & side timber boarding */}
+              {/* Opaque warm oiled cedar back siding */}
               <path
                 d="M 1114 415 L 1114 316 L 1290 326 L 1290 424 Z"
-                fill="#C5B9A5"
-                opacity="0.46"
-                stroke="#2E3136"
-                strokeWidth="0.95"
+                fill="#9A7B5C"
+                stroke="#222B33"
+                strokeWidth="1.3"
                 strokeLinejoin="round"
               />
-              {/* Timber plank horizontal lines */}
+              {/* Subtle interior shadow under eaves */}
+              <path
+                d="M 1114 316 L 1290 326 L 1290 342 L 1114 332 Z"
+                fill="#222B33"
+                opacity="0.18"
+              />
+              {/* Timber plank horizontal dividers */}
               {[334, 351, 368, 385, 401].map((py, idx) => (
                 <line
                   key={`plank-${idx}`}
@@ -884,80 +937,84 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                   y1={py}
                   x2="1290"
                   y2={py + 9.5}
-                  stroke="#2E3136"
-                  strokeWidth="0.6"
-                  opacity="0.48"
+                  stroke="#222B33"
+                  strokeWidth="0.8"
+                  opacity="0.58"
                 />
               ))}
 
-              {/* Side steel uprights & return panels */}
+              {/* Opaque side return panels */}
               <path
-                d="M 1114 316 L 1096 328 L 1096 426 L 1114 415"
-                fill="#D7D3C9"
-                opacity="0.52"
-                stroke="#2E3136"
-                strokeWidth="0.9"
+                d="M 1114 316 L 1096 328 L 1096 426 L 1114 415 Z"
+                fill="#B69878"
+                stroke="#222B33"
+                strokeWidth="1.2"
                 strokeLinejoin="round"
               />
               <path
-                d="M 1290 326 L 1272 338 L 1272 435 L 1290 424"
-                fill="#D7D3C9"
-                opacity="0.38"
-                stroke="#2E3136"
-                strokeWidth="0.9"
+                d="M 1290 326 L 1272 338 L 1272 435 L 1290 424 Z"
+                fill="#7D6247"
+                stroke="#222B33"
+                strokeWidth="1.2"
                 strokeLinejoin="round"
               />
 
-              {/* Dugout bench slats & legs */}
+              {/* Shaded cedar bench slats & steel legs */}
               <path
                 d="M 1116 392 L 1272 400 L 1265 408 L 1108 400 Z"
-                fill="#C5B9A5"
-                stroke="#2E3136"
-                strokeWidth="0.85"
+                fill="#B69878"
+                stroke="#222B33"
+                strokeWidth="1.05"
                 strokeLinejoin="round"
+              />
+              <path
+                d="M 1108 400 L 1265 408 L 1265 412 L 1108 404 Z"
+                fill="#7D6247"
+                stroke="#222B33"
+                strokeWidth="0.85"
               />
               <line
                 x1="1112"
                 y1="396"
                 x2="1268"
                 y2="404"
-                stroke="#2E3136"
-                strokeWidth="0.55"
-                opacity="0.55"
+                stroke="#222B33"
+                strokeWidth="0.65"
+                opacity="0.6"
               />
               <path
-                d="M 1126 401 L 1126 421 M 1188 404 L 1188 424 M 1252 407 L 1252 428"
-                stroke="#2E3136"
-                strokeWidth="1.05"
+                d="M 1126 404 L 1126 421 M 1188 407 L 1188 424 M 1252 410 L 1252 428"
+                stroke="#222B33"
+                strokeWidth="1.35"
                 strokeLinecap="round"
               />
 
-              {/* Forgotten water bottle & clipboard on the empty bench */}
+              {/* Forgotten water bottle & clipboard */}
               <path
                 d="M 1158 393 L 1158 383 L 1161 380 L 1163 383 L 1163 393 Z"
-                fill="#E6ECEE"
-                stroke="#2E3136"
-                strokeWidth="0.7"
+                fill="#DCE5EA"
+                stroke="#222B33"
+                strokeWidth="0.85"
               />
               <path
                 d="M 1216 397 L 1230 397 L 1232 401 L 1214 401 Z"
-                fill="#F6F5F1"
-                stroke="#2E3136"
-                strokeWidth="0.65"
+                fill="#FDFCFA"
+                stroke="#222B33"
+                strokeWidth="0.8"
               />
 
-              {/* Corrugated steel roof with overhang & rust edge wash */}
+              {/* Darker corrugated steel roof (opaque) */}
               <path
                 d="M 1090 304 L 1284 314 L 1300 328 L 1108 318 Z"
-                fill="#D7D3C9"
-                stroke="#2E3136"
-                strokeWidth="1.0"
+                fill="#525E66"
+                stroke="#222B33"
+                strokeWidth="1.3"
                 strokeLinejoin="round"
               />
               <path
                 d="M 1090 304 L 1284 314 L 1286 318 L 1092 308 Z"
-                fill="#9E6E5E"
-                opacity="0.34"
+                fill="#6C7982"
+                opacity="0.55"
               />
               {/* Corrugated ribs */}
               {Array.from({ length: 13 }).map((_, idx) => {
@@ -971,76 +1028,83 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                     y1={y1}
                     x2={x1 + 14}
                     y2={y1 + 12.5}
-                    stroke="#2E3136"
-                    strokeWidth="0.65"
-                    opacity="0.52"
+                    stroke="#222B33"
+                    strokeWidth="0.8"
+                    opacity="0.7"
                   />
                 );
               })}
-              {/* Front support posts */}
+              {/* Front steel support posts */}
               <line
                 x1="1096"
-                y1="306"
+                y1="316"
                 x2="1096"
                 y2="426"
-                stroke="#2E3136"
-                strokeWidth="1.15"
+                stroke="#222B33"
+                strokeWidth="1.4"
+                strokeLinecap="round"
               />
               <line
                 x1="1272"
-                y1="316"
+                y1="326"
                 x2="1272"
                 y2="435"
-                stroke="#2E3136"
-                strokeWidth="1.15"
+                stroke="#222B33"
+                strokeWidth="1.4"
+                strokeLinecap="round"
               />
             </g>
 
-            {/* Layer 7: Crooked Corner Flag (gentle wind sway) */}
+            {/* Layer 8: Crooked Corner Flag (crisp white pole + muted crimson pennant) */}
             <g transform="translate(1052, 402)">
               <g className="nf-sway-flag" style={{ transformOrigin: "0px 0px" }}>
                 <g transform="rotate(7)">
-                  {/* Pole */}
                   <line
                     x1="0"
                     y1="0"
                     x2="0"
                     y2="-58"
-                    stroke="#2E3136"
-                    strokeWidth="1.15"
+                    stroke="#222B33"
+                    strokeWidth="2.8"
                     strokeLinecap="round"
                   />
-                  {/* Finial */}
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="-58"
+                    stroke="#FDFCFA"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
                   <circle
                     cx="0"
                     cy="-59"
-                    r="1.8"
-                    fill="#9E6E5E"
-                    stroke="#2E3136"
-                    strokeWidth="0.7"
-                  />
-                  {/* Fluttering pennant */}
-                  <path
-                    d="M 0 -57 Q 13 -54 25 -50 Q 14 -44 0 -41 Z"
-                    fill="#F6F5F1"
-                    stroke="#2E3136"
+                    r="2"
+                    fill="#B3413A"
+                    stroke="#222B33"
                     strokeWidth="0.85"
+                  />
+                  <path
+                    d="M 0 -57 Q 13 -54 26 -50 Q 14 -44 0 -41 Z"
+                    fill="#B3413A"
+                    stroke="#222B33"
+                    strokeWidth="1.05"
                     strokeLinejoin="round"
                   />
                   <path
-                    d="M 1 -53 Q 11 -51 20 -49.5"
+                    d="M 2 -52.5 Q 11 -50.5 19 -49.5"
                     fill="none"
-                    stroke="#9E6E5E"
-                    strokeWidth="1.4"
-                    opacity="0.72"
+                    stroke="#FDFCFA"
+                    strokeWidth="0.8"
+                    opacity="0.48"
                   />
                 </g>
               </g>
             </g>
 
-            {/* Layer 8: Grass Bank Ink Hatching, Tall Grass Tufts & Gravel Details */}
+            {/* Layer 9: Grass Bank Hatching, Rough Grass Tufts & Car Park Gravel */}
             <g>
-              {/* Fine ink hatching strokes along verge */}
               {BANK_HATCHES.map(([x1, y1, x2, y2], idx) => (
                 <line
                   key={`hatch-${idx}`}
@@ -1048,19 +1112,19 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke="#2E3136"
-                  strokeWidth="0.65"
+                  stroke="#222B33"
+                  strokeWidth="0.55"
                   strokeLinecap="round"
-                  opacity="0.42"
+                  opacity="0.48"
                 />
               ))}
 
-              {/* Weathered timber car-park tyre stop in weeds */}
+              {/* Weathered timber car-park kerb sleeper */}
               <path
                 d="M 1316 458 L 1476 467 L 1474 474 L 1314 465 Z"
-                fill="#C5B9A5"
-                stroke="#2E3136"
-                strokeWidth="0.85"
+                fill="#9A7B5C"
+                stroke="#222B33"
+                strokeWidth="1.05"
                 strokeLinejoin="round"
               />
               <line
@@ -1068,12 +1132,12 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                 y1="461"
                 x2="1456"
                 y2="468"
-                stroke="#5A5E63"
-                strokeWidth="0.5"
+                stroke="#222B33"
+                strokeWidth="0.55"
                 opacity="0.5"
               />
 
-              {/* Pebble stippling on gravel car park */}
+              {/* Pebble stippling on warm gravel */}
               {GRAVEL_PEBBLES.map(([cx, cy, rx, ry, rot], idx) => (
                 <ellipse
                   key={`peb-${idx}`}
@@ -1082,11 +1146,10 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                   rx={rx}
                   ry={ry}
                   transform={`rotate(${rot} ${cx} ${cy})`}
-                  fill="#F6F5F1"
-                  fillOpacity="0.55"
-                  stroke="#2E3136"
-                  strokeWidth="0.6"
-                  opacity="0.52"
+                  fill="#EDE8DC"
+                  stroke="#222B33"
+                  strokeWidth="0.7"
+                  opacity="0.65"
                 />
               ))}
               {GRAVEL_DOTS.map(([cx, cy], idx) => (
@@ -1094,13 +1157,13 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
                   key={`dot-${idx}`}
                   cx={cx}
                   cy={cy}
-                  r="0.85"
-                  fill="#2E3136"
-                  opacity="0.45"
+                  r="0.95"
+                  fill="#222B33"
+                  opacity="0.54"
                 />
               ))}
 
-              {/* Staggered swaying tall grass tufts */}
+              {/* Crisp dark tufts of rough grass */}
               <GrassTuft x={968} y={392} scale={0.9} swayClass="nf-sway-tuft-a" />
               <GrassTuft x={1038} y={406} scale={1.0} swayClass="nf-sway-tuft-b" />
               <GrassTuft x={1084} y={422} scale={1.05} swayClass="nf-sway-tuft-c" />
@@ -1111,92 +1174,86 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
               <GrassTuft x={1232} y={528} scale={0.95} swayClass="nf-sway-tuft-b" />
             </g>
 
-            {/* Layer 9: The Quiet Miss Replay (Trajectory + Stranded Ball + 0.00 xG) */}
-            <g key={replayKey} data-testid="miss-replay-group">
-              {/* Faint continuous ghost sketch trace */}
+            {/* Layer 10: Confident Shanked Arc, Stranded Football & 0.00 xG (once on mount) */}
+            <g data-testid="miss-replay-group">
+              {/* Subtle soft shadow arc */}
               <path
                 d={TRAJECTORY_PATH}
                 fill="none"
-                stroke="#7C8085"
-                strokeWidth="0.65"
+                stroke="#222B33"
+                strokeWidth="0.9"
+                strokeDasharray="6 5"
                 strokeLinecap="round"
-                opacity="0.2"
+                opacity="0.22"
                 mask={`url(#${maskId})`}
               />
-              {/* Hand-drawn dashed ink arc */}
+              {/* Clear dashed charcoal-terracotta trajectory arc */}
               <path
                 d={TRAJECTORY_PATH}
                 fill="none"
-                stroke="#2E3136"
-                strokeWidth="1.2"
-                strokeDasharray="5 5"
+                stroke="#8B4338"
+                strokeWidth="1.55"
+                strokeDasharray="6 5"
                 strokeLinecap="round"
-                opacity="0.72"
+                opacity="0.88"
                 mask={`url(#${maskId})`}
               />
 
-              {/* Ground shadow under settled ball */}
+              {/* Soft contact shadow under settled ball */}
               <g transform="translate(1390, 508)">
                 <ellipse
                   cx="0"
                   cy="0"
-                  rx="13"
-                  ry="3.6"
-                  fill="#2E3136"
+                  rx="13.5"
+                  ry="3.8"
+                  fill="#222B33"
                   className="nf-ball-shadow"
                   style={{ transformOrigin: "0px 0px" }}
                 />
               </g>
 
-              {/* Classic Stitched Football */}
+              {/* High-Contrast Classic Stitched Football */}
               <g transform="translate(1390, 496)">
                 <g className="nf-ball-settle" style={{ transformOrigin: "0px 0px" }}>
-                  {/* Leather body + subtle bottom-right wash */}
                   <circle
                     cx="0"
                     cy="0"
-                    r="12.5"
-                    fill="#F6F5F1"
-                    stroke="#2E3136"
-                    strokeWidth="1.15"
+                    r="12.8"
+                    fill="#FDFCFA"
+                    stroke="#222B33"
+                    strokeWidth="1.35"
                   />
                   <path
-                    d="M -9 7 A 12 12 0 0 0 11 -5 A 12.5 12.5 0 0 1 -9 7 Z"
-                    fill="#D7D3C9"
-                    opacity="0.72"
+                    d="M -9 7.2 A 12 12 0 0 0 11.2 -5 A 12.8 12.8 0 0 1 -9 7.2 Z"
+                    fill="#C8C2B4"
+                    opacity="0.78"
                   />
-                  {/* Center pentagon panel */}
                   <polygon
                     points="0,-5 4.8,-1.5 3,4.2 -3,4.2 -4.8,-1.5"
-                    fill="#2E3136"
-                    fillOpacity="0.82"
-                    stroke="#2E3136"
-                    strokeWidth="0.75"
+                    fill="#222B33"
+                    stroke="#222B33"
+                    strokeWidth="0.8"
                     strokeLinejoin="round"
                   />
-                  {/* Radiating panel seams */}
                   <path
-                    d="M 0 -5 L 0 -12.2 M 4.8 -1.5 L 11.4 -4.4 M 3 4.2 L 7.6 9.8 M -3 4.2 L -7.6 9.8 M -4.8 -1.5 L -11.4 -4.4"
+                    d="M 0 -5 L 0 -12.4 M 4.8 -1.5 L 11.6 -4.4 M 3 4.2 L 7.8 10 M -3 4.2 L -7.8 10 M -4.8 -1.5 L -11.6 -4.4"
                     fill="none"
-                    stroke="#2E3136"
-                    strokeWidth="0.8"
+                    stroke="#222B33"
+                    strokeWidth="0.9"
                     strokeLinecap="round"
                   />
-                  {/* Edge pentagon hints */}
                   <path
-                    d="M -3.4 -11.8 L 0 -9.6 L 3.4 -11.8 M 10.6 -6.5 L 9.5 -3.6 L 12.1 -1.8 M -10.6 -6.5 L -9.5 -3.6 L -12.1 -1.8 M 5.2 11.2 L 7.6 8.8 L 10.2 7.2 M -5.2 11.2 L -7.6 8.8 L -10.2 7.2"
+                    d="M -3.5 -11.9 L 0 -9.6 L 3.5 -11.9 M 10.8 -6.6 L 9.6 -3.6 L 12.3 -1.8 M -10.8 -6.6 L -9.6 -3.6 L -12.3 -1.8 M 5.2 11.3 L 7.8 8.9 L 10.4 7.3 M -5.2 11.3 L -7.8 8.9 L -10.4 7.3"
                     fill="none"
-                    stroke="#2E3136"
-                    strokeWidth="0.65"
+                    stroke="#222B33"
+                    strokeWidth="0.8"
                     strokeLinejoin="round"
-                    opacity="0.75"
                   />
-                  {/* Tiny stitch ticks along seams */}
                   <path
                     d="M -1.2 -8.2 H 1.2 M 7.4 -3.8 L 8.6 -2 M 4.8 7.2 L 6.3 6 M -6.3 6 L -4.8 7.2 M -8.6 -2 L -7.4 -3.8"
                     fill="none"
-                    stroke="#5A5E63"
-                    strokeWidth="0.55"
+                    stroke="#4F5D6B"
+                    strokeWidth="0.6"
                     strokeLinecap="round"
                   />
                 </g>
@@ -1206,17 +1263,17 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
               <g transform="translate(1414, 500)">
                 <g className="nf-xg-fade" style={{ transformOrigin: "0px 0px" }}>
                   <path
-                    d="M -4 3 L 42 3"
+                    d="M -4 3 L 43 3"
                     fill="none"
-                    stroke="#7C8085"
-                    strokeWidth="0.6"
+                    stroke="#4F5D6B"
+                    strokeWidth="0.7"
                     strokeLinecap="round"
-                    opacity="0.55"
+                    opacity="0.62"
                   />
                   <text
                     x="0"
                     y="0"
-                    fill="#63676C"
+                    fill="#39444D"
                     fontSize="12"
                     fontStyle="italic"
                     letterSpacing="0.02em"
@@ -1227,29 +1284,6 @@ export function NotFoundPitchScene({ children, links }: NotFoundPitchSceneProps)
               </g>
             </g>
           </svg>
-
-          {/* Soft Paper Vignettes Blending Top, Left, and Right Edges Into #FAF9F6 */}
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-[22%]"
-            style={{
-              background:
-                "linear-gradient(to bottom, #FAF9F6 0%, rgba(250, 249, 246, 0.58) 32%, rgba(250, 249, 246, 0) 100%)",
-            }}
-          />
-          <div
-            className="pointer-events-none absolute inset-y-0 left-0 w-[10%]"
-            style={{
-              background:
-                "linear-gradient(to right, #FAF9F6 0%, rgba(250, 249, 246, 0.55) 35%, rgba(250, 249, 246, 0) 100%)",
-            }}
-          />
-          <div
-            className="pointer-events-none absolute inset-y-0 right-0 w-[5%]"
-            style={{
-              background:
-                "linear-gradient(to left, #FAF9F6 0%, rgba(250, 249, 246, 0.45) 30%, rgba(250, 249, 246, 0) 100%)",
-            }}
-          />
         </div>
       </div>
     </div>
