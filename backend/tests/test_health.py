@@ -1,5 +1,9 @@
 import asyncio
+import json
+import logging
+import time
 from fastapi.testclient import TestClient
+from app import main as main_module
 from app.main import GRAPH_TTL_CACHE, RELATE_SEMAPHORE, TTLCache, app
 
 
@@ -39,8 +43,114 @@ def test_healthz_and_readyz_probes():
         assert rz.status_code == 200
         rz_data = rz.json()
         assert rz_data["status"] == "ready"
+        assert rz_data["db"] == "ok"
+        assert isinstance(rz_data["db_latency_ms"], float)
+        assert rz_data["db_latency_ms"] >= 0
         assert rz_data["db_mode"] in ("local_sqlite", "turso")
-        assert rz_data["graph"]["connected"] is True
+
+
+def test_healthz_does_not_touch_db(monkeypatch):
+    def fail_if_called():
+        raise AssertionError("DB should not be called by /healthz")
+
+    monkeypatch.setattr("app.db.adapters.get_db_adapter", fail_if_called)
+    with TestClient(app) as client:
+        resp = client.get("/healthz")
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok"}
+
+
+def test_readyz_returns_503_on_db_error(monkeypatch):
+    class FailingAdapter:
+        def execute(self, sql, params=()):
+            raise RuntimeError("connect failed https://secret.turso.io Bearer tok123\nstackline")
+
+    monkeypatch.setattr("app.db.adapters.get_db_adapter", lambda: FailingAdapter())
+    with TestClient(app) as client:
+        resp = client.get("/readyz")
+        assert resp.status_code == 503
+        data = resp.json()
+        assert data["status"] == "degraded"
+        assert data["db"] == "error"
+        assert "secret.turso.io" not in data["error"]
+        assert "tok123" not in data["error"]
+        assert "\n" not in data["error"]
+
+
+def test_readyz_returns_503_on_db_timeout(monkeypatch):
+    class SlowAdapter:
+        def execute(self, sql, params=()):
+            time.sleep(0.25)
+            return [{"1": 1}]
+
+    monkeypatch.setattr("app.db.adapters.get_db_adapter", lambda: SlowAdapter())
+    monkeypatch.setattr(main_module, "READYZ_DB_TIMEOUT_SECONDS", 0.05)
+    with TestClient(app) as client:
+        resp = client.get("/readyz")
+        assert resp.status_code == 503
+        data = resp.json()
+        assert data == {
+            "status": "degraded",
+            "db": "error",
+            "error": "Database health check timed out",
+        }
+
+
+def test_request_id_and_structured_json_logging(caplog):
+    with caplog.at_level(logging.INFO, logger="meshmat"):
+        with TestClient(app) as client:
+            caplog.clear()
+            r1 = client.get("/healthz")
+            assert r1.status_code == 200
+            generated_id = r1.headers.get("X-Request-ID")
+            assert generated_id and len(generated_id) >= 8
+
+            r2 = client.get("/healthz", headers={"X-Request-ID": "trace-abc-123"})
+            assert r2.status_code == 200
+            assert r2.headers.get("X-Request-ID") == "trace-abc-123"
+
+    json_records = []
+    for rec in caplog.records:
+        if rec.name == "meshmat" and rec.message.startswith("{"):
+            json_records.append(json.loads(rec.message))
+
+    assert len(json_records) >= 2
+    echoed = next((r for r in json_records if r.get("request_id") == "trace-abc-123"), None)
+    assert echoed is not None
+    assert echoed["level"] == "INFO"
+    assert echoed["method"] == "GET"
+    assert echoed["path"] == "/healthz"
+    assert echoed["status"] == 200
+    assert isinstance(echoed["latency_ms"], float)
+    assert "ts" in echoed
+
+
+def test_unhandled_exception_returns_clean_500_with_request_id(caplog):
+    def boom_route():
+        raise RuntimeError("boom secret detail")
+
+    app.add_api_route("/__test_unhandled_500", boom_route, methods=["GET"])
+    try:
+        with caplog.at_level(logging.INFO, logger="meshmat"):
+            with TestClient(app) as client:
+                caplog.clear()
+                resp = client.get("/__test_unhandled_500", headers={"X-Request-ID": "err-req-99"})
+                assert resp.status_code == 500
+                assert resp.headers.get("X-Request-ID") == "err-req-99"
+                assert resp.json() == {
+                    "error": "Internal server error",
+                    "request_id": "err-req-99",
+                }
+                assert "boom secret detail" not in resp.text
+
+        error_logs = [rec for rec in caplog.records if rec.name == "meshmat" and rec.levelno >= logging.ERROR]
+        assert any("err-req-99" in rec.message and rec.exc_info is not None for rec in error_logs)
+        assert any(
+            rec.message.startswith("{") and json.loads(rec.message).get("status") == 500
+            for rec in error_logs
+        )
+    finally:
+        app.router.routes = [r for r in app.router.routes if getattr(r, "path", None) != "/__test_unhandled_500"]
 
 
 def test_ttl_cache_and_invalidation():

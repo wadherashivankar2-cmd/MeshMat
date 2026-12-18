@@ -1,14 +1,19 @@
 import asyncio
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 import hashlib
+import json
 import logging
 import os
+import re
 import threading
 import time
 from typing import Any, Dict, Optional, Tuple
+import uuid
 import weakref
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -18,6 +23,14 @@ from app.relate_client import get_relate_client
 from app.routes import auth, fragments, improve, intelligence, simulate, squad, struggles, teams, training
 
 logger = logging.getLogger("meshmat")
+if not logger.handlers:
+    _stream_handler = logging.StreamHandler()
+    _stream_handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(_stream_handler)
+if logger.level == logging.NOTSET:
+    logger.setLevel(logging.INFO)
+
+READYZ_DB_TIMEOUT_SECONDS = float(os.getenv("READYZ_DB_TIMEOUT_SECONDS", "2.0"))
 
 
 class TTLCache:
@@ -218,6 +231,54 @@ async def relate_concurrency_and_cache_middleware(request: Request, call_next):
     return response
 
 
+def _extract_or_generate_request_id(request: Request) -> str:
+    raw = request.headers.get("x-request-id", "")
+    cleaned = raw.replace("\r", "").replace("\n", "").strip()
+    if cleaned:
+        return cleaned[:64]
+    return uuid.uuid4().hex[:12]
+
+
+@app.middleware("http")
+async def request_logging_and_id_middleware(request: Request, call_next):
+    request_id = _extract_or_generate_request_id(request)
+    request.state.request_id = request_id
+    start = time.perf_counter()
+    status_code = 500
+
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    except Exception:
+        logger.exception(
+            "Unhandled exception request_id=%s method=%s path=%s",
+            request_id,
+            request.method,
+            request.url.path,
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Internal server error", "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
+    finally:
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        level = "ERROR" if status_code >= 500 else "INFO"
+        record = {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "level": level,
+            "request_id": request_id,
+            "method": request.method,
+            "path": request.url.path,
+            "status": status_code,
+            "latency_ms": latency_ms,
+        }
+        log_fn = logger.error if status_code >= 500 else logger.info
+        log_fn(json.dumps(record, separators=(",", ":")))
+
+
 # Configurable CORS origins supporting local development, staging, and production domains
 cors_origins_env = os.getenv("CORS_ORIGINS", "").strip()
 if not cors_origins_env or cors_origins_env == "*":
@@ -256,18 +317,50 @@ def liveness_probe():
     return {"status": "ok"}
 
 
+def _sanitize_db_error(exc: Exception) -> str:
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException)):
+        return "Database health check timed out"
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"Database HTTP error ({exc.response.status_code})"
+    if isinstance(exc, (httpx.RequestError, ConnectionError, OSError)):
+        return "Database connection failed"
+    raw = str(exc).replace("\r", " ").replace("\n", " ").strip()
+    sanitized = re.sub(
+        r"(?:https?|libsql|wss?|postgres(?:ql)?)://\S+|Bearer\s+\S+",
+        "[redacted]",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    return sanitized[:120] if sanitized else "Database unavailable"
+
+
 @app.get("/readyz", status_code=200)
-def readiness_probe():
-    from app.db.adapters import get_adapter_health
+async def readiness_probe():
+    from app.db.adapters import get_db_adapter, get_db_mode
+
+    start = time.perf_counter()
     try:
-        data = get_adapter_health()
-        graph_ok = data.get("graph", {}).get("status") == "ok"
-        db_status = data.get("relational", {}).get("status") or data.get("database", {}).get("status", "ok")
-        if graph_ok and db_status != "error":
-            return {**data, "status": "ready"}
-        return JSONResponse(status_code=503, content={**data, "status": "not_ready"})
+        adapter = get_db_adapter()
+        await asyncio.wait_for(
+            asyncio.to_thread(adapter.execute, "SELECT 1"),
+            timeout=READYZ_DB_TIMEOUT_SECONDS,
+        )
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return {
+            "status": "ready",
+            "db": "ok",
+            "db_mode": get_db_mode(),
+            "db_latency_ms": latency_ms,
+        }
     except Exception as exc:
-        return JSONResponse(status_code=503, content={"status": "not_ready", "error": str(exc)})
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "db": "error",
+                "error": _sanitize_db_error(exc),
+            },
+        )
 
 
 @app.get("/health", status_code=200)
