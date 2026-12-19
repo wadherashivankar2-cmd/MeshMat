@@ -140,7 +140,12 @@ test.describe("D37 Home Photo Panel & Grey Symmetric Dots Football", () => {
         };
       });
       expect(photoMeta.naturalWidth).toBeGreaterThanOrEqual(700);
-      expect(photoMeta.src.startsWith("/media/")).toBe(true);
+      const parsedSrc = new URL(photoMeta.src, "http://127.0.0.1");
+      const resolvedPhotoPath =
+        parsedSrc.pathname === "/_next/image"
+          ? parsedSrc.searchParams.get("url") || ""
+          : parsedSrc.pathname;
+      expect(resolvedPhotoPath.startsWith("/media/")).toBe(true);
       expect(photoMeta.alt.trim().length).toBeGreaterThan(0);
 
       const panelBox = await sidePanel.boundingBox();

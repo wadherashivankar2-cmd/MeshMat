@@ -33,17 +33,18 @@ BASE_URL=https://<your-service>.onrender.com k6 run ops/loadtest/simulate.js
 
 ## Local vs. Production Load-Test Baseline
 
-| Metric | Local Docker Container (`http://127.0.0.1:8000`) | Live Render Production (`https://meshmat-api.onrender.com`, 2026-12-19, 1m01s, up to 10 VUs) |
-|---|---|---|
-| Total requests | — | `483` (`7.86 req/s`, `161` iterations) |
-| Error rate (`http_req_failed`) | `0.00%` | `0.00%` (`0 / 483`) |
-| Checks passed | `100%` | `100.00%` (`644 / 644` across `/healthz`, `/readyz`, and `/simulate`) |
-| Overall `http_req_duration` | `p(95) = 8.75ms` | `med = 160.29ms`, `avg = 517.22ms`, `p(90) = 316.64ms`, `p(95) = 562.72ms`, `max = 26.38s` |
-| `{ endpoint:healthz }` | — | `med = 111.96ms`, `p(95) = 722.84ms`, `max = 26.38s` |
-| `{ endpoint:simulate }` | — | `med = 218.14ms`, `p(90) = 324.89ms`, `p(95) = 2.54s`, `max = 6.14s` |
-| Network transfer | — | `33 MB` received (`~205 KB/iteration`), `143 kB` sent |
+| Metric | Local Docker Container (`http://127.0.0.1:8000`) | Live Render Baseline (`https://meshmat-api.onrender.com`, 2026-12-19, 1m01s, up to 10 VUs) | Live Render Post-Opt (`2026-12-19`, after `767700e`, 1m01s, up to 10 VUs) |
+|---|---|---|---|
+| Total requests | — | `483` (`7.86 req/s`, `161` iterations) | `840` (`13.72 req/s`, `280` iterations, `4.57 iter/s`) |
+| Error rate (`http_req_failed`) | `0.00%` | `0.00%` (`0 / 483`) | `0.00%` (`0 / 840`) |
+| Checks passed | `100%` | `100.00%` (`644 / 644` across `/healthz`, `/readyz`, and `/simulate`) | `100.00%` (`1120 / 1120`, all latency thresholds passed) |
+| Overall `http_req_duration` | `p(95) = 8.75ms` | `med = 160.29ms`, `avg = 517.22ms`, `p(90) = 316.64ms`, `p(95) = 562.72ms`, `max = 26.38s` | `med = 146.71ms`, `avg = 159.58ms`, `p(90) = 244.29ms`, `p(95) = 351.39ms`, `max = 802.22ms` |
+| `{ endpoint:healthz }` | — | `med = 111.96ms`, `p(95) = 722.84ms`, `max = 26.38s` | `med = 90.9ms`, `p(95) = 185.83ms`, `max = 802.22ms` |
+| `{ endpoint:simulate }` | — | `med = 218.14ms`, `p(90) = 324.89ms`, `p(95) = 2.54s`, `max = 6.14s` | `med = 147.68ms`, `p(90) = 301.15ms`, `p(95) = 368.01ms`, `max = 562.2ms` |
+| Network transfer | — | `33 MB` received (`~205 KB/iteration`), `143 kB` sent | `58 MB` received, `248 kB` sent |
 
 ### Baseline Notes
 
-- `26.38s` max on `/healthz` reflects initial Render free-tier container spin-up at test start.
-- `/simulate` `p(95) = 2.54s` crossed the local `1200ms` threshold due to Render free-tier shared CPU contention under 10 concurrent VUs and ~205 KB WAN payload transfer, while maintaining `0.00%` errors.
+- `26.38s` max on `/healthz` in the initial baseline reflects Render free-tier container spin-up at test start.
+- Pre-optimization `/simulate` `p(95) = 2.54s` crossed the local `1200ms` threshold due to Render free-tier shared CPU contention under 10 concurrent VUs and ~205 KB WAN payload transfer, while maintaining `0.00%` errors.
+- Post-optimization (`767700e`: `GZipMiddleware(minimum_size=500)`, batch Cypher queries, SQLite indexes, startup cache warming, and `Cache-Control` headers) `/simulate` `p(95)` dropped by ~85% to `368.01ms` (`0.00%` errors, `100.00%` checks passed across `840` requests).
