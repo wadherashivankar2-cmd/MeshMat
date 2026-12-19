@@ -6,9 +6,17 @@ import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { api, LoggedWeaknessItem, PlayerRosterItem } from "@/lib/api";
 import { DRILLS_CATALOG, findBestDrill, getDrillById, DrillDefinition } from "@/lib/drills-catalog";
+import dynamic from "next/dynamic";
 import { getLocalizedDrill } from "@/lib/drills-translations";
-import { DrillAnimator } from "@/components/improve/drill-animator";
-import { PositionFaq } from "@/components/faq/PositionFaq";
+
+const DrillAnimator = dynamic(
+  () => import("@/components/improve/drill-animator").then((m) => m.DrillAnimator),
+  { ssr: false }
+);
+const PositionFaq = dynamic(
+  () => import("@/components/faq/PositionFaq").then((m) => m.PositionFaq),
+  { ssr: false }
+);
 import { Button } from "@/components/ui/button";
 import { CardListSkeleton } from "@/components/ui/skeleton";
 import { DissolveSearchInput } from "@/components/ui/dissolve-search-input";

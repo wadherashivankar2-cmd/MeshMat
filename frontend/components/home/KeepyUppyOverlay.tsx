@@ -51,7 +51,20 @@ const SETTLE_FRAMES_REQUIRED = 14;
 const WAKE_CURSOR_RADIUS = 95;
 const SPRITE_FRAMES = 36;
 
-export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOverlay(_props, ref) {
+export interface KeepyUppyBurstRequest {
+  x: number;
+  y: number;
+  tick: number;
+}
+
+interface KeepyUppyOverlayProps {
+  burstRequest?: KeepyUppyBurstRequest | null;
+}
+
+export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle, KeepyUppyOverlayProps>(function KeepyUppyOverlay(
+  { burstRequest },
+  ref
+) {
   const [ballItems, setBallItems] = useState<Array<{ id: number; x: number; y: number; size: number }>>([]);
   const [bursts, setBursts] = useState<BurstRing[]>([]);
 
@@ -538,6 +551,14 @@ export const KeepyUppyOverlay = forwardRef<KeepyUppyHandle>(function KeepyUppyOv
     }),
     [launchBurst]
   );
+
+  const lastHandledTickRef = useRef<number>(0);
+  useEffect(() => {
+    if (burstRequest && burstRequest.tick !== lastHandledTickRef.current) {
+      lastHandledTickRef.current = burstRequest.tick;
+      launchBurst(burstRequest.x, burstRequest.y);
+    }
+  }, [burstRequest, launchBurst]);
 
   const kickBall = useCallback(
     (ballId: number, clientX?: number) => {

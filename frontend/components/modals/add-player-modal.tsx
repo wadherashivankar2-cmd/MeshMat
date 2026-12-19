@@ -182,6 +182,8 @@ export function AddPlayerModal({ isOpen, onClose, onPlayerAdded }: AddPlayerModa
                 <img
                   src={avatarUrl}
                   alt={name.trim() ? `${name.trim()} photo preview` : "Player photo preview"}
+                  width={56}
+                  height={56}
                   className="w-full h-full object-cover object-top"
                 />
               ) : (

@@ -156,6 +156,8 @@ export function TeamQrPass({ teamName, teamCode }: TeamQrPassProps) {
               src={qrDataUrl}
               alt={`QR code to join ${teamName}`}
               data-testid="team-qr-image"
+              width={176}
+              height={176}
               className="w-44 h-44 block"
             />
           </div>

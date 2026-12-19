@@ -566,6 +566,8 @@ export function KnowYourTeamModal({
                             <img
                               src={entry.player.avatarUrl}
                               alt={entry.player.name}
+                              width={112}
+                              height={112}
                               className="w-full h-full object-cover object-top"
                             />
                           ) : (

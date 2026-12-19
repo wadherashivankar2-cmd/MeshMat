@@ -20,10 +20,17 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { useSlowRequestSince } from "@/lib/api";
-import { SettingsModal } from "@/components/settings-modal";
-import { JoinTeamModal } from "@/components/modals/join-team-modal";
 import dynamic from "next/dynamic";
 import { LanguageSelector } from "@/components/language-selector";
+
+const SettingsModal = dynamic(
+  () => import("@/components/settings-modal").then((m) => m.SettingsModal),
+  { ssr: false }
+);
+const JoinTeamModal = dynamic(
+  () => import("@/components/modals/join-team-modal").then((m) => m.JoinTeamModal),
+  { ssr: false }
+);
 
 const LightSwitchCord = dynamic(
   () => import("@/components/fx/light-switch-cord").then((m) => m.LightSwitchCord),
@@ -64,7 +71,17 @@ export function AppShell({ children }: AppShellProps) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
   const [joinTeamModalOpen, setJoinTeamModalOpen] = useState(false);
+  const [joinModalMounted, setJoinModalMounted] = useState(false);
+
+  useEffect(() => {
+    if (settingsOpen) setSettingsMounted(true);
+  }, [settingsOpen]);
+
+  useEffect(() => {
+    if (joinTeamModalOpen) setJoinModalMounted(true);
+  }, [joinTeamModalOpen]);
   const [mounted, setMounted] = useState(false);
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const slowRequestSince = useSlowRequestSince();
@@ -489,9 +506,13 @@ export function AppShell({ children }: AppShellProps) {
           </nav>
         )}
 
-        {/* Global Settings & Join Team Modals */}
-        <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
+        {/* Global Settings & Join Team Modals (lazy-loaded on first open) */}
+        {(settingsMounted || settingsOpen) && (
+          <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        )}
+        {(joinModalMounted || joinTeamModalOpen) && (
+          <JoinTeamModal isOpen={joinTeamModalOpen} onClose={() => setJoinTeamModalOpen(false)} />
+        )}
         <FootballKickTransition />
         <TeamEntryFootballTransition />
 

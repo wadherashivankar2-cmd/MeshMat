@@ -423,6 +423,8 @@ export function AssignSlotModal({
                     <img
                       src={avatarUrl}
                       alt={name.trim() ? `${name.trim()} photo preview` : "Player photo preview"}
+                      width={64}
+                      height={64}
                       className="w-full h-full object-cover"
                     />
                   ) : (

@@ -41,8 +41,13 @@ import {
   ShieldCheck,
   MessageSquare,
 } from "lucide-react";
-import { TeamHubDrawer } from "@/components/team/team-hub-drawer";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
+
+const TeamHubDrawer = dynamic(
+  () => import("@/components/team/team-hub-drawer").then((m) => m.TeamHubDrawer),
+  { ssr: false }
+);
 
 type LeadershipViewRole = "captain" | "vice_captain" | "player";
 
@@ -75,6 +80,10 @@ export default function TrainingPage() {
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
   const [squad, setSquad] = useState<PlayerRosterItem[]>([]);
   const [teamHubOpen, setTeamHubOpen] = useState(false);
+  const [teamHubMounted, setTeamHubMounted] = useState(false);
+  useEffect(() => {
+    if (teamHubOpen) setTeamHubMounted(true);
+  }, [teamHubOpen]);
   const [loading, setLoading] = useState<boolean>(true);
   const [drillSearchQuery, setDrillSearchQuery] = useState<string>("");
   const [debouncedDrillQuery, setDebouncedDrillQuery] = useState<string>("");
@@ -1449,12 +1458,14 @@ export default function TrainingPage() {
           </div>
         </div>
       )}
-      <TeamHubDrawer
-        isOpen={teamHubOpen}
-        onClose={() => setTeamHubOpen(false)}
-        teamId={currentTeamId}
-        roster={squad}
-      />
+      {(teamHubMounted || teamHubOpen) && (
+        <TeamHubDrawer
+          isOpen={teamHubOpen}
+          onClose={() => setTeamHubOpen(false)}
+          teamId={currentTeamId}
+          roster={squad}
+        />
+      )}
     </div>
   );
 }

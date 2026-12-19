@@ -423,7 +423,17 @@ export default function SquadPage() {
   // Add player modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [teamHubOpen, setTeamHubOpen] = useState(false);
+  const [teamHubMounted, setTeamHubMounted] = useState(false);
   const [knowYourTeamOpen, setKnowYourTeamOpen] = useState(false);
+  const [knowYourTeamMounted, setKnowYourTeamMounted] = useState(false);
+
+  useEffect(() => {
+    if (teamHubOpen) setTeamHubMounted(true);
+  }, [teamHubOpen]);
+
+  useEffect(() => {
+    if (knowYourTeamOpen) setKnowYourTeamMounted(true);
+  }, [knowYourTeamOpen]);
   const [gravityItems, setGravityItems] = useState<GravityCloneItem[]>([]);
 
   // Prefetch AddPlayerModal chunk and likely next routes during idle after render
@@ -2158,6 +2168,8 @@ export default function SquadPage() {
                         <img
                           src={player.avatarUrl}
                           alt={player.name}
+                          width={40}
+                          height={40}
                           className="w-full h-full object-cover object-top"
                         />
                       ) : (
@@ -2315,25 +2327,29 @@ export default function SquadPage() {
       <GravityOverlay items={gravityItems} onDone={() => setGravityItems([])} />
       <AutoBuildCursors targets={autoBuildTargets} onDone={() => setAutoBuildTargets([])} />
       <BenchClickMomentum />
-      <TeamHubDrawer
-        isOpen={teamHubOpen}
-        onClose={() => setTeamHubOpen(false)}
-        teamId={currentTeamId}
-        roster={roster}
-        formationName={formationName}
-        matchFormat={matchFormat}
-        starters={squadStartersForShare}
-      />
-      <KnowYourTeamModal
-        isOpen={knowYourTeamOpen}
-        onClose={() => setKnowYourTeamOpen(false)}
-        placedSlots={placedSlots}
-        pitchAssignments={pitchAssignments}
-        matchFormat={matchFormat}
-        formationName={formationName}
-        teamName={session?.team?.name || "Squad"}
-        availabilityMap={availabilityMap}
-      />
+      {(teamHubMounted || teamHubOpen) && (
+        <TeamHubDrawer
+          isOpen={teamHubOpen}
+          onClose={() => setTeamHubOpen(false)}
+          teamId={currentTeamId}
+          roster={roster}
+          formationName={formationName}
+          matchFormat={matchFormat}
+          starters={squadStartersForShare}
+        />
+      )}
+      {(knowYourTeamMounted || knowYourTeamOpen) && (
+        <KnowYourTeamModal
+          isOpen={knowYourTeamOpen}
+          onClose={() => setKnowYourTeamOpen(false)}
+          placedSlots={placedSlots}
+          pitchAssignments={pitchAssignments}
+          matchFormat={matchFormat}
+          formationName={formationName}
+          teamName={session?.team?.name || "Squad"}
+          availabilityMap={availabilityMap}
+        />
+      )}
     </div>
   );
 }

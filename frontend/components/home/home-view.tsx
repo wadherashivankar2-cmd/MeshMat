@@ -29,7 +29,12 @@ const LiquidCursorReveal = dynamic(
 );
 import { HeroFootball } from "@/components/home/HeroFootball";
 import { HeroPhotoPanel } from "@/components/home/HeroPhotoPanel";
-import { KeepyUppyOverlay, type KeepyUppyHandle } from "@/components/home/KeepyUppyOverlay";
+import type { KeepyUppyBurstRequest } from "@/components/home/KeepyUppyOverlay";
+
+const KeepyUppyOverlay = dynamic(
+  () => import("@/components/home/KeepyUppyOverlay").then((m) => m.KeepyUppyOverlay),
+  { ssr: false }
+);
 import { Play, Users, KeyRound, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import { TacticalLoader } from "@/components/tactical-loader";
@@ -75,12 +80,25 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
   const { region, setActiveTeamId, t } = useAppStore();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createModalMounted, setCreateModalMounted] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
+  const [joinModalMounted, setJoinModalMounted] = useState(false);
   const [tokenPickerDuration, setTokenPickerDuration] = useState<TokenDuration | null>(null);
+  const [tokenPickerMounted, setTokenPickerMounted] = useState(false);
   const [fullscreenLoading, setFullscreenLoading] = useState(false);
 
+  useEffect(() => {
+    if (createModalOpen) setCreateModalMounted(true);
+  }, [createModalOpen]);
+  useEffect(() => {
+    if (joinModalOpen) setJoinModalMounted(true);
+  }, [joinModalOpen]);
+  useEffect(() => {
+    if (tokenPickerDuration !== null) setTokenPickerMounted(true);
+  }, [tokenPickerDuration]);
+
   const brandLogoRef = useRef<HTMLButtonElement>(null);
-  const keepyUppyRef = useRef<KeepyUppyHandle>(null);
+  const [keepyUppyBurst, setKeepyUppyBurst] = useState<KeepyUppyBurstRequest | null>(null);
 
   // Zeigarnik loop: show unfilled pitch slot progress when a team exists with open positions
   const [pitchProgress, setPitchProgress] = useState<{ filled: number; total: number } | null>(null);
@@ -191,7 +209,11 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
     const el = brandLogoRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    keepyUppyRef.current?.launchBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    setKeepyUppyBurst((prev) => ({
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      tick: (prev?.tick ?? 0) + 1,
+    }));
   };
 
   // Inline Join with Code submit
@@ -228,7 +250,7 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
       className="min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden w-full relative overflow-x-hidden bg-background text-foreground flex flex-col"
     >
       <LiquidCursorReveal />
-      <KeepyUppyOverlay ref={keepyUppyRef} />
+      {keepyUppyBurst && <KeepyUppyOverlay burstRequest={keepyUppyBurst} />}
 
       {/* Home v2: Single-viewport centered brand + actions + symmetric two-column Starball & side panel */}
       <motion.div
@@ -512,22 +534,28 @@ export function HomeView({ explicitHome = false }: { explicitHome?: boolean }) {
         </footer>
       </motion.div>
 
-      {/* Modals & Loaders */}
-      <TokenTeamPickerModal
-        duration={tokenPickerDuration}
-        onClose={() => setTokenPickerDuration(null)}
-        onStartLoading={() => setFullscreenLoading(true)}
-      />
-      <CreateTeamModal
-        isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-        onStartLoading={() => setFullscreenLoading(true)}
-      />
-      <JoinTeamModal
-        isOpen={joinModalOpen}
-        onClose={() => setJoinModalOpen(false)}
-        onStartLoading={() => setFullscreenLoading(true)}
-      />
+      {/* Modals & Loaders (lazy-loaded on first open) */}
+      {(tokenPickerMounted || tokenPickerDuration !== null) && (
+        <TokenTeamPickerModal
+          duration={tokenPickerDuration}
+          onClose={() => setTokenPickerDuration(null)}
+          onStartLoading={() => setFullscreenLoading(true)}
+        />
+      )}
+      {(createModalMounted || createModalOpen) && (
+        <CreateTeamModal
+          isOpen={createModalOpen}
+          onClose={() => setCreateModalOpen(false)}
+          onStartLoading={() => setFullscreenLoading(true)}
+        />
+      )}
+      {(joinModalMounted || joinModalOpen) && (
+        <JoinTeamModal
+          isOpen={joinModalOpen}
+          onClose={() => setJoinModalOpen(false)}
+          onStartLoading={() => setFullscreenLoading(true)}
+        />
+      )}
       <TacticalLoader
         isLoading={fullscreenLoading}
         mode="fullscreen"

@@ -1,12 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAppStore } from "@/lib/app-store";
 import { DemoRoleSwitcher } from "./demo-role-switcher";
-import { SettingsModal } from "./settings-modal";
+
+const SettingsModal = dynamic(
+  () => import("./settings-modal").then((m) => m.SettingsModal),
+  { ssr: false }
+);
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Users, TrendingUp, Target, Play, LogOut, Menu, X, Settings } from "lucide-react";
@@ -18,6 +23,11 @@ export function TopNav() {
   const { t } = useAppStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
+
+  useEffect(() => {
+    if (settingsOpen) setSettingsMounted(true);
+  }, [settingsOpen]);
 
   // Strictly gate workspace navigation tabs until user has entered/launched a team or demo session
   const hasActiveSession = Boolean(session?.team);
@@ -172,8 +182,10 @@ export function TopNav() {
         )}
       </header>
 
-      {/* Global Settings & About Modal */}
-      <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      {/* Global Settings & About Modal (lazy-loaded on first open) */}
+      {(settingsMounted || settingsOpen) && (
+        <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      )}
     </>
   );
 }

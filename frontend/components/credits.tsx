@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { useAppStore } from "@/lib/app-store";
 
 interface CreditsProps {
@@ -50,13 +51,11 @@ export function Credits({ variant = "section" }: CreditsProps) {
         >
           {logoAvailable && (
             <span className="partner-badge-box">
-              <img
+              <Image
                 src="/images/statsbomb-logo.png"
                 alt="StatsBomb"
                 width={20}
                 height={20}
-                loading="lazy"
-                decoding="async"
                 className="w-5 h-5 object-contain"
                 onError={() => setLogoAvailable(false)}
               />
@@ -83,13 +82,11 @@ export function Credits({ variant = "section" }: CreditsProps) {
         >
           {logoAvailable && (
             <span className="partner-badge-box">
-              <img
+              <Image
                 src="/images/statsbomb-logo.png"
                 alt="StatsBomb"
                 width={20}
                 height={20}
-                loading="lazy"
-                decoding="async"
                 className="w-5 h-5 object-contain"
                 onError={() => setLogoAvailable(false)}
               />

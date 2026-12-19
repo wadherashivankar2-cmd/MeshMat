@@ -328,6 +328,8 @@ export function Player3DCard({
                       <img
                         src={player.avatarUrl}
                         alt={player.name}
+                        width={80}
+                        height={80}
                         className="w-full h-full object-cover object-top"
                       />
                     ) : (
@@ -651,6 +653,8 @@ export function Player3DCard({
                         <img
                           src={editAvatarUrl}
                           alt={editName.trim() ? `${editName.trim()} photo preview` : "Player photo preview"}
+                          width={64}
+                          height={64}
                           className="w-full h-full object-cover"
                         />
                       ) : (
