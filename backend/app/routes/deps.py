@@ -58,3 +58,15 @@ def get_current_session(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has expired or is invalid. Please join again.",
         )
+
+
+def require_team_match(session: SessionData, target_team_id: Optional[str]) -> str:
+    """Verify that target_team_id (when provided) belongs to the caller's authenticated team."""
+    if target_team_id is not None:
+        cleaned = target_team_id.strip()
+        if cleaned and cleaned != session.team_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: session does not belong to target team.",
+            )
+    return session.team_id

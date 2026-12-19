@@ -11,6 +11,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
+from app.rate_limit import enforce_auth_rate_limit
 from app.routes.deps import get_access_service, get_current_session
 from app.utils import get_client_ip
 from app.schema import PlayerRole, SessionData
@@ -86,7 +87,7 @@ def set_session_cookie(response: Response, token: str) -> None:
 
 # --- Endpoints ---
 
-@router.post("/create-team")
+@router.post("/create-team", dependencies=[Depends(enforce_auth_rate_limit)])
 def create_team(
     payload: CreateTeamRequest,
     response: Response,
@@ -112,7 +113,7 @@ def create_team(
     }
 
 
-@router.post("/join")
+@router.post("/join", dependencies=[Depends(enforce_auth_rate_limit)])
 def join_team(
     payload: JoinTeamRequest,
     request: Request,
@@ -142,14 +143,18 @@ def join_team(
             "token": token,
         }
     except RateLimitExceededError as e:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(e),
+            headers={"Retry-After": "900"},
+        )
     except InvalidTeamCodeError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except AccessError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-@router.post("/demo")
+@router.post("/demo", dependencies=[Depends(enforce_auth_rate_limit)])
 def try_demo(
     response: Response,
     request: Request,
@@ -184,11 +189,17 @@ def try_demo(
             "is_demo": True,
             "role": updated_session.role.value,
         }
+    except RateLimitExceededError as e:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(e),
+            headers={"Retry-After": "900"},
+        )
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
 
-@router.post("/demo/switch-role")
+@router.post("/demo/switch-role", dependencies=[Depends(enforce_auth_rate_limit)])
 def switch_demo_role(
     payload: SwitchDemoRoleRequest,
     session: SessionData = Depends(get_current_session),
@@ -227,7 +238,7 @@ def get_current_user_session(
     }
 
 
-@router.post("/rotate-code")
+@router.post("/rotate-code", dependencies=[Depends(enforce_auth_rate_limit)])
 def rotate_team_code(
     session: SessionData = Depends(get_current_session),
     service: AccessService = Depends(get_access_service),
@@ -243,7 +254,7 @@ def rotate_team_code(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
 
 
-@router.post("/transfer-ownership")
+@router.post("/transfer-ownership", dependencies=[Depends(enforce_auth_rate_limit)])
 def transfer_ownership(
     payload: TransferOwnershipRequest,
     session: SessionData = Depends(get_current_session),
@@ -263,7 +274,7 @@ def transfer_ownership(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
 
-@router.post("/change-role")
+@router.post("/change-role", dependencies=[Depends(enforce_auth_rate_limit)])
 def change_role(
     payload: ChangeRoleRequest,
     session: SessionData = Depends(get_current_session),
@@ -284,7 +295,7 @@ def change_role(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
 
-@router.post("/remove-member")
+@router.post("/remove-member", dependencies=[Depends(enforce_auth_rate_limit)])
 def remove_member(
     payload: RemoveMemberRequest,
     session: SessionData = Depends(get_current_session),
@@ -303,7 +314,7 @@ def remove_member(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
 
-@router.post("/recover")
+@router.post("/recover", dependencies=[Depends(enforce_auth_rate_limit)])
 def recover_owner(
     payload: RecoverOwnerRequest,
     response: Response,

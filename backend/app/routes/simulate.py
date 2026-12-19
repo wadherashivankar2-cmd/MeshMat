@@ -23,11 +23,12 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, 
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app.rate_limit import enforce_simulate_rate_limit
 from app.relate_client import RelateClient, get_relate_client
-from app.routes.deps import get_access_service
+from app.routes.deps import get_access_service, get_current_session, require_team_match
 from app.routes.squad import _get_enriched_roster, _get_squad_response
 from app.schema import SessionData
-from app.services.access import AccessService, AccessStore
+from app.services.access import AccessService, AccessStore, NotFoundError
 from app.services.coach_quota import (
     CoachQuotaExceeded,
     CoachQuotaUnavailable,
@@ -74,31 +75,44 @@ def _resolve_team_id(
     x_session_token: Any,
     meshmat_session: Any,
 ) -> str:
-    """Derives team_id from authenticated session or falls back safely to requested team_id / demo."""
+    """Resolves team_id from verified session; prevents cross-team BOLA and unauthenticated private-team access."""
     token = None
     if isinstance(authorization, str) and authorization.startswith("Bearer "):
         token = authorization[7:].strip()
     elif isinstance(x_session_token, str):
-        token = x_session_token
+        token = x_session_token.strip()
     elif isinstance(meshmat_session, str):
-        token = meshmat_session
+        token = meshmat_session.strip()
 
     if token and hasattr(access_service, "verify_session"):
         try:
             sess = access_service.verify_session(token)
-            if sess and sess.team_id:
-                return sess.team_id
-        except Exception:
-            pass
+        except NotFoundError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session has expired or is invalid. Please join again.",
+            )
+        if team_id is not None and team_id.strip() and team_id.strip() != sess.team_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: session does not belong to target team.",
+            )
+        return sess.team_id
 
-    return team_id or "team_demo"
+    cleaned_team_id = team_id.strip() if isinstance(team_id, str) and team_id.strip() else None
+    if cleaned_team_id is not None and cleaned_team_id != "team_demo":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to access non-demo team simulation.",
+        )
+    return "team_demo"
 
 
-@router.post("/teams/{team_id}/simulate")
-@router.post("/simulate")
+@router.post("/teams/{team_id}/simulate", dependencies=[Depends(enforce_simulate_rate_limit)])
+@router.post("/simulate", dependencies=[Depends(enforce_simulate_rate_limit)])
 def run_simulation(
     payload: SimulateRequest,
-    team_id: Optional[str] = "team_demo",
+    team_id: Optional[str] = None,
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
     authorization: Optional[str] = Header(None),
@@ -288,11 +302,11 @@ class SimulateStepRequest(BaseModel):
     currentOppPlayers: Optional[List[Dict[str, Any]]] = None
 
 
-@router.post("/teams/{team_id}/simulate/step")
-@router.post("/simulate/step")
+@router.post("/teams/{team_id}/simulate/step", dependencies=[Depends(enforce_simulate_rate_limit)])
+@router.post("/simulate/step", dependencies=[Depends(enforce_simulate_rate_limit)])
 def run_simulation_step(
     payload: SimulateStepRequest,
-    team_id: Optional[str] = "team_demo",
+    team_id: Optional[str] = None,
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
     authorization: Optional[str] = Header(None),
@@ -836,14 +850,14 @@ def _build_multilingual_directives(
     return headline, directives
 
 
-@router.post("/teams/{team_id}/simulate/coach")
-@router.post("/simulate/coach")
-@router.post("/teams/{team_id}/simulate/rangnick")
-@router.post("/simulate/rangnick")
+@router.post("/teams/{team_id}/simulate/coach", dependencies=[Depends(enforce_simulate_rate_limit)])
+@router.post("/simulate/coach", dependencies=[Depends(enforce_simulate_rate_limit)])
+@router.post("/teams/{team_id}/simulate/rangnick", dependencies=[Depends(enforce_simulate_rate_limit)])
+@router.post("/simulate/rangnick", dependencies=[Depends(enforce_simulate_rate_limit)])
 def ask_tactical_coach(
     payload: CoachAdvisorRequest,
     request: Request,
-    team_id: Optional[str] = "team_demo",
+    team_id: Optional[str] = None,
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
     authorization: Optional[str] = Header(None),
@@ -1057,10 +1071,20 @@ def get_ml_models_info(response: Response, team_id: Optional[str] = "team_demo")
     }
 
 
-@router.post("/teams/{team_id}/simulate/calibrate")
-@router.post("/simulate/calibrate")
-def calibrate_ml_models(team_id: Optional[str] = "team_demo") -> Dict[str, Any]:
+@router.post("/teams/{team_id}/simulate/calibrate", dependencies=[Depends(enforce_simulate_rate_limit)])
+@router.post("/simulate/calibrate", dependencies=[Depends(enforce_simulate_rate_limit)])
+def calibrate_ml_models(
+    team_id: Optional[str] = None,
+    session: SessionData = Depends(get_current_session),
+    access_service: AccessService = Depends(get_access_service),
+) -> Dict[str, Any]:
     """Fast model-fit and weight calibration routine with momentum updates."""
+    require_team_match(session, team_id)
+    if not session.is_demo and not access_service.can_edit_lineup(session.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only team leaders can trigger model calibration.",
+        )
     trainer = get_ml_trainer()
     result = trainer.calibrate(epochs=15, learning_rate=0.01)
     return {

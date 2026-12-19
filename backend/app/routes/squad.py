@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from app import queries
 from app.relate_client import RelateClient, get_relate_client
-from app.routes.deps import get_access_service, get_current_session
+from app.routes.deps import get_access_service, get_current_session, require_team_match
 from app.schema import PlayerRole, PlayerStatus, SessionData
 from app.services.access import (
     AccessService,
@@ -385,6 +385,18 @@ def update_player(
     Updates player tactical attributes (name, number, position, preferredFoot, canAlsoPlay).
     """
     team_id = session.team_id
+    if not session.is_demo and not access_service.can_edit_lineup(session.role):
+        is_self_profile_edit = (
+            session.player_id == player_id
+            and payload.leadershipRole is None
+            and payload.status is None
+            and payload.playing is None
+        )
+        if not is_self_profile_edit:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only team leaders can edit other players or lineup/leadership attributes.",
+            )
     rows = relate_client.execute(queries.GET_PLAYER_BY_ID, {"id": player_id, "teamId": team_id})
     if not rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found in team roster.")
@@ -472,7 +484,7 @@ def get_team_squad(
     Loads full tactical squad for a team (roster, formation, and slot assignments).
     Enforces session team scoping per AGENTS.md.
     """
-    scoped_team_id = session.team_id if session.team_id else team_id
+    scoped_team_id = require_team_match(session, team_id)
     return _get_squad_response(scoped_team_id, access_service, relate_client)
 
 
@@ -488,7 +500,7 @@ def save_team_squad(
     """
     Persists tactical squad formation and slot coordinates into Relate graph.
     """
-    scoped_team_id = session.team_id if session.team_id else (team_id or "team_demo")
+    scoped_team_id = require_team_match(session, team_id)
     return _save_squad_layout(
         team_id=scoped_team_id,
         payload=payload,
@@ -506,6 +518,7 @@ def add_player_teams_compat(
     session: SessionData = Depends(get_current_session),
     access_service: AccessService = Depends(get_access_service),
 ):
+    require_team_match(session, team_id)
     return add_player(payload=payload, session=session, access_service=access_service)
 
 
@@ -521,6 +534,7 @@ def update_player_teams_compat(
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ):
+    require_team_match(session, team_id)
     return update_player(
         player_id=player_id,
         payload=payload,
@@ -538,5 +552,6 @@ def remove_player_teams_compat(
     session: SessionData = Depends(get_current_session),
     access_service: AccessService = Depends(get_access_service),
 ):
+    require_team_match(session, team_id)
     return remove_player(player_id=player_id, session=session, access_service=access_service)
 

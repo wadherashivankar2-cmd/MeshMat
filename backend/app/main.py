@@ -180,72 +180,36 @@ async def lifespan(app: FastAPI):
     client.close()
 
 
-app = FastAPI(
-    title="MeshMat API",
-    description="Football Intelligence Graph API",
-    version="0.1.0",
-    lifespan=lifespan,
-)
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://mesh-mat.vercel.app",
+]
 
 
-@app.middleware("http")
-async def relate_concurrency_and_cache_middleware(request: Request, call_next):
-    path = request.url.path
-    method = request.method.upper()
+def is_production_env() -> bool:
+    """Return True when running in production (ENVIRONMENT=production or RENDER=true)."""
+    env_name = os.getenv("ENVIRONMENT", "").strip().lower()
+    render_flag = os.getenv("RENDER", "").strip().lower()
+    return env_name == "production" or render_flag in ("true", "1", "yes")
 
-    # Keep liveness/readiness/health probes unqueued and uncached
-    if path in ("/health", "/healthz", "/readyz", "/api/health"):
-        return await call_next(request)
 
-    is_cacheable = method == "GET" and _should_cache_get(path)
-    cache_key = _build_cache_key(request) if is_cacheable else ""
-
-    if is_cacheable:
-        cached = GRAPH_TTL_CACHE.get(cache_key)
-        if cached is not None:
-            status_code, media_type, body_bytes, cached_cache_control = cached
-            hit_headers = {"X-Cache": "HIT"}
-            if cached_cache_control:
-                hit_headers["Cache-Control"] = cached_cache_control
-            return Response(
-                content=body_bytes,
-                status_code=status_code,
-                media_type=media_type,
-                headers=hit_headers,
-            )
-
-    semaphore = _get_relate_semaphore()
-    async with semaphore:
-        response = await call_next(request)
-
-    if _should_invalidate_cache(method, path) and response.status_code < 400:
-        GRAPH_TTL_CACHE.clear()
-
-    if method in ("POST", "PUT", "PATCH", "DELETE") and "cache-control" not in response.headers:
-        response.headers["Cache-Control"] = "no-store"
-
-    if is_cacheable and response.status_code == 200:
-        chunks = []
-        async for chunk in response.body_iterator:
-            chunks.append(chunk)
-        body_bytes = b"".join(chunks)
-        media_type = response.media_type or "application/json"
-        cached_cache_control = response.headers.get("cache-control")
-        GRAPH_TTL_CACHE.set(cache_key, (response.status_code, media_type, body_bytes, cached_cache_control))
-        passthrough_headers = {
-            k: v
-            for k, v in response.headers.items()
-            if k.lower() not in ("content-length", "content-encoding", "x-cache")
-        }
-        passthrough_headers["X-Cache"] = "MISS"
-        return Response(
-            content=body_bytes,
-            status_code=response.status_code,
-            media_type=media_type,
-            headers=passthrough_headers,
-        )
-
-    return response
+def get_allowed_cors_origins() -> list[str]:
+    """Return explicit allowed CORS origins; never wildcard '*' when credentials are enabled."""
+    cors_origins_env = os.getenv("CORS_ORIGINS", "").strip()
+    if cors_origins_env and cors_origins_env != "*":
+        origins = [
+            o.strip().rstrip("/")
+            for o in cors_origins_env.split(",")
+            if o.strip() and o.strip() != "*"
+        ]
+        if origins:
+            return origins
+    origins = list(DEFAULT_CORS_ORIGINS)
+    frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if frontend_url and frontend_url != "*" and frontend_url not in origins:
+        origins.append(frontend_url)
+    return origins
 
 
 def _extract_or_generate_request_id(request: Request) -> str:
@@ -254,85 +218,6 @@ def _extract_or_generate_request_id(request: Request) -> str:
     if cleaned:
         return cleaned[:64]
     return uuid.uuid4().hex[:12]
-
-
-@app.middleware("http")
-async def request_logging_and_id_middleware(request: Request, call_next):
-    request_id = _extract_or_generate_request_id(request)
-    request.state.request_id = request_id
-    start = time.perf_counter()
-    status_code = 500
-
-    try:
-        response = await call_next(request)
-        status_code = response.status_code
-        response.headers["X-Request-ID"] = request_id
-        return response
-    except Exception:
-        logger.exception(
-            "Unhandled exception request_id=%s method=%s path=%s",
-            request_id,
-            request.method,
-            request.url.path,
-        )
-        return JSONResponse(
-            status_code=500,
-            content={"error": "Internal server error", "request_id": request_id},
-            headers={"X-Request-ID": request_id},
-        )
-    finally:
-        latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        level = "ERROR" if status_code >= 500 else "INFO"
-        record = {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-            "level": level,
-            "request_id": request_id,
-            "method": request.method,
-            "path": request.url.path,
-            "status": status_code,
-            "latency_ms": latency_ms,
-        }
-        log_fn = logger.error if status_code >= 500 else logger.info
-        log_fn(json.dumps(record, separators=(",", ":")))
-
-
-# Configurable CORS origins supporting local development, staging, and production domains
-cors_origins_env = os.getenv("CORS_ORIGINS", "").strip()
-if not cors_origins_env or cors_origins_env == "*":
-    allow_origins = ["*"]
-    allow_origin_regex = r"^https?://.*"
-else:
-    allow_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
-    allow_origin_regex = None
-
-# Added after @app.middleware("http") so GZip and CORS wrap outermost
-app.add_middleware(GZipMiddleware, minimum_size=500)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allow_origins if not allow_origin_regex else [],
-    allow_origin_regex=allow_origin_regex,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Register API routes
-app.include_router(auth.router)
-app.include_router(squad.router)
-app.include_router(squad.team_compat_router)
-app.include_router(struggles.router)
-app.include_router(intelligence.router)
-app.include_router(fragments.router)
-app.include_router(training.router)
-app.include_router(improve.router)
-app.include_router(simulate.router)
-app.include_router(teams.router)
-
-
-@app.get("/healthz", status_code=200)
-def liveness_probe(response: Response):
-    response.headers["Cache-Control"] = "no-store"
-    return {"status": "ok"}
 
 
 def _sanitize_db_error(exc: Exception) -> str:
@@ -352,54 +237,195 @@ def _sanitize_db_error(exc: Exception) -> str:
     return sanitized[:120] if sanitized else "Database unavailable"
 
 
-@app.get("/readyz", status_code=200)
-async def readiness_probe(response: Response):
-    from app.db.adapters import get_db_adapter, get_db_mode
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    prod = is_production_env()
+    application = FastAPI(
+        title="MeshMat API",
+        description="Football Intelligence Graph API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None if prod else "/docs",
+        redoc_url=None if prod else "/redoc",
+        openapi_url=None if prod else "/openapi.json",
+    )
 
-    response.headers["Cache-Control"] = "no-store"
-    start = time.perf_counter()
-    try:
-        adapter = get_db_adapter()
-        await asyncio.wait_for(
-            asyncio.to_thread(adapter.execute, "SELECT 1"),
-            timeout=READYZ_DB_TIMEOUT_SECONDS,
-        )
-        latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        return {
-            "status": "ready",
-            "db": "ok",
-            "db_mode": get_db_mode(),
-            "db_latency_ms": latency_ms,
-        }
-    except Exception as exc:
-        return JSONResponse(
-            status_code=503,
-            content={
-                "status": "degraded",
-                "db": "error",
-                "error": _sanitize_db_error(exc),
-            },
-            headers={"Cache-Control": "no-store"},
-        )
+    @application.middleware("http")
+    async def relate_concurrency_and_cache_middleware(request: Request, call_next):
+        path = request.url.path
+        method = request.method.upper()
+
+        # Keep liveness/readiness/health probes unqueued and uncached
+        if path in ("/health", "/healthz", "/readyz", "/api/health"):
+            return await call_next(request)
+
+        is_cacheable = method == "GET" and _should_cache_get(path)
+        cache_key = _build_cache_key(request) if is_cacheable else ""
+
+        if is_cacheable:
+            cached = GRAPH_TTL_CACHE.get(cache_key)
+            if cached is not None:
+                status_code, media_type, body_bytes, cached_cache_control = cached
+                hit_headers = {"X-Cache": "HIT"}
+                if cached_cache_control:
+                    hit_headers["Cache-Control"] = cached_cache_control
+                return Response(
+                    content=body_bytes,
+                    status_code=status_code,
+                    media_type=media_type,
+                    headers=hit_headers,
+                )
+
+        semaphore = _get_relate_semaphore()
+        async with semaphore:
+            response = await call_next(request)
+
+        if _should_invalidate_cache(method, path) and response.status_code < 400:
+            GRAPH_TTL_CACHE.clear()
+
+        if method in ("POST", "PUT", "PATCH", "DELETE") and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-store"
+
+        if is_cacheable and response.status_code == 200:
+            chunks = []
+            async for chunk in response.body_iterator:
+                chunks.append(chunk)
+            body_bytes = b"".join(chunks)
+            media_type = response.media_type or "application/json"
+            cached_cache_control = response.headers.get("cache-control")
+            GRAPH_TTL_CACHE.set(cache_key, (response.status_code, media_type, body_bytes, cached_cache_control))
+            passthrough_headers = {
+                k: v
+                for k, v in response.headers.items()
+                if k.lower() not in ("content-length", "content-encoding", "x-cache")
+            }
+            passthrough_headers["X-Cache"] = "MISS"
+            return Response(
+                content=body_bytes,
+                status_code=response.status_code,
+                media_type=media_type,
+                headers=passthrough_headers,
+            )
+
+        return response
+
+    @application.middleware("http")
+    async def request_logging_and_id_middleware(request: Request, call_next):
+        request_id = _extract_or_generate_request_id(request)
+        request.state.request_id = request_id
+        start = time.perf_counter()
+        status_code = 500
+
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            return response
+        except Exception:
+            logger.exception(
+                "Unhandled exception request_id=%s method=%s path=%s",
+                request_id,
+                request.method,
+                request.url.path,
+            )
+            return JSONResponse(
+                status_code=500,
+                content={"error": "Internal server error", "request_id": request_id},
+                headers={"X-Request-ID": request_id},
+            )
+        finally:
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            level = "ERROR" if status_code >= 500 else "INFO"
+            record = {
+                "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                "level": level,
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": status_code,
+                "latency_ms": latency_ms,
+            }
+            log_fn = logger.error if status_code >= 500 else logger.info
+            log_fn(json.dumps(record, separators=(",", ":")))
+
+    # Added after @application.middleware("http") so GZip and CORS wrap outermost
+    application.add_middleware(GZipMiddleware, minimum_size=500)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_allowed_cors_origins(),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Session-Token", "X-Request-ID"],
+    )
+
+    # Register API routes
+    application.include_router(auth.router)
+    application.include_router(squad.router)
+    application.include_router(squad.team_compat_router)
+    application.include_router(struggles.router)
+    application.include_router(intelligence.router)
+    application.include_router(fragments.router)
+    application.include_router(training.router)
+    application.include_router(improve.router)
+    application.include_router(simulate.router)
+    application.include_router(teams.router)
+
+    @application.get("/healthz", status_code=200)
+    def liveness_probe(response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return {"status": "ok"}
+
+    @application.get("/readyz", status_code=200)
+    async def readiness_probe(response: Response):
+        from app.db.adapters import get_db_adapter, get_db_mode
+
+        response.headers["Cache-Control"] = "no-store"
+        start = time.perf_counter()
+        try:
+            adapter = get_db_adapter()
+            await asyncio.wait_for(
+                asyncio.to_thread(adapter.execute, "SELECT 1"),
+                timeout=READYZ_DB_TIMEOUT_SECONDS,
+            )
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            return {
+                "status": "ready",
+                "db": "ok",
+                "db_mode": get_db_mode(),
+                "db_latency_ms": latency_ms,
+            }
+        except Exception as exc:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "status": "degraded",
+                    "db": "error",
+                    "error": _sanitize_db_error(exc),
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+    @application.get("/health", status_code=200)
+    def health_check(response: Response):
+        from app.db.adapters import get_adapter_health
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            data = get_adapter_health()
+            return {"status": "ok", **data}
+        except Exception as exc:
+            return {"status": "ok", "error": str(exc)}
+
+    @application.get("/api/health", status_code=200)
+    def api_health_check(response: Response):
+        from app.db.adapters import get_adapter_health
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            data = get_adapter_health()
+            return {"status": "ok", **data}
+        except Exception as exc:
+            return {"status": "ok", "error": str(exc)}
+
+    return application
 
 
-@app.get("/health", status_code=200)
-def health_check(response: Response):
-    from app.db.adapters import get_adapter_health
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        data = get_adapter_health()
-        return {"status": "ok", **data}
-    except Exception as exc:
-        return {"status": "ok", "error": str(exc)}
-
-
-@app.get("/api/health", status_code=200)
-def api_health_check(response: Response):
-    from app.db.adapters import get_adapter_health
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        data = get_adapter_health()
-        return {"status": "ok", **data}
-    except Exception as exc:
-        return {"status": "ok", "error": str(exc)}
+app = create_app()

@@ -73,11 +73,11 @@ export function CreateTeamModal({ isOpen, onClose, onStartLoading }: CreateTeamM
       if (typeof window !== "undefined") {
         localStorage.setItem("meshmat_selected_region", country);
       }
-      api.setTeamRegion(country).catch(() => { });
       clearStoredSquad();
       const fmt = normalizeMatchFormat(formatStr);
       setMatchFormat(fmt);
       const res = await createTeam(teamName.trim(), ownerName.trim(), "30d", fmt);
+      api.setTeamRegion(country).catch(() => { });
       setCreatedInfo(res);
     } catch (err: any) {
       setError(err.message || t["createTeam.errorRequired"] || "Failed to create team");

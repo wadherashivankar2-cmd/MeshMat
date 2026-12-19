@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 import json
 import secrets
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app import queries
@@ -312,6 +312,11 @@ def log_practice_session(
     access_service: AccessService = Depends(get_access_service),
 ):
     """Creates a completed practice log entry with reflection notes and adherence."""
+    if not session.is_demo and not access_service.can_edit_lineup(session.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only team leaders (Owner, Coach, Captain, Vice-captain) can log training sessions.",
+        )
     team_id = session.team_id
     now = datetime.now(timezone.utc).isoformat()
     log_id = f"session_log_{int(datetime.now(timezone.utc).timestamp())}_{secrets.token_hex(2)}"
@@ -348,6 +353,11 @@ def plan_practice_session(
     access_service: AccessService = Depends(get_access_service),
 ):
     """Schedules a new upcoming practice session with key emphasis points."""
+    if not session.is_demo and not access_service.can_edit_lineup(session.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only team leaders (Owner, Coach, Captain, Vice-captain) can plan training sessions.",
+        )
     team_id = session.team_id
     now = datetime.now(timezone.utc).isoformat()
     plan_id = f"session_plan_{int(datetime.now(timezone.utc).timestamp())}_{secrets.token_hex(2)}"
@@ -387,6 +397,11 @@ def complete_and_log_session(
     access_service: AccessService = Depends(get_access_service),
 ):
     """1-Click 'Mark Completed & Log' endpoint converting an upcoming session into a practice log."""
+    if not session.is_demo and not access_service.can_edit_lineup(session.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only team leaders (Owner, Coach, Captain, Vice-captain) can complete training sessions.",
+        )
     team_id = session.team_id
     now = datetime.now(timezone.utc).isoformat()
     target: Dict[str, Any] = {
@@ -397,6 +412,15 @@ def complete_and_log_session(
 
     with access_service.store.get_connection() as conn:
         _seed_default_sessions_if_empty(conn, team_id)
+        existing_owner = conn.execute(
+            "SELECT team_id FROM training_sessions WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        if existing_owner is not None and existing_owner["team_id"] != team_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: training session belongs to a different team.",
+            )
         row = conn.execute(
             "SELECT payload_json FROM training_sessions WHERE id = ? AND team_id = ? AND kind = 'upcoming'",
             (session_id, team_id),

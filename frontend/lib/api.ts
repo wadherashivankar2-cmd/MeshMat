@@ -1660,7 +1660,7 @@ export const api = {
   async setTeamRegion(region: string, teamId?: string): Promise<{ status: string; region: string; profile: any }> {
     return request<{ status: string; region: string; profile: any }>("/api/teams/region", {
       method: "POST",
-      body: JSON.stringify({ region, team_id: teamId || "team_demo" }),
+      body: JSON.stringify(teamId ? { region, team_id: teamId } : { region }),
     });
   },
 

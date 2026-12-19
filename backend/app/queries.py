@@ -454,8 +454,44 @@ RETURN f.id AS id,
 ORDER BY f.id ASC
 """
 
+GET_TEAM_ADJUSTMENT_FRAGMENTS = """
+MATCH (adj:TacticalAdjustment {id: $adjustmentId})-[:BROKEN_INTO]->(f:ActionFragment {teamId: $teamId})
+OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
+RETURN f.id AS id,
+       f.teamId AS team_id,
+       f.task AS task,
+       f.kind AS kind,
+       f.status AS status,
+       f.feedback AS feedback,
+       f.updatedAt AS updated_at,
+       adj.id AS adjustment_id,
+       adj.title AS adjustment_title,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position
+ORDER BY f.id ASC
+"""
+
 GET_PATTERN_FRAGMENTS = """
 MATCH (pat:TeamPattern {id: $patternId})-[:SUGGESTS]->(adj:TacticalAdjustment)-[:BROKEN_INTO]->(f:ActionFragment)
+OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
+RETURN f.id AS id,
+       f.teamId AS team_id,
+       f.task AS task,
+       f.kind AS kind,
+       f.status AS status,
+       f.feedback AS feedback,
+       f.updatedAt AS updated_at,
+       adj.id AS adjustment_id,
+       adj.title AS adjustment_title,
+       p.id AS player_id,
+       p.name AS player_name,
+       p.position AS player_position
+ORDER BY f.id ASC
+"""
+
+GET_TEAM_PATTERN_FRAGMENTS = """
+MATCH (pat:TeamPattern {id: $patternId})-[:SUGGESTS]->(adj:TacticalAdjustment)-[:BROKEN_INTO]->(f:ActionFragment {teamId: $teamId})
 OPTIONAL MATCH (f)-[:ASSIGNED_TO]->(p:Player)
 RETURN f.id AS id,
        f.teamId AS team_id,

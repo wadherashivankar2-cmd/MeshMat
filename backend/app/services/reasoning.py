@@ -275,6 +275,7 @@ def get_pattern_full_path(
 def get_adjustment_fragments(
     adjustment_id: str,
     client: Optional[RelateClient] = None,
+    team_id: Optional[str] = None,
 ) -> List[ActionFragmentDetail]:
     """
     Retrieves all action fragments broken down from a tactical adjustment.
@@ -282,7 +283,13 @@ def get_adjustment_fragments(
     if client is None:
         client = get_relate_client()
 
-    rows = client.execute(queries.GET_ADJUSTMENT_FRAGMENTS, {"adjustmentId": adjustment_id})
+    if team_id is not None:
+        rows = client.execute(
+            queries.GET_TEAM_ADJUSTMENT_FRAGMENTS,
+            {"adjustmentId": adjustment_id, "teamId": team_id},
+        )
+    else:
+        rows = client.execute(queries.GET_ADJUSTMENT_FRAGMENTS, {"adjustmentId": adjustment_id})
     return [
         ActionFragmentDetail(
             id=r["id"],
@@ -305,6 +312,7 @@ def get_adjustment_fragments(
 def get_pattern_fragments(
     pattern_id: str,
     client: Optional[RelateClient] = None,
+    team_id: Optional[str] = None,
 ) -> List[ActionFragmentDetail]:
     """
     Retrieves all action fragments linked to a team pattern through its suggested adjustments.
@@ -312,7 +320,13 @@ def get_pattern_fragments(
     if client is None:
         client = get_relate_client()
 
-    rows = client.execute(queries.GET_PATTERN_FRAGMENTS, {"patternId": pattern_id})
+    if team_id is not None:
+        rows = client.execute(
+            queries.GET_TEAM_PATTERN_FRAGMENTS,
+            {"patternId": pattern_id, "teamId": team_id},
+        )
+    else:
+        rows = client.execute(queries.GET_PATTERN_FRAGMENTS, {"patternId": pattern_id})
     return [
         ActionFragmentDetail(
             id=r["id"],
@@ -367,6 +381,7 @@ def update_action_fragment(
     status: Optional[str] = None,
     feedback: Optional[str] = None,
     client: Optional[RelateClient] = None,
+    team_id: Optional[str] = None,
 ) -> ActionFragmentDetail:
     """
     Updates an action fragment's status (todo/in_progress/done) and/or feedback string.
@@ -381,6 +396,8 @@ def update_action_fragment(
         raise ValueError(f"ActionFragment with id '{fragment_id}' not found.")
 
     curr = existing_rows[0]
+    if team_id is not None and curr.get("team_id") != team_id:
+        raise PermissionError("Access denied: action fragment belongs to a different team.")
     new_status = status if status is not None else curr.get("status", "todo")
     new_feedback = feedback if feedback is not None else curr.get("feedback", "")
     updated_at = datetime.now(timezone.utc).isoformat()

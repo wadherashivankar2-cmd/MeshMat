@@ -14,7 +14,7 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, 
 from pydantic import BaseModel, Field
 
 from app import queries
-from app.routes.deps import get_access_service, get_current_session
+from app.routes.deps import get_access_service, get_current_session, require_team_match
 from app.relate_client import RelateClient, get_relate_client
 from app.schema import SessionData
 from app.services.access import AccessService
@@ -34,7 +34,7 @@ TEAM_REGION_STORE: Dict[str, str] = {
 
 class SetTeamRegionRequest(BaseModel):
     region: str = Field(min_length=2, max_length=50)
-    team_id: Optional[str] = "team_demo"
+    team_id: Optional[str] = None
 
 
 @router.get("/regions")
@@ -52,11 +52,16 @@ def list_available_regions(response: Response) -> Dict[str, Any]:
 @router.post("/region")
 def set_team_region(
     payload: SetTeamRegionRequest,
+    session: SessionData = Depends(get_current_session),
     access_service: AccessService = Depends(get_access_service),
-    session: Optional[SessionData] = None,
 ) -> Dict[str, Any]:
-    """Saves the selected country / continent for the active team or demo session."""
-    target_team = payload.team_id or (session.team_id if session else "team_demo")
+    """Saves the selected country / continent for the authenticated team."""
+    target_team = require_team_match(session, payload.team_id)
+    if not session.is_demo and not access_service.can_edit_lineup(session.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only team leaders can update team region calibration.",
+        )
     profile = get_regional_profile(payload.region)
     TEAM_REGION_STORE[target_team] = profile["name"]
 
@@ -72,14 +77,16 @@ def set_team_region(
 def get_team_region(
     team_id: str,
     response: Response,
+    session: SessionData = Depends(get_current_session),
 ) -> Dict[str, Any]:
-    """Retrieves current region calibration for a specific team."""
+    """Retrieves current region calibration for the authenticated team."""
+    scoped_team_id = require_team_match(session, team_id)
     response.headers["Cache-Control"] = "no-store"
-    region_name = TEAM_REGION_STORE.get(team_id, "England")
+    region_name = TEAM_REGION_STORE.get(scoped_team_id, "England")
     profile = get_regional_profile(region_name)
     return {
         "status": "ok",
-        "teamId": team_id,
+        "teamId": scoped_team_id,
         "region": region_name,
         "profile": profile,
     }
@@ -112,6 +119,7 @@ def get_team_chat(
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
+    scoped_team_id = require_team_match(session, team_id)
     by_id: Dict[str, Dict[str, Any]] = {}
     with access_service.store.get_connection() as conn:
         sql_rows = conn.execute(
@@ -154,6 +162,7 @@ def post_team_chat(
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
+    require_team_match(session, team_id)
     msg_id = payload.id or f"msg_{secrets.token_hex(4)}"
     ts = payload.timestamp or datetime.now(timezone.utc).isoformat()
     sender_name = payload.senderName.strip()
@@ -204,6 +213,7 @@ def get_team_weekly_logs(
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
+    require_team_match(session, team_id)
     by_id: Dict[str, Dict[str, Any]] = {}
     with access_service.store.get_connection() as conn:
         sql_rows = conn.execute(
@@ -251,6 +261,7 @@ def post_team_weekly_log(
     access_service: AccessService = Depends(get_access_service),
     relate_client: RelateClient = Depends(get_relate_client),
 ) -> Dict[str, Any]:
+    require_team_match(session, team_id)
     log_id = payload.id or f"wlog_{secrets.token_hex(4)}"
     ts = payload.timestamp or datetime.now(timezone.utc).isoformat()
     author_name = payload.authorName.strip()
@@ -361,6 +372,7 @@ def put_player_availability(
     access_service: AccessService = Depends(get_access_service),
 ) -> Dict[str, Any]:
     """Updates a player's matchday availability status and invalidates relevant TTL caches."""
+    scoped_team_id = require_team_match(session, team_id)
     clean_pid = player_id.strip()
     if not clean_pid:
         raise HTTPException(
@@ -369,7 +381,7 @@ def put_player_availability(
         )
 
     record = access_service.set_player_availability(
-        team_id=session.team_id,
+        team_id=scoped_team_id,
         player_id=clean_pid,
         availability_status=payload.status,
     )
