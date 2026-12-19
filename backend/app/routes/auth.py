@@ -210,10 +210,12 @@ def switch_demo_role(
 
 @router.get("/me")
 def get_current_user_session(
+    response: Response,
     session: SessionData = Depends(get_current_session),
     service: AccessService = Depends(get_access_service),
 ):
     """Returns the validated session details, team format, and role."""
+    response.headers["Cache-Control"] = "no-store"
     team_info = service.get_team_info(session.team_id)
     member_info = service.get_member_info(session.member_id)
     return {

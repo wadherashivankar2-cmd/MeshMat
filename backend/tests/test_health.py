@@ -201,3 +201,56 @@ def test_ttl_cache_and_invalidation():
 
         # Clean up synthetic weakness record
         client.delete(f"/api/improve/weaknesses/{weakness_id}", headers=headers)
+
+
+def test_gzip_compression_and_cache_control_headers():
+    with TestClient(app) as client:
+        # 1. Health & readiness endpoints must return Cache-Control: no-store
+        for probe in ("/healthz", "/readyz", "/health", "/api/health"):
+            res = client.get(probe)
+            assert res.status_code == 200
+            assert res.headers.get("cache-control") == "no-store", f"{probe} missing no-store"
+
+        # 2. Deterministic/read-only metadata endpoints must return public SWR cache headers
+        for meta_path in ("/api/struggles/taxonomy", "/api/teams/regions", "/api/simulate/ml-models"):
+            GRAPH_TTL_CACHE.clear()
+            r_miss = client.get(meta_path)
+            assert r_miss.status_code == 200
+            assert r_miss.headers.get("cache-control") == "public, max-age=3600, stale-while-revalidate=86400"
+            r_hit = client.get(meta_path)
+            assert r_hit.status_code == 200
+            assert r_hit.headers.get("cache-control") == "public, max-age=3600, stale-while-revalidate=86400"
+
+        # 3. Mutating endpoints must return Cache-Control: no-store and GZip compress large payloads (>=500B)
+        sim = client.post(
+            "/api/simulate",
+            json={"mode": "open_play", "style": "tiki_taka", "opponentShape": "4_4_2"},
+            headers={"Accept-Encoding": "gzip"},
+        )
+        assert sim.status_code == 200
+        assert sim.headers.get("cache-control") == "no-store"
+        assert sim.headers.get("content-encoding") == "gzip"
+        assert sim.json()["status"] == "ok"
+
+
+def test_access_store_indexes_exist(tmp_path):
+    from app.services.access import AccessStore
+
+    store = AccessStore(db_path=str(tmp_path / "idx_test.db"))
+    with store.get_connection() as conn:
+        indexes = {
+            r["name"]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'").fetchall()
+        }
+    expected = {
+        "idx_teams_code_hash",
+        "idx_teams_recovery_hash",
+        "idx_members_team",
+        "idx_members_team_player",
+        "idx_members_team_role",
+        "idx_sessions_member",
+        "idx_sessions_expires",
+        "idx_coach_query_log_created_at",
+        "idx_coach_query_log_ip_created_at",
+    }
+    assert expected.issubset(indexes)

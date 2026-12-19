@@ -14,6 +14,7 @@ Implements the complete access layer per BLUEPRINT.md Section 4A & 12:
 - Roster management (add/remove players up to 40 players).
 """
 
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -111,6 +112,17 @@ def normalize_code(code: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "", code).upper()
 
 
+@lru_cache(maxsize=1)
+def _load_demo_members() -> Tuple[Dict[str, Any], ...]:
+    """Load seed/data/members.json once into memory."""
+    members_file = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../seed/data/members.json"))
+    if not os.path.exists(members_file):
+        return ()
+    with open(members_file, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return tuple(data) if isinstance(data, list) else ()
+
+
 def hash_secret(secret: str) -> str:
     """Returns SHA-256 hash of a normalized secret string."""
     return hashlib.sha256(secret.encode("utf-8")).hexdigest()
@@ -170,6 +182,8 @@ class AccessStore:
 
     def _init_tables(self) -> None:
         with self.get_connection() as conn:
+            if self.db_mode == "local_sqlite" and self.db_path and self.db_path != ":memory:":
+                conn.execute("PRAGMA journal_mode=WAL;")
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS teams (
                     id TEXT PRIMARY KEY,
@@ -275,9 +289,21 @@ class AccessStore:
                     PRIMARY KEY (team_id, player_id)
                 );
 
+                CREATE TABLE IF NOT EXISTS coach_query_log (
+                    id INTEGER PRIMARY KEY,
+                    client_ip TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_teams_code_hash ON teams(code_hash);
+                CREATE INDEX IF NOT EXISTS idx_teams_recovery_hash ON teams(recovery_key_hash);
                 CREATE INDEX IF NOT EXISTS idx_join_ip ON join_attempts(ip_address, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_join_code ON join_attempts(code_hash, attempted_at);
                 CREATE INDEX IF NOT EXISTS idx_members_team ON members(team_id);
+                CREATE INDEX IF NOT EXISTS idx_members_team_player ON members(team_id, player_id);
+                CREATE INDEX IF NOT EXISTS idx_members_team_role ON members(team_id, role);
+                CREATE INDEX IF NOT EXISTS idx_sessions_member ON sessions(member_id);
+                CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_session ON llm_usage(session_id, created_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_ip ON llm_usage(ip_address, created_at);
                 CREATE INDEX IF NOT EXISTS idx_llm_usage_daily ON llm_usage(created_at);
@@ -286,6 +312,8 @@ class AccessStore:
                 CREATE INDEX IF NOT EXISTS idx_training_sessions_team ON training_sessions(team_id, kind, updated_at);
                 CREATE INDEX IF NOT EXISTS idx_player_weaknesses_team ON player_weaknesses(team_id, timestamp);
                 CREATE INDEX IF NOT EXISTS idx_player_availability_team ON player_availability(team_id, updated_at);
+                CREATE INDEX IF NOT EXISTS idx_coach_query_log_created_at ON coach_query_log(created_at);
+                CREATE INDEX IF NOT EXISTS idx_coach_query_log_ip_created_at ON coach_query_log(client_ip, created_at);
             """)
             # Migrate existing teams/sessions tables if format or window_tier columns are missing
             team_cols = [r["name"] for r in conn.execute("SELECT name FROM pragma_table_info('teams')").fetchall()]
@@ -314,16 +342,24 @@ class AccessStore:
                 VALUES (?, ?, ?, ?, 1, ?)
             """, (DEMO_TEAM_ID, "MeshMat World XI", demo_code_hash, demo_rec_hash, now))
 
-            # Load members from seed data if available
-            members_file = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../seed/data/members.json"))
-            if os.path.exists(members_file):
-                with open(members_file, "r", encoding="utf-8") as f:
-                    members_data = json.load(f)
-                for m in members_data:
-                    conn.execute("""
+            # Load members from cached seed data if available
+            members_data = _load_demo_members()
+            if members_data:
+                rows_to_insert = [
+                    (m["id"], DEMO_TEAM_ID, m["name"], m["role"], m.get("playerId"), now)
+                    for m in members_data
+                ]
+                if hasattr(conn, "executemany"):
+                    conn.executemany("""
                         INSERT OR IGNORE INTO members (id, team_id, display_name, role, player_id, created_at)
                         VALUES (?, ?, ?, ?, ?, ?)
-                    """, (m["id"], DEMO_TEAM_ID, m["name"], m["role"], m.get("playerId"), now))
+                    """, rows_to_insert)
+                else:
+                    for params in rows_to_insert:
+                        conn.execute("""
+                            INSERT OR IGNORE INTO members (id, team_id, display_name, role, player_id, created_at)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        """, params)
             else:
                 conn.execute("""
                     INSERT OR IGNORE INTO members (id, team_id, display_name, role, player_id, created_at)

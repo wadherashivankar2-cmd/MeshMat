@@ -14,6 +14,7 @@ Usage:
 """
 
 import argparse
+from functools import lru_cache
 import json
 import os
 import sys
@@ -29,6 +30,7 @@ from app import queries
 SEED_DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 
 
+@lru_cache(maxsize=16)
 def load_json(filename: str) -> Any:
     path = os.path.join(SEED_DATA_DIR, filename)
     with open(path, "r", encoding="utf-8") as f:

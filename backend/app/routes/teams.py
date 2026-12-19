@@ -38,8 +38,9 @@ class SetTeamRegionRequest(BaseModel):
 
 
 @router.get("/regions")
-def list_available_regions() -> Dict[str, Any]:
+def list_available_regions(response: Response) -> Dict[str, Any]:
     """Returns all 10 supported regional profiles with national players, icons, and opposition stars."""
+    response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
     profiles = get_regional_profiles()
     return {
         "status": "ok",
@@ -70,8 +71,10 @@ def set_team_region(
 @router.get("/{team_id}/region")
 def get_team_region(
     team_id: str,
+    response: Response,
 ) -> Dict[str, Any]:
     """Retrieves current region calibration for a specific team."""
+    response.headers["Cache-Control"] = "no-store"
     region_name = TEAM_REGION_STORE.get(team_id, "England")
     profile = get_regional_profile(region_name)
     return {

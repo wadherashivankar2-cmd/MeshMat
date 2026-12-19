@@ -160,10 +160,20 @@ async def lifespan(app: FastAPI):
             "RENDER=true detected with db_mode=local_sqlite (ephemeral storage). "
             "Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for persistent shared storage."
         )
-    # Startup: Initialize Relate client connection and reset cache
+    # Startup: Initialize Relate client connection, warm static caches & relational indexes
     GRAPH_TTL_CACHE.clear()
     client = get_relate_client()
     client.connect()
+    try:
+        from app.ml_trainer import get_ml_trainer
+        from app.routes.deps import get_access_service
+        from app.tactical_priors import get_regional_profiles
+
+        get_ml_trainer()
+        get_access_service()
+        get_regional_profiles()
+    except Exception:
+        pass
     yield
     # Shutdown: Cleanly flush WAL, close Relate connection, and clear cache
     GRAPH_TTL_CACHE.clear()
@@ -193,12 +203,15 @@ async def relate_concurrency_and_cache_middleware(request: Request, call_next):
     if is_cacheable:
         cached = GRAPH_TTL_CACHE.get(cache_key)
         if cached is not None:
-            status_code, media_type, body_bytes = cached
+            status_code, media_type, body_bytes, cached_cache_control = cached
+            hit_headers = {"X-Cache": "HIT"}
+            if cached_cache_control:
+                hit_headers["Cache-Control"] = cached_cache_control
             return Response(
                 content=body_bytes,
                 status_code=status_code,
                 media_type=media_type,
-                headers={"X-Cache": "HIT"},
+                headers=hit_headers,
             )
 
     semaphore = _get_relate_semaphore()
@@ -208,13 +221,17 @@ async def relate_concurrency_and_cache_middleware(request: Request, call_next):
     if _should_invalidate_cache(method, path) and response.status_code < 400:
         GRAPH_TTL_CACHE.clear()
 
+    if method in ("POST", "PUT", "PATCH", "DELETE") and "cache-control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store"
+
     if is_cacheable and response.status_code == 200:
         chunks = []
         async for chunk in response.body_iterator:
             chunks.append(chunk)
         body_bytes = b"".join(chunks)
         media_type = response.media_type or "application/json"
-        GRAPH_TTL_CACHE.set(cache_key, (response.status_code, media_type, body_bytes))
+        cached_cache_control = response.headers.get("cache-control")
+        GRAPH_TTL_CACHE.set(cache_key, (response.status_code, media_type, body_bytes, cached_cache_control))
         passthrough_headers = {
             k: v
             for k, v in response.headers.items()
@@ -289,7 +306,7 @@ else:
     allow_origin_regex = None
 
 # Added after @app.middleware("http") so GZip and CORS wrap outermost
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins if not allow_origin_regex else [],
@@ -313,7 +330,8 @@ app.include_router(teams.router)
 
 
 @app.get("/healthz", status_code=200)
-def liveness_probe():
+def liveness_probe(response: Response):
+    response.headers["Cache-Control"] = "no-store"
     return {"status": "ok"}
 
 
@@ -335,9 +353,10 @@ def _sanitize_db_error(exc: Exception) -> str:
 
 
 @app.get("/readyz", status_code=200)
-async def readiness_probe():
+async def readiness_probe(response: Response):
     from app.db.adapters import get_db_adapter, get_db_mode
 
+    response.headers["Cache-Control"] = "no-store"
     start = time.perf_counter()
     try:
         adapter = get_db_adapter()
@@ -360,12 +379,14 @@ async def readiness_probe():
                 "db": "error",
                 "error": _sanitize_db_error(exc),
             },
+            headers={"Cache-Control": "no-store"},
         )
 
 
 @app.get("/health", status_code=200)
-def health_check():
+def health_check(response: Response):
     from app.db.adapters import get_adapter_health
+    response.headers["Cache-Control"] = "no-store"
     try:
         data = get_adapter_health()
         return {"status": "ok", **data}
@@ -374,8 +395,9 @@ def health_check():
 
 
 @app.get("/api/health", status_code=200)
-def api_health_check():
+def api_health_check(response: Response):
     from app.db.adapters import get_adapter_health
+    response.headers["Cache-Control"] = "no-store"
     try:
         data = get_adapter_health()
         return {"status": "ok", **data}

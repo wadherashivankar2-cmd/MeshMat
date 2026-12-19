@@ -68,6 +68,12 @@ def consume_coach_quota(
             )
             """
         )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_coach_query_log_created_at ON coach_query_log(created_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_coach_query_log_ip_created_at ON coach_query_log(client_ip, created_at)"
+        )
 
         global_count = conn.execute(
             "SELECT COUNT(*) FROM coach_query_log WHERE created_at >= ?",

@@ -92,16 +92,21 @@ def _get_enriched_roster(team_id: str, access_service: AccessService, relate_cli
         if m["player_id"]
     }
 
+    rep_count_rows = relate_client.execute(
+        queries.COUNT_TEAM_PLAYER_REPORTS,
+        {"teamId": team_id},
+    )
+    report_counts_by_player = {
+        row["player_id"]: row["report_count"]
+        for row in rep_count_rows
+        if row.get("player_id")
+    }
+
     players = []
     for r in roster_rows:
         pid = r["id"]
         member_info = members_by_player_id.get(pid, {})
-
-        rep_count_rows = relate_client.execute(
-            queries.COUNT_PLAYER_REPORTS,
-            {"playerId": pid, "teamId": team_id}
-        )
-        report_count = rep_count_rows[0]["report_count"] if rep_count_rows else 0
+        report_count = report_counts_by_player.get(pid, 0)
 
         players.append({
             "id": pid,
@@ -210,17 +215,14 @@ def _save_squad_layout(
                 }
             )
 
-    # Clear pitch coordinates for players unassigned from pitch
-    roster_rows = relate_client.execute(queries.GET_TEAM_ROSTER, {"teamId": team_id})
-    for r in roster_rows:
-        if r["id"] not in assigned_player_ids and (r.get("slotId") or r.get("pitchX") is not None):
-            relate_client.execute(
-                queries.CLEAR_PLAYER_PITCH_COORDS,
-                {
-                    "playerId": r["id"],
-                    "teamId": team_id,
-                }
-            )
+    # Clear pitch coordinates for players unassigned from pitch in a single batch query
+    relate_client.execute(
+        queries.CLEAR_UNASSIGNED_PLAYER_PITCH_COORDS,
+        {
+            "teamId": team_id,
+            "assignedIds": list(assigned_player_ids),
+        },
+    )
 
     return {
         "status": "ok",

@@ -9,7 +9,7 @@ Per BLUEPRINT.md Section 4 & 4B:
 import secrets
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app import queries
@@ -42,6 +42,7 @@ class SubmitReportRequest(BaseModel):
 
 @router.get("/taxonomy")
 def get_symptoms_taxonomy(
+    response: Response,
     relate_client: RelateClient = Depends(get_relate_client),
 ):
     """
@@ -61,6 +62,7 @@ def get_symptoms_taxonomy(
             "category": cat,
         })
 
+    response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
     return {
         "status": "ok",
         "categories": by_category,

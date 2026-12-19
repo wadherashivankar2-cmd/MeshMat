@@ -242,24 +242,29 @@ def _seed_default_sessions_if_empty(conn: Any, team_id: str) -> None:
         return
     now = datetime.now(timezone.utc).isoformat()
     defaults = PRACTICE_SESSIONS_STORE["team_demo"]
-    for idx, item in enumerate(defaults["upcoming"]):
-        row_id = f"{team_id}__{item['id']}" if team_id != "team_demo" else item["id"]
-        conn.execute(
+    rows_to_insert = []
+    for kind in ("upcoming", "completed"):
+        for idx, item in enumerate(defaults[kind]):
+            row_id = f"{team_id}__{item['id']}" if team_id != "team_demo" else item["id"]
+            rows_to_insert.append((row_id, team_id, kind, json.dumps({**item, "id": row_id}), now, f"{now}_{idx:02d}"))
+
+    if hasattr(conn, "executemany"):
+        conn.executemany(
             """
             INSERT OR IGNORE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
-            VALUES (?, ?, 'upcoming', ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (row_id, team_id, json.dumps({**item, "id": row_id}), now, f"{now}_{idx:02d}"),
+            rows_to_insert,
         )
-    for idx, item in enumerate(defaults["completed"]):
-        row_id = f"{team_id}__{item['id']}" if team_id != "team_demo" else item["id"]
-        conn.execute(
-            """
-            INSERT OR IGNORE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
-            VALUES (?, ?, 'completed', ?, ?, ?)
-            """,
-            (row_id, team_id, json.dumps({**item, "id": row_id}), now, f"{now}_{idx:02d}"),
-        )
+    else:
+        for params in rows_to_insert:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO training_sessions (id, team_id, kind, payload_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                params,
+            )
 
 
 @router.get("/sessions")

@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import httpx
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -1035,8 +1035,9 @@ ask_coach_rangnick = ask_tactical_coach
 
 @router.get("/teams/{team_id}/simulate/ml-models")
 @router.get("/simulate/ml-models")
-def get_ml_models_info(team_id: Optional[str] = "team_demo") -> Dict[str, Any]:
+def get_ml_models_info(response: Response, team_id: Optional[str] = "team_demo") -> Dict[str, Any]:
     """Returns architecture, weights metadata, and calibration status of self-fitting ML models."""
+    response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
     trainer = get_ml_trainer()
     return {
         "status": "ok",

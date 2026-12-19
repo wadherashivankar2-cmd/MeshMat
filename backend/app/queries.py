@@ -225,6 +225,16 @@ SET p.pitchX = null,
 RETURN p.id AS id
 """
 
+CLEAR_UNASSIGNED_PLAYER_PITCH_COORDS = """
+MATCH (p:Player {teamId: $teamId})
+WHERE NOT p.id IN $assignedIds AND (p.slotId IS NOT NULL OR p.pitchX IS NOT NULL)
+SET p.pitchX = null,
+    p.pitchY = null,
+    p.slotId = null,
+    p.slotLabel = null
+RETURN p.id AS id
+"""
+
 UPDATE_PLAYER_TACTICAL = """
 MATCH (p:Player {id: $id, teamId: $teamId})
 SET p.name = coalesce($name, p.name),
@@ -313,6 +323,11 @@ ORDER BY p.number ASC
 COUNT_PLAYER_REPORTS = """
 MATCH (p:Player {id: $playerId, teamId: $teamId})-[:SUBMITTED]->(r:StruggleReport)
 RETURN count(r) AS report_count
+"""
+
+COUNT_TEAM_PLAYER_REPORTS = """
+MATCH (p:Player {teamId: $teamId})-[:SUBMITTED]->(r:StruggleReport)
+RETURN p.id AS player_id, count(r) AS report_count
 """
 
 

@@ -8,6 +8,7 @@ Zero-external-API, fast mathematical/ML models implemented in Python & NumPy:
 5. Multi-Step Synchronized 22-Player Trajectory Generator with LRU Caching
 """
 
+from functools import lru_cache
 import math
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -478,6 +479,13 @@ def encode_player_14d(player: Dict[str, Any]) -> np.ndarray:
     return l2_normalize(v)
 
 
+@lru_cache(maxsize=32)
+def _get_target_style_vector(playstyle: str, opp_shape: str) -> np.ndarray:
+    style_vec = PLAYSTYLE_ARCHETYPES.get(playstyle, PLAYSTYLE_ARCHETYPES["tiki_taka"])
+    shape_mod = OPPONENT_SHAPE_MODIFIERS.get(opp_shape, OPPONENT_SHAPE_MODIFIERS["4_4_2"])
+    return l2_normalize(style_vec * 0.7 + shape_mod * 0.3)
+
+
 def compute_squad_tactical_fits(
     players: List[Dict[str, Any]],
     playstyle: str = "tiki_taka",
@@ -491,9 +499,7 @@ def compute_squad_tactical_fits(
             "playerFits": {},
         }
 
-    style_vec = PLAYSTYLE_ARCHETYPES.get(playstyle, PLAYSTYLE_ARCHETYPES["tiki_taka"])
-    shape_mod = OPPONENT_SHAPE_MODIFIERS.get(opp_shape, OPPONENT_SHAPE_MODIFIERS["4_4_2"])
-    target_vec = l2_normalize(style_vec * 0.7 + shape_mod * 0.3)
+    target_vec = _get_target_style_vector(playstyle, opp_shape)
 
     fits = {}
     total_score = 0.0

@@ -21,6 +21,7 @@ Chemistry scoring rules (all deterministic — no LLM):
   CanAlsoPlay versatility overlap +0.08 per shared position
 """
 
+from functools import lru_cache
 import math
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -910,16 +911,21 @@ REGIONAL_CALIBRATION_PROFILES: Dict[str, Dict[str, Any]] = {
 }
 
 
+@lru_cache(maxsize=1)
 def get_regional_profiles() -> List[Dict[str, Any]]:
-    """Returns all 10 supported regional profiles."""
+    """Returns all 10 supported regional profiles (cached in memory)."""
     return list(REGIONAL_CALIBRATION_PROFILES.values())
 
 
-def get_regional_profile(region_key: str) -> Dict[str, Any]:
-    """Finds profile by name or key."""
-    clean = region_key.strip().lower()
+@lru_cache(maxsize=64)
+def _lookup_regional_profile(clean_key: str) -> Dict[str, Any]:
     for k, v in REGIONAL_CALIBRATION_PROFILES.items():
-        if k.lower() == clean or v.get("id") == clean or clean in k.lower():
+        if k.lower() == clean_key or v.get("id") == clean_key or clean_key in k.lower():
             return v
     return REGIONAL_CALIBRATION_PROFILES["England"]
+
+
+def get_regional_profile(region_key: str) -> Dict[str, Any]:
+    """Finds profile by name or key (cached)."""
+    return _lookup_regional_profile(region_key.strip().lower())
 
